@@ -5,7 +5,7 @@ from itertools import pairwise
 from random import Random
 from typing import Any
 
-from hypothesis import event, given, settings
+from hypothesis import Phase, event, given, settings
 from hypothesis import strategies as st
 from memory_store import MemoryStore
 from moto import mock_aws
@@ -192,7 +192,7 @@ def test_any_order_with_repeats_and_crashes_gives_the_same_access(
     )
 
 
-@settings(max_examples=20)
+@settings(max_examples=20, phases=[Phase.generate])
 @given(history=histories, clock_id=clocks, random=randoms)
 def test_the_same_goes_for_the_real_table(
     history: list[str], clock_id: str | None, random: Random
