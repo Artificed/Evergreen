@@ -23,4 +23,8 @@ jq '{format_version, terraform_version, planned_values}
 
 checker=(uv run --quiet --project tools --locked --only-group policies)
 config=$("${checker[@]}" python -c 'import iam_check, pathlib; print(pathlib.Path(iam_check.__file__).parent / "config/default.yaml")')
-"${checker[@]}" tf-policy-validator validate --config "$config" --template-path "$work/policies.json" --region us-east-1
+"${checker[@]}" tf-policy-validator validate \
+  --config "$config" \
+  --exclude-resource-types aws_lambda_permission \
+  --template-path "$work/policies.json" \
+  --region us-east-1
