@@ -70,7 +70,11 @@ run "names_carry_the_environment" {
         module.api.name,
         module.webhook.name,
         module.processor.name,
+        module.publisher.name,
         module.table.name,
+        aws_cloudwatch_event_bus.billing.name,
+        aws_sqs_queue.unpublished.name,
+        aws_cloudwatch_metric_alarm.unpublished.alarm_name,
       ] : startswith(name, "evergreen-pr-12-")
     ])
     error_message = "Every name has to match the pattern that the deploy role is allowed to manage."
@@ -231,5 +235,117 @@ run "the_processor_gets_only_what_failed_back" {
   assert {
     condition     = one(aws_lambda_event_source_mapping.events.scaling_config).maximum_concurrency == 2
     error_message = "The queue has to leave room for the API, because the account only runs 10 functions at once."
+  }
+}
+
+run "the_publisher_can_only_use_its_own_stream_bus_and_queue" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.publisher.statement : statement.sid => one(statement.resources)
+      if !startswith(tolist(statement.actions)[0], "kms:")
+      } == {
+      ReadTheStream                         = "arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/stream/*"
+      ListingStreamsOnlyAcceptsAllResources = "*"
+      PublishOnlyBillingEvents              = "arn:aws:events:us-east-1:123456789012:event-bus/evergreen-pr-12-billing"
+      KeepWhatCouldNotBePublished           = "arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-unpublished"
+    }
+    error_message = "The publisher only moves messages from one stream to one bus."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.publisher.statement : tolist(statement.actions)
+      ])) == toset([
+      "dynamodb:DescribeStream",
+      "dynamodb:GetRecords",
+      "dynamodb:GetShardIterator",
+      "dynamodb:ListStreams",
+      "events:PutEvents",
+      "kms:Decrypt",
+      "kms:GenerateDataKey",
+      "sqs:SendMessage",
+    ])
+    error_message = "The publisher never reads or writes the table itself."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.publisher.statement :
+      contains(statement.condition[*].variable, "kms:ViaService") if contains(statement.actions, "kms:Decrypt")
+    ])
+    error_message = "The publisher can only use the encryption key through the services that need it."
+  }
+
+  assert {
+    condition = flatten([
+      for statement in data.aws_iam_policy_document.publisher.statement : [
+        for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
+      ] if contains(statement.actions, "events:PutEvents")
+      ]) == [
+      "ForAllValues:StringEquals events:detail-type Billing event applied",
+      "ForAllValues:StringEquals events:source evergreen.billing",
+      "Null events:detail-type false",
+      "Null events:source false",
+    ]
+    error_message = "The publisher can't send events in the name of something else."
+  }
+}
+
+run "the_publisher_only_wakes_up_for_messages" {
+  command = apply
+
+  assert {
+    condition = jsondecode(one(one(aws_lambda_event_source_mapping.messages.filter_criteria).filter).pattern) == {
+      dynamodb = { NewImage = { pk = { S = [{ prefix = "OUTBOX#" }] } } }
+    }
+    error_message = "Other rows and deleted rows can't start the publisher."
+  }
+}
+
+run "a_message_that_can_not_be_published_does_not_block_the_rest" {
+  command = apply
+
+  assert {
+    condition = (
+      aws_lambda_event_source_mapping.messages.bisect_batch_on_function_error &&
+      aws_lambda_event_source_mapping.messages.maximum_record_age_in_seconds == 3600 &&
+      aws_lambda_event_source_mapping.messages.function_response_types == toset(["ReportBatchItemFailures"])
+    )
+    error_message = "A message is tried for an hour, and the ones after it can't wait for longer."
+  }
+
+  assert {
+    condition     = one(one(aws_lambda_event_source_mapping.messages.destination_config).on_failure).destination_arn == aws_sqs_queue.unpublished.arn
+    error_message = "What could not be published has to be kept."
+  }
+}
+
+run "only_previews_send_no_alerts" {
+  command = apply
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.unpublished.alarm_actions) == 0
+    error_message = "A preview can't send alerts."
+  }
+}
+
+run "staging_sends_alerts" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.unpublished.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
+    error_message = "The first message that can't be published has to send an alert."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.unpublished.dimensions.QueueName == aws_sqs_queue.unpublished.name && aws_cloudwatch_metric_alarm.unpublished.threshold == 0
+    error_message = "One message is enough."
   }
 }

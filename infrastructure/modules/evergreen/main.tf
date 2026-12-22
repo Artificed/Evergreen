@@ -4,6 +4,9 @@ locals {
   is_preview = var.environment_type == "preview"
   shares     = var.environment_type == "production" ? "production" : "nonproduction"
   openapi    = jsondecode(file("${var.artifacts}/openapi.json"))
+  runbooks   = "https://github.com/Artificed/Evergreen/blob/main/docs/runbooks"
+
+  alarm_topic_arns = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
 
   api_routes = toset(flatten([
     for path, operations in local.openapi.paths : [
@@ -40,8 +43,8 @@ module "events" {
   name                       = "${local.name}-events"
   key_arn                    = data.aws_kms_key.data.arn
   visibility_timeout_seconds = 6 * local.processor_timeout_seconds
-  alarm_topic_arns           = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
-  runbook_url                = "https://github.com/Artificed/Evergreen/blob/main/docs/runbooks/dead-letter-queue.md"
+  alarm_topic_arns           = local.alarm_topic_arns
+  runbook_url                = "${local.runbooks}/dead-letter-queue.md"
 }
 
 module "api" {
