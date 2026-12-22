@@ -163,7 +163,9 @@ def test_a_processor_that_stopped_in_the_middle_is_finished_by_the_next_try(
     assert len(shop.store.timeline) == len(shop.store.outbox) == 1
 
 
-def test_a_change_in_the_meantime_is_not_overwritten_with_an_old_answer(shop: Shop) -> None:
+def test_a_change_in_the_meantime_is_not_overwritten_with_an_old_answer(
+    shop: Shop, monkeypatch: pytest.MonkeyPatch
+) -> None:
     answers: list[Latest] = []
     latest = shop.stripe.latest
 
@@ -174,7 +176,7 @@ def test_a_change_in_the_meantime_is_not_overwritten_with_an_old_answer(shop: Sh
             shop.deliver(shop.stripe.events[-1].id)
         return answers[0] if len(answers) == 2 else answers[-1]
 
-    shop.stripe.latest = slow  # type: ignore[method-assign]
+    monkeypatch.setattr(shop.stripe, "latest", slow)
 
     assert shop.deliver("evt_1") is Outcome.APPLIED
 
