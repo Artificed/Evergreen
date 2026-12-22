@@ -98,6 +98,7 @@ def test_only_a_message_that_was_refused_is_tried_again(
     assert [line["level"] for line in lines].count("ERROR") == 1
     assert lines[1]["error"] == "ThrottlingException"
     assert lines[0]["event_id"].startswith("evt_")
+    assert sorted(line["version"] for line in lines) == list(range(1, len(lines) + 1))
 
 
 def test_more_messages_than_fit_in_one_request_are_split(publisher: Publisher) -> None:
