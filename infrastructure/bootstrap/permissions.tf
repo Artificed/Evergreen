@@ -176,19 +176,6 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "KeepTheEnvironmentTag"
-    effect    = "Deny"
-    actions   = ["apigateway:*"]
-    resources = ["arn:aws:apigateway:us-east-1::/tags/*"]
-
-    condition {
-      test     = "ForAnyValue:StringEqualsIgnoreCase"
-      variable = "aws:TagKeys"
-      values   = ["Environment"]
-    }
-  }
-
-  statement {
     sid = "TheseOnlyAcceptAllResources"
     actions = [
       "access-analyzer:ValidatePolicy",

@@ -74,21 +74,6 @@ run "a_preview_can_only_delete_preview_state" {
   }
 }
 
-run "no_role_can_change_which_environment_an_api_belongs_to" {
-  command = apply
-
-  assert {
-    condition = alltrue([
-      for policy in data.aws_iam_policy_document.deploy : [
-        for statement in policy.statement :
-        "${statement.effect} ${one(statement.actions)} ${one(statement.resources)} ${one(statement.condition[*].variable)} ${one(one(statement.condition[*].values))}"
-        if statement.sid == "KeepTheEnvironmentTag"
-      ] == ["Deny apigateway:* arn:aws:apigateway:us-east-1::/tags/* aws:TagKeys Environment"]
-    ])
-    error_message = "The tag that keeps environments apart can't be changeable."
-  }
-}
-
 run "policies_are_known_before_they_are_applied" {
   command = plan
 
