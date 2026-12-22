@@ -42,6 +42,14 @@ services:
       AWS_SESSION_TOKEN:
       AWS_DEFAULT_REGION: us-east-1
 
+  create-catalog:
+    <<: *backend
+    profiles: [tools]
+    entrypoint: python scripts/create_catalog.py
+    environment:
+      PYTHONPATH: src
+      STRIPE_API_KEY:
+
   tools:
     build: tools
     image: evergreen-tools

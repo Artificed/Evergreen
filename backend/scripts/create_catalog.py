@@ -1,0 +1,106 @@
+from typing import TYPE_CHECKING
+
+from evergreen.adapters.stripe_api import connect
+from evergreen.adapters.stripe_catalog import price_key, product_id
+from evergreen.domain.plans import PAID_PLANS, Feature, Plan
+from stripe_setup import ask_for_key
+
+if TYPE_CHECKING:
+    from stripe import Price, StripeClient
+    from stripe.params import PriceCreateParams
+
+FEATURE_NAMES = {
+    Feature.ANALYTICS: "Analytics",
+    Feature.API_ACCESS: "API access",
+    Feature.EXPORT: "Export",
+}
+
+
+def save_features(stripe: StripeClient) -> dict[str, str]:
+    features = stripe.v1.entitlements.features
+    ids = {
+        feature.lookup_key: feature.id
+        for feature in features.list({"archived": False}).auto_paging_iter()
+    }
+    for key, name in FEATURE_NAMES.items():
+        if key not in ids:
+            ids[key] = features.create({"lookup_key": key, "name": name}).id
+            print(f"Created the feature {key}.")
+    return ids
+
+
+def save_product(stripe: StripeClient, plan: Plan) -> None:
+    products = stripe.v1.products
+    found = products.list({"ids": [product_id(plan)]}).data
+    if not found:
+        products.create({"id": product_id(plan), "name": plan.name})
+        print(f"Created the product {product_id(plan)}.")
+    elif not found[0].active or found[0].name != plan.name:
+        products.update(product_id(plan), {"active": True, "name": plan.name})
+        print(f"Updated the product {product_id(plan)}.")
+
+
+def matches(price: Price, plan: Plan) -> bool:
+    interval = price.recurring.interval if price.recurring else None
+    seats = price.transform_quantity.divide_by if price.transform_quantity else 1
+    return (price.lookup_key, price.currency, price.unit_amount, interval, seats) == (
+        price_key(plan),
+        "usd",
+        plan.monthly_cents,
+        "month",
+        plan.seats_per_price,
+    )
+
+
+def save_price(stripe: StripeClient, plan: Plan) -> None:
+    prices = stripe.v1.prices
+    active = list(prices.list({"product": product_id(plan), "active": True}).auto_paging_iter())
+    current = next((price.id for price in active if matches(price, plan)), None)
+    if current is None:
+        settings: PriceCreateParams = {
+            "product": product_id(plan),
+            "currency": "usd",
+            "unit_amount": plan.monthly_cents,
+            "recurring": {"interval": "month"},
+            "lookup_key": price_key(plan),
+            "transfer_lookup_key": True,
+        }
+        if plan.seats_per_price > 1:
+            settings["transform_quantity"] = {"divide_by": plan.seats_per_price, "round": "up"}
+        current = prices.create(settings).id
+        print(f"Created the price {price_key(plan)}.")
+    for price in active:
+        if price.id != current:
+            prices.update(price.id, {"active": False})
+            print(f"Retired the old price {price.id}.")
+
+
+def link_features(stripe: StripeClient, plan: Plan, features: dict[str, str]) -> None:
+    links = stripe.v1.products.features
+    linked = {
+        link.entitlement_feature.lookup_key: link.id
+        for link in links.list(product_id(plan)).auto_paging_iter()
+    }
+    for missing in sorted(plan.features - linked.keys()):
+        links.create(product_id(plan), {"entitlement_feature": features[missing]})
+        print(f"Added {missing} to {plan.name}.")
+    for extra in sorted(linked.keys() - plan.features):
+        links.delete(product_id(plan), linked[extra])
+        print(f"Removed {extra} from {plan.name}.")
+
+
+def create_catalog(stripe: StripeClient) -> None:
+    features = save_features(stripe)
+    for plan in PAID_PLANS:
+        save_product(stripe, plan)
+        save_price(stripe, plan)
+        link_features(stripe, plan, features)
+
+
+def main() -> None:
+    create_catalog(connect(ask_for_key()))
+    print("The sandbox has every plan.")
+
+
+if __name__ == "__main__":
+    main()
