@@ -1,0 +1,71 @@
+# Setup
+
+These steps are done once. After that, every change goes through the pipeline.
+
+## 1. AWS
+
+The pipeline can't create the things it needs to log in, so `infrastructure/bootstrap` is applied by hand. It creates the state bucket, one deploy role for each environment, the read-only drift role and a budget alert.
+
+Save the values in `infrastructure/bootstrap/account.tfvars`. Git ignores that file.
+
+```hcl
+account_id           = "123456789012"
+environments         = ["preview", "staging", "production"]
+github_repository_id = "1234567890"
+budget_email         = "someone@example.com"
+```
+
+- `github_repository_id` is the `id` on `https://api.github.com/repos/OWNER/REPOSITORY`.
+- An account can only have one GitHub OIDC provider. Add `create_github_provider = false` if it already has one.
+- To keep production in its own AWS account, do these steps in both accounts and give each one its own `environments`.
+
+Log in to AWS in the terminal, then open a shell that has the right version of every tool:
+
+```sh
+eval "$(aws configure export-credentials --format env)"
+docker compose run --rm tools
+```
+
+The state bucket doesn't exist before the first run, so the state starts in a local file and then moves into the bucket.
+
+```sh
+cd infrastructure/bootstrap
+printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
+terraform init -reconfigure
+terraform plan -var-file=account.tfvars -out=change.tfplan
+../../tools/check-policies.sh infrastructure/bootstrap
+terraform apply change.tfplan
+
+bucket=$(terraform output -raw state_bucket)
+rm backend_override.tf
+terraform init -migrate-state -backend-config="bucket=$bucket"
+rm terraform.tfstate*
+```
+
+For a later change, run `terraform init -reconfigure -backend-config="bucket=$bucket"` and then the same `plan`, check and `apply`.
+
+## 2. GitHub
+
+**Environments**, in Settings > Environments:
+
+| Environment | Branches that can use it | Approval |
+| --- | --- | --- |
+| `preview` | All | None |
+| `staging` | `main` | None |
+| `production` | `main` | Required |
+
+**Secrets**, in Settings > Secrets and variables > Actions:
+
+| Secret | Value |
+| --- | --- |
+| `NONPRODUCTION_ACCOUNT_ID` | The AWS account with the previews and staging |
+| `PRODUCTION_ACCOUNT_ID` | The AWS account with production |
+| `INFRACOST_CLI_AUTHENTICATION_TOKEN` | A token from the Infracost dashboard, for the cost comment on pull requests |
+
+**A ruleset for `main`**, in Settings > Rules > Rulesets. It requires a pull request, blocks force pushes and requires these checks:
+
+- `backend`, `dependencies (backend)`, `dependencies (tools)`, `terraform`, `workflows` and `secrets`
+- `analyze (actions)` and `analyze (python)`
+- `build / build`, `deploy / deploy` and `deploy / smoke`
+
+**Updates**: install the Renovate app on the repository. It reads `renovate.json` and waits until a release is 7 days old.
