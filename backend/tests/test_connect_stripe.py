@@ -1,0 +1,203 @@
+import json
+import sys
+from collections.abc import Iterator, Mapping
+from typing import TYPE_CHECKING, Any
+from urllib.parse import parse_qs, urlsplit
+
+import boto3
+import pytest
+from moto import mock_aws
+from stripe import HTTPClient, StripeClient
+
+import connect_stripe
+from evergreen.adapters.stripe_events import API_VERSION
+from evergreen.domain.events import HANDLED_EVENTS
+
+if TYPE_CHECKING:
+    from mypy_boto3_ssm import SSMClient
+
+ADDRESS = "https://abc123.execute-api.us-east-1.amazonaws.com"
+KEY = "alias/evergreen-nonproduction"
+SECRET_NAME = "/evergreen/staging/stripe/webhook-secret"  # noqa: S105
+
+
+class FakeStripe(HTTPClient):
+    name = "fake"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.endpoints: dict[str, dict[str, Any]] = {}
+        self.versions: set[str] = set()
+
+    def add(self, **fields: object) -> dict[str, Any]:
+        endpoint_id = f"we_{len(self.endpoints) + 1}"
+        self.endpoints[endpoint_id] = {
+            "id": endpoint_id,
+            "object": "webhook_endpoint",
+            "livemode": False,
+            "metadata": {},
+            **fields,
+        }
+        return self.endpoints[endpoint_id]
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str] | None,
+        post_data: Any = None,  # noqa: ANN401
+        **_: object,
+    ) -> tuple[str, int, Mapping[str, str]]:
+        self.versions.add((headers or {})["Stripe-Version"])
+        path = urlsplit(url).path
+        answer: dict[str, Any]
+        if method == "get":
+            answer = {
+                "object": "list",
+                "url": path,
+                "has_more": False,
+                "data": [
+                    endpoint for endpoint in self.endpoints.values() if "deleted" not in endpoint
+                ],
+            }
+        elif method == "delete":
+            self.endpoints[path.rsplit("/", 1)[1]]["deleted"] = True
+            answer = {"id": path.rsplit("/", 1)[1], "object": "webhook_endpoint", "deleted": True}
+        else:
+            form = parse_qs(post_data)
+            created = self.add(
+                url=form["url"][0],
+                api_version=form["api_version"][0],
+                enabled_events=[form[name][0] for name in form if name.startswith("enabled_")],
+                metadata={"evergreen": form["metadata[evergreen]"][0]},
+            )
+            answer = {**created, "secret": f"whsec_{created['id']}_9zQx"}
+        return json.dumps(answer), 200, {}
+
+    def active(self) -> list[str]:
+        return [name for name, endpoint in self.endpoints.items() if "deleted" not in endpoint]
+
+
+@pytest.fixture
+def ssm() -> Iterator[SSMClient]:
+    with mock_aws():
+        client = boto3.client("ssm")
+        client.put_parameter(Name=SECRET_NAME, Value="random", Type="SecureString", KeyId=KEY)
+        yield client
+
+
+@pytest.fixture
+def server() -> FakeStripe:
+    return FakeStripe()
+
+
+@pytest.fixture
+def stripe(server: FakeStripe) -> StripeClient:
+    return StripeClient("sk_test_fake", stripe_version=API_VERSION, http_client=server)
+
+
+def saved_secret(ssm: SSMClient) -> str:
+    return ssm.get_parameter(Name=SECRET_NAME, WithDecryption=True)["Parameter"]["Value"]
+
+
+def test_the_endpoint_gets_our_events_in_our_version(
+    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+) -> None:
+    endpoint_id = connect_stripe.connect(stripe, ssm, "staging", f"{ADDRESS}/")
+
+    created = server.endpoints[endpoint_id]
+    assert created["url"] == f"{ADDRESS}/webhooks/stripe"
+    assert set(created["enabled_events"]) == HANDLED_EVENTS
+    assert created["api_version"] == API_VERSION
+    assert server.versions == {API_VERSION}
+
+
+def test_the_secret_is_saved_with_the_key_it_already_had(
+    stripe: StripeClient, ssm: SSMClient
+) -> None:
+    connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
+
+    assert saved_secret(ssm) == "whsec_we_1_9zQx"
+    [parameter] = ssm.describe_parameters()["Parameters"]
+    assert (parameter["Type"], parameter["KeyId"]) == ("SecureString", KEY)
+
+
+def test_running_it_again_replaces_only_the_endpoint_of_that_environment(
+    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+) -> None:
+    server.add(metadata={"evergreen": "preview"})
+    server.add(metadata={})
+    first = connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
+    second = connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
+
+    assert server.active() == ["we_1", "we_2", second]
+    assert first != second
+    assert saved_secret(ssm) == f"whsec_{second}_9zQx"
+
+
+def test_nothing_is_created_without_a_place_for_the_secret(
+    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+) -> None:
+    with pytest.raises(SystemExit, match="Apply infrastructure/bootstrap first"):
+        connect_stripe.connect(stripe, ssm, "production", ADDRESS)
+
+    assert server.endpoints == {}
+
+
+def test_a_new_endpoint_is_removed_when_its_secret_can_not_be_saved(
+    server: FakeStripe,
+    stripe: StripeClient,
+    ssm: SSMClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connected = connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
+
+    def fail(**_: object) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(ssm, "put_parameter", fail)
+    with pytest.raises(PermissionError):
+        connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
+
+    assert server.active() == [connected]
+
+
+@pytest.mark.parametrize("key", ["sk_live_1", "rk_live_1", "pk_test_1", "sk_org_test_1", "x"])
+def test_only_sandbox_keys_are_accepted(key: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STRIPE_API_KEY", key)
+
+    with pytest.raises(SystemExit, match="isn't a sandbox key"):
+        connect_stripe.sandbox_key()
+
+
+def test_the_secret_and_the_key_are_never_printed(
+    server: FakeStripe,
+    ssm: SSMClient,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def client(key: str, **options: Any) -> StripeClient:  # noqa: ANN401
+        return StripeClient(key, http_client=server, **options)
+
+    monkeypatch.setattr(connect_stripe, "StripeClient", client)
+    monkeypatch.setattr(connect_stripe, "getpass", lambda _: "rk_test_typed_7kWv")
+    monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging", ADDRESS])
+
+    connect_stripe.main()
+
+    printed = capsys.readouterr()
+    assert "we_1 now sends its events to staging." in printed.out
+    assert "9zQx" not in printed.out + printed.err
+    assert "7kWv" not in printed.out + printed.err
+    assert saved_secret(ssm) == "whsec_we_1_9zQx"
+
+
+def test_an_address_without_https_is_refused(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging", "http://example.com"])
+
+    with pytest.raises(SystemExit):
+        connect_stripe.main()
+
+    assert "has to start with https://" in capsys.readouterr().err
