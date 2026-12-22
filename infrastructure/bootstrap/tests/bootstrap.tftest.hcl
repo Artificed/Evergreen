@@ -11,6 +11,7 @@ variables {
   account_id           = "123456789012"
   environments         = ["preview", "staging", "production"]
   github_repository_id = "42"
+  budget_email         = "owner@example.com"
 }
 
 run "only_this_repository_can_deploy" {

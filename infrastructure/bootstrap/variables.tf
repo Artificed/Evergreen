@@ -33,3 +33,15 @@ variable "create_github_provider" {
   type        = bool
   default     = true
 }
+
+variable "budget_email" {
+  description = "Address that gets an email when the month's bill passes the budget."
+  type        = string
+  sensitive   = true
+}
+
+variable "monthly_budget" {
+  description = "Monthly budget for the whole account in US dollars."
+  type        = number
+  default     = 10
+}
