@@ -9,7 +9,7 @@ variable "environment" {
 }
 
 variable "environment_type" {
-  description = "Whether it's a preview, staging or production. All previews share the permissions boundary of their type."
+  description = "Whether it's a preview, staging or production. All previews share the key, the signing secret and the permissions boundary of their type."
   type        = string
 
   validation {
@@ -19,7 +19,7 @@ variable "environment_type" {
 }
 
 variable "artifacts" {
-  description = "Folder with the build: api.zip, libraries.zip and openapi.json."
+  description = "Folder with the build: api.zip, functions.zip, libraries.zip and openapi.json."
   type        = string
 }
 

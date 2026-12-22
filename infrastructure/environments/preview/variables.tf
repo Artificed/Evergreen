@@ -4,7 +4,7 @@ variable "account_id" {
 }
 
 variable "artifacts" {
-  description = "Folder with the build: api.zip, libraries.zip and openapi.json."
+  description = "Folder with the build: api.zip, functions.zip, libraries.zip and openapi.json."
   type        = string
 }
 

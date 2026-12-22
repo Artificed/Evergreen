@@ -1,7 +1,9 @@
 locals {
-  name     = "evergreen-${var.environment}"
-  boundary = "evergreen-boundary-${var.environment_type}"
-  openapi  = jsondecode(file("${var.artifacts}/openapi.json"))
+  name       = "evergreen-${var.environment}"
+  boundary   = "evergreen-boundary-${var.environment_type}"
+  is_preview = var.environment_type == "preview"
+  shares     = var.environment_type == "production" ? "production" : "nonproduction"
+  openapi    = jsondecode(file("${var.artifacts}/openapi.json"))
 
   api_routes = toset(flatten([
     for path, operations in local.openapi.paths : [
@@ -10,12 +12,36 @@ locals {
   ]))
 }
 
+data "aws_kms_key" "data" {
+  key_id = "alias/evergreen-${local.shares}"
+}
+
 resource "aws_lambda_layer_version" "libraries" {
   layer_name               = "${local.name}-libraries"
   filename                 = "${var.artifacts}/libraries.zip"
   source_code_hash         = filebase64sha256("${var.artifacts}/libraries.zip")
   compatible_runtimes      = ["python3.14"]
   compatible_architectures = ["arm64"]
+}
+
+module "table" {
+  source = "../table"
+
+  account_id = var.account_id
+  name       = "${local.name}-app"
+  key_arn    = data.aws_kms_key.data.arn
+  protected  = !local.is_preview
+}
+
+module "events" {
+  source = "../event-queue"
+
+  account_id                 = var.account_id
+  name                       = "${local.name}-events"
+  key_arn                    = data.aws_kms_key.data.arn
+  visibility_timeout_seconds = 180
+  alarm_topic_arns           = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
+  runbook_url                = "https://github.com/Artificed/Evergreen/blob/main/docs/runbooks/dead-letter-queue.md"
 }
 
 module "api" {
@@ -56,6 +82,13 @@ module "http_api" {
       routes              = local.api_routes
       requests_per_second = 20
       burst               = 40
+    }
+    webhook = {
+      name                = module.webhook.name
+      invoke_arn          = module.webhook.invoke_arn
+      routes              = ["POST /webhooks/stripe"]
+      requests_per_second = 50
+      burst               = 100
     }
   }
 }
