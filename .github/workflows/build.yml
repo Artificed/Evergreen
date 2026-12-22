@@ -2,21 +2,8 @@ name: Build
 
 on:
   workflow_call:
-    inputs:
-      commit:
-        description: Commit to build
-        type: string
-        default: ${{ github.sha }}
-      artifact:
-        description: Name to save the build under
-        type: string
-        default: dist
 
 permissions: {}
-
-defaults:
-  run:
-    shell: bash
 
 jobs:
   build:
@@ -28,20 +15,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.commit }}
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version-file: backend/pyproject.toml
-          enable-cache: false
-
-      - run: uv run --locked scripts/build.py
-        working-directory: backend
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ inputs.artifact }}
-          path: dist/
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 30
+      - uses: ./.github/actions/build
