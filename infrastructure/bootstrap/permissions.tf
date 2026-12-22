@@ -52,14 +52,11 @@ locals {
       "dynamodb:DescribeTimeToLive",
       "dynamodb:ListTagsOfResource",
     ]
-    triggers = [
-      "lambda:GetEventSourceMapping",
-      "lambda:ListTags",
-    ]
   }
 }
 
 data "aws_iam_policy_document" "deploy" {
+  #checkov:skip=CKV_AWS_356:AWS looks for a deleted trigger in all resources
   for_each = var.environments
 
   statement {
@@ -136,9 +133,15 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "ReadTriggers"
-    actions   = local.read_actions.triggers
+    sid       = "ReadTriggerTags"
+    actions   = ["lambda:ListTags"]
     resources = ["arn:aws:lambda:${local.regional}:event-source-mapping:*"]
+  }
+
+  statement {
+    sid       = "FindingDeletedTriggersOnlyAcceptsAllResources"
+    actions   = ["lambda:GetEventSourceMapping"]
+    resources = ["*"]
   }
 
   statement {
@@ -359,6 +362,7 @@ data "aws_iam_policy_document" "deploy" {
 }
 
 data "aws_iam_policy_document" "drift" {
+  #checkov:skip=CKV_AWS_356:AWS looks for a deleted trigger in all resources
   statement {
     sid       = "FindState"
     actions   = ["s3:ListBucket"]
@@ -378,9 +382,15 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
-    sid       = "ReadTriggers"
-    actions   = local.read_actions.triggers
+    sid       = "ReadTriggerTags"
+    actions   = ["lambda:ListTags"]
     resources = ["arn:aws:lambda:${local.regional}:event-source-mapping:*"]
+  }
+
+  statement {
+    sid       = "FindingDeletedTriggersOnlyAcceptsAllResources"
+    actions   = ["lambda:GetEventSourceMapping"]
+    resources = ["*"]
   }
 
   statement {
