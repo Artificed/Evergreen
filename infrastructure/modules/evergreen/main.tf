@@ -46,16 +46,16 @@ module "http_api" {
     aws.untagged = aws.untagged
   }
 
-  name                = "${local.name}-http"
-  requests_per_second = 20
-  burst               = 40
-  log_retention_days  = var.log_retention_days
+  name               = "${local.name}-http"
+  log_retention_days = var.log_retention_days
 
   functions = {
     api = {
-      name       = module.api.name
-      invoke_arn = module.api.invoke_arn
-      routes     = local.api_routes
+      name                = module.api.name
+      invoke_arn          = module.api.invoke_arn
+      routes              = local.api_routes
+      requests_per_second = 20
+      burst               = 40
     }
   }
 }

@@ -17,21 +17,23 @@ mock_provider "aws" {
 }
 
 variables {
-  name                = "evergreen-test-http"
-  requests_per_second = 20
-  burst               = 40
-  log_retention_days  = 3
+  name               = "evergreen-test-http"
+  log_retention_days = 3
 
   functions = {
     api = {
-      name       = "evergreen-test-api"
-      invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/api/invocations"
-      routes     = ["GET /v1/hello", "POST /v1/portal"]
+      name                = "evergreen-test-api"
+      invoke_arn          = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/api/invocations"
+      routes              = ["GET /v1/hello", "POST /v1/portal"]
+      requests_per_second = 20
+      burst               = 40
     }
     webhook = {
-      name       = "evergreen-test-webhook"
-      invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/webhook/invocations"
-      routes     = ["POST /webhooks/stripe"]
+      name                = "evergreen-test-webhook"
+      invoke_arn          = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/webhook/invocations"
+      routes              = ["POST /webhooks/stripe"]
+      requests_per_second = 50
+      burst               = 100
     }
   }
 }
@@ -45,16 +47,15 @@ run "only_listed_routes_exist_and_each_has_a_limit" {
   }
 
   assert {
-    condition     = toset(aws_apigatewayv2_stage.default.route_settings[*].route_key) == toset(keys(aws_apigatewayv2_route.function))
-    error_message = "Every route needs its own rate limit."
-  }
-
-  assert {
-    condition = alltrue([
+    condition = {
       for settings in aws_apigatewayv2_stage.default.route_settings :
-      settings.throttling_rate_limit == 20 && settings.throttling_burst_limit == 40
-    ])
-    error_message = "The rate limit has to be the one that was asked for."
+      settings.route_key => [settings.throttling_rate_limit, settings.throttling_burst_limit]
+      } == {
+      "GET /v1/hello"         = [20, 40]
+      "POST /v1/portal"       = [20, 40]
+      "POST /webhooks/stripe" = [50, 100]
+    }
+    error_message = "Every route needs the limits of the function behind it."
   }
 }
 
