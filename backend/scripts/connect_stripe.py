@@ -5,7 +5,7 @@ import boto3
 
 from evergreen.adapters import stripe_api
 from evergreen.domain.events import HANDLED_EVENTS
-from stripe_setup import ask_for_key
+from stripe_setup import ask_for_key, encryption_key_of, save_secret
 
 if TYPE_CHECKING:
     from mypy_boto3_ssm import SSMClient
@@ -13,19 +13,9 @@ if TYPE_CHECKING:
     from stripe.params import WebhookEndpointCreateParams
 
 
-def key_of(ssm: SSMClient, name: str) -> str:
-    pages = ssm.get_paginator("describe_parameters").paginate(
-        ParameterFilters=[{"Key": "Name", "Option": "Equals", "Values": [name]}]
-    )
-    for page in pages:
-        for parameter in page["Parameters"]:
-            return parameter["KeyId"]
-    raise SystemExit(f"{name} doesn't exist here. Apply infrastructure/bootstrap first.")
-
-
 def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str) -> str:
     secret_name = f"/evergreen/{environment}/stripe/webhook-secret"
-    key_id = key_of(ssm, secret_name)
+    encryption_key = encryption_key_of(ssm, secret_name)
     endpoints = stripe.v1.webhook_endpoints
     older = [
         endpoint.id
@@ -42,13 +32,7 @@ def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str
     }
     created = endpoints.create(cast("WebhookEndpointCreateParams", settings))
     try:
-        ssm.put_parameter(
-            Name=secret_name,
-            Value=str(created.secret),
-            Type="SecureString",
-            KeyId=key_id,
-            Overwrite=True,
-        )
+        save_secret(ssm, secret_name, str(created.secret), encryption_key)
     except Exception:
         endpoints.delete(created.id)
         raise
