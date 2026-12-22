@@ -74,6 +74,27 @@ run "a_preview_can_only_delete_preview_state" {
   }
 }
 
+run "a_role_can_not_change_the_api_of_another_environment" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
+        for statement in policy.statement : [
+          for condition in statement.condition :
+          "${statement.effect} ${one(statement.actions)} ${condition.test} ${condition.variable} ${one(condition.values)}"
+          if condition.test == "StringNotLike"
+        ] if statement.sid == "LeaveOtherEnvironmentsAlone"
+      ])
+      } == {
+      preview    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment pr-*"]
+      staging    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment staging"]
+      production = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment production"]
+    }
+    error_message = "Every deploy role has to be kept away from the APIs of other environments."
+  }
+}
+
 run "policies_are_known_before_they_are_applied" {
   command = plan
 
