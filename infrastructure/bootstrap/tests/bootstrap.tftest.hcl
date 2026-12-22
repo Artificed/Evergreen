@@ -5,6 +5,18 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_kms_key" {
+    defaults = {
+      arn    = "arn:aws:kms:us-east-1:123456789012:key/mock"
+      key_id = "mock"
+    }
+  }
+
+  mock_resource "aws_kms_alias" {
+    defaults = {
+      arn = "arn:aws:kms:us-east-1:123456789012:alias/mock"
+    }
+  }
 }
 
 variables {
@@ -54,6 +66,29 @@ run "roles_can_only_be_changed_inside_the_boundary" {
       ]
     ]))
     error_message = "Creating a role or its policy has to require the permissions boundary."
+  }
+}
+
+run "previews_and_staging_share_one_key" {
+  command = apply
+
+  assert {
+    condition     = toset(keys(aws_kms_key.data)) == toset(["nonproduction", "production"])
+    error_message = "Every key has a monthly price, so there can only be two."
+  }
+}
+
+run "an_account_without_production_has_one_key" {
+  command   = apply
+  state_key = "without_production"
+
+  variables {
+    environments = ["preview", "staging"]
+  }
+
+  assert {
+    condition     = keys(aws_kms_key.data) == ["nonproduction"]
+    error_message = "Only the keys of the environments in this account are needed."
   }
 }
 
