@@ -93,3 +93,4 @@ Docker is the only thing to install.
 13. [Products have the same IDs in every sandbox](docs/adr/0013-the-same-product-ids-in-every-sandbox.md)
 14. [Grace starts with the first unpaid invoice, on the customer's own clock](docs/adr/0014-grace-starts-with-the-first-unpaid-invoice.md)
 15. [The customer's version is read before Stripe is asked](docs/adr/0015-the-version-is-read-before-stripe-is-asked.md)
+16. [A Lambda sends the saved messages to a classic event bus](docs/adr/0016-a-lambda-publishes-the-saved-messages.md)
