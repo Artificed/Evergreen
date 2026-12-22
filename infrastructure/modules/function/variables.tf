@@ -8,6 +8,17 @@ variable "name" {
   type        = string
 }
 
+variable "boundary" {
+  description = "Name of the policy that caps what the function's role can ever do."
+  type        = string
+}
+
+variable "permissions" {
+  description = "IAM policy with what the function may do, besides writing its own logs and traces."
+  type        = string
+  default     = null
+}
+
 variable "package" {
   description = "Path of the zip file with the function's code."
   type        = string

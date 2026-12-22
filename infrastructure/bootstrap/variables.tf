@@ -40,6 +40,13 @@ variable "budget_email" {
   sensitive   = true
 }
 
+variable "alert_email" {
+  description = "Address that gets an email when an alarm goes off. Nobody gets one when it's left out."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 variable "monthly_budget" {
   description = "Monthly budget for the whole account in US dollars."
   type        = number

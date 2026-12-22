@@ -54,7 +54,7 @@ jobs:
       - name: Check that this build was signed on main
         if: inputs.environment != 'preview'
         run: |
-          for file in dist/api.zip dist/libraries.zip; do
+          for file in dist/*.zip; do
             gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
               --source-ref refs/heads/main --source-digest "$GITHUB_SHA" \

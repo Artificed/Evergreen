@@ -9,3 +9,12 @@ ignore = ["COM812", "CPY", "D", "EM", "TC", "TRY003"]
 [lint.per-file-ignores]
 "backend/scripts/*" = ["INP001", "S603", "S607", "T201"]
 "**/tests/**" = ["INP001", "PLR2004", "S101"]
+"!backend/src/evergreen/domain/**" = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"aws_lambda_powertools".msg = "The domain package can't depend on AWS."
+"boto3".msg = "The domain package can't depend on AWS."
+"botocore".msg = "The domain package can't depend on AWS."
+"fastapi".msg = "The domain package can't depend on a web framework."
+"stripe".msg = "The domain package can't depend on Stripe."
+"evergreen.adapters".msg = "The domain package can't depend on an adapter."

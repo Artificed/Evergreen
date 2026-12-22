@@ -2,7 +2,7 @@ import os
 import zipfile
 from pathlib import Path
 
-from build import write_zip
+from build import copy_code, write_zip
 
 
 def write_tree(directory: Path, names: list[str]) -> None:
@@ -22,3 +22,10 @@ def test_same_files_always_make_the_same_zip(tmp_path: Path) -> None:
 
     assert (tmp_path / "first.zip").read_bytes() == (tmp_path / "second.zip").read_bytes()
     assert zipfile.ZipFile(tmp_path / "first.zip").namelist() == ["a.py", "package/b.py"]
+
+
+def test_the_other_functions_come_without_the_api(tmp_path: Path) -> None:
+    copy_code(tmp_path, "api")
+
+    assert (tmp_path / "evergreen" / "webhook" / "handler.py").is_file()
+    assert not (tmp_path / "evergreen" / "api").exists()

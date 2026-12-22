@@ -41,6 +41,14 @@ def install(wanted: set[str], directory: Path) -> None:
         subprocess.run(command, check=True)
 
 
+def copy_code(directory: Path, *left_out: str) -> None:
+    shutil.copytree(
+        BACKEND / "src" / "evergreen",
+        directory / "evergreen",
+        ignore=shutil.ignore_patterns("__pycache__", *left_out),
+    )
+
+
 def compile_for(root: str, directory: Path) -> None:
     compiled = compileall.compile_dir(
         directory,
@@ -76,13 +84,14 @@ def main() -> None:
 
         api = Path(temporary) / "api"
         install(api_only, api)
-        shutil.copytree(
-            BACKEND / "src" / "evergreen",
-            api / "evergreen",
-            ignore=shutil.ignore_patterns("__pycache__"),
-        )
+        copy_code(api)
         compile_for("/var/task", api)
         write_zip(api, DIST / "api.zip")
+
+        functions = Path(temporary) / "functions"
+        copy_code(functions, "api")
+        compile_for("/var/task", functions)
+        write_zip(functions, DIST / "functions.zip")
 
     (DIST / "openapi.json").write_text(json.dumps(app.openapi(), indent=2) + "\n")
     (DIST / "sbom.json").write_text(export("--no-dev", "--format", "cyclonedx1.5"))

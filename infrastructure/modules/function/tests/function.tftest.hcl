@@ -15,6 +15,7 @@ mock_provider "aws" {
 variables {
   account_id            = "123456789012"
   name                  = "evergreen-test-api"
+  boundary              = "evergreen-boundary-test"
   package               = "./tests/function.tftest.hcl"
   handler               = "evergreen.api.handler.handler"
   layers                = []
@@ -28,8 +29,26 @@ run "role_stays_inside_the_boundary" {
   command = apply
 
   assert {
-    condition     = aws_iam_role.this.permissions_boundary == "arn:aws:iam::123456789012:policy/evergreen-boundary"
+    condition     = aws_iam_role.this.permissions_boundary == "arn:aws:iam::123456789012:policy/evergreen-boundary-test"
     error_message = "Every function role needs the permissions boundary."
+  }
+}
+
+run "extra_permissions_are_added_to_the_logs_and_traces" {
+  command = apply
+
+  variables {
+    permissions = jsonencode({ Version = "2012-10-17", Statement = [] })
+  }
+
+  assert {
+    condition     = data.aws_iam_policy_document.permissions.source_policy_documents == tolist([var.permissions])
+    error_message = "The role has to get the permissions that the function asked for."
+  }
+
+  assert {
+    condition     = length(data.aws_iam_policy_document.permissions.statement) == 2
+    error_message = "Every function still has to write its logs and traces."
   }
 }
 

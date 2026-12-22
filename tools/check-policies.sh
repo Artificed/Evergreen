@@ -9,7 +9,7 @@ terraform -chdir="$1" show -json change.tfplan > "$work/plan.json"
 
 unknown=$(jq -r '
   .resource_changes[]?
-  | select(.type | startswith("aws_iam_"))
+  | select(.type | test("^aws_(iam_|kms_key$|sns_topic_policy$)"))
   | select(.change.after_unknown | .policy? == true or .assume_role_policy? == true)
   | .address' "$work/plan.json")
 if [ -n "$unknown" ]; then
@@ -22,9 +22,10 @@ jq '{format_version, terraform_version, planned_values}
   "$work/plan.json" > "$work/policies.json"
 
 checker=(uv run --quiet --project tools --locked --only-group policies)
-config=$("${checker[@]}" python -c 'import iam_check, pathlib; print(pathlib.Path(iam_check.__file__).parent / "config/default.yaml")')
+defaults=$("${checker[@]}" python -c 'import iam_check, pathlib; print(pathlib.Path(iam_check.__file__).parent / "config/default.yaml")')
+sed -E 's/^(  aws_kms_key): fakeName$/\1: description?fakeName/' "$defaults" > "$work/config.yaml"
 "${checker[@]}" tf-policy-validator validate \
-  --config "$config" \
+  --config "$work/config.yaml" \
   --exclude-resource-types aws_lambda_permission \
   --template-path "$work/policies.json" \
   --region us-east-1

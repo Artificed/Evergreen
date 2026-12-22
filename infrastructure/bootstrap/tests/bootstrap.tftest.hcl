@@ -5,6 +5,24 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_kms_key" {
+    defaults = {
+      arn    = "arn:aws:kms:us-east-1:123456789012:key/mock"
+      key_id = "mock"
+    }
+  }
+
+  mock_resource "aws_kms_alias" {
+    defaults = {
+      arn = "arn:aws:kms:us-east-1:123456789012:alias/mock"
+    }
+  }
+
+  mock_resource "aws_sns_topic" {
+    defaults = {
+      arn = "arn:aws:sns:us-east-1:123456789012:mock"
+    }
+  }
 }
 
 variables {
@@ -50,10 +68,184 @@ run "roles_can_only_be_changed_inside_the_boundary" {
       for policy in data.aws_iam_policy_document.deploy : [
         for statement in policy.statement :
         length(statement.condition) == 1 && one(statement.condition[*].variable) == "iam:PermissionsBoundary"
-        if length(setintersection(statement.actions, ["iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy"])) > 0
+        if length(setintersection(statement.actions, ["iam:CreateRole", "iam:PutRolePolicy", "iam:PutRolePermissionsBoundary", "iam:AttachRolePolicy"])) > 0
       ]
     ]))
     error_message = "Creating a role or its policy has to require the permissions boundary."
+  }
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
+        for statement in policy.statement : tolist(one(statement.condition).values) if statement.sid == "GrantOnlyInsideTheBoundary"
+      ])
+      } == {
+      preview    = ["arn:aws:iam::123456789012:policy/evergreen-boundary-preview"]
+      staging    = ["arn:aws:iam::123456789012:policy/evergreen-boundary-staging"]
+      production = ["arn:aws:iam::123456789012:policy/evergreen-boundary-production"]
+    }
+    error_message = "An environment can only give out its own boundary."
+  }
+}
+
+run "an_environment_can_only_reach_its_own_resources" {
+  command = apply
+
+  assert {
+    condition = alltrue(flatten([
+      for environment in var.environments : [
+        for statement in concat(
+          data.aws_iam_policy_document.deploy[environment].statement,
+          data.aws_iam_policy_document.environment_boundary[environment].statement,
+          ) : [
+          for resource in statement.resources :
+          strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
+        ] if length(regexall("^(cloudwatch|dynamodb|lambda|sqs|ssm|iam):", one(slice(tolist(statement.actions), 0, 1)))) > 0
+      ]
+    ]))
+    error_message = "Every table, queue, alarm, function, role and secret in a policy has to belong to that environment."
+  }
+}
+
+run "the_key_is_found_by_the_alias_of_the_environment" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment in var.environments : environment => join(" ", distinct(flatten([
+        for statement in concat(
+          data.aws_iam_policy_document.deploy[environment].statement,
+          data.aws_iam_policy_document.environment_boundary[environment].statement,
+          ) : [
+          for condition in statement.condition : tolist(condition.values) if condition.variable == "kms:ResourceAliases"
+        ] if anytrue([for action in statement.actions : startswith(action, "kms:")])
+      ])))
+      } == {
+      preview    = "alias/evergreen-nonproduction"
+      staging    = "alias/evergreen-nonproduction"
+      production = "alias/evergreen-production"
+    }
+    error_message = "Only production can use the key of production."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for policies in [data.aws_iam_policy_document.deploy, data.aws_iam_policy_document.environment_boundary] : [
+        for policy in policies : [
+          for statement in policy.statement :
+          contains(statement.condition[*].variable, "kms:ResourceAliases")
+          if anytrue([for action in statement.actions : startswith(action, "kms:")])
+        ]
+      ]
+    ]))
+    error_message = "A key permission without the alias would work on every key of the account."
+  }
+}
+
+run "previews_and_staging_share_one_key" {
+  command = apply
+
+  assert {
+    condition     = toset(keys(aws_kms_key.data)) == toset(["nonproduction", "production"])
+    error_message = "Every key has a monthly price, so there can only be two."
+  }
+}
+
+run "an_account_without_production_has_one_key" {
+  command   = apply
+  state_key = "without_production"
+
+  variables {
+    environments = ["preview", "staging"]
+  }
+
+  assert {
+    condition     = keys(aws_kms_key.data) == ["nonproduction"]
+    error_message = "Only the keys of the environments in this account are needed."
+  }
+}
+
+run "only_previews_can_delete_a_table" {
+  command = apply
+
+  assert {
+    condition = [
+      for environment, policy in data.aws_iam_policy_document.deploy : environment
+      if anytrue([for statement in policy.statement : contains(statement.actions, "dynamodb:DeleteTable")])
+    ] == ["preview"]
+    error_message = "The pipeline can't be allowed to delete the table of staging or production."
+  }
+}
+
+run "the_pipeline_never_reads_a_secret" {
+  command = apply
+
+  assert {
+    condition = !anytrue(flatten([
+      for policy in concat(values(data.aws_iam_policy_document.deploy), [data.aws_iam_policy_document.drift]) : [
+        for statement in policy.statement : [for action in statement.actions : startswith(action, "ssm:")]
+      ]
+    ]))
+    error_message = "Only the functions can read the secrets."
+  }
+}
+
+run "every_environment_starts_with_a_secret_that_nobody_knows" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, secret in aws_ssm_parameter.webhook_secret : environment => [secret.name, secret.type, secret.key_id]
+      } == {
+      preview    = ["/evergreen/preview/stripe/webhook-secret", "SecureString", "alias/evergreen-nonproduction"]
+      staging    = ["/evergreen/staging/stripe/webhook-secret", "SecureString", "alias/evergreen-nonproduction"]
+      production = ["/evergreen/production/stripe/webhook-secret", "SecureString", "alias/evergreen-production"]
+    }
+    error_message = "Every environment needs a secret that is encrypted with its own key."
+  }
+
+  assert {
+    condition     = alltrue([for secret in aws_ssm_parameter.webhook_secret : secret.value_wo_version == 1])
+    error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
+  }
+}
+
+run "nobody_gets_alerts_without_an_address" {
+  command = apply
+
+  assert {
+    condition     = length(aws_sns_topic_subscription.alerts) == 0
+    error_message = "The address is optional."
+  }
+}
+
+run "alerts_go_to_the_address" {
+  command = apply
+
+  variables {
+    alert_email = "alerts@example.com"
+  }
+
+  assert {
+    condition     = alltrue([for subscription in aws_sns_topic_subscription.alerts : subscription.protocol == "email"]) && length(aws_sns_topic_subscription.alerts) == 2
+    error_message = "Both topics have to reach the address."
+  }
+}
+
+run "an_alarm_can_only_send_alerts_of_its_own_environment" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
+        for statement in policy.statement : [for condition in statement.condition : tolist(condition.values)] if contains(statement.actions, "cloudwatch:PutMetricAlarm")
+      ])
+      } == {
+      preview    = ["previews send no alerts"]
+      staging    = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"]
+      production = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-production"]
+    }
+    error_message = "An alarm can't start anything else, like stopping a server."
   }
 }
 
@@ -99,7 +291,9 @@ run "policies_are_known_before_they_are_applied" {
   command = plan
 
   assert {
-    condition     = alltrue([for policy in aws_iam_role_policy.deploy : policy.policy != ""]) && aws_iam_role_policy.drift.policy != ""
+    condition = alltrue([
+      for policy in concat(values(aws_iam_role_policy.deploy), values(aws_iam_policy.environment_boundary), [aws_iam_role_policy.drift]) : policy.policy != ""
+    ])
     error_message = "A plan has to show every policy in full, so their ARNs can't come from new resources."
   }
 }

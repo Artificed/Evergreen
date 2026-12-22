@@ -2,6 +2,9 @@ locals {
   routes = merge([
     for key, function in var.functions : { for route in function.routes : route => key }
   ]...)
+  limits = {
+    for route, key in local.routes : route => var.functions[key]
+  }
 
   access_log_fields = {
     requestId          = "$context.requestId"
@@ -29,7 +32,7 @@ resource "aws_apigatewayv2_integration" "function" {
 }
 
 resource "aws_apigatewayv2_route" "function" {
-  #checkov:skip=CKV_AWS_309:The only route so far is public
+  #checkov:skip=CKV_AWS_309:The hello route is public, and the webhook checks a signature itself
   for_each = local.routes
 
   api_id    = aws_apigatewayv2_api.this.id
@@ -66,8 +69,8 @@ resource "aws_apigatewayv2_stage" "default" {
 
     content {
       route_key              = route_settings.value.route_key
-      throttling_rate_limit  = var.requests_per_second
-      throttling_burst_limit = var.burst
+      throttling_rate_limit  = local.limits[route_settings.key].requests_per_second
+      throttling_burst_limit = local.limits[route_settings.key].burst
     }
   }
 

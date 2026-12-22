@@ -1,0 +1,34 @@
+from dataclasses import dataclass, field
+
+HANDLED_EVENTS = frozenset(
+    {
+        "charge.dispute.created",
+        "charge.refunded",
+        "checkout.session.completed",
+        "customer.subscription.created",
+        "customer.subscription.deleted",
+        "customer.subscription.paused",
+        "customer.subscription.resumed",
+        "customer.subscription.trial_will_end",
+        "customer.subscription.updated",
+        "customer.updated",
+        "entitlements.active_entitlement_summary.updated",
+        "invoice.created",
+        "invoice.finalization_failed",
+        "invoice.paid",
+        "invoice.payment_action_required",
+        "invoice.payment_failed",
+        "test_helpers.test_clock.ready",
+    }
+)
+
+
+@dataclass(frozen=True, slots=True)
+class StripeEvent:
+    id: str
+    type: str
+    customer_id: str | None
+    group: str
+    created: int
+    api_version: str | None
+    body: str = field(repr=False)

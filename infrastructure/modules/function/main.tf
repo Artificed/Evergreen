@@ -17,6 +17,8 @@ data "aws_iam_policy_document" "trust" {
 }
 
 data "aws_iam_policy_document" "permissions" {
+  source_policy_documents = var.permissions[*]
+
   statement {
     sid       = "WriteLogs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
@@ -33,7 +35,7 @@ data "aws_iam_policy_document" "permissions" {
 resource "aws_iam_role" "this" {
   name                 = var.name
   assume_role_policy   = data.aws_iam_policy_document.trust.json
-  permissions_boundary = "arn:aws:iam::${var.account_id}:policy/evergreen-boundary"
+  permissions_boundary = "arn:aws:iam::${var.account_id}:policy/${var.boundary}"
 }
 
 resource "aws_iam_role_policy" "this" {

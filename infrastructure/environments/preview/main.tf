@@ -12,6 +12,7 @@ module "evergreen" {
 
   account_id         = var.account_id
   environment        = local.environment
+  environment_type   = "preview"
   artifacts          = var.artifacts
   release            = var.release
   log_retention_days = 3

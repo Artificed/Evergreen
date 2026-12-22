@@ -2,7 +2,7 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
-It's being built in phases. The first one is the foundation: the pipeline, the environments and a `hello` route.
+It's being built in phases. The foundation is done: the pipeline, the environments and a `hello` route. The second phase receives Stripe's webhooks, stores them and puts them in a queue.
 
 ## From a change to production
 
@@ -21,6 +21,19 @@ every night            staging and production compared with the code
 - IAM Access Analyzer checks every IAM policy before it gets applied.
 - Each route has its own rate limit, and the routes in API Gateway come from FastAPI's OpenAPI file.
 
+## What happens to a webhook
+
+```text
+Stripe sandbox
+  -> API Gateway    50 requests per second, more get a 429
+  -> webhook        checks the signature on the raw body, a wrong one gets a 400
+       -> DynamoDB  stores the event once and counts repeats
+       -> SQS FIFO  one event at a time for each customer
+            -> dead-letter queue after 3 failed tries -> alert
+```
+
+The function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. Only sandbox events are accepted.
+
 ## Run it locally
 
 Docker is the only thing to install.
@@ -30,17 +43,20 @@ Docker is the only thing to install.
 | `docker compose up api` | Starts the API on http://127.0.0.1:8000/v1/hello, with its docs on `/docs` |
 | `docker compose run --rm checks` | Runs the linter, the type checker and the tests |
 | `docker compose run --rm build` | Builds the Lambda packages into `dist/` |
+| `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, explained in [setup](docs/setup.md#3-stripe) |
 
 ## Folders
 
 | Folder | What is in it |
 | --- | --- |
-| `backend` | The API, its tests and the build script |
-| `infrastructure/bootstrap` | What the pipeline needs before it can run: the state bucket, the roles and the budget |
+| `backend` | The API, the webhook function, their tests and the scripts |
+| `infrastructure/bootstrap` | What the pipeline can't create itself: the state bucket, the roles, the keys, the secrets, the alerts and the budget |
 | `infrastructure/modules` | The Terraform modules that every environment shares |
 | `infrastructure/environments` | Preview, staging and production |
 | `tests/smoke` | Tests that run against a deployed environment |
 | `docs/adr` | The design decisions, with their downsides |
+| `docs/data-model.md` | What the app asks the table, and the keys that answer it |
+| `docs/runbooks` | What to do when an alert goes off |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
 
@@ -68,3 +84,8 @@ Docker is the only thing to install.
 4. [API Gateway gets its routes from the OpenAPI file](docs/adr/0004-routes-from-the-openapi-file.md)
 5. [One signed build goes to every environment](docs/adr/0005-one-signed-build.md)
 6. [The drift check rebuilds the deployed commit](docs/adr/0006-drift-check-rebuilds-the-deployed-commit.md)
+7. [An event is stored first and then queued](docs/adr/0007-store-the-event-then-queue-it.md)
+8. [The queue handles one event at a time for each customer](docs/adr/0008-one-queue-group-per-customer.md)
+9. [Two encryption keys, and secrets that Terraform never saves](docs/adr/0009-two-keys-and-a-slot-for-each-secret.md)
+10. [Every environment has its own permissions boundary](docs/adr/0010-one-boundary-per-environment.md)
+11. [Stripe sends full events in a pinned version](docs/adr/0011-snapshot-events-with-a-pinned-version.md)

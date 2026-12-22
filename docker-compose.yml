@@ -30,6 +30,18 @@ services:
     environment:
       PYTHONPATH: src
 
+  connect-stripe:
+    <<: *backend
+    profiles: [tools]
+    entrypoint: python scripts/connect_stripe.py
+    environment:
+      PYTHONPATH: src
+      STRIPE_API_KEY:
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:
+      AWS_DEFAULT_REGION: us-east-1
+
   tools:
     build: tools
     image: evergreen-tools
