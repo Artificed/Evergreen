@@ -6,6 +6,10 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     uses: ./.github/workflows/build.yml
@@ -49,8 +53,25 @@ jobs:
     secrets:
       account-id: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
 
-  production:
+  cancel-older:
     needs: staging
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel older releases that still wait for approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=waiting" \
+            --jq ".workflow_runs[] | select(.run_number < $GITHUB_RUN_NUMBER) | .id" |
+            while read -r run; do
+              gh run cancel "$run" --repo "$GITHUB_REPOSITORY" || echo "Release $run is not waiting anymore"
+            done
+
+  production:
+    needs: cancel-older
     uses: ./.github/workflows/deploy.yml
     concurrency:
       group: production
