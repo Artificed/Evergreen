@@ -18,13 +18,13 @@ variable "environments" {
   }
 }
 
-variable "github_repository_id" {
-  description = "Numeric ID of the GitHub repository that may deploy. It stays the same when the repository is renamed."
+variable "github_repository" {
+  description = "GitHub repository that may deploy, with the IDs that GitHub puts in its login token, like owner@123/name@456."
   type        = string
 
   validation {
-    condition     = can(regex("^[0-9]+$", var.github_repository_id))
-    error_message = "Use the numeric repository ID, not its name."
+    condition     = can(regex("^[^/@:*]+@[0-9]+/[^/@:*]+@[0-9]+$", var.github_repository))
+    error_message = "Write both names with their IDs, like owner@123/name@456."
   }
 }
 

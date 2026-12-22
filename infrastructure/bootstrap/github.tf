@@ -1,6 +1,7 @@
 locals {
-  github_host = "token.actions.githubusercontent.com"
-  github_arn  = "arn:aws:iam::${var.account_id}:oidc-provider/${local.github_host}"
+  github_host    = "token.actions.githubusercontent.com"
+  github_arn     = "arn:aws:iam::${var.account_id}:oidc-provider/${local.github_host}"
+  github_subject = "repo:${var.github_repository}"
 
   deployed_from_main = setsubtract(var.environments, ["preview"])
 }
@@ -13,7 +14,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 data "aws_iam_policy_document" "deploy_trust" {
-  #checkov:skip=CKV_AWS_358:repository_id pins the repository, even after a rename
+  #checkov:skip=CKV_AWS_358:The subject has to match one exact repository and environment
   for_each = var.environments
 
   statement {
@@ -32,14 +33,8 @@ data "aws_iam_policy_document" "deploy_trust" {
 
     condition {
       test     = "StringEquals"
-      variable = "${local.github_host}:repository_id"
-      values   = [var.github_repository_id]
-    }
-
-    condition {
-      test     = "StringLike"
       variable = "${local.github_host}:sub"
-      values   = ["repo:*:environment:${each.key}"]
+      values   = ["${local.github_subject}:environment:${each.key}"]
     }
 
     dynamic "condition" {
@@ -71,7 +66,7 @@ resource "aws_iam_role_policy" "deploy" {
 }
 
 data "aws_iam_policy_document" "drift_trust" {
-  #checkov:skip=CKV_AWS_358:repository_id pins the repository, even after a rename
+  #checkov:skip=CKV_AWS_358:The subject has to match one exact repository and environment
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
 
@@ -88,14 +83,8 @@ data "aws_iam_policy_document" "drift_trust" {
 
     condition {
       test     = "StringEquals"
-      variable = "${local.github_host}:repository_id"
-      values   = [var.github_repository_id]
-    }
-
-    condition {
-      test     = "StringLike"
       variable = "${local.github_host}:sub"
-      values   = ["repo:*:ref:refs/heads/main"]
+      values   = ["${local.github_subject}:ref:refs/heads/main"]
     }
   }
 }

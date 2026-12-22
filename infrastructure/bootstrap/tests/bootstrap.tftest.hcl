@@ -8,10 +8,10 @@ mock_provider "aws" {
 }
 
 variables {
-  account_id           = "123456789012"
-  environments         = ["preview", "staging", "production"]
-  github_repository_id = "42"
-  budget_email         = "owner@example.com"
+  account_id        = "123456789012"
+  environments      = ["preview", "staging", "production"]
+  github_repository = "owner@7/evergreen@42"
+  budget_email      = "owner@example.com"
 }
 
 run "only_this_repository_can_deploy" {
@@ -19,12 +19,12 @@ run "only_this_repository_can_deploy" {
 
   assert {
     condition = alltrue([
-      for trust in data.aws_iam_policy_document.deploy_trust : contains([
+      for environment, trust in data.aws_iam_policy_document.deploy_trust : contains([
         for condition in trust.statement[0].condition :
         "${condition.test} ${condition.variable} ${one(condition.values)}"
-      ], "StringEquals token.actions.githubusercontent.com:repository_id 42")
+      ], "StringEquals token.actions.githubusercontent.com:sub repo:owner@7/evergreen@42:environment:${environment}")
     ])
-    error_message = "Every deploy role has to check the repository ID."
+    error_message = "Every deploy role has to check the exact repository and environment."
   }
 }
 
