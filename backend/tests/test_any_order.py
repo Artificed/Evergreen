@@ -166,6 +166,7 @@ def check(ordered: Run, shuffled: Run, random: Random) -> None:
     access = shuffled.access()
     event(f"plan at the end: {access.plan.name}, banner: {access.banner}")
     assert access == ordered.access() == truth.access
+    assert access.features <= access.plan.features
 
     timeline = shuffled.store.timeline
     ids = [sent.id for sent in shuffled.stripe.events]

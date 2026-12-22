@@ -41,7 +41,8 @@ def decide(
     if ends and now >= ends:
         return FREE_ACCESS
 
-    access = Access(subscription.plan, entitled, valid_until=ends)
+    plan = subscription.plan
+    access = Access(plan, entitled & plan.features, valid_until=ends)
     if subscription.status is not Status.PAST_DUE:
         return access
     grace = grace_ends(subscription)

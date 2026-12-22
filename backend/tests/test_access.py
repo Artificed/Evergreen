@@ -55,6 +55,14 @@ def test_a_trial_and_a_paid_subscription_give_everything_in_the_plan(
     assert access == Access(plan, plan.features)
 
 
+def test_a_feature_that_stripe_still_lists_from_another_plan_is_not_given() -> None:
+    assert decide(subscription(plan=PRO), TEAM.features, START) == Access(PRO, PRO.features)
+
+
+def test_a_feature_that_stripe_does_not_list_yet_is_not_given() -> None:
+    assert decide(subscription(plan=TEAM), PRO.features, START) == Access(TEAM, PRO.features)
+
+
 @pytest.mark.parametrize(
     "status",
     [
