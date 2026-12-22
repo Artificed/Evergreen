@@ -1,0 +1,33 @@
+[project]
+name = "evergreen-tools"
+version = "0.0.0"
+description = "Pinned command line tools for the pipeline"
+requires-python = "==3.14.*"
+dependencies = []
+
+[dependency-groups]
+checkov = ["checkov==3.4.15"]
+policies = ["tf-policy-validator==0.0.9"]
+workflows = ["zizmor==1.33.1"]
+
+[tool.uv]
+required-version = "==0.14.0"
+package = false
+default-groups = []
+exclude-newer = "7 days"
+override-dependencies = ["asteval>=1.0.9"]
+conflicts = [
+    [
+        { group = "checkov" },
+        { group = "policies" },
+    ],
+]
+
+[tool.uv.audit]
+ignore-until-fixed = [
+    "PYSEC-2026-1325",
+    "PYSEC-2026-4403",
+    "PYSEC-2026-4404",
+    "PYSEC-2026-4405",
+    "PYSEC-2026-4406",
+]
