@@ -28,7 +28,7 @@ def read_event(body: bytes, signature: str | None, secret: str) -> StripeEvent:
         id=event["id"],
         type=event["type"],
         customer_id=customer_id,
-        group=customer_id or resource["id"],
+        group=customer_id or resource.get("id") or event["id"],
         created=event["created"],
         api_version=event["api_version"],
         body=body.decode(),

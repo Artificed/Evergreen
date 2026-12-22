@@ -172,8 +172,17 @@ def test_a_live_event_is_refused(webhook: Webhook) -> None:
     assert webhook.queued() == []
 
 
-def test_an_event_that_is_not_on_the_list_is_ignored(webhook: Webhook) -> None:
-    assert webhook.deliver(stripe_event("payment_method.attached")) == 200
+@pytest.mark.parametrize(
+    ("kind", "resource"),
+    [
+        ("payment_method.attached", {"id": "pm_1", "object": "payment_method"}),
+        ("balance.available", {"object": "balance"}),
+    ],
+)
+def test_an_event_that_is_not_on_the_list_is_ignored(
+    webhook: Webhook, kind: str, resource: dict[str, Any]
+) -> None:
+    assert webhook.deliver(stripe_event(kind, resource)) == 200
     assert webhook.stored() == []
     assert webhook.queued() == []
 
