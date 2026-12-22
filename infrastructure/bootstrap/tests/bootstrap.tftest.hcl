@@ -68,10 +68,23 @@ run "roles_can_only_be_changed_inside_the_boundary" {
       for policy in data.aws_iam_policy_document.deploy : [
         for statement in policy.statement :
         length(statement.condition) == 1 && one(statement.condition[*].variable) == "iam:PermissionsBoundary"
-        if length(setintersection(statement.actions, ["iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy"])) > 0
+        if length(setintersection(statement.actions, ["iam:CreateRole", "iam:PutRolePolicy", "iam:PutRolePermissionsBoundary", "iam:AttachRolePolicy"])) > 0
       ]
     ]))
     error_message = "Creating a role or its policy has to require the permissions boundary."
+  }
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
+        for statement in policy.statement : tolist(one(statement.condition).values) if statement.sid == "GrantOnlyInsideTheBoundary"
+      ])
+      } == {
+      preview    = ["arn:aws:iam::123456789012:policy/evergreen-boundary-preview"]
+      staging    = ["arn:aws:iam::123456789012:policy/evergreen-boundary-staging"]
+      production = ["arn:aws:iam::123456789012:policy/evergreen-boundary-production"]
+    }
+    error_message = "An environment can only give out its own boundary."
   }
 }
 
@@ -182,7 +195,9 @@ run "policies_are_known_before_they_are_applied" {
   command = plan
 
   assert {
-    condition     = alltrue([for policy in aws_iam_role_policy.deploy : policy.policy != ""]) && aws_iam_role_policy.drift.policy != ""
+    condition = alltrue([
+      for policy in concat(values(aws_iam_role_policy.deploy), values(aws_iam_policy.environment_boundary), [aws_iam_role_policy.drift]) : policy.policy != ""
+    ])
     error_message = "A plan has to show every policy in full, so their ARNs can't come from new resources."
   }
 }

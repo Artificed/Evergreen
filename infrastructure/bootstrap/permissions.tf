@@ -99,6 +99,7 @@ data "aws_iam_policy_document" "deploy" {
     actions = [
       "iam:CreateRole",
       "iam:DeleteRolePolicy",
+      "iam:PutRolePermissionsBoundary",
       "iam:PutRolePolicy",
       "iam:UpdateAssumeRolePolicy",
     ]
@@ -107,7 +108,7 @@ data "aws_iam_policy_document" "deploy" {
     condition {
       test     = "StringEquals"
       variable = "iam:PermissionsBoundary"
-      values   = [local.boundary_arn]
+      values   = ["arn:aws:iam::${var.account_id}:policy/evergreen-boundary-${each.key}"]
     }
   }
 
