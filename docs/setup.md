@@ -60,7 +60,7 @@ For a later change, run `terraform init -reconfigure -backend-config="bucket=$bu
 | --- | --- |
 | `NONPRODUCTION_ACCOUNT_ID` | The AWS account with the previews and staging |
 | `PRODUCTION_ACCOUNT_ID` | The AWS account with production |
-| `INFRACOST_CLI_AUTHENTICATION_TOKEN` | A token from the Infracost dashboard, for the cost comment on pull requests |
+| `INFRACOST_CLI_AUTHENTICATION_TOKEN` | A CLI v2 token from the Infracost dashboard, under Organization settings > CLI tokens, for the cost comment on pull requests |
 
 **A ruleset for `main`**, in Settings > Rules > Rulesets. It requires a pull request, blocks force pushes and requires these checks:
 
