@@ -92,18 +92,74 @@ run "an_environment_can_only_reach_its_own_resources" {
   command = apply
 
   assert {
-    condition = alltrue(flatten([
-      for environment in var.environments : [
+    condition = flatten([
+      for environment in ["preview", "production", "staging"] : [
         for statement in concat(
           data.aws_iam_policy_document.deploy[environment].statement,
           data.aws_iam_policy_document.environment_boundary[environment].statement,
-          ) : [
+        ) : "${environment} ${statement.sid}"
+        if anytrue([
+          for action in statement.actions : can(regex("^(cloudwatch|dynamodb|events|iam|lambda|sqs|ssm):", action))
+          ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
-        ] if length(regexall("^(cloudwatch|dynamodb|lambda|sqs|ssm|iam):", one(slice(tolist(statement.actions), 0, 1)))) > 0
+          ]) && !anytrue([
+          for condition in statement.condition : alltrue([
+            for value in condition.values :
+            value == local.environment_tags[environment] || strcontains(value, trimsuffix(local.name_patterns[environment], "*"))
+          ])
+        ])
+      ]
+      ]) == [
+      "preview ReadTriggers",
+      "preview TheseOnlyAcceptAllResources",
+      "production ReadTriggers",
+      "production TheseOnlyAcceptAllResources",
+      "staging ReadTriggers",
+      "staging TheseOnlyAcceptAllResources",
+    ]
+    error_message = "Every other statement has to name the environment in its resources or in a condition."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in data.aws_iam_policy_document.environment_boundary : toset(flatten([
+        for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
+      ])) == toset(["dynamodb:ListStreams", "xray:PutTelemetryRecords", "xray:PutTraceSegments"])
+    ])
+    error_message = "A function can only use all resources where AWS accepts nothing else."
+  }
+}
+
+run "triggers_only_start_functions_of_the_same_environment" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => distinct(flatten([
+        for statement in policy.statement : [
+          for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
+        ] if length(setintersection(statement.actions, ["lambda:CreateEventSourceMapping", "lambda:DeleteEventSourceMapping", "lambda:UpdateEventSourceMapping"])) > 0
+      ]))
+      } == {
+      preview    = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-*"])
+      staging    = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-staging-*"])
+      production = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-production-*"])
+    }
+    error_message = "The ARN of a trigger doesn't say whose it is, so its function has to."
+  }
+}
+
+run "the_drift_check_can_only_read" {
+  command = apply
+
+  assert {
+    condition = alltrue(flatten([
+      for statement in data.aws_iam_policy_document.drift.statement : [
+        for action in statement.actions : can(regex(":(Describe|GET|Get|List)", action))
       ]
     ]))
-    error_message = "Every table, queue, alarm, function, role and secret in a policy has to belong to that environment."
+    error_message = "The nightly check can't change anything."
   }
 }
 
@@ -207,6 +263,26 @@ run "every_environment_starts_with_a_secret_that_nobody_knows" {
   assert {
     condition     = alltrue([for secret in aws_ssm_parameter.webhook_secret : secret.value_wo_version == 1])
     error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
+  }
+}
+
+run "every_environment_has_a_place_for_its_stripe_key" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, key in aws_ssm_parameter.processor_key : environment => [key.name, key.type, key.key_id]
+      } == {
+      preview    = ["/evergreen/preview/stripe/processor-key", "SecureString", "alias/evergreen-nonproduction"]
+      staging    = ["/evergreen/staging/stripe/processor-key", "SecureString", "alias/evergreen-nonproduction"]
+      production = ["/evergreen/production/stripe/processor-key", "SecureString", "alias/evergreen-production"]
+    }
+    error_message = "Every environment needs a Stripe key that is encrypted with its own key."
+  }
+
+  assert {
+    condition     = alltrue([for key in aws_ssm_parameter.processor_key : key.value_wo_version == 1])
+    error_message = "A new version would write over the key that the script saved."
   }
 }
 

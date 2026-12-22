@@ -1,0 +1,46 @@
+from dataclasses import dataclass
+from datetime import datetime
+
+from evergreen.domain.access import FREE_ACCESS, Access, current, decide
+from evergreen.domain.plans import Feature
+from evergreen.domain.subscriptions import Subscription
+
+
+@dataclass(frozen=True, slots=True)
+class Latest:
+    subscriptions: tuple[Subscription, ...] = ()
+    entitled: frozenset[Feature] = frozenset()
+    clock: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class State:
+    subscription: Subscription | None = None
+    entitled: frozenset[Feature] = frozenset()
+    clock: datetime | None = None
+    access: Access = FREE_ACCESS
+
+
+@dataclass(frozen=True, slots=True)
+class Customer:
+    id: str
+    stripe_id: str
+    clock_id: str | None = None
+    expires_at: datetime | None = None
+    version: int = 0
+    state: State = State()
+
+
+def next_state(latest: Latest, now: datetime) -> State:
+    time = latest.clock or now
+    subscription = current(latest.subscriptions, time)
+    return State(
+        subscription=subscription,
+        entitled=latest.entitled,
+        clock=latest.clock,
+        access=decide(subscription, latest.entitled, time),
+    )
+
+
+def access_now(state: State, now: datetime) -> Access:
+    return decide(state.subscription, state.entitled, state.clock or now)

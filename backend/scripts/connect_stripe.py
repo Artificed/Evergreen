@@ -1,41 +1,21 @@
 import argparse
-import os
-from getpass import getpass
 from typing import TYPE_CHECKING, cast
 
 import boto3
-from stripe import StripeClient
 
-from evergreen.adapters.stripe_events import API_VERSION
+from evergreen.adapters import stripe_api
 from evergreen.domain.events import HANDLED_EVENTS
+from stripe_setup import ask_for_key, encryption_key_of, save_secret
 
 if TYPE_CHECKING:
     from mypy_boto3_ssm import SSMClient
+    from stripe import StripeClient
     from stripe.params import WebhookEndpointCreateParams
-
-SANDBOX_KEYS = ("sk_test_", "rk_test_")
-
-
-def sandbox_key() -> str:
-    key = os.environ.get("STRIPE_API_KEY") or getpass("Stripe sandbox key: ")
-    if not key.startswith(SANDBOX_KEYS):
-        raise SystemExit("That isn't a sandbox key. Those start with sk_test_ or rk_test_.")
-    return key
-
-
-def key_of(ssm: SSMClient, name: str) -> str:
-    pages = ssm.get_paginator("describe_parameters").paginate(
-        ParameterFilters=[{"Key": "Name", "Option": "Equals", "Values": [name]}]
-    )
-    for page in pages:
-        for parameter in page["Parameters"]:
-            return parameter["KeyId"]
-    raise SystemExit(f"{name} doesn't exist here. Apply infrastructure/bootstrap first.")
 
 
 def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str) -> str:
     secret_name = f"/evergreen/{environment}/stripe/webhook-secret"
-    key_id = key_of(ssm, secret_name)
+    encryption_key = encryption_key_of(ssm, secret_name)
     endpoints = stripe.v1.webhook_endpoints
     older = [
         endpoint.id
@@ -46,19 +26,13 @@ def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str
     settings = {
         "url": f"{address.rstrip('/')}/webhooks/stripe",
         "enabled_events": sorted(HANDLED_EVENTS),
-        "api_version": API_VERSION,
+        "api_version": stripe_api.API_VERSION,
         "description": f"Evergreen {environment}",
         "metadata": {"evergreen": environment},
     }
     created = endpoints.create(cast("WebhookEndpointCreateParams", settings))
     try:
-        ssm.put_parameter(
-            Name=secret_name,
-            Value=str(created.secret),
-            Type="SecureString",
-            KeyId=key_id,
-            Overwrite=True,
-        )
+        save_secret(ssm, secret_name, str(created.secret), encryption_key)
     except Exception:
         endpoints.delete(created.id)
         raise
@@ -77,7 +51,7 @@ def main() -> None:
     if not chosen.address.startswith("https://"):
         parser.error("the address has to start with https://")
 
-    stripe = StripeClient(sandbox_key(), stripe_version=API_VERSION)
+    stripe = stripe_api.connect(ask_for_key())
     endpoint_id = connect(stripe, boto3.client("ssm"), chosen.environment, chosen.address)
     print(f"{endpoint_id} now sends its events to {chosen.environment}.")
     print("A running function can keep using the old secret for up to 5 minutes.")

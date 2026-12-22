@@ -76,13 +76,28 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 
 Every environment needs its own Stripe sandbox. Without one it still runs, but it answers every webhook with a 400.
 
-Create the sandbox in the Stripe Dashboard, and make a secret key in it that is only allowed to write webhook endpoints. Then run the script with the environment and its address, which GitHub shows on the environment's deployment:
+Create the sandbox in the Stripe Dashboard and open its [retry settings](https://dashboard.stripe.com/revenue_recovery/retries). When all retries for a payment fail, the subscription should be canceled.
+
+Each script below asks for a key of that sandbox without showing it, and refuses anything that isn't a sandbox key. A key with only the right permissions comes from **Create secret key** on the API keys page, and then **Assign permissions to your key**:
+
+| Script | Permissions of the key |
+| --- | --- |
+| `create-catalog` | Write for Products, Prices and the features of Entitlements (`product_write`, `plan_write`, `feature_write`) |
+| `save-stripe-key` | Read for Subscriptions, Entitlements, Invoices, Test Clocks, and Charges and Refunds (`subscription_read`, `entitlement_read`, `invoice_read`, `billing_clock_read`, `charge_read`) |
+| `connect-stripe` | Write for Webhook Endpoints (`webhook_write`) |
+
+Run them in this order. The last two also need AWS.
 
 ```sh
+docker compose run --rm create-catalog
+
 eval "$(aws configure export-credentials --format env)"
+docker compose run --rm save-stripe-key staging
 docker compose run --rm connect-stripe staging https://abc123.execute-api.us-east-1.amazonaws.com
 ```
 
-It asks for the key without showing or saving it, and refuses anything that isn't a sandbox key. Then it creates the webhook endpoint with the events and the API version from the code, saves the signing secret in SSM, and removes the endpoint that the environment had before. Run it again after the events or the API version have changed.
+- `create-catalog` creates the products, prices and features from `backend/src/evergreen/domain/plans.py`. When it runs again, it only changes what is different.
+- `save-stripe-key` saves the key that the processor uses to ask Stripe for the latest subscription. It tries all five permissions and says which one is missing, and it doesn't accept a key that can do everything. Until there is a key, the processor doesn't start and events end up in the dead-letter queue after 3 tries.
+- `connect-stripe` needs the address of the environment, which GitHub shows on the environment's deployment. It creates the webhook endpoint with the events and the API version from the code, saves the signing secret in SSM, and removes the endpoint that the environment had before. Run it again after the events or the API version have changed.
 
-For a preview, use `preview` and the address of that preview. All previews share one secret, so only the one that was connected last accepts webhooks.
+For a preview, use `preview` and the address of that preview. All previews share one key and one signing secret, so only the one that was connected last accepts webhooks.

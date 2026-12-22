@@ -24,6 +24,10 @@ locals {
       "cloudwatch:DescribeAlarms",
       "cloudwatch:ListTagsForResource",
     ]
+    event_buses = [
+      "events:DescribeEventBus",
+      "events:ListTagsForResource",
+    ]
     functions = [
       "lambda:GetFunction",
       "lambda:GetFunctionCodeSigningConfig",
@@ -47,6 +51,10 @@ locals {
       "dynamodb:DescribeTable",
       "dynamodb:DescribeTimeToLive",
       "dynamodb:ListTagsOfResource",
+    ]
+    triggers = [
+      "lambda:GetEventSourceMapping",
+      "lambda:ListTags",
     ]
   }
 }
@@ -85,6 +93,52 @@ data "aws_iam_policy_document" "deploy" {
       "lambda:UpdateFunctionConfiguration",
     ])
     resources = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid       = "CreatingTriggersOnlyAcceptsAllResources"
+    actions   = ["lambda:CreateEventSourceMapping"]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnLike"
+      variable = "lambda:FunctionArn"
+      values   = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}"]
+    }
+  }
+
+  statement {
+    sid       = "ChangeTriggers"
+    actions   = ["lambda:DeleteEventSourceMapping", "lambda:UpdateEventSourceMapping"]
+    resources = ["arn:aws:lambda:${local.regional}:event-source-mapping:*"]
+
+    condition {
+      test     = "ArnLike"
+      variable = "lambda:FunctionArn"
+      values   = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}"]
+    }
+  }
+
+  statement {
+    sid       = "TagTriggers"
+    actions   = ["lambda:TagResource", "lambda:UntagResource"]
+    resources = ["arn:aws:lambda:${local.regional}:event-source-mapping:*"]
+
+    dynamic "condition" {
+      for_each = toset(["aws:RequestTag/Environment", "aws:ResourceTag/Environment"])
+
+      content {
+        test     = "StringLikeIfExists"
+        variable = condition.key
+        values   = [local.environment_tags[each.key]]
+      }
+    }
+  }
+
+  statement {
+    sid       = "ReadTriggers"
+    actions   = local.read_actions.triggers
+    resources = ["arn:aws:lambda:${local.regional}:event-source-mapping:*"]
   }
 
   statement {
@@ -177,6 +231,18 @@ data "aws_iam_policy_document" "deploy" {
       "sqs:UntagQueue",
     ])
     resources = ["arn:aws:sqs:${local.regional}:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid = "ManageEventBuses"
+    actions = concat(local.read_actions.event_buses, [
+      "events:CreateEventBus",
+      "events:DeleteEventBus",
+      "events:TagResource",
+      "events:UntagResource",
+      "events:UpdateEventBus",
+    ])
+    resources = ["arn:aws:events:${local.regional}:event-bus/${local.name_patterns[each.key]}"]
   }
 
   statement {
@@ -312,6 +378,12 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
+    sid       = "ReadTriggers"
+    actions   = local.read_actions.triggers
+    resources = ["arn:aws:lambda:${local.regional}:event-source-mapping:*"]
+  }
+
+  statement {
     sid       = "ReadRoles"
     actions   = local.read_actions.roles
     resources = ["arn:aws:iam::${var.account_id}:role/evergreen-*"]
@@ -327,6 +399,12 @@ data "aws_iam_policy_document" "drift" {
     sid       = "ReadQueues"
     actions   = local.read_actions.queues
     resources = ["arn:aws:sqs:${local.regional}:evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadEventBuses"
+    actions   = local.read_actions.event_buses
+    resources = ["arn:aws:events:${local.regional}:event-bus/evergreen-*"]
   }
 
   statement {

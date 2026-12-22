@@ -1,7 +1,7 @@
 import json
 from typing import Any
 
-from evergreen.adapters.stripe_events import API_VERSION
+from evergreen.adapters.stripe_api import API_VERSION
 
 CUSTOMER = "cus_SampleCustomer"
 PERSONAL = ("jenny.rosen@example.com", "Jenny Rosen", "+15555550100")

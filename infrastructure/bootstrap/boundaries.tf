@@ -8,21 +8,33 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "XRayOnlyAcceptsAllResources"
-    actions   = ["xray:PutTelemetryRecords", "xray:PutTraceSegments"]
+    sid       = "TheseOnlyAcceptAllResources"
+    actions   = ["dynamodb:ListStreams", "xray:PutTelemetryRecords", "xray:PutTraceSegments"]
     resources = ["*"]
   }
 
   statement {
     sid       = "UseTables"
-    actions   = ["dynamodb:UpdateItem"]
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "dynamodb:UpdateItem"]
     resources = ["arn:aws:dynamodb:${local.regional}:table/${local.name_patterns[each.key]}"]
   }
 
   statement {
+    sid       = "ReadStreams"
+    actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"]
+    resources = ["arn:aws:dynamodb:${local.regional}:table/${local.name_patterns[each.key]}/stream/*"]
+  }
+
+  statement {
     sid       = "UseQueues"
-    actions   = ["sqs:SendMessage"]
+    actions   = ["sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:SendMessage"]
     resources = ["arn:aws:sqs:${local.regional}:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid       = "PublishEvents"
+    actions   = ["events:PutEvents"]
+    resources = ["arn:aws:events:${local.regional}:event-bus/${local.name_patterns[each.key]}"]
   }
 
   statement {

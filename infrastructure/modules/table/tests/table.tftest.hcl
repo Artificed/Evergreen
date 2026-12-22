@@ -29,6 +29,15 @@ run "a_preview_table_can_be_removed" {
   }
 }
 
+run "every_change_goes_to_the_stream" {
+  command = apply
+
+  assert {
+    condition     = aws_dynamodb_table.this.stream_enabled && aws_dynamodb_table.this.stream_view_type == "NEW_IMAGE"
+    error_message = "The publisher needs each row as it was saved."
+  }
+}
+
 run "the_data_is_encrypted_with_our_key_and_expires" {
   command = apply
 

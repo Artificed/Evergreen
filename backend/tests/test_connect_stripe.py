@@ -10,7 +10,9 @@ from moto import mock_aws
 from stripe import HTTPClient, StripeClient
 
 import connect_stripe
-from evergreen.adapters.stripe_events import API_VERSION
+import stripe_setup
+from evergreen.adapters import stripe_api
+from evergreen.adapters.stripe_api import API_VERSION
 from evergreen.domain.events import HANDLED_EVENTS
 
 if TYPE_CHECKING:
@@ -93,7 +95,7 @@ def server() -> FakeStripe:
 
 @pytest.fixture
 def stripe(server: FakeStripe) -> StripeClient:
-    return StripeClient("sk_test_fake", stripe_version=API_VERSION, http_client=server)
+    return stripe_api.connect("sk_test_fake", http_client=server)
 
 
 def saved_secret(ssm: SSMClient) -> str:
@@ -167,7 +169,7 @@ def test_only_sandbox_keys_are_accepted(key: str, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("STRIPE_API_KEY", key)
 
     with pytest.raises(SystemExit, match="isn't a sandbox key"):
-        connect_stripe.sandbox_key()
+        stripe_setup.ask_for_key()
 
 
 def test_the_secret_and_the_key_are_never_printed(
@@ -176,11 +178,9 @@ def test_the_secret_and_the_key_are_never_printed(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    def client(key: str, **options: Any) -> StripeClient:  # noqa: ANN401
-        return StripeClient(key, http_client=server, **options)
-
-    monkeypatch.setattr(connect_stripe, "StripeClient", client)
-    monkeypatch.setattr(connect_stripe, "getpass", lambda _: "rk_test_typed_7kWv")
+    real_connect = stripe_api.connect
+    monkeypatch.setattr(stripe_api, "connect", lambda key: real_connect(key, server))
+    monkeypatch.setattr(stripe_setup, "getpass", lambda _: "rk_test_typed_7kWv")
     monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging", ADDRESS])
 
     connect_stripe.main()

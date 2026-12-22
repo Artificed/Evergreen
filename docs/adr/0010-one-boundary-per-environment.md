@@ -14,7 +14,7 @@ The pipeline creates the roles of the functions, and a permissions boundary caps
 
 ## Choice
 
-One boundary for each environment, like `evergreen-boundary-preview`, that only names the tables, queues and secrets of that environment. A deploy role can only hand out its own boundary.
+One boundary for each environment, like `evergreen-boundary-preview`, that only names the tables, queues, event buses and secrets of that environment. A deploy role can only hand out its own boundary.
 
 ## Downside
 

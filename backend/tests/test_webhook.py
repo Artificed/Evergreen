@@ -10,16 +10,15 @@ from typing import Any
 
 import boto3
 import pytest
-from boto3.dynamodb.types import TypeDeserializer
 from botocore.exceptions import EndpointConnectionError
 from moto import mock_aws
 from stripe import WebhookSignature
 from stripe_payloads import CUSTOMER, PERSONAL, as_body, stripe_event
+from tables import TABLE, create_table, read_rows
 
 SECRET = "whsec_only_for_tests_9zQx"  # noqa: S105
 OTHER_SECRET = "whsec_of_another_endpoint"  # noqa: S105
 SECRET_NAME = "/evergreen/test/stripe-webhook-secret"  # noqa: S105
-TABLE = "evergreen-test-app"
 CONTEXT: Any = SimpleNamespace(
     function_name="evergreen-test-webhook",
     memory_limit_in_mb=1024,
@@ -44,7 +43,6 @@ class Webhook:
         self.module = module
         self.output = output
         self._queue_url = queue_url
-        self._dynamodb = boto3.client("dynamodb")
         self._sqs = boto3.client("sqs")
 
     def post(self, body: str, headers: dict[str, str], *, encoded: bool = False) -> int:
@@ -66,9 +64,7 @@ class Webhook:
         return self.post(body, {"stripe-signature": sign(body)}, encoded=encoded)
 
     def stored(self) -> list[dict[str, Any]]:
-        read = TypeDeserializer().deserialize
-        rows = self._dynamodb.scan(TableName=TABLE)["Items"]
-        return [{name: read(value) for name, value in row.items()} for row in rows]
+        return read_rows()
 
     def queued(self) -> list[Any]:
         answer = self._sqs.receive_message(
@@ -85,18 +81,7 @@ class Webhook:
 @pytest.fixture
 def webhook(monkeypatch: pytest.MonkeyPatch) -> Iterator[Webhook]:
     with mock_aws():
-        boto3.client("dynamodb").create_table(
-            TableName=TABLE,
-            BillingMode="PAY_PER_REQUEST",
-            KeySchema=[
-                {"AttributeName": "pk", "KeyType": "HASH"},
-                {"AttributeName": "sk", "KeyType": "RANGE"},
-            ],
-            AttributeDefinitions=[
-                {"AttributeName": "pk", "AttributeType": "S"},
-                {"AttributeName": "sk", "AttributeType": "S"},
-            ],
-        )
+        create_table()
         queue_url = boto3.client("sqs").create_queue(
             QueueName="evergreen-test-events.fifo", Attributes={"FifoQueue": "true"}
         )["QueueUrl"]

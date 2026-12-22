@@ -1,4 +1,11 @@
 import pytest
+from hypothesis import settings
+
+settings.register_profile(
+    "quick", max_examples=500, deadline=None, database=None, derandomize=False, print_blob=True
+)
+settings.register_profile("full", settings.get_profile("quick"), max_examples=10_000)
+settings.load_profile("quick")
 
 
 @pytest.fixture(autouse=True)

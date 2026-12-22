@@ -1,0 +1,258 @@
+import json
+import logging
+from collections.abc import Mapping
+from dataclasses import replace
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import parse_qsl, urlsplit
+
+import pytest
+from stripe import HTTPClient
+
+from evergreen.adapters import stripe_api
+from evergreen.adapters.stripe_billing import (
+    StripeBilling,
+    StripeFailedError,
+    UnknownProductError,
+)
+from evergreen.domain.customers import Customer, Latest, State
+from evergreen.domain.plans import PRO, TEAM, Feature
+from evergreen.domain.subscriptions import Invoice, Status, Subscription
+
+CUSTOMER = Customer("customer-1", stripe_id="cus_1")
+ON_A_CLOCK = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
+CREATED, PERIOD_END, NOW = 1797928049, 1800606449, 1800616449
+CLOCK = {"id": "clock_1", "object": "test_helpers.test_clock", "frozen_time": NOW}
+
+
+def at(seconds: int) -> datetime:
+    return datetime.fromtimestamp(seconds, UTC)
+
+
+def item(product: str = "evergreen_pro", quantity: int = 1) -> dict[str, Any]:
+    return {
+        "id": "si_1",
+        "object": "subscription_item",
+        "current_period_start": CREATED,
+        "current_period_end": PERIOD_END,
+        "price": {"id": "price_1", "object": "price", "product": product},
+        "quantity": quantity,
+    }
+
+
+def subscription(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
+    items = changes.pop("items", [item()])
+    return {
+        "id": "sub_1",
+        "object": "subscription",
+        "status": "active",
+        "created": CREATED,
+        "customer": "cus_1",
+        "cancel_at": None,
+        "trial_end": None,
+        "test_clock": None,
+        "items": {"object": "list", "data": items, "has_more": False},
+        **changes,
+    }
+
+
+def invoice(number: int, status: str, reason: str | None = None) -> dict[str, Any]:
+    return {
+        "id": f"in_{number}",
+        "object": "invoice",
+        "status": status,
+        "status_details": {"uncollectible": {"reason": reason}} if reason else None,
+        "status_transitions": {"finalized_at": None if status == "draft" else CREATED + number},
+    }
+
+
+class FakeStripe(HTTPClient):
+    name = "fake"
+
+    def __init__(self, **rows: list[dict[str, Any]]) -> None:
+        super().__init__()
+        self.rows = rows
+        self.refused: dict[str, str] = {}
+        self.asked: list[tuple[str, dict[str, str]]] = []
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str] | None,  # noqa: ARG002
+        post_data: Any = None,  # noqa: ANN401, ARG002
+        **_: object,
+    ) -> tuple[str, int, Mapping[str, str]]:
+        assert method == "get"
+        parts = urlsplit(url)
+        path = parts.path.removeprefix("/v1/")
+        self.asked.append((path, dict(parse_qsl(parts.query))))
+        if path in self.refused:
+            error = {"type": "invalid_request_error", "code": self.refused[path]}
+            return json.dumps({"error": error}), 400, {}
+        match path.split("/"):
+            case ["test_helpers", "test_clocks", "clock_1"]:
+                answer: dict[str, Any] = CLOCK
+            case ["charges", charge]:
+                [answer] = [row for row in self.rows["charges"] if row["id"] == charge]
+            case [*_, kind]:
+                answer = {
+                    "object": "list",
+                    "url": f"/v1/{path}",
+                    "has_more": False,
+                    "data": self.rows.get(kind, []),
+                }
+        return json.dumps(answer), 200, {}
+
+
+def latest(server: FakeStripe, customer: Customer = CUSTOMER) -> Latest:
+    client = stripe_api.connect("rk_test_fake", http_client=server)
+    return StripeBilling(lambda: client).latest(customer)
+
+
+def test_a_customer_without_anything_in_stripe() -> None:
+    server = FakeStripe()
+
+    assert latest(server) == Latest()
+    assert server.asked == [
+        (
+            "subscriptions",
+            {
+                "customer": "cus_1",
+                "status": "all",
+                "limit": "100",
+                "expand[0]": "data.test_clock",
+            },
+        ),
+        ("entitlements/active_entitlements", {"customer": "cus_1", "limit": "100"}),
+    ]
+
+
+def test_every_subscription_is_read_with_its_plan_and_dates() -> None:
+    server = FakeStripe(
+        subscriptions=[
+            subscription(items=[item("evergreen_team", 7)], cancel_at=PERIOD_END),
+            subscription(id="sub_0", status="trialing", trial_end=PERIOD_END),
+        ],
+        active_entitlements=[
+            {"object": "entitlements.active_entitlement", "id": key, "lookup_key": key}
+            for key in ("export", "analytics", "a_feature_we_do_not_know")
+        ],
+    )
+
+    team = Subscription(
+        id="sub_1",
+        status=Status.ACTIVE,
+        plan=TEAM,
+        seats=7,
+        created=at(CREATED),
+        period_start=at(CREATED),
+        period_end=at(PERIOD_END),
+        cancel_at=at(PERIOD_END),
+    )
+    trial = Subscription(
+        id="sub_0",
+        status=Status.TRIALING,
+        plan=PRO,
+        seats=1,
+        created=at(CREATED),
+        period_start=at(CREATED),
+        period_end=at(PERIOD_END),
+        trial_end=at(PERIOD_END),
+    )
+    assert latest(server) == Latest(
+        (team, trial), frozenset({Feature.EXPORT, Feature.ANALYTICS}), clock=None
+    )
+
+
+@pytest.mark.parametrize(
+    ("newest_first", "number"),
+    [
+        ([invoice(2, "open"), invoice(1, "paid")], 2),
+        ([invoice(4, "draft"), invoice(3, "open"), invoice(2, "open"), invoice(1, "paid")], 2),
+        ([invoice(3, "open"), invoice(2, "void"), invoice(1, "open")], 1),
+        ([invoice(2, "uncollectible", "max_payment_attempts"), invoice(1, "paid")], 2),
+        ([invoice(3, "open"), invoice(2, "uncollectible", "user_forgiven")], 3),
+        ([invoice(2, "paid"), invoice(1, "open")], None),
+    ],
+    ids=["one", "two and a draft", "one was voided", "given up", "forgiven", "just paid"],
+)
+def test_a_late_subscription_knows_its_first_unpaid_invoice(
+    newest_first: list[dict[str, Any]], number: int | None
+) -> None:
+    server = FakeStripe(subscriptions=[subscription(status="past_due")], invoices=newest_first)
+
+    [late] = latest(server).subscriptions
+
+    assert late.late_invoice == (
+        number and Invoice(f"in_{number}", at(CREATED + number), unpaid=True)
+    )
+    assert ("invoices", {"subscription": "sub_1"}) in server.asked
+
+
+def test_the_time_of_a_test_clock_comes_with_the_subscription() -> None:
+    server = FakeStripe(subscriptions=[subscription(test_clock=CLOCK)])
+
+    assert latest(server, ON_A_CLOCK).clock == at(NOW)
+    assert len(server.asked) == 2
+
+
+def test_the_clock_is_asked_when_there_is_no_subscription_yet() -> None:
+    server = FakeStripe()
+
+    assert latest(server, ON_A_CLOCK).clock == at(NOW)
+    assert server.asked[-1] == ("test_helpers/test_clocks/clock_1", {})
+
+
+def test_a_deleted_customer_has_no_features_and_keeps_the_last_time_of_its_clock() -> None:
+    server = FakeStripe(subscriptions=[subscription(status="canceled", test_clock="clock_1")])
+    server.refused = {
+        "entitlements/active_entitlements": "resource_missing",
+        "test_helpers/test_clocks/clock_1": "resource_missing",
+    }
+    customer = replace(ON_A_CLOCK, state=State(clock=at(NOW)))
+
+    found = latest(server, customer)
+
+    assert found.subscriptions[0].status is Status.CANCELED
+    assert found.entitled == frozenset()
+    assert found.clock == at(NOW)
+
+
+@pytest.mark.parametrize(
+    "path", ["entitlements/active_entitlements", "test_helpers/test_clocks/clock_1"]
+)
+def test_another_refusal_is_an_error(path: str) -> None:
+    server = FakeStripe()
+    server.refused = {path: "parameter_invalid"}
+
+    with pytest.raises(StripeFailedError, match="InvalidRequestError 400 parameter_invalid"):
+        latest(server, ON_A_CLOCK)
+
+
+def test_a_product_that_is_not_ours_is_an_error() -> None:
+    server = FakeStripe(subscriptions=[subscription(items=[item("prod_other")])])
+
+    with pytest.raises(UnknownProductError, match="sub_1"):
+        latest(server)
+
+
+def test_an_extra_item_does_not_hide_the_plan() -> None:
+    server = FakeStripe(subscriptions=[subscription(items=[item("prod_other"), item()])])
+
+    assert latest(server).subscriptions[0].plan is PRO
+
+
+@pytest.mark.parametrize("customer", ["cus_1", None])
+def test_a_charge_leads_to_its_customer(customer: str | None) -> None:
+    server = FakeStripe(charges=[{"id": "ch_1", "object": "charge", "customer": customer}])
+    client = stripe_api.connect("rk_test_fake", http_client=server)
+
+    assert StripeBilling(lambda: client).customer_of_charge("ch_1") == customer
+
+
+def test_the_library_does_not_log_what_it_asks(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO):
+        latest(FakeStripe())
+
+    assert caplog.records == []
