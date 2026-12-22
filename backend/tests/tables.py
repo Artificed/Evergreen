@@ -1,0 +1,71 @@
+import json
+from collections.abc import Iterable
+from typing import Any
+
+import boto3
+from boto3.dynamodb.types import TypeDeserializer
+
+from evergreen.adapters.billing_table import BillingTable
+from evergreen.adapters.dynamodb import DynamoEventStore
+from evergreen.domain.changes import StoredEvent
+from evergreen.domain.events import StripeEvent
+
+TABLE = "evergreen-test-app"
+
+
+def create_table() -> None:
+    boto3.client("dynamodb").create_table(
+        TableName=TABLE,
+        BillingMode="PAY_PER_REQUEST",
+        KeySchema=[
+            {"AttributeName": "pk", "KeyType": "HASH"},
+            {"AttributeName": "sk", "KeyType": "RANGE"},
+        ],
+        AttributeDefinitions=[
+            {"AttributeName": "pk", "AttributeType": "S"},
+            {"AttributeName": "sk", "AttributeType": "S"},
+        ],
+    )
+
+
+def read_rows() -> list[dict[str, Any]]:
+    read = TypeDeserializer().deserialize
+    rows = boto3.client("dynamodb").scan(TableName=TABLE)["Items"]
+    return [{name: read(value) for name, value in row.items()} for row in rows]
+
+
+class Table(BillingTable):
+    def __init__(self) -> None:
+        super().__init__(boto3.client("dynamodb"), TABLE)
+
+    def receive(self, events: Iterable[StoredEvent]) -> None:
+        store = DynamoEventStore(boto3.client("dynamodb"), TABLE)
+        for event in events:
+            resource = {
+                "id": event.resource_id,
+                "object": "dispute" if event.charge_id else "subscription",
+                "charge": event.charge_id,
+            }
+            store.save(
+                StripeEvent(
+                    id=event.id,
+                    type=event.type,
+                    customer_id=None,
+                    group=event.group,
+                    created=1766380000,
+                    api_version=None,
+                    body=json.dumps({"data": {"object": resource}}),
+                ),
+                event.received_at,
+            )
+
+    @property
+    def timeline(self) -> list[dict[str, Any]]:
+        entries = [row for row in read_rows() if row["sk"].startswith("TIMELINE#")]
+        fields = [{name: row[name] for name in row.keys() - {"pk", "sk"}} for row in entries]
+        return sorted(fields, key=lambda entry: int(entry["version"]))
+
+    @property
+    def outbox(self) -> list[dict[str, Any]]:
+        messages = [row["message"] for row in read_rows() if row["pk"].startswith("OUTBOX#")]
+        return sorted(messages, key=lambda message: int(message["version"]))

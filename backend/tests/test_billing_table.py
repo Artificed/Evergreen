@@ -1,0 +1,264 @@
+import json
+from collections.abc import Iterator
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import boto3
+import pytest
+from botocore.exceptions import ClientError
+from memory_store import MemoryStore
+from moto import mock_aws
+from tables import Table, create_table, read_rows
+
+from evergreen.adapters.billing_table import MissingEventError
+from evergreen.domain.access import decide
+from evergreen.domain.changes import (
+    AlreadyDoneError,
+    Change,
+    OldVersionError,
+    StoredEvent,
+    change_record,
+)
+from evergreen.domain.customers import Customer, State
+from evergreen.domain.plans import PRO, TEAM
+from evergreen.domain.subscriptions import Invoice, Status, Subscription
+
+NOW = datetime(2026, 12, 22, 10, 30, 0, 123456, tzinfo=UTC)
+CUSTOMER = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
+EVENT = StoredEvent(
+    "evt_1", "customer.subscription.updated", "cus_1", received_at=NOW, resource_id="sub_1"
+)
+LATE = Subscription(
+    id="sub_1",
+    status=Status.PAST_DUE,
+    plan=TEAM,
+    seats=7,
+    created=NOW - timedelta(days=60),
+    period_start=NOW - timedelta(days=2),
+    period_end=NOW + timedelta(days=28),
+    trial_end=NOW - timedelta(days=53),
+    cancel_at=NOW + timedelta(days=28),
+    late_invoice=Invoice("in_2", NOW - timedelta(days=2), unpaid=True),
+)
+
+
+type AnyStore = Table | MemoryStore
+
+
+@pytest.fixture
+def aws() -> Iterator[None]:
+    with mock_aws():
+        create_table()
+        yield
+
+
+@pytest.fixture
+def table(aws: None) -> Table:  # noqa: ARG001
+    store = Table()
+    store.register(CUSTOMER, NOW)
+    store.receive([EVENT])
+    return store
+
+
+@pytest.fixture(params=["table", "memory"])
+def store(request: pytest.FixtureRequest) -> AnyStore:
+    if request.param == "table":
+        return request.getfixturevalue("table")  # type: ignore[no-any-return]
+    memory = MemoryStore()
+    memory.register(CUSTOMER, NOW)
+    memory.receive([EVENT])
+    return memory
+
+
+def state(subscription: Subscription | None = LATE, clock: datetime | None = NOW) -> State:
+    entitled = subscription.plan.features if subscription else frozenset()
+    return State(subscription, entitled, clock, decide(subscription, entitled, NOW))
+
+
+def change(customer: Customer = CUSTOMER, event: StoredEvent = EVENT, **more: Any) -> Change:  # noqa: ANN401
+    return Change(event, customer, **{"after": state(), "saved_at": NOW, **more})
+
+
+def rows(prefix: str) -> list[dict[str, Any]]:
+    return [row for row in read_rows() if f"{row['pk']}/{row['sk']}".startswith(prefix)]
+
+
+def test_a_customer_is_found_by_the_stripe_id_and_by_the_test_clock(store: AnyStore) -> None:
+    assert store.customer("cus_1", NOW) == CUSTOMER
+    assert store.customer("clock_1", NOW) == CUSTOMER
+    assert store.customer("cus_2", NOW) is None
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        state(),
+        state(clock=None),
+        state(replace(LATE, status=Status.ACTIVE, plan=PRO, late_invoice=None, cancel_at=None)),
+        state(replace(LATE, status=Status.CANCELED, late_invoice=None, trial_end=None)),
+        state(None),
+    ],
+    ids=["late", "real clock", "active", "canceled", "no subscription"],
+)
+def test_what_was_saved_is_read_back_with_the_next_version(store: AnyStore, after: State) -> None:
+    store.save(change(after=after))
+
+    assert store.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=after)
+
+
+def test_an_event_is_done_in_the_same_write_as_its_change(store: AnyStore) -> None:
+    assert store.event("evt_1") == EVENT
+
+    store.save(change())
+
+    assert store.event("evt_1") == replace(EVENT, done=True)
+
+
+def test_an_event_that_is_done_changes_nothing_again(store: AnyStore) -> None:
+    store.save(change())
+    saved = store.customer("cus_1", NOW)
+    assert saved
+
+    with pytest.raises(AlreadyDoneError):
+        store.save(change(saved, after=state(None)))
+
+    assert store.customer("cus_1", NOW) == saved
+
+
+def test_an_old_version_changes_nothing_and_leaves_the_event_open(store: AnyStore) -> None:
+    second = replace(EVENT, id="evt_2")
+    store.receive([second])
+    store.save(change())
+    saved = store.customer("cus_1", NOW)
+
+    with pytest.raises(OldVersionError):
+        store.save(change(event=second, after=state(None)))
+
+    assert store.customer("cus_1", NOW) == saved
+    assert store.event("evt_2") == second
+
+
+def test_a_later_version_replaces_the_one_that_was_read(store: AnyStore) -> None:
+    second = replace(EVENT, id="evt_2")
+    store.receive([second])
+    store.save(change())
+    first = store.customer("cus_1", NOW)
+    assert first
+
+    store.save(change(first, second, after=state(None)))
+
+    assert store.customer("cus_1", NOW) == replace(CUSTOMER, version=2, state=state(None))
+
+
+def test_a_skipped_event_is_done_too(store: AnyStore) -> None:
+    store.skip(EVENT, "unknown_customer", NOW)
+
+    assert store.event("evt_1").done
+    with pytest.raises(AlreadyDoneError):
+        store.skip(EVENT, "unknown_customer", NOW)
+    with pytest.raises(AlreadyDoneError):
+        store.save(change())
+
+
+def test_a_change_is_one_row_for_each_thing_that_has_to_know(table: Table) -> None:
+    table.save(change())
+
+    record = json.loads(json.dumps(change_record(change())))
+    [message] = rows("OUTBOX#")
+    assert (message["pk"], message["sk"]) == (
+        "OUTBOX#2026-12-22",
+        "2026-12-22T10:30:00.123456+00:00#evt_1",
+    )
+    assert message["message"] == record
+    assert message["expires_at"] == int((NOW + timedelta(days=30)).timestamp())
+
+    [entry] = rows("CUSTOMER#customer-1/TIMELINE#")
+    assert entry["sk"] == "TIMELINE#2026-12-22T10:30:00.123456+00:00#evt_1"
+    assert {name: entry[name] for name in record} == record
+    assert "expires_at" not in entry
+
+    [event] = rows("EVENT#")
+    assert (event["outcome"], event["done_at"]) == ("applied", NOW.isoformat())
+
+
+def test_every_row_of_a_demo_customer_expires_with_the_customer(table: Table) -> None:
+    expires = NOW.replace(microsecond=0) + timedelta(hours=24)
+    demo = Customer("customer-2", stripe_id="cus_2", clock_id="clock_2", expires_at=expires)
+    table.register(demo, NOW)
+
+    table.save(change(demo))
+
+    written = rows("CUSTOMER#customer-2") + rows("STRIPE#cus_2") + rows("OUTBOX#")
+    written += rows("STRIPE#clock_2")
+    assert len(written) == 7
+    assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}
+    assert table.customer("cus_2", NOW) == replace(demo, version=1, state=state())
+    assert table.customer("cus_2", expires - timedelta(seconds=1)) is not None
+    assert table.customer("cus_2", expires) is None
+
+
+def test_a_customer_is_registered_only_once(table: Table) -> None:
+    with pytest.raises(ClientError, match="TransactionCanceled"):
+        table.register(replace(CUSTOMER, id="customer-9"), NOW)
+
+    assert table.customer("cus_1", NOW) == CUSTOMER
+    assert rows("CUSTOMER#customer-9") == []
+
+
+def test_repeats_are_counted_on_the_event(table: Table) -> None:
+    table.count_repeat(EVENT)
+    table.count_repeat(EVENT)
+
+    assert [row["repeats"] for row in rows("EVENT#")] == [2]
+
+
+def test_an_event_that_was_never_stored_is_an_error(table: Table) -> None:
+    with pytest.raises(MissingEventError):
+        table.event("evt_9")
+    with pytest.raises(ClientError, match="ConditionalCheckFailed"):
+        table.count_repeat(replace(EVENT, id="evt_9"))
+    assert rows("EVENT#evt_9") == []
+
+
+def test_a_dispute_leads_to_its_charge(table: Table) -> None:
+    dispute = StoredEvent(
+        "evt_2", "charge.dispute.created", "dp_1", NOW, resource_id="dp_1", charge_id="ch_1"
+    )
+    table.receive([dispute])
+
+    assert table.event("evt_2") == dispute
+
+
+@pytest.mark.parametrize(
+    ("codes", "expected"),
+    [
+        (["None", "TransactionConflict", "None", "None", "None"], OldVersionError),
+        (["TransactionConflict", "None", "None", "None", "None"], OldVersionError),
+        (["ConditionalCheckFailed", "ConditionalCheckFailed", "None"], AlreadyDoneError),
+        (["None", "ThrottlingError", "None", "None", "None"], ClientError),
+    ],
+    ids=["other write", "other write of the event", "done and old", "throttled"],
+)
+def test_a_refused_transaction_says_why(
+    table: Table, monkeypatch: pytest.MonkeyPatch, codes: list[str], expected: type[Exception]
+) -> None:
+    client = boto3.client("dynamodb")
+
+    def refuse(**_: object) -> None:
+        raise client.exceptions.TransactionCanceledException(
+            {
+                "Error": {
+                    "Code": "TransactionCanceledException",
+                    "Message": "Transaction canceled",
+                },
+                "CancellationReasons": [{"Code": code} for code in codes],
+            },
+            "TransactWriteItems",
+        )
+
+    monkeypatch.setattr(client, "transact_write_items", refuse)
+    monkeypatch.setattr(table, "_client", client)
+
+    with pytest.raises(expected):
+        table.save(change())
