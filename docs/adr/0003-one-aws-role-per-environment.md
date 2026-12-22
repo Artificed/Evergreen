@@ -25,4 +25,4 @@ GitHub's login token holds the repository's name and ID, like `owner@123/name@45
 
 ## Downside
 
-Renaming the repository breaks the login until `infrastructure/bootstrap` is applied again. Each new AWS service also needs new permissions there first, and that folder is applied by hand. API Gateway gives its APIs random IDs, so those are kept apart by their `Environment` tag instead of their name. An API in the same account without that tag isn't protected.
+Renaming the repository breaks the login until `infrastructure/bootstrap` is applied again. Each new AWS service also needs new permissions there first, and that folder is applied by hand. API Gateway gives its APIs random IDs, so those are kept apart by their `Environment` tag instead of their name, and no deploy role can change that tag on an existing API. An API in the same account without that tag isn't protected.
