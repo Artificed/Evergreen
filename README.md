@@ -18,7 +18,7 @@ every night            staging and production compared with the code
 ```
 
 - GitHub Actions logs in to AWS with OIDC, so no AWS keys are saved anywhere. Every environment has its own role, which can only manage the resources of that environment.
-- IAM Access Analyzer checks every policy before it gets applied.
+- IAM Access Analyzer checks every IAM policy before it gets applied.
 - Each route has its own rate limit, and the routes in API Gateway come from FastAPI's OpenAPI file.
 
 ## Run it locally
