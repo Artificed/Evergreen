@@ -92,18 +92,39 @@ run "an_environment_can_only_reach_its_own_resources" {
   command = apply
 
   assert {
-    condition = alltrue(flatten([
-      for environment in var.environments : [
+    condition = flatten([
+      for environment in ["preview", "production", "staging"] : [
         for statement in concat(
           data.aws_iam_policy_document.deploy[environment].statement,
           data.aws_iam_policy_document.environment_boundary[environment].statement,
-          ) : [
+        ) : "${environment} ${statement.sid}"
+        if anytrue([
+          for action in statement.actions : can(regex("^(cloudwatch|dynamodb|events|iam|lambda|sqs|ssm):", action))
+          ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
-        ] if length(regexall("^(cloudwatch|dynamodb|lambda|sqs|ssm|iam):", one(slice(tolist(statement.actions), 0, 1)))) > 0
+          ]) && !anytrue([
+          for condition in statement.condition : alltrue([
+            for value in condition.values :
+            value == local.environment_tags[environment] || strcontains(value, trimsuffix(local.name_patterns[environment], "*"))
+          ])
+        ])
       ]
-    ]))
-    error_message = "Every table, queue, alarm, function, role and secret in a policy has to belong to that environment."
+      ]) == [
+      "preview TheseOnlyAcceptAllResources",
+      "production TheseOnlyAcceptAllResources",
+      "staging TheseOnlyAcceptAllResources",
+    ]
+    error_message = "Every other statement has to name the environment in its resources or in a condition."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in data.aws_iam_policy_document.environment_boundary : toset(flatten([
+        for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
+      ])) == toset(["dynamodb:ListStreams", "xray:PutTelemetryRecords", "xray:PutTraceSegments"])
+    ])
+    error_message = "A function can only use all resources where AWS accepts nothing else."
   }
 }
 
