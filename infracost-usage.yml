@@ -1,0 +1,12 @@
+version: 0.1
+
+resource_type_default_usage:
+  aws_apigatewayv2_api:
+    monthly_requests: 100000
+    average_request_size_kb: 4
+  aws_cloudwatch_log_group:
+    monthly_data_ingested_gb: 1
+    storage_gb: 1
+  aws_lambda_function:
+    monthly_requests: 100000
+    request_duration_ms: 100
