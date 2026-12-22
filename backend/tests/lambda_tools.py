@@ -1,0 +1,115 @@
+import importlib
+import json
+import sys
+from collections.abc import Iterable
+from types import ModuleType, SimpleNamespace
+from typing import Any
+
+import boto3
+from tables import TABLE
+
+BUS = "evergreen-test-billing"
+EMPTY_ANSWERS = 5
+
+
+def load(function: str) -> ModuleType:
+    name = f"evergreen.{function}.handler"
+    sys.modules.pop(name, None)
+    return importlib.import_module(name)
+
+
+def context(seconds_left: int = 30) -> Any:  # noqa: ANN401
+    return SimpleNamespace(
+        function_name="evergreen-test",
+        memory_limit_in_mb=1024,
+        invoked_function_arn="arn:aws:lambda:us-east-1:123456789012:function:evergreen-test",
+        aws_request_id="11111111-2222-3333-4444-555555555555",
+        get_remaining_time_in_millis=lambda: seconds_left * 1000,
+    )
+
+
+def take(queue: str) -> list[Any]:
+    for _ in range(EMPTY_ANSWERS):
+        answer = boto3.client("sqs").receive_message(
+            QueueUrl=queue, MaxNumberOfMessages=5, MessageSystemAttributeNames=["All"]
+        )
+        if "Messages" in answer:
+            return answer["Messages"]
+    return []
+
+
+def remove(queue: str, message: Any) -> None:  # noqa: ANN401
+    boto3.client("sqs").delete_message(QueueUrl=queue, ReceiptHandle=message["ReceiptHandle"])
+
+
+def from_queue(messages: Iterable[Any]) -> dict[str, Any]:
+    return {
+        "Records": [
+            {
+                "messageId": message["MessageId"],
+                "receiptHandle": message["ReceiptHandle"],
+                "body": message["Body"],
+                "attributes": message["Attributes"],
+                "messageAttributes": {},
+                "eventSource": "aws:sqs",
+                "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:evergreen-test-events.fifo",
+                "awsRegion": "us-east-1",
+            }
+            for message in messages
+        ]
+    }
+
+
+def from_stream() -> dict[str, Any]:
+    rows = boto3.client("dynamodb").scan(TableName=TABLE)["Items"]
+    waiting = [row for row in rows if row["pk"]["S"].startswith("OUTBOX#")]
+    return {
+        "Records": [
+            {
+                "eventID": str(number),
+                "eventName": "INSERT",
+                "eventSource": "aws:dynamodb",
+                "dynamodb": {
+                    "Keys": {"pk": row["pk"], "sk": row["sk"]},
+                    "NewImage": row,
+                    "SequenceNumber": f"{number}00",
+                    "StreamViewType": "NEW_IMAGE",
+                },
+            }
+            for number, row in enumerate(waiting, start=1)
+        ]
+    }
+
+
+def create_bus() -> None:
+    boto3.client("events").create_event_bus(Name=BUS)
+
+
+def listen(pattern: dict[str, Any]) -> str:
+    queue = boto3.client("sqs").create_queue(
+        QueueName="listener.fifo",
+        Attributes={"FifoQueue": "true", "ContentBasedDeduplication": "true"},
+    )["QueueUrl"]
+    events = boto3.client("events")
+    events.put_rule(Name="listener", EventBusName=BUS, EventPattern=json.dumps(pattern))
+    events.put_targets(
+        Rule="listener",
+        EventBusName=BUS,
+        Targets=[
+            {
+                "Id": "queue",
+                "Arn": "arn:aws:sqs:us-east-1:123456789012:listener.fifo",
+                "SqsParameters": {"MessageGroupId": "all"},
+            }
+        ],
+    )
+    return queue
+
+
+def heard(queue: str) -> list[dict[str, Any]]:
+    events = []
+    while messages := take(queue):
+        for message in messages:
+            events.append(json.loads(message["Body"]))
+            remove(queue, message)
+    return events

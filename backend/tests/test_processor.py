@@ -1,16 +1,16 @@
 import importlib
 import json
-import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from io import StringIO
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 from typing import Any
 
 import boto3
 import pytest
 import stripe
 from aws_lambda_powertools.utilities.batch.exceptions import BatchProcessingError
+from lambda_tools import context, from_queue, load, remove, take
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from stripe_payloads import PERSONAL
@@ -24,31 +24,6 @@ from evergreen.domain.plans import FREE, PRO
 
 KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/processor-key"
-EMPTY_ANSWERS = 5
-ARN = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-processor"
-
-
-def context(seconds_left: int = 30) -> Any:  # noqa: ANN401
-    return SimpleNamespace(
-        function_name="evergreen-test-processor",
-        memory_limit_in_mb=1024,
-        invoked_function_arn=ARN,
-        aws_request_id="11111111-2222-3333-4444-555555555555",
-        get_remaining_time_in_millis=lambda: seconds_left * 1000,
-    )
-
-
-def as_record(message: Any) -> dict[str, Any]:  # noqa: ANN401
-    return {
-        "messageId": message["MessageId"],
-        "receiptHandle": message["ReceiptHandle"],
-        "body": message["Body"],
-        "attributes": message["Attributes"],
-        "messageAttributes": {},
-        "eventSource": "aws:sqs",
-        "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:evergreen-test-events.fifo",
-        "awsRegion": "us-east-1",
-    }
 
 
 class Processor:
@@ -83,34 +58,22 @@ class Processor:
                     MessageDeduplicationId=f"{event.id}-{number}",
                 )
 
-    def receive(self, queue: str) -> list[Any]:
-        for _ in range(EMPTY_ANSWERS):
-            answer = self.sqs.receive_message(
-                QueueUrl=queue, MaxNumberOfMessages=5, MessageSystemAttributeNames=["All"]
-            )
-            if "Messages" in answer:
-                return answer["Messages"]
-        return []
-
     def run(self, seconds_left: int = 30) -> int:
         rounds = 0
-        while messages := self.receive(self.queue):
+        while messages := take(self.queue):
             rounds += 1
-            event = {"Records": [as_record(message) for message in messages]}
             try:
-                answer = self.module.handler(event, context(seconds_left))
+                answer = self.module.handler(from_queue(messages), context(seconds_left))
                 failed = {item["itemIdentifier"] for item in answer["batchItemFailures"]}
             except BatchProcessingError:
                 failed = {message["MessageId"] for message in messages}
             for message in messages:
                 if message["MessageId"] not in failed:
-                    self.sqs.delete_message(
-                        QueueUrl=self.queue, ReceiptHandle=message["ReceiptHandle"]
-                    )
+                    remove(self.queue, message)
         return rounds
 
     def send_back(self) -> int:
-        messages = self.receive(self.dead)
+        messages = take(self.dead)
         for message in messages:
             self.sqs.send_message(
                 QueueUrl=self.queue,
@@ -118,7 +81,7 @@ class Processor:
                 MessageGroupId=message["Attributes"]["MessageGroupId"],
                 MessageDeduplicationId=message["MessageId"],
             )
-            self.sqs.delete_message(QueueUrl=self.dead, ReceiptHandle=message["ReceiptHandle"])
+            remove(self.dead, message)
         return len(messages)
 
     @property
@@ -130,11 +93,6 @@ class Processor:
     @property
     def log(self) -> list[dict[str, Any]]:
         return [json.loads(line) for line in self.output.getvalue().splitlines()]
-
-
-def load() -> ModuleType:
-    sys.modules.pop("evergreen.processor.handler", None)
-    return importlib.import_module("evergreen.processor.handler")
 
 
 def save_key(key: str) -> None:
@@ -156,7 +114,7 @@ def processor(
     environment_variables: None,  # noqa: ARG001
     monkeypatch: pytest.MonkeyPatch,
 ) -> Processor:
-    module = load()
+    module = load("processor")
     output = StringIO()
     for handler in module.logger.handlers:
         monkeypatch.setattr(handler, "stream", output)
@@ -181,7 +139,7 @@ def test_events_from_the_queue_change_the_access(processor: Processor) -> None:
     assert processor.customer.state.access.plan is PRO
     assert processor.customer.state.access.features == PRO.features
     assert processor.customer.version == len(processor.stripe.events)
-    assert processor.receive(processor.queue) == []
+    assert take(processor.queue) == []
 
 
 def test_a_repeat_is_skipped_and_counted(processor: Processor) -> None:
@@ -237,7 +195,7 @@ def test_one_customer_who_fails_does_not_hold_up_the_others(
     monkeypatch.setattr(processor.stripe, "latest", fail_for_the_other)
     processor.send(broken[0], processor.stripe.events[0], broken[1], processor.stripe.events[1])
 
-    event = {"Records": [as_record(message) for message in processor.receive(processor.queue)]}
+    event = from_queue(take(processor.queue))
     answer = processor.module.handler(event, context())
 
     messages = {record["messageId"]: json.loads(record["body"]) for record in event["Records"]}
@@ -264,13 +222,13 @@ def test_it_refuses_to_start_without_a_sandbox_key(key: str) -> None:
     save_key(key)
 
     with pytest.raises(NotASandboxKeyError) as error:
-        load()
+        load("processor")
     assert key not in str(error.value)
 
 
 @pytest.mark.usefixtures("environment_variables")
 def test_a_new_key_is_used_when_the_old_one_is_five_minutes_old() -> None:
-    module = load()
+    module = load("processor")
     first = module.stripe_client()
     save_key("rk_test_the_next_one")
     assert module.stripe_client() is first

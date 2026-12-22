@@ -1,28 +1,19 @@
-import importlib
 import json
-import sys
 from collections.abc import Iterator
 from io import StringIO
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 from typing import Any
 
 import boto3
 import pytest
 from botocore.exceptions import EndpointConnectionError
+from lambda_tools import BUS, context, create_bus, from_stream, heard, listen, load
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, subscribed
-from tables import TABLE, Table, create_table
+from tables import Table, create_table
 
 from evergreen.domain.customers import Customer
 from evergreen.processor.process import process
-
-BUS = "evergreen-test"
-CONTEXT: Any = SimpleNamespace(
-    function_name="evergreen-test-publisher",
-    memory_limit_in_mb=1024,
-    invoked_function_arn="arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-publisher",
-    aws_request_id="11111111-2222-3333-4444-555555555555",
-)
 
 
 class Publisher:
@@ -39,26 +30,8 @@ class Publisher:
         for event in self.stripe.events:
             process(event.id, self.table, self.stripe, self.stripe.clock)
 
-    def records(self) -> list[dict[str, Any]]:
-        rows = boto3.client("dynamodb").scan(TableName=TABLE)["Items"]
-        waiting = [row for row in rows if row["pk"]["S"].startswith("OUTBOX#")]
-        return [
-            {
-                "eventID": str(number),
-                "eventName": "INSERT",
-                "eventSource": "aws:dynamodb",
-                "dynamodb": {
-                    "Keys": {"pk": row["pk"], "sk": row["sk"]},
-                    "NewImage": row,
-                    "SequenceNumber": f"{number}00",
-                    "StreamViewType": "NEW_IMAGE",
-                },
-            }
-            for number, row in enumerate(waiting, start=1)
-        ]
-
     def publish(self) -> dict[str, Any]:
-        answer: dict[str, Any] = self.module.handler({"Records": self.records()}, CONTEXT)
+        answer: dict[str, Any] = self.module.handler(from_stream(), context())
         return answer
 
 
@@ -66,47 +39,15 @@ class Publisher:
 def publisher(monkeypatch: pytest.MonkeyPatch) -> Iterator[Publisher]:
     with mock_aws():
         create_table()
-        boto3.client("events").create_event_bus(Name=BUS)
+        create_bus()
         monkeypatch.setenv("EVENT_BUS_NAME", BUS)
-        sys.modules.pop("evergreen.publisher.handler", None)
-        module = importlib.import_module("evergreen.publisher.handler")
+        module = load("publisher")
         output = StringIO()
         for handler in module.logger.handlers:
             monkeypatch.setattr(handler, "stream", output)
         publisher = Publisher(module, output)
         publisher.save_changes()
         yield publisher
-
-
-def listen(pattern: dict[str, Any]) -> str:
-    queue = boto3.client("sqs").create_queue(
-        QueueName="listener.fifo",
-        Attributes={"FifoQueue": "true", "ContentBasedDeduplication": "true"},
-    )["QueueUrl"]
-    events = boto3.client("events")
-    events.put_rule(Name="listener", EventBusName=BUS, EventPattern=json.dumps(pattern))
-    events.put_targets(
-        Rule="listener",
-        EventBusName=BUS,
-        Targets=[
-            {
-                "Id": "queue",
-                "Arn": "arn:aws:sqs:us-east-1:123456789012:listener.fifo",
-                "SqsParameters": {"MessageGroupId": "all"},
-            }
-        ],
-    )
-    return queue
-
-
-def heard(queue: str) -> list[dict[str, Any]]:
-    sqs = boto3.client("sqs")
-    events = []
-    while messages := sqs.receive_message(QueueUrl=queue, MaxNumberOfMessages=10).get("Messages"):
-        for message in messages:
-            events.append(json.loads(message["Body"]))
-            sqs.delete_message(QueueUrl=queue, ReceiptHandle=message["ReceiptHandle"])
-    return events
 
 
 def test_every_message_reaches_the_bus_as_it_was_saved(publisher: Publisher) -> None:
