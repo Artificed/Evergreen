@@ -15,6 +15,7 @@ It was checked in a sandbox on 22 December 2026 with test clocks, the plans from
 | `past_due` | Every feature, on every day until the last retry |
 | `canceled` by hand, also while it was `past_due` | None, within 4 seconds |
 | `canceled` by Stripe after the last retry | Every feature, still there 25 days later |
+| `active` on Pro, after Stripe had canceled a Team plan like that | The features of Pro and Team |
 | `incomplete`, `incomplete_expired`, `paused` | None |
 
 After a new subscription or a change of plan, the list needed between 1 and 8 seconds to catch up. Stripe sends `entitlements.active_entitlement_summary.updated` when it does, but no such event came after the last retry.
@@ -23,14 +24,14 @@ After a new subscription or a change of plan, the list needed between 1 and 8 se
 
 - Give a customer whatever the entitlements list
 - Ignore the entitlements and keep the features of each plan in our own code
-- Let the status decide whether a customer has paid access, and take only the features from the entitlements
+- Let the status decide whether a customer has paid access, and give the features of their plan that Stripe also lists
 
 ## Choice
 
 The status decides. A customer whose subscription is `canceled`, `unpaid`, `incomplete`, `incomplete_expired` or `paused` has the free plan, even when Stripe still lists features for them. The 7 days of grace and the read only access after them are rules in our `domain` package.
 
-The features of a paid plan come from the entitlements, so moving a feature to another plan is a change in Stripe's catalog.
+With a paid plan, a customer gets each feature that is in the plan and on Stripe's list. The list alone isn't enough, because it can still have features of an earlier plan. A customer who was deleted in Stripe has no list anymore, and gets the free plan because Stripe cancels the subscription.
 
 ## Downside
 
-A customer who just paid gets the limits of the new plan first and its features a few seconds later. A feature that is added to a product in Stripe reaches existing customers at the start of their next billing period.
+A customer who just paid gets the limits of the new plan first and its features a few seconds later. Moving a feature to another plan has to happen in `domain/plans.py` and in Stripe, which `create_catalog.py` does from the same file, and it reaches existing customers at the start of their next billing period.
