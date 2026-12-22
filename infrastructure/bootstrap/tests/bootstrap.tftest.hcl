@@ -111,8 +111,11 @@ run "an_environment_can_only_reach_its_own_resources" {
         ])
       ]
       ]) == [
+      "preview ReadTriggers",
       "preview TheseOnlyAcceptAllResources",
+      "production ReadTriggers",
       "production TheseOnlyAcceptAllResources",
+      "staging ReadTriggers",
       "staging TheseOnlyAcceptAllResources",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
@@ -125,6 +128,38 @@ run "an_environment_can_only_reach_its_own_resources" {
       ])) == toset(["dynamodb:ListStreams", "xray:PutTelemetryRecords", "xray:PutTraceSegments"])
     ])
     error_message = "A function can only use all resources where AWS accepts nothing else."
+  }
+}
+
+run "triggers_only_start_functions_of_the_same_environment" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => distinct(flatten([
+        for statement in policy.statement : [
+          for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
+        ] if length(setintersection(statement.actions, ["lambda:CreateEventSourceMapping", "lambda:DeleteEventSourceMapping", "lambda:UpdateEventSourceMapping"])) > 0
+      ]))
+      } == {
+      preview    = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-*"])
+      staging    = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-staging-*"])
+      production = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-production-*"])
+    }
+    error_message = "The ARN of a trigger doesn't say whose it is, so its function has to."
+  }
+}
+
+run "the_drift_check_can_only_read" {
+  command = apply
+
+  assert {
+    condition = alltrue(flatten([
+      for statement in data.aws_iam_policy_document.drift.statement : [
+        for action in statement.actions : can(regex(":(Describe|GET|Get|List)", action))
+      ]
+    ]))
+    error_message = "The nightly check can't change anything."
   }
 }
 
