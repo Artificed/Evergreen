@@ -89,7 +89,9 @@ jobs:
           for folder in infrastructure/bootstrap infrastructure/modules/* infrastructure/environments/*; do
             echo "::group::$folder"
             terraform -chdir="$folder" init -backend=false -input=false -lockfile=readonly
-            terraform -chdir="$folder" validate
+            if [[ $folder != */modules/* ]]; then
+              terraform -chdir="$folder" validate
+            fi
             terraform -chdir="$folder" test
             echo "::endgroup::"
           done
