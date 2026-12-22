@@ -100,8 +100,13 @@ def listen(pattern: dict[str, Any]) -> str:
 
 
 def heard(queue: str) -> list[dict[str, Any]]:
-    answer = boto3.client("sqs").receive_message(QueueUrl=queue, MaxNumberOfMessages=10)
-    return [json.loads(message["Body"]) for message in answer.get("Messages", [])]
+    sqs = boto3.client("sqs")
+    events = []
+    while messages := sqs.receive_message(QueueUrl=queue, MaxNumberOfMessages=10).get("Messages"):
+        for message in messages:
+            events.append(json.loads(message["Body"]))
+            sqs.delete_message(QueueUrl=queue, ReceiptHandle=message["ReceiptHandle"])
+    return events
 
 
 def test_every_message_reaches_the_bus_as_it_was_saved(publisher: Publisher) -> None:
@@ -152,6 +157,15 @@ def test_only_a_message_that_was_refused_is_tried_again(
     assert [line["level"] for line in lines].count("ERROR") == 1
     assert lines[1]["error"] == "ThrottlingException"
     assert lines[0]["event_id"].startswith("evt_")
+
+
+def test_more_messages_than_fit_in_one_request_are_split(publisher: Publisher) -> None:
+    queue = listen({"source": ["evergreen.billing"]})
+    messages = [{"id": f"evt_{number}", "version": number} for number in range(23)]
+
+    assert publisher.module.bus.publish(messages) == [None] * 23
+
+    assert [event["detail"] for event in heard(queue)] == messages
 
 
 def test_the_whole_batch_is_tried_again_when_the_bus_can_not_be_reached(
