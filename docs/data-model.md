@@ -46,7 +46,7 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 | `repeats` | How often the processor got it again after that |
 | `expires_at` | When DynamoDB may delete it, 30 days after it arrived |
 
-A repeat only raises `deliveries`, and every other field keeps its first value. The 30 days are as long as the Stripe CLI can send an event again.
+When the webhook stores a repeat, only `deliveries` goes up and every other field keeps its first value. The 30 days are as long as the Stripe CLI can send an event again.
 
 DynamoDB deletes expired rows some time after `expires_at`, so code that lists rows has to leave out the expired ones itself.
 

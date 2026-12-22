@@ -20,4 +20,4 @@ The stream starts one publisher for each shard, and all messages of a day are in
 
 ## Downside
 
-A big burst takes longer to work through. An event that failed is only tried again after 3 minutes, because SQS has to hide a message for six times as long as the function may run. The maximum can go up when AWS raises the limit of the account.
+A big burst takes longer to work through. An event that failed is only tried again after 3 minutes, because AWS advises to hide a message for six times as long as the function may run. The maximum can go up when AWS raises the limit of the account.
