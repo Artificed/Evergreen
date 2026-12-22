@@ -73,4 +73,4 @@ The processor saves everything about an event in one transaction, so either all 
 4. The timeline gets a new entry.
 5. The outbox gets the same entry as a message, which the table's stream passes on to the publisher.
 
-A message is kept for 30 days, or as long as the customer when it's a demo customer.
+A message is kept for 30 days, or as long as the customer when it's a demo customer. When `publish_again.py` sends a message again, it moves the row to the current time.

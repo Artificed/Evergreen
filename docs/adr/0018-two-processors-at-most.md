@@ -14,7 +14,7 @@ This AWS account can run 10 functions at the same time, for all environments tog
 
 ## Choice
 
-A maximum of 2 on the trigger, which is the lowest that AWS accepts. Each processor gets up to 5 events and has 30 seconds for them. It doesn't start on an event in the last 15 seconds and gives it back to the queue instead. The rest waits in the queue, where nothing gets lost.
+A maximum of 2 on the trigger, which is the lowest that AWS accepts. Each processor gets up to 5 events and has 30 seconds for them. It doesn't start on an event in the last 15 seconds and gives it back to the queue instead. When an event fails, only that one goes back, and the later events of the same customer are still handled, because the order makes no difference for the access. The rest waits in the queue, where nothing gets lost.
 
 The stream starts one publisher for each shard, and all messages of a day are in the same shard.
 

@@ -24,6 +24,6 @@ eval "$(aws configure export-credentials --format env)"
 docker compose run --rm publish-again staging
 ```
 
-The script reads the dead-letter queue, finds the messages that were saved in the same minutes and touches them, which sends them through the stream again. Some of them may already have arrived the first time. Listeners check the ID and the version of a message, so a repeat does nothing.
+The script reads the dead-letter queue, finds the messages that were saved in the same minutes and moves them to the current time, which sends them through the stream again. Some of them may already have arrived the first time. Listeners check the ID and the version of a message, so a repeat does nothing.
 
 The alarm turns off by itself when the queue is empty.
