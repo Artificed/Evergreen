@@ -4,8 +4,6 @@ from stripe import SignatureVerificationError, Webhook, WebhookSignature
 
 from evergreen.domain.events import StripeEvent
 
-API_VERSION = "2026-11-18.endive"
-
 
 class RejectedEventError(Exception):
     pass
