@@ -11,4 +11,6 @@ class NotASandboxKeyError(Exception):
 def connect(key: str, http_client: HTTPClient | None = None) -> StripeClient:
     if not key.startswith(SANDBOX_KEYS):
         raise NotASandboxKeyError("Only keys that start with sk_test_ or rk_test_ are accepted.")
-    return StripeClient(key, stripe_version=API_VERSION, http_client=http_client)
+    return StripeClient(
+        key, stripe_version=API_VERSION, max_network_retries=1, http_client=http_client
+    )

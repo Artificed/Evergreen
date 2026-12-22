@@ -35,6 +35,10 @@ class Change:
     def version(self) -> int:
         return self.customer.version + 1
 
+    @property
+    def changed(self) -> list[str]:
+        return changed_fields(state_record(self.customer.state), state_record(self.after))
+
 
 def flat(record: Record, prefix: str = "") -> Record:
     fields: Record = {}
@@ -52,14 +56,13 @@ def changed_fields(before: Record, after: Record) -> list[str]:
 
 
 def change_record(change: Change) -> Record:
-    before, after = state_record(change.customer.state), state_record(change.after)
     return {
         "id": change.event.id,
         "customer_id": change.customer.id,
         "version": change.version,
         "at": (change.after.clock or change.saved_at).isoformat(),
         "event": {"type": change.event.type, "resource_id": change.event.resource_id},
-        "changed": changed_fields(before, after),
-        "before": before,
-        "after": after,
+        "changed": change.changed,
+        "before": state_record(change.customer.state),
+        "after": state_record(change.after),
     }

@@ -1,4 +1,5 @@
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import stripe
@@ -14,6 +15,19 @@ STILL_OWED = frozenset({"max_payment_attempts", "payment_not_received"})
 
 class UnknownProductError(Exception):
     pass
+
+
+class StripeFailedError(Exception):
+    pass
+
+
+@contextmanager
+def without_details() -> Iterator[None]:
+    try:
+        yield
+    except stripe.StripeError as error:
+        facts = (type(error).__name__, error.http_status, error.code, error.request_id)
+        raise StripeFailedError(" ".join(str(fact) for fact in facts if fact)) from None
 
 
 def moment(seconds: int) -> datetime:
@@ -45,6 +59,7 @@ class StripeBilling:
     def __init__(self, client: Callable[[], StripeClient]) -> None:
         self._client = client
 
+    @without_details()
     def latest(self, customer: Customer) -> Latest:
         api = self._client().v1
         listed = list(
@@ -70,6 +85,7 @@ class StripeBilling:
             self._clock(customer, listed),
         )
 
+    @without_details()
     def customer_of_charge(self, charge_id: str) -> str | None:
         customer = self._client().v1.charges.retrieve(charge_id).customer
         return customer.id if isinstance(customer, stripe.Customer) else customer
