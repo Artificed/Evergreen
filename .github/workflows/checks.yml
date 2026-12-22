@@ -59,3 +59,54 @@ jobs:
 
       - run: uv audit --locked --preview-features audit-command
         working-directory: ${{ matrix.project }}
+
+  terraform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # renovate: datasource=github-releases depName=terraform-linters/tflint
+      TFLINT_VERSION: v0.66.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: version
+        run: echo "terraform=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.version.outputs.terraform }}
+          terraform_wrapper: false
+
+      - run: terraform fmt -check -diff -recursive infrastructure
+
+      - name: Validate and test every folder
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          for folder in infrastructure/bootstrap infrastructure/modules/* infrastructure/environments/*; do
+            echo "::group::$folder"
+            terraform -chdir="$folder" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$folder" validate
+            terraform -chdir="$folder" test
+            echo "::endgroup::"
+          done
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/terraform-plugins
+
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: ${{ env.TFLINT_VERSION }}
+
+      - run: tflint --init && tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: tools/pyproject.toml
+          enable-cache: false
+
+      - run: uv run --project tools --locked --only-group checkov checkov --config-file .checkov.yaml
