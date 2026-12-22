@@ -1,0 +1,33 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  staging-drift:
+    uses: ./.github/workflows/drift.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: staging
+    secrets:
+      account-id: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
+
+  production-drift:
+    uses: ./.github/workflows/drift.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: production
+    secrets:
+      account-id: ${{ secrets.PRODUCTION_ACCOUNT_ID }}
