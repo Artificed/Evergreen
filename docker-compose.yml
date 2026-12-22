@@ -1,0 +1,47 @@
+name: evergreen
+
+x-backend: &backend
+  build: backend
+  image: evergreen-backend
+  working_dir: /evergreen/backend
+  volumes:
+    - .:/evergreen
+
+services:
+  api:
+    <<: *backend
+    command: uvicorn evergreen.api.app:app --host 0.0.0.0 --reload --reload-dir src
+    environment:
+      PYTHONPATH: src
+      ENVIRONMENT: local
+      RELEASE: local
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  checks:
+    <<: *backend
+    profiles: [tools]
+    command: sh -c "ruff check .. && ruff format --check .. && mypy && pytest --cov"
+
+  build:
+    <<: *backend
+    profiles: [tools]
+    command: python scripts/build.py
+    environment:
+      PYTHONPATH: src
+
+  tools:
+    build: tools
+    image: evergreen-tools
+    profiles: [tools]
+    volumes:
+      - .:/evergreen
+      - tools-cache:/cache
+    environment:
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:
+      AWS_REGION: us-east-1
+
+volumes:
+  tools-cache:
