@@ -1,4 +1,5 @@
 import json
+import logging
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -248,3 +249,10 @@ def test_a_charge_leads_to_its_customer(customer: str | None) -> None:
     client = stripe_api.connect("rk_test_fake", http_client=server)
 
     assert StripeBilling(lambda: client).customer_of_charge("ch_1") == customer
+
+
+def test_the_library_does_not_log_what_it_asks(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO):
+        latest(FakeStripe())
+
+    assert caplog.records == []

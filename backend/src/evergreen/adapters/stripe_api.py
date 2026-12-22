@@ -1,7 +1,11 @@
+import logging
+
 from stripe import HTTPClient, StripeClient
 
 API_VERSION = "2026-11-18.endive"
 SANDBOX_KEYS = ("sk_test_", "rk_test_")
+
+logging.getLogger("stripe").setLevel(logging.WARNING)
 
 
 class NotASandboxKeyError(Exception):
