@@ -1,0 +1,80 @@
+name: Remove preview
+
+on:
+  workflow_call:
+    inputs:
+      pull-request:
+        description: Number of the pull request
+        type: string
+        required: true
+    secrets:
+      account-id:
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  remove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: preview
+      deployment: false
+    env:
+      PULL_REQUEST: ${{ inputs.pull-request }}
+      STATE_BUCKET: evergreen-terraform-state-${{ secrets.account-id }}-us-east-1-an
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_account_id: ${{ secrets.account-id }}
+      TF_VAR_artifacts: ${{ github.workspace }}/dist
+      TF_VAR_pull_request: ${{ inputs.pull-request }}
+      TF_VAR_release: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/terraform
+        with:
+          environment: preview
+          role: evergreen-deploy-preview
+          account-id: ${{ secrets.account-id }}
+          pull-request: ${{ inputs.pull-request }}
+
+      - name: Put empty files where the build would be
+        run: |
+          mkdir dist
+          touch dist/api.zip dist/libraries.zip
+          echo '{"paths": {}}' > dist/openapi.json
+
+      - run: terraform destroy -auto-approve
+        working-directory: infrastructure/environments/preview
+
+      - name: Check that nothing is left
+        run: |
+          if [ -n "$(terraform -chdir=infrastructure/environments/preview state list)" ]; then
+            echo "::error::Terraform still tracks resources of pr-$PULL_REQUEST"
+            exit 1
+          fi
+          for attempt in {1..12}; do
+            left=$(aws resourcegroupstaggingapi get-resources \
+              --tag-filters Key=Project,Values=evergreen "Key=Environment,Values=pr-$PULL_REQUEST" \
+              --query 'ResourceTagMappingList[].ResourceARN' --output text)
+            if [ -z "$left" ]; then
+              echo "Nothing is left of pr-$PULL_REQUEST." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Try $attempt still finds: $left"
+            sleep 10
+          done
+          echo "::error::pr-$PULL_REQUEST still has resources: $left"
+          exit 1
+
+      - run: aws s3 rm "s3://$STATE_BUCKET/preview/pr-$PULL_REQUEST/terraform.tfstate"
