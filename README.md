@@ -2,7 +2,7 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
-It's being built in phases. The foundation is done: the pipeline, the environments and a `hello` route. The second phase receives Stripe's webhooks, stores them and puts them in a queue.
+It's being built in phases. So far it receives Stripe's webhooks, works out what each customer has access to, and tells the rest of the app about every change. Logging in and subscribing through the API come next.
 
 ## From a change to production
 
@@ -25,14 +25,33 @@ every night            staging and production compared with the code
 
 ```text
 Stripe sandbox
-  -> API Gateway    50 requests per second, more get a 429
-  -> webhook        checks the signature on the raw body, a wrong one gets a 400
-       -> DynamoDB  stores the event once and counts repeats
-       -> SQS FIFO  one event at a time for each customer
+  -> API Gateway       50 requests per second, more get a 429
+  -> webhook           checks the signature on the raw body, a wrong one gets a 400
+       -> DynamoDB     stores the event once and counts repeats
+       -> SQS FIFO     one event at a time for each customer
             -> dead-letter queue after 3 failed tries -> alert
+  -> processor         asks Stripe for the latest subscription and works out the access
+       -> DynamoDB     saves the subscription, access, timeline and a message together
+  -> publisher         gets the message from the table's stream
+       -> EventBridge  passes it on to everything that listens
+       -> dead-letter queue after an hour of failed tries -> alert
 ```
 
-The function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. Only sandbox events are accepted.
+The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. Only sandbox events are accepted.
+
+The processor doesn't trust what is inside an event, only what Stripe says at that moment. An event counts as done in the same transaction that saves its result, and a version number refuses older results, so repeats and a wrong order don't change anything.
+
+## Who gets access
+
+| Subscription | Access |
+| --- | --- |
+| In a trial, or paid | Everything in the plan |
+| Set to cancel | Everything until the period ends |
+| Late with a payment, for the first 7 days | Everything, with a banner |
+| Late with a payment, after that | Read only |
+| Canceled, unpaid, paused or never started | The free plan |
+
+A customer who moves to a smaller plan keeps every project, and the ones above the limit become read only. These rules are in `backend/src/evergreen/domain`, which knows nothing about AWS or Stripe's API.
 
 ## Run it locally
 
@@ -42,14 +61,20 @@ Docker is the only thing to install.
 | --- | --- |
 | `docker compose up api` | Starts the API on http://127.0.0.1:8000/v1/hello, with its docs on `/docs` |
 | `docker compose run --rm checks` | Runs the linter, the type checker and the tests |
+| `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats, and compares the access |
 | `docker compose run --rm build` | Builds the Lambda packages into `dist/` |
-| `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, explained in [setup](docs/setup.md#3-stripe) |
+| `docker compose run --rm create-catalog` | Creates the plans in a Stripe sandbox |
+| `docker compose run --rm save-stripe-key` | Saves the processor's Stripe key for an environment |
+| `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment |
+| `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
+
+[Setup](docs/setup.md#3-stripe) explains the three commands for Stripe, and [a runbook](docs/runbooks/unpublished-messages.md) explains the last one.
 
 ## Folders
 
 | Folder | What is in it |
 | --- | --- |
-| `backend` | The API, the webhook function, their tests and the scripts |
+| `backend` | The billing rules, the functions, their tests and the scripts |
 | `infrastructure/bootstrap` | What the pipeline can't create itself: the state bucket, the roles, the keys, the secrets, the alerts and the budget |
 | `infrastructure/modules` | The Terraform modules that every environment shares |
 | `infrastructure/environments` | Preview, staging and production |
@@ -69,7 +94,7 @@ Docker is the only thing to install.
 | Access check time, 95th percentile | not measured yet |
 | Load test, events per second and errors | not measured yet |
 | 100 duplicate webhooks | not measured yet |
-| Random orders tested by the property test, and how many failed | not measured yet |
+| Random orders tested by the property test, and how many failed | 10,000 tested and 0 failed, on 22 December 2026 with `docker compose run --rm histories` |
 | Recovery time and data loss, for both drills | not measured yet |
 | Time to roll back a broken deploy | not measured yet |
 | AI eval score, and attacks blocked | not measured yet |
