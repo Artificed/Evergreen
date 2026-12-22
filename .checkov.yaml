@@ -1,0 +1,11 @@
+directory:
+  - .
+framework:
+  - dockerfile
+  - github_actions
+  - terraform
+skip-path:
+  - infrastructure/.*/tests/
+quiet: true
+skip-download: true
+compact: true

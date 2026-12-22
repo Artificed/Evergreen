@@ -1,0 +1,6 @@
+{
+  "paths": {
+    "/v1/hello": { "get": {} },
+    "/v1/portal": { "post": {} }
+  }
+}

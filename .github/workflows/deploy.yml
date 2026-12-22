@@ -1,0 +1,112 @@
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: preview, staging or production
+        type: string
+        required: true
+      pull-request:
+        description: Number of the pull request, only for previews
+        type: string
+        default: ""
+    secrets:
+      account-id:
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      attestations: read
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.apply.outputs.url }}/v1/hello
+    outputs:
+      url: ${{ steps.apply.outputs.url }}
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_account_id: ${{ secrets.account-id }}
+      TF_VAR_artifacts: ${{ github.workspace }}/dist
+      TF_VAR_pull_request: ${{ inputs.pull-request }}
+      TF_VAR_release: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Check that this build was signed on main
+        if: inputs.environment != 'preview'
+        run: |
+          for file in dist/api.zip dist/libraries.zip; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" \
+              --deny-self-hosted-runners
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: ./.github/actions/terraform
+        with:
+          environment: ${{ inputs.environment }}
+          role: evergreen-deploy-${{ inputs.environment }}
+          account-id: ${{ secrets.account-id }}
+          pull-request: ${{ inputs.pull-request }}
+
+      - run: terraform plan -out=change.tfplan
+        working-directory: infrastructure/environments/${{ inputs.environment }}
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: tools/pyproject.toml
+          enable-cache: false
+
+      - name: Check the IAM policies with Access Analyzer
+        run: tools/check-policies.sh "infrastructure/environments/$ENVIRONMENT"
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+
+      - id: apply
+        run: |
+          terraform apply change.tfplan
+          echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
+        working-directory: infrastructure/environments/${{ inputs.environment }}
+
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: backend/pyproject.toml
+          enable-cache: false
+
+      - run: uv run --project backend --locked pytest tests/smoke
+        env:
+          BASE_URL: ${{ needs.deploy.outputs.url }}
+          ENVIRONMENT: ${{ inputs.pull-request && format('pr-{0}', inputs.pull-request) || inputs.environment }}
+          RELEASE: ${{ github.sha }}

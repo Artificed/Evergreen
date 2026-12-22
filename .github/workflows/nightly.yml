@@ -1,0 +1,89 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  find-previews:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      pull-requests: read
+    environment:
+      name: preview
+      deployment: false
+    outputs:
+      closed: ${{ steps.closed.outputs.numbers }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::${{ secrets.NONPRODUCTION_ACCOUNT_ID }}:role/evergreen-deploy-preview
+          allowed-account-ids: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
+          mask-aws-account-id: true
+
+      - id: closed
+        name: Find previews whose pull request is closed
+        run: |
+          previews=$(aws s3api list-objects-v2 --bucket "$STATE_BUCKET" --prefix preview/ \
+            --query 'Contents[].Key' --output text | tr '\t' '\n' \
+            | sed -n 's#^preview/pr-\([0-9]*\)/terraform.tfstate$#\1#p')
+          closed=()
+          for number in $previews; do
+            state=$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+            if [ "$state" != OPEN ]; then
+              closed+=("$number")
+            fi
+          done
+          echo "numbers=$(jq -nc '$ARGS.positional' --args "${closed[@]}")" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE_BUCKET: evergreen-terraform-state-${{ secrets.NONPRODUCTION_ACCOUNT_ID }}-us-east-1-an
+
+  remove-previews:
+    needs: find-previews
+    if: needs.find-previews.outputs.closed != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        number: ${{ fromJSON(needs.find-previews.outputs.closed) }}
+    concurrency:
+      group: preview-${{ matrix.number }}
+      cancel-in-progress: false
+    uses: ./.github/workflows/remove-preview.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      pull-request: ${{ matrix.number }}
+    secrets:
+      account-id: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
+
+  staging-drift:
+    uses: ./.github/workflows/drift.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: staging
+    secrets:
+      account-id: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
+
+  production-drift:
+    uses: ./.github/workflows/drift.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: production
+    secrets:
+      account-id: ${{ secrets.PRODUCTION_ACCOUNT_ID }}

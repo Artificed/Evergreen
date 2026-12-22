@@ -1,0 +1,100 @@
+name: Drift
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: staging or production
+        type: string
+        required: true
+    secrets:
+      account-id:
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  find-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    outputs:
+      release: ${{ steps.state.outputs.release }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::${{ secrets.account-id }}:role/evergreen-drift
+          allowed-account-ids: ${{ secrets.account-id }}
+          mask-aws-account-id: true
+
+      - id: state
+        name: Read which commit is deployed
+        run: |
+          found=$(aws s3api list-objects-v2 --bucket "$STATE_BUCKET" --prefix "$ENVIRONMENT/terraform.tfstate" \
+            --query KeyCount --output text)
+          if [ "$found" = 0 ]; then
+            echo "::notice::$ENVIRONMENT has never been deployed, so there is nothing to compare."
+            exit 0
+          fi
+          release=$(aws s3 cp "s3://$STATE_BUCKET/$ENVIRONMENT/terraform.tfstate" - | jq -er .outputs.release.value)
+          echo "release=$release" | tee -a "$GITHUB_OUTPUT"
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STATE_BUCKET: evergreen-terraform-state-${{ secrets.account-id }}-us-east-1-an
+
+  rebuild:
+    needs: find-release
+    if: needs.find-release.outputs.release != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.find-release.outputs.release }}
+
+      - uses: ./.github/actions/build
+        with:
+          artifact: dist-${{ inputs.environment }}
+
+  compare:
+    needs: [find-release, rebuild]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_account_id: ${{ secrets.account-id }}
+      TF_VAR_artifacts: ${{ github.workspace }}/dist
+      TF_VAR_release: ${{ needs.find-release.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.find-release.outputs.release }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-${{ inputs.environment }}
+          path: dist
+
+      - uses: ./.github/actions/terraform
+        with:
+          environment: ${{ inputs.environment }}
+          role: evergreen-drift
+          account-id: ${{ secrets.account-id }}
+
+      - name: Compare AWS with the deployed commit
+        run: terraform plan -detailed-exitcode -lock=false
+        working-directory: infrastructure/environments/${{ inputs.environment }}
