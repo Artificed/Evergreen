@@ -63,18 +63,27 @@ jobs:
             echo "::error::Terraform still tracks resources of pr-$PULL_REQUEST"
             exit 1
           fi
+          is_deleted_trigger() {
+            [[ $1 == *:event-source-mapping:* ]] || return 1
+            answer=$(aws lambda get-event-source-mapping --uuid "${1##*:}" 2>&1) || true
+            [[ $answer == *ResourceNotFoundException* ]]
+          }
           for attempt in {1..12}; do
-            left=$(aws resourcegroupstaggingapi get-resources \
+            listed=$(aws resourcegroupstaggingapi get-resources \
               --tag-filters Key=Project,Values=evergreen "Key=Environment,Values=pr-$PULL_REQUEST" \
               --query 'ResourceTagMappingList[].ResourceARN' --output text)
-            if [ -z "$left" ]; then
+            left=()
+            for resource in $listed; do
+              is_deleted_trigger "$resource" || left+=("$resource")
+            done
+            if [ ${#left[@]} -eq 0 ]; then
               echo "Nothing is left of pr-$PULL_REQUEST." | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "Try $attempt still finds: $left"
+            echo "Try $attempt still finds: ${left[*]}"
             sleep 10
           done
-          echo "::error::pr-$PULL_REQUEST still has resources: $left"
+          echo "::error::pr-$PULL_REQUEST still has resources: ${left[*]}"
           exit 1
 
       - run: aws s3 rm "s3://$STATE_BUCKET/preview/pr-$PULL_REQUEST/terraform.tfstate"
