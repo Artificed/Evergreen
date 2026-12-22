@@ -5,6 +5,8 @@ description = "Subscription billing backend on AWS Lambda and Stripe"
 requires-python = "==3.14.*"
 dependencies = [
     "aws-lambda-powertools[parser]>=3.42.0",
+    "boto3>=1.45.0",
+    "stripe>=17.1.0",
 ]
 
 [dependency-groups]
@@ -13,6 +15,8 @@ api = [
     "mangum>=0.22.0",
 ]
 dev = [
+    "boto3-stubs[dynamodb,sqs,ssm]>=1.44.23",
+    "moto[dynamodb,sqs,ssm]>=5.2.7",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
