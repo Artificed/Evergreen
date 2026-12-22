@@ -210,6 +210,26 @@ run "every_environment_starts_with_a_secret_that_nobody_knows" {
   }
 }
 
+run "every_environment_has_a_place_for_its_stripe_key" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, key in aws_ssm_parameter.processor_key : environment => [key.name, key.type, key.key_id]
+      } == {
+      preview    = ["/evergreen/preview/stripe/processor-key", "SecureString", "alias/evergreen-nonproduction"]
+      staging    = ["/evergreen/staging/stripe/processor-key", "SecureString", "alias/evergreen-nonproduction"]
+      production = ["/evergreen/production/stripe/processor-key", "SecureString", "alias/evergreen-production"]
+    }
+    error_message = "Every environment needs a Stripe key that is encrypted with its own key."
+  }
+
+  assert {
+    condition     = alltrue([for key in aws_ssm_parameter.processor_key : key.value_wo_version == 1])
+    error_message = "A new version would write over the key that the script saved."
+  }
+}
+
 run "nobody_gets_alerts_without_an_address" {
   command = apply
 
