@@ -89,3 +89,4 @@ Docker is the only thing to install.
 9. [Two encryption keys, and secrets that Terraform never saves](docs/adr/0009-two-keys-and-a-slot-for-each-secret.md)
 10. [Every environment has its own permissions boundary](docs/adr/0010-one-boundary-per-environment.md)
 11. [Stripe sends full events in a pinned version](docs/adr/0011-snapshot-events-with-a-pinned-version.md)
+12. [The status decides, and Stripe's entitlements add the features](docs/adr/0012-the-status-decides-the-entitlements-add-features.md)
