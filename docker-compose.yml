@@ -23,6 +23,11 @@ services:
     profiles: [tools]
     command: sh -c "ruff check .. && ruff format --check .. && mypy && pytest --cov"
 
+  histories:
+    <<: *backend
+    profiles: [tools]
+    command: pytest tests/test_any_order.py --hypothesis-profile=full --hypothesis-show-statistics
+
   build:
     <<: *backend
     profiles: [tools]
@@ -37,6 +42,29 @@ services:
     environment:
       PYTHONPATH: src
       STRIPE_API_KEY:
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:
+      AWS_DEFAULT_REGION: us-east-1
+
+  save-stripe-key:
+    <<: *backend
+    profiles: [tools]
+    entrypoint: python scripts/save_stripe_key.py
+    environment:
+      PYTHONPATH: src
+      STRIPE_API_KEY:
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:
+      AWS_DEFAULT_REGION: us-east-1
+
+  publish-again:
+    <<: *backend
+    profiles: [tools]
+    entrypoint: python scripts/publish_again.py
+    environment:
+      PYTHONPATH: src
       AWS_ACCESS_KEY_ID:
       AWS_SECRET_ACCESS_KEY:
       AWS_SESSION_TOKEN:
