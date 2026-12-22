@@ -1,0 +1,260 @@
+locals {
+  regional     = "us-east-1:${var.account_id}"
+  boundary_arn = "arn:aws:iam::${var.account_id}:policy/evergreen-boundary"
+
+  name_patterns = {
+    preview    = "evergreen-pr-*"
+    staging    = "evergreen-staging-*"
+    production = "evergreen-production-*"
+  }
+
+  environment_tags = {
+    preview    = "pr-*"
+    staging    = "staging"
+    production = "production"
+  }
+
+  state_deletes = {
+    preview    = "preview/*"
+    staging    = "staging/*.tflock"
+    production = "production/*.tflock"
+  }
+
+  read_actions = {
+    functions = [
+      "lambda:GetFunction",
+      "lambda:GetFunctionCodeSigningConfig",
+      "lambda:GetPolicy",
+      "lambda:ListTags",
+      "lambda:ListVersionsByFunction",
+    ]
+    roles = [
+      "iam:GetRole",
+      "iam:GetRolePolicy",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+      "iam:ListRolePolicies",
+    ]
+  }
+}
+
+data "aws_iam_policy_document" "deploy" {
+  for_each = var.environments
+
+  statement {
+    sid       = "FindState"
+    actions   = ["s3:ListBucket"]
+    resources = [local.state_bucket_arn]
+  }
+
+  statement {
+    sid       = "SaveState"
+    actions   = ["s3:GetObject", "s3:PutObject"]
+    resources = ["${local.state_bucket_arn}/${each.key}/*"]
+  }
+
+  statement {
+    sid       = "UnlockState"
+    actions   = ["s3:DeleteObject"]
+    resources = ["${local.state_bucket_arn}/${local.state_deletes[each.key]}"]
+  }
+
+  statement {
+    sid = "ManageFunctions"
+    actions = concat(local.read_actions.functions, [
+      "lambda:AddPermission",
+      "lambda:CreateFunction",
+      "lambda:DeleteFunction",
+      "lambda:RemovePermission",
+      "lambda:TagResource",
+      "lambda:UntagResource",
+      "lambda:UpdateFunctionCode",
+      "lambda:UpdateFunctionConfiguration",
+    ])
+    resources = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid = "ManageLayers"
+    actions = [
+      "lambda:DeleteLayerVersion",
+      "lambda:GetLayerVersion",
+      "lambda:PublishLayerVersion",
+    ]
+    resources = ["arn:aws:lambda:${local.regional}:layer:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid = "ManageRoles"
+    actions = concat(local.read_actions.roles, [
+      "iam:DeleteRole",
+      "iam:TagRole",
+      "iam:UntagRole",
+    ])
+    resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid = "GrantOnlyInsideTheBoundary"
+    actions = [
+      "iam:CreateRole",
+      "iam:DeleteRolePolicy",
+      "iam:PutRolePolicy",
+      "iam:UpdateAssumeRolePolicy",
+    ]
+    resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [local.boundary_arn]
+    }
+  }
+
+  statement {
+    sid       = "GiveRolesToFunctions"
+    actions   = ["iam:PassRole"]
+    resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["lambda.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid = "ManageLogGroups"
+    actions = [
+      "logs:CreateLogGroup",
+      "logs:DeleteLogGroup",
+      "logs:DeleteRetentionPolicy",
+      "logs:ListTagsForResource",
+      "logs:PutRetentionPolicy",
+      "logs:TagResource",
+      "logs:UntagResource",
+    ]
+    resources = [
+      "arn:aws:logs:${local.regional}:log-group:/aws/lambda/${local.name_patterns[each.key]}",
+      "arn:aws:logs:${local.regional}:log-group:/aws/vendedlogs/apigateway/${local.name_patterns[each.key]}",
+    ]
+  }
+
+  statement {
+    sid = "ManageHttpApis"
+    actions = [
+      "apigateway:DELETE",
+      "apigateway:GET",
+      "apigateway:PATCH",
+      "apigateway:POST",
+      "apigateway:PUT",
+    ]
+    resources = [
+      "arn:aws:apigateway:us-east-1::/apis",
+      "arn:aws:apigateway:us-east-1::/apis/*",
+      "arn:aws:apigateway:us-east-1::/tags/*",
+    ]
+  }
+
+  statement {
+    sid       = "LeaveOtherEnvironmentsAlone"
+    effect    = "Deny"
+    actions   = ["apigateway:*"]
+    resources = ["arn:aws:apigateway:us-east-1::/apis/*"]
+
+    condition {
+      test     = "Null"
+      variable = "aws:ResourceTag/Environment"
+      values   = ["false"]
+    }
+
+    condition {
+      test     = "StringNotLike"
+      variable = "aws:ResourceTag/Environment"
+      values   = [local.environment_tags[each.key]]
+    }
+  }
+
+  statement {
+    sid = "TheseOnlyAcceptAllResources"
+    actions = [
+      "access-analyzer:ValidatePolicy",
+      "logs:CreateLogDelivery",
+      "logs:DeleteLogDelivery",
+      "logs:DescribeLogGroups",
+      "logs:DescribeResourcePolicies",
+      "logs:GetLogDelivery",
+      "logs:ListLogDeliveries",
+      "logs:PutResourcePolicy",
+      "logs:UpdateLogDelivery",
+      "tag:GetResources",
+    ]
+    resources = ["*"]
+  }
+}
+
+data "aws_iam_policy_document" "drift" {
+  statement {
+    sid       = "FindState"
+    actions   = ["s3:ListBucket"]
+    resources = [local.state_bucket_arn]
+  }
+
+  statement {
+    sid       = "ReadState"
+    actions   = ["s3:GetObject"]
+    resources = [for environment in var.environments : "${local.state_bucket_arn}/${environment}/*"]
+  }
+
+  statement {
+    sid       = "ReadFunctions"
+    actions   = concat(local.read_actions.functions, ["lambda:GetLayerVersion"])
+    resources = ["arn:aws:lambda:${local.regional}:function:evergreen-*", "arn:aws:lambda:${local.regional}:layer:evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadRoles"
+    actions   = local.read_actions.roles
+    resources = ["arn:aws:iam::${var.account_id}:role/evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadHttpApis"
+    actions   = ["apigateway:GET"]
+    resources = ["arn:aws:apigateway:us-east-1::/apis/*", "arn:aws:apigateway:us-east-1::/tags/*"]
+  }
+
+  statement {
+    sid       = "ReadLogGroupTags"
+    actions   = ["logs:ListTagsForResource"]
+    resources = ["arn:aws:logs:${local.regional}:log-group:/aws/*/evergreen-*"]
+  }
+
+  statement {
+    sid       = "ListingLogGroupsOnlyAcceptsAllResources"
+    actions   = ["logs:DescribeLogGroups"]
+    resources = ["*"]
+  }
+}
+
+data "aws_iam_policy_document" "boundary" {
+  statement {
+    sid     = "WriteLogs"
+    actions = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = [
+      "arn:aws:logs:${local.regional}:log-group:/aws/lambda/evergreen-*",
+    ]
+  }
+
+  statement {
+    sid       = "XRayOnlyAcceptsAllResources"
+    actions   = ["xray:PutTelemetryRecords", "xray:PutTraceSegments"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_policy" "boundary" {
+  name        = "evergreen-boundary"
+  description = "The most that any role created by the pipeline can ever do."
+  policy      = data.aws_iam_policy_document.boundary.json
+}
