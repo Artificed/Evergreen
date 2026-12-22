@@ -1,0 +1,152 @@
+locals {
+  processor_timeout_seconds = 30
+
+  processor_key     = "/evergreen/${var.environment_type}/stripe/processor-key"
+  processor_key_arn = "arn:aws:ssm:us-east-1:${var.account_id}:parameter${local.processor_key}"
+}
+
+data "aws_iam_policy_document" "processor" {
+  dynamic "statement" {
+    for_each = {
+      ReadEventsAndLookups = { action = "dynamodb:GetItem", rows = ["EVENT#*", "STRIPE#*"] }
+      ReadCustomers        = { action = "dynamodb:Query", rows = ["CUSTOMER#*"] }
+      MarkEvents           = { action = "dynamodb:UpdateItem", rows = ["EVENT#*"] }
+    }
+
+    content {
+      sid       = statement.key
+      actions   = [statement.value.action]
+      resources = [module.table.arn]
+
+      condition {
+        test     = "ForAllValues:StringLike"
+        variable = "dynamodb:LeadingKeys"
+        values   = statement.value.rows
+      }
+
+      condition {
+        test     = "Null"
+        variable = "dynamodb:LeadingKeys"
+        values   = ["false"]
+      }
+    }
+  }
+
+  statement {
+    sid       = "SaveChangesOnlyInOneTransaction"
+    actions   = ["dynamodb:PutItem"]
+    resources = [module.table.arn]
+
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "dynamodb:EnclosingOperation"
+      values   = ["TransactWriteItems"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringLike"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["CUSTOMER#*", "OUTBOX#*"]
+    }
+
+    condition {
+      test     = "Null"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["false"]
+    }
+  }
+
+  statement {
+    sid       = "OpenTheTable"
+    actions   = ["kms:Decrypt"]
+    resources = [data.aws_kms_key.data.arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["dynamodb.us-east-1.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:EncryptionContext:aws:dynamodb:tableName"
+      values   = ["${local.name}-app"]
+    }
+  }
+
+  statement {
+    sid       = "TakeEventsFromTheQueue"
+    actions   = ["sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage"]
+    resources = [module.events.arn]
+  }
+
+  statement {
+    sid       = "DecryptQueuedEvents"
+    actions   = ["kms:Decrypt"]
+    resources = [data.aws_kms_key.data.arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["sqs.us-east-1.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid       = "ReadTheStripeKey"
+    actions   = ["ssm:GetParameter"]
+    resources = [local.processor_key_arn]
+  }
+
+  statement {
+    sid       = "DecryptTheStripeKey"
+    actions   = ["kms:Decrypt"]
+    resources = [data.aws_kms_key.data.arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["ssm.us-east-1.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:EncryptionContext:PARAMETER_ARN"
+      values   = [local.processor_key_arn]
+    }
+  }
+}
+
+module "processor" {
+  source = "../function"
+
+  account_id         = var.account_id
+  name               = "${local.name}-processor"
+  boundary           = local.boundary
+  permissions        = data.aws_iam_policy_document.processor.json
+  package            = "${var.artifacts}/functions.zip"
+  handler            = "evergreen.processor.handler.handler"
+  layers             = [aws_lambda_layer_version.libraries.arn]
+  memory_mb          = 1024
+  timeout_seconds    = local.processor_timeout_seconds
+  log_retention_days = var.log_retention_days
+
+  environment_variables = {
+    POWERTOOLS_SERVICE_NAME = "processor"
+    STRIPE_KEY_PARAMETER    = local.processor_key
+    TABLE_NAME              = module.table.name
+  }
+}
+
+resource "aws_lambda_event_source_mapping" "events" {
+  event_source_arn        = module.events.arn
+  function_name           = module.processor.name
+  batch_size              = 5
+  function_response_types = ["ReportBatchItemFailures"]
+
+  scaling_config {
+    maximum_concurrency = 2
+  }
+
+  depends_on = [module.events]
+}

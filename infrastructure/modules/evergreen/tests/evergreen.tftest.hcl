@@ -11,6 +11,12 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_dynamodb_table" {
+    defaults = {
+      stream_arn = "arn:aws:dynamodb:us-east-1:123456789012:table/mock/stream/2026-12-22T00:00:00.000"
+    }
+  }
+
   mock_resource "aws_sqs_queue" {
     defaults = {
       arn = "arn:aws:sqs:us-east-1:123456789012:mock.fifo"
@@ -60,7 +66,12 @@ run "names_carry_the_environment" {
 
   assert {
     condition = alltrue([
-      for name in [module.api.name, module.webhook.name, module.table.name] : startswith(name, "evergreen-pr-12-")
+      for name in [
+        module.api.name,
+        module.webhook.name,
+        module.processor.name,
+        module.table.name,
+      ] : startswith(name, "evergreen-pr-12-")
     ])
     error_message = "Every name has to match the pattern that the deploy role is allowed to manage."
   }
@@ -123,5 +134,102 @@ run "the_webhook_can_only_use_exact_resources" {
       contains(statement.condition[*].variable, "kms:ViaService") if contains(statement.actions, "kms:Decrypt")
     ])
     error_message = "The webhook can only use the key through the services that need it."
+  }
+}
+
+run "the_processor_only_gets_the_name_of_its_key" {
+  command = apply
+
+  assert {
+    condition     = local.processor_key == "/evergreen/preview/stripe/processor-key"
+    error_message = "All previews use the Stripe key of their type."
+  }
+}
+
+run "the_processor_can_only_use_exact_resources" {
+  command = apply
+
+  assert {
+    condition = alltrue(flatten([
+      for statement in data.aws_iam_policy_document.processor.statement : [
+        for resource in statement.resources : !strcontains(resource, "*")
+      ]
+    ]))
+    error_message = "The processor needs the exact table, queue, Stripe key and encryption key."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.processor.statement : tolist(statement.actions)
+      ])) == toset([
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+      "dynamodb:UpdateItem",
+      "kms:Decrypt",
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+      "ssm:GetParameter",
+    ])
+    error_message = "The processor takes events from the queue, reads one key and saves changes."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.processor.statement :
+      contains(statement.condition[*].variable, "kms:ViaService") if contains(statement.actions, "kms:Decrypt")
+    ])
+    error_message = "The processor can only use the encryption key through the services that need it."
+  }
+}
+
+run "the_processor_only_reaches_the_rows_it_needs" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.processor.statement : one(statement.actions) => sort(flatten([
+        for condition in statement.condition : tolist(condition.values) if condition.test == "ForAllValues:StringLike"
+      ])) if startswith(tolist(statement.actions)[0], "dynamodb:")
+      } == {
+      "dynamodb:GetItem"    = tolist(["EVENT#*", "STRIPE#*"])
+      "dynamodb:PutItem"    = tolist(["CUSTOMER#*", "OUTBOX#*"])
+      "dynamodb:Query"      = tolist(["CUSTOMER#*"])
+      "dynamodb:UpdateItem" = tolist(["EVENT#*"])
+    }
+    error_message = "Every permission on the table has to name the rows it is for."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.processor.statement :
+      contains([for condition in statement.condition : "${condition.test} ${condition.variable}"], "Null dynamodb:LeadingKeys")
+      if startswith(tolist(statement.actions)[0], "dynamodb:")
+    ])
+    error_message = "A request without a row would otherwise pass the check."
+  }
+
+  assert {
+    condition = [
+      for statement in data.aws_iam_policy_document.processor.statement : one(flatten([
+        for condition in statement.condition : tolist(condition.values) if condition.variable == "dynamodb:EnclosingOperation"
+      ])) if contains(statement.actions, "dynamodb:PutItem")
+    ] == ["TransactWriteItems"]
+    error_message = "A change can only be saved together with its message."
+  }
+}
+
+run "the_processor_gets_only_what_failed_back" {
+  command = apply
+
+  assert {
+    condition     = aws_lambda_event_source_mapping.events.function_response_types == toset(["ReportBatchItemFailures"])
+    error_message = "One failed event can't bring the whole batch back."
+  }
+
+  assert {
+    condition     = one(aws_lambda_event_source_mapping.events.scaling_config).maximum_concurrency == 2
+    error_message = "The queue has to leave room for the API, because the account only runs 10 functions at once."
   }
 }
