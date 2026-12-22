@@ -149,6 +149,9 @@ wheels = [
 dynamodb = [
     { name = "mypy-boto3-dynamodb" },
 ]
+events = [
+    { name = "mypy-boto3-events" },
+]
 sqs = [
     { name = "mypy-boto3-sqs" },
 ]
@@ -443,9 +446,9 @@ api = [
     { name = "mangum" },
 ]
 dev = [
-    { name = "boto3-stubs", extra = ["dynamodb", "sqs", "ssm"] },
+    { name = "boto3-stubs", extra = ["dynamodb", "events", "sqs", "ssm"] },
     { name = "hypothesis" },
-    { name = "moto", extra = ["dynamodb", "ssm"] },
+    { name = "moto", extra = ["dynamodb", "events", "ssm"] },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -466,9 +469,9 @@ api = [
     { name = "mangum", specifier = ">=0.22.0" },
 ]
 dev = [
-    { name = "boto3-stubs", extras = ["dynamodb", "sqs", "ssm"], specifier = ">=1.44.23" },
+    { name = "boto3-stubs", extras = ["dynamodb", "events", "sqs", "ssm"], specifier = ">=1.44.23" },
     { name = "hypothesis", specifier = ">=6.174.1" },
-    { name = "moto", extras = ["dynamodb", "sqs", "ssm"], specifier = ">=5.2.7" },
+    { name = "moto", extras = ["dynamodb", "events", "sqs", "ssm"], specifier = ">=5.2.7" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
@@ -593,6 +596,15 @@ wheels = [
 ]
 
 [[package]]
+name = "jsonpath-ng"
+version = "1.18.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/cc/b4243831f3198f07f20a31342a78a21f8160d740b44886b63c0e8d55395c/jsonpath_ng-1.18.0.tar.gz", hash = "sha256:ea3d8ccfa32f16061d78faaae4a159078817a11be64ddd46481f4ff36d2b5be4", size = 124374, upload-time = "2026-12-14T18:28:54.284Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/77/626489efc6c6773bea612b93f9b8b4e817789c47251ec43a140948bb44f5/jsonpath_ng-1.18.0-py3-none-any.whl", hash = "sha256:9ac6c390bb4119d82504c047d430fb8785cb135458e5a1c2874a4246fa900f6a", size = 85212, upload-time = "2026-12-14T18:28:53.037Z" },
+]
+
+[[package]]
 name = "librt"
 version = "0.17.0"
 source = { registry = "https://pypi.org/simple" }
@@ -712,6 +724,9 @@ dynamodb = [
     { name = "docker" },
     { name = "py-partiql-parser" },
 ]
+events = [
+    { name = "jsonpath-ng" },
+]
 ssm = [
     { name = "pyyaml" },
 ]
@@ -752,6 +767,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f4/51/6bc879b0859f46d3beffd98e0e98946a305e00b59980a9f844aec592f88e/mypy_boto3_dynamodb-1.44.0.tar.gz", hash = "sha256:3fd6198fa9eb698919c1cb666b3a9f314d2b6f2258c3921a84a2bef3d47f2dd9", size = 52899, upload-time = "2026-11-10T21:52:03.894Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c3/f9/a139e76e4d5acbceaf9294c40a2f1d39fefc1a8f1a83e0ac5d11a97b7b95/mypy_boto3_dynamodb-1.44.0-py3-none-any.whl", hash = "sha256:a9b2052552e9c9c0c0a1db7306628552d6f289e8772bb4d324e522d19255c4c9", size = 63500, upload-time = "2026-11-10T21:52:00.192Z" },
+]
+
+[[package]]
+name = "mypy-boto3-events"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/34/9ce98330b1f715851cbb84b12b0705d807768ac288fc9825a8ef75ab9057/mypy_boto3_events-1.44.0.tar.gz", hash = "sha256:9ee825f78086eb3556c99ff0415ce5bf7a23e40463abb802bf21211274a738de", size = 34005, upload-time = "2026-11-10T21:52:41.579Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a1/17/2e9090fcb4ab06d4608013bda4edebdc2234a244d730c5fd97a9bba08e4a/mypy_boto3_events-1.44.0-py3-none-any.whl", hash = "sha256:a22fe91786beccb6324d8b962589ea42669f9106b02d59d13b292d469067438b", size = 37769, upload-time = "2026-11-10T21:52:38.09Z" },
 ]
 
 [[package]]
