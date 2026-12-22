@@ -95,3 +95,4 @@ Docker is the only thing to install.
 15. [The customer's version is read before Stripe is asked](docs/adr/0015-the-version-is-read-before-stripe-is-asked.md)
 16. [A Lambda sends the saved messages to a classic event bus](docs/adr/0016-a-lambda-publishes-the-saved-messages.md)
 17. [Every event becomes one message with the state before and after it](docs/adr/0017-one-message-per-event-with-both-states.md)
+18. [The queue starts two processors at most](docs/adr/0018-two-processors-at-most.md)
