@@ -191,7 +191,7 @@ def test_any_order_with_repeats_and_crashes_gives_the_same_access(
     )
 
 
-@settings(max_examples=20, deadline=None)
+@settings(max_examples=20)
 @given(history=histories, clock_id=clocks, random=randoms)
 def test_the_same_goes_for_the_real_table(
     history: list[str], clock_id: str | None, random: Random
