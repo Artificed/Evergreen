@@ -51,7 +51,7 @@ jobs:
       - name: Put empty files where the build would be
         run: |
           mkdir dist
-          touch dist/api.zip dist/libraries.zip
+          touch dist/api.zip dist/functions.zip dist/libraries.zip
           echo '{"paths": {}}' > dist/openapi.json
 
       - run: terraform destroy -auto-approve
