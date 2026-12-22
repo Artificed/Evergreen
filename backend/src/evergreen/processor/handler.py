@@ -5,7 +5,11 @@ from typing import Any
 
 import boto3
 from aws_lambda_powertools import Logger
-from aws_lambda_powertools.utilities.batch import SqsFifoPartialProcessor, process_partial_response
+from aws_lambda_powertools.utilities.batch import (
+    BatchProcessor,
+    EventType,
+    process_partial_response,
+)
 from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -27,6 +31,7 @@ class OutOfTimeError(Exception):
 
 
 logger = Logger()
+batch = BatchProcessor(event_type=EventType.SQS)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 
 
@@ -84,6 +89,6 @@ def handler(event: dict[str, Any], context: LambdaContext) -> Any:  # noqa: ANN4
     return process_partial_response(
         event=event,
         record_handler=handle,
-        processor=SqsFifoPartialProcessor(skip_group_on_error=True),
+        processor=batch,
         context=context,
     )

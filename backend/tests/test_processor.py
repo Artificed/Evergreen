@@ -16,6 +16,7 @@ from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from stripe_payloads import PERSONAL
 from tables import TABLE, Table, create_table, read_rows
 
+from evergreen.adapters.billing_table import MissingEventError
 from evergreen.adapters.stripe_api import NotASandboxKeyError
 from evergreen.adapters.stripe_billing import StripeFailedError
 from evergreen.domain.changes import StoredEvent
@@ -205,6 +206,38 @@ def test_one_customer_who_fails_does_not_hold_up_the_others(
     assert failed
     assert done
     assert processor.customer.version == len(done)
+
+
+def test_only_the_event_that_failed_goes_back_to_the_queue(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events = processor.stripe.events
+    broken, *others = events
+    read_event = processor.module.store.event
+
+    def lose_the_first(event_id: str) -> StoredEvent:
+        if event_id == broken.id:
+            raise MissingEventError(event_id)
+        event: StoredEvent = read_event(event_id)
+        return event
+
+    monkeypatch.setattr(processor.module.store, "event", lose_the_first)
+    processor.table.receive(events)
+    batch = from_queue(
+        {
+            "MessageId": event.id,
+            "ReceiptHandle": event.id,
+            "Body": json.dumps({"event_id": event.id, "type": event.type}),
+            "Attributes": {"MessageGroupId": CUSTOMER},
+        }
+        for event in events
+    )
+
+    answer = processor.module.handler(batch, context())
+
+    assert answer == {"batchItemFailures": [{"itemIdentifier": broken.id}]}
+    assert processor.customer.version == len(others)
+    assert processor.customer.state.access.plan is PRO
 
 
 def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processor) -> None:
