@@ -39,6 +39,11 @@ module "api" {
 module "http_api" {
   source = "../http-api"
 
+  providers = {
+    aws          = aws
+    aws.untagged = aws.untagged
+  }
+
   name                = "${local.name}-http"
   requests_per_second = 20
   burst               = 40

@@ -55,6 +55,8 @@ resource "aws_cloudwatch_log_group" "access" {
 }
 
 resource "aws_apigatewayv2_stage" "default" {
+  provider = aws.untagged
+
   api_id      = aws_apigatewayv2_api.this.id
   name        = "$default"
   auto_deploy = true

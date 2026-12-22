@@ -30,6 +30,10 @@ mock_provider "aws" {
   }
 }
 
+mock_provider "aws" {
+  alias = "untagged"
+}
+
 variables {
   account_id         = "123456789012"
   environment        = "pr-12"

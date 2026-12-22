@@ -1,6 +1,11 @@
 module "evergreen" {
   source = "../../modules/evergreen"
 
+  providers = {
+    aws          = aws
+    aws.untagged = aws.untagged
+  }
+
   account_id         = var.account_id
   environment        = "staging"
   artifacts          = var.artifacts

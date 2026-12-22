@@ -12,6 +12,10 @@ mock_provider "aws" {
   }
 }
 
+mock_provider "aws" {
+  alias = "untagged"
+}
+
 variables {
   name                = "evergreen-test-http"
   requests_per_second = 20
