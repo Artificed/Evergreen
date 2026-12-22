@@ -1,0 +1,47 @@
+name: Terraform
+description: Log in to AWS without saved keys and open the state of one environment
+
+inputs:
+  environment:
+    description: preview, staging or production
+    required: true
+  role:
+    description: Role to log in with
+    required: true
+  account-id:
+    description: AWS account that holds the environment
+    required: true
+  pull-request:
+    description: Number of the pull request, only for previews
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "terraform=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
+    - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      with:
+        terraform_version: ${{ steps.version.outputs.terraform }}
+        terraform_wrapper: false
+
+    - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+      with:
+        aws-region: us-east-1
+        role-to-assume: arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.role }}
+        role-session-name: ${{ inputs.environment }}-${{ github.run_id }}
+        allowed-account-ids: ${{ inputs.account-id }}
+        mask-aws-account-id: true
+
+    - shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        PULL_REQUEST: ${{ inputs.pull-request }}
+        STATE_BUCKET: evergreen-terraform-state-${{ inputs.account-id }}-us-east-1-an
+      run: |
+        terraform -chdir="infrastructure/environments/$ENVIRONMENT" init \
+          -input=false -lockfile=readonly \
+          -backend-config="bucket=$STATE_BUCKET" \
+          ${PULL_REQUEST:+"-backend-config=key=preview/pr-$PULL_REQUEST/terraform.tfstate"}
