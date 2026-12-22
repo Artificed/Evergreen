@@ -58,6 +58,10 @@ def sortable(moment: datetime) -> str:
     return moment.astimezone(UTC).isoformat(timespec="microseconds")
 
 
+def outbox_key(moment: datetime, event_id: str) -> Row:
+    return key(f"OUTBOX#{moment.astimezone(UTC).date()}", f"{sortable(moment)}#{event_id}")
+
+
 def expiry(moment: datetime | None) -> Record:
     return {"expires_at": int(moment.timestamp())} if moment else {}
 
@@ -82,10 +86,8 @@ class BillingTable:
         )
         return from_row(found["Item"]) if "Item" in found else None
 
-    def _put(self, partition: str, sort: str, record: Record) -> TransactWriteItemTypeDef:
-        return {
-            "Put": {"TableName": self._table, "Item": key(partition, sort) | to_row(record)},
-        }
+    def _put(self, row_key: Row, record: Record) -> TransactWriteItemTypeDef:
+        return {"Put": {"TableName": self._table, "Item": row_key | to_row(record)}}
 
     def _finish(self, event: StoredEvent, outcome: str, now: datetime) -> Any:  # noqa: ANN401
         return {
@@ -120,9 +122,9 @@ class BillingTable:
         }
         lookup = {"customer_id": customer.id}
         rows = [
-            self._put(f"CUSTOMER#{customer.id}", "NOW#PROFILE", profile | expires),
+            self._put(key(f"CUSTOMER#{customer.id}", "NOW#PROFILE"), profile | expires),
             *(
-                self._put(f"STRIPE#{stripe_id}", "STRIPE", lookup | expires)
+                self._put(key(f"STRIPE#{stripe_id}", "STRIPE"), lookup | expires)
                 for stripe_id in (customer.stripe_id, customer.clock_id)
                 if stripe_id
             ),
@@ -176,8 +178,7 @@ class BillingTable:
         record = change_record(change)
 
         subscription = self._put(
-            partition,
-            "NOW#SUBSCRIPTION",
+            key(partition, "NOW#SUBSCRIPTION"),
             {
                 **saved,
                 **expires,
@@ -196,17 +197,20 @@ class BillingTable:
             "message": record,
             **expiry(customer.expires_at or change.saved_at + KEEP_MESSAGES),
         }
-        entry = f"{moment}#{change.event.id}"
         try:
             self._client.transact_write_items(
                 TransactItems=[
                     {"Update": self._finish(change.event, "applied", change.saved_at)},
                     subscription,
                     self._put(
-                        partition, "NOW#ACCESS", {**saved, **expires, **access_record(after.access)}
+                        key(partition, "NOW#ACCESS"),
+                        {**saved, **expires, **access_record(after.access)},
                     ),
-                    self._put(partition, f"TIMELINE#{entry}", {**record, **expires}),
-                    self._put(f"OUTBOX#{moment[:10]}", entry, message),
+                    self._put(
+                        key(partition, f"TIMELINE#{moment}#{change.event.id}"),
+                        {**record, **expires},
+                    ),
+                    self._put(outbox_key(change.saved_at, change.event.id), message),
                 ]
             )
         except self._client.exceptions.TransactionCanceledException as error:

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import boto3
 
-from evergreen.adapters.billing_table import key, sortable, to_row
+from evergreen.adapters.billing_table import key, outbox_key, sortable, to_row
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
@@ -26,7 +26,6 @@ def saved_between(
             ExpressionAttributeValues=to_row(
                 {":pk": f"OUTBOX#{day}", ":start": sortable(start), ":end": sortable(end)}
             ),
-            ProjectionExpression="pk, sk",
         )
         for page in pages:
             yield from page["Items"]
@@ -34,17 +33,22 @@ def saved_between(
 
 
 def publish_again(dynamodb: DynamoDBClient, table: str, start: datetime, end: datetime) -> int:
-    found = 0
-    for row in saved_between(dynamodb, table, start, end):
-        dynamodb.update_item(
-            TableName=table,
-            Key=key(row["pk"]["S"], row["sk"]["S"]),
-            UpdateExpression="ADD published_again :one",
-            ConditionExpression="attribute_exists(pk)",
-            ExpressionAttributeValues={":one": {"N": "1"}},
+    rows = list(saved_between(dynamodb, table, start, end))
+    for row in rows:
+        new_key = outbox_key(datetime.now(UTC), row["message"]["M"]["id"]["S"])
+        dynamodb.transact_write_items(
+            TransactItems=[
+                {
+                    "Delete": {
+                        "TableName": table,
+                        "Key": key(row["pk"]["S"], row["sk"]["S"]),
+                        "ConditionExpression": "attribute_exists(pk)",
+                    }
+                },
+                {"Put": {"TableName": table, "Item": row | new_key}},
+            ]
         )
-        found += 1
-    return found
+    return len(rows)
 
 
 def empty_queue(dynamodb: DynamoDBClient, sqs: SQSClient, table: str, queue: str) -> int:

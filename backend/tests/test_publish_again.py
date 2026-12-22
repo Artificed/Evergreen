@@ -43,17 +43,15 @@ def queue() -> Iterator[str]:
         yield boto3.client("sqs").create_queue(QueueName="evergreen-test-unpublished")["QueueUrl"]
 
 
-def published_again() -> dict[str, Any]:
-    return {
-        row["message"]["id"]: row["published_again"]
-        for row in read_rows()
-        if "published_again" in row
-    }
+def outbox() -> dict[str, Any]:
+    rows = [row for row in read_rows() if row["pk"].startswith("OUTBOX#")]
+    return {row["message"]["id"]: row for row in rows}
 
 
 def test_the_messages_around_a_dead_letter_are_published_again(
     queue: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    before = outbox()
     sqs = boto3.client("sqs")
     sqs.send_message(
         QueueUrl=queue,
@@ -63,9 +61,31 @@ def test_the_messages_around_a_dead_letter_are_published_again(
 
     publish_again.main()
 
-    assert published_again() == {"evt_-2": 1, "evt_3": 1}
+    after = outbox()
+    moved = {event_id for event_id in before if after[event_id]["sk"] != before[event_id]["sk"]}
+    assert moved == {"evt_-2", "evt_3"}
+    for event_id, row in after.items():
+        assert row | {"pk": "", "sk": ""} == before[event_id] | {"pk": "", "sk": ""}
+        assert row["sk"].endswith(f"#{event_id}")
     assert "2 messages are on their way again." in capsys.readouterr().out
     assert "Messages" not in sqs.receive_message(QueueUrl=queue)
+
+
+def test_messages_that_fail_a_second_time_are_found_again(
+    queue: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["publish_again.py", "test"])
+    first = dead_letter(MIDNIGHT - timedelta(minutes=2), MIDNIGHT + timedelta(minutes=3))
+    boto3.client("sqs").send_message(QueueUrl=queue, MessageBody=first)
+    publish_again.main()
+    capsys.readouterr()
+
+    second = dead_letter(datetime.now(UTC), datetime.now(UTC))
+    boto3.client("sqs").send_message(QueueUrl=queue, MessageBody=second)
+    publish_again.main()
+
+    assert "2 messages are on their way again." in capsys.readouterr().out
+    assert len(outbox()) == 4
 
 
 @pytest.mark.usefixtures("queue")
@@ -74,7 +94,9 @@ def test_an_empty_queue_publishes_nothing(
 ) -> None:
     monkeypatch.setattr(sys, "argv", ["publish_again.py", "test"])
 
+    before = outbox()
+
     publish_again.main()
 
-    assert published_again() == {}
+    assert outbox() == before
     assert "0 messages" in capsys.readouterr().out
