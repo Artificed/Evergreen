@@ -5,13 +5,15 @@ resource_type_default_usage:
     monthly_requests: 100000
     average_request_size_kb: 4
   aws_dynamodb_table:
-    monthly_write_request_units: 100000
-    monthly_read_request_units: 100000
+    monthly_write_request_units: 2600000
+    monthly_read_request_units: 400000
     storage_gb: 1
     pitr_backup_storage_gb: 1
   aws_sqs_queue:
     monthly_requests: 300000
     request_size_kb: 1
+  aws_cloudwatch_event_bus:
+    monthly_custom_events: 100000
   aws_cloudwatch_log_group:
     monthly_data_ingested_gb: 1
     storage_gb: 1
