@@ -21,8 +21,8 @@ One role for each environment.
 - Every role that the pipeline creates has to carry `evergreen-boundary`, a policy that caps what that role can ever do.
 - The nightly drift check has its own role that can only read.
 
-The trust policy checks the repository by its ID, because the name in GitHub's login token changes when a repository gets renamed.
+GitHub's login token holds the repository's name and ID, like `owner@123/name@456`, and the trust policy only accepts that exact value. Someone who takes over an old name has a different ID, so they can't log in.
 
 ## Downside
 
-Each new AWS service needs new permissions in `infrastructure/bootstrap` first, and that folder is applied by hand. API Gateway gives its APIs random IDs, so those are kept apart by their `Environment` tag instead of their name. An API in the same account without that tag isn't protected.
+Renaming the repository breaks the login until `infrastructure/bootstrap` is applied again. Each new AWS service also needs new permissions there first, and that folder is applied by hand. API Gateway gives its APIs random IDs, so those are kept apart by their `Environment` tag instead of their name. An API in the same account without that tag isn't protected.

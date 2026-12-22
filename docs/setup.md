@@ -11,11 +11,11 @@ Save the values in `infrastructure/bootstrap/account.tfvars`. Git ignores that f
 ```hcl
 account_id           = "123456789012"
 environments         = ["preview", "staging", "production"]
-github_repository_id = "1234567890"
+github_repository = "OWNER@1234/REPOSITORY@5678"
 budget_email         = "someone@example.com"
 ```
 
-- `github_repository_id` is the `id` on `https://api.github.com/repos/OWNER/REPOSITORY`.
+- `github_repository` has both names with their IDs. `gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub` shows it in `sub_claim_prefix`, after `repo:`.
 - An account can only have one GitHub OIDC provider. Add `create_github_provider = false` if it already has one.
 - To keep production in its own AWS account, do these steps in both accounts and give each one its own `environments`.
 
