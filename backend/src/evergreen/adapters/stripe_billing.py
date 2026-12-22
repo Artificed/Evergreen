@@ -30,6 +30,15 @@ def without_details() -> Iterator[None]:
         raise StripeFailedError(" ".join(str(fact) for fact in facts if fact)) from None
 
 
+def unless_deleted[T](ask: Callable[[], T]) -> T | None:
+    try:
+        return ask()
+    except stripe.InvalidRequestError as error:
+        if error.code != "resource_missing":
+            raise
+        return None
+
+
 def moment(seconds: int) -> datetime:
     return datetime.fromtimestamp(seconds, UTC)
 
@@ -72,16 +81,9 @@ class StripeBilling:
                 }
             ).auto_paging_iter()
         )
-        subscriptions = tuple(map(self._read, listed))
-        entitled = {
-            entitlement.lookup_key
-            for entitlement in api.entitlements.active_entitlements.list(
-                {"customer": customer.stripe_id, "limit": 100}
-            ).auto_paging_iter()
-        }
         return Latest(
-            subscriptions,
-            frozenset(feature for feature in Feature if feature in entitled),
+            tuple(map(self._read, listed)),
+            self._entitled(customer),
             self._clock(customer, listed),
         )
 
@@ -89,6 +91,15 @@ class StripeBilling:
     def customer_of_charge(self, charge_id: str) -> str | None:
         customer = self._client().v1.charges.retrieve(charge_id).customer
         return customer.id if isinstance(customer, stripe.Customer) else customer
+
+    def _entitled(self, customer: Customer) -> frozenset[Feature]:
+        listed = unless_deleted(
+            lambda: self._client().v1.entitlements.active_entitlements.list(
+                {"customer": customer.stripe_id, "limit": 100}
+            )
+        )
+        keys = {each.lookup_key for each in listed.auto_paging_iter()} if listed else set()
+        return frozenset(feature for feature in Feature if feature in keys)
 
     def _read(self, subscription: stripe.Subscription) -> Subscription:
         item = plan_item(subscription)
@@ -115,7 +126,10 @@ class StripeBilling:
     ) -> datetime | None:
         if customer.clock_id is None:
             return None
+        clock_id = customer.clock_id
         clock = subscriptions[0].test_clock if subscriptions else None
         if not isinstance(clock, stripe.test_helpers.TestClock):
-            clock = self._client().v1.test_helpers.test_clocks.retrieve(customer.clock_id)
-        return moment(clock.frozen_time)
+            clock = unless_deleted(
+                lambda: self._client().v1.test_helpers.test_clocks.retrieve(clock_id)
+            )
+        return moment(clock.frozen_time) if clock else customer.state.clock

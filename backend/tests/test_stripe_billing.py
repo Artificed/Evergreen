@@ -1,5 +1,6 @@
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
@@ -8,8 +9,12 @@ import pytest
 from stripe import HTTPClient
 
 from evergreen.adapters import stripe_api
-from evergreen.adapters.stripe_billing import StripeBilling, UnknownProductError
-from evergreen.domain.customers import Customer, Latest
+from evergreen.adapters.stripe_billing import (
+    StripeBilling,
+    StripeFailedError,
+    UnknownProductError,
+)
+from evergreen.domain.customers import Customer, Latest, State
 from evergreen.domain.plans import PRO, TEAM, Feature
 from evergreen.domain.subscriptions import Invoice, Status, Subscription
 
@@ -66,6 +71,7 @@ class FakeStripe(HTTPClient):
     def __init__(self, **rows: list[dict[str, Any]]) -> None:
         super().__init__()
         self.rows = rows
+        self.refused: dict[str, str] = {}
         self.asked: list[tuple[str, dict[str, str]]] = []
 
     def request(
@@ -80,6 +86,9 @@ class FakeStripe(HTTPClient):
         parts = urlsplit(url)
         path = parts.path.removeprefix("/v1/")
         self.asked.append((path, dict(parse_qsl(parts.query))))
+        if path in self.refused:
+            error = {"type": "invalid_request_error", "code": self.refused[path]}
+            return json.dumps({"error": error}), 400, {}
         match path.split("/"):
             case ["test_helpers", "test_clocks", "clock_1"]:
                 answer: dict[str, Any] = CLOCK
@@ -192,6 +201,32 @@ def test_the_clock_is_asked_when_there_is_no_subscription_yet() -> None:
 
     assert latest(server, ON_A_CLOCK).clock == at(NOW)
     assert server.asked[-1] == ("test_helpers/test_clocks/clock_1", {})
+
+
+def test_a_deleted_customer_has_no_features_and_keeps_the_last_time_of_its_clock() -> None:
+    server = FakeStripe(subscriptions=[subscription(status="canceled", test_clock="clock_1")])
+    server.refused = {
+        "entitlements/active_entitlements": "resource_missing",
+        "test_helpers/test_clocks/clock_1": "resource_missing",
+    }
+    customer = replace(ON_A_CLOCK, state=State(clock=at(NOW)))
+
+    found = latest(server, customer)
+
+    assert found.subscriptions[0].status is Status.CANCELED
+    assert found.entitled == frozenset()
+    assert found.clock == at(NOW)
+
+
+@pytest.mark.parametrize(
+    "path", ["entitlements/active_entitlements", "test_helpers/test_clocks/clock_1"]
+)
+def test_another_refusal_is_an_error(path: str) -> None:
+    server = FakeStripe()
+    server.refused = {path: "parameter_invalid"}
+
+    with pytest.raises(StripeFailedError, match="InvalidRequestError 400 parameter_invalid"):
+        latest(server, ON_A_CLOCK)
 
 
 def test_a_product_that_is_not_ours_is_an_error() -> None:
