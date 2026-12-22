@@ -92,6 +92,26 @@ run "an_account_without_production_has_one_key" {
   }
 }
 
+run "every_environment_starts_with_a_secret_that_nobody_knows" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, secret in aws_ssm_parameter.webhook_secret : environment => [secret.name, secret.type, secret.key_id]
+      } == {
+      preview    = ["/evergreen/preview/stripe/webhook-secret", "SecureString", "alias/evergreen-nonproduction"]
+      staging    = ["/evergreen/staging/stripe/webhook-secret", "SecureString", "alias/evergreen-nonproduction"]
+      production = ["/evergreen/production/stripe/webhook-secret", "SecureString", "alias/evergreen-production"]
+    }
+    error_message = "Every environment needs a secret that is encrypted with its own key."
+  }
+
+  assert {
+    condition     = alltrue([for secret in aws_ssm_parameter.webhook_secret : secret.value_wo_version == 1])
+    error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
+  }
+}
+
 run "a_preview_can_only_delete_preview_state" {
   command = apply
 
