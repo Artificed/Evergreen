@@ -1,6 +1,6 @@
 # An event is in the dead-letter queue
 
-The alarm `evergreen-<environment>-events-dead-letters` goes off when an event has failed 3 times. The customer's other events carry on, but this change is missing until the event is handled.
+The alarm `evergreen-<environment>-events-dead-letters` goes off when an event has failed 3 times. The customer's other events carry on, and the next one brings their access up to date, because the processor always asks Stripe for the latest subscription. Until then the access can be wrong, and this event is missing in the timeline.
 
 Nothing is lost yet. The message stays in the dead-letter queue for 14 days, and the event itself stays in the table for 30 days.
 
@@ -23,6 +23,18 @@ Open CloudWatch Logs Insights, pick the log groups that start with `/aws/lambda/
 filter event_id = "evt_..."
 | sort @timestamp
 ```
+
+`exception_name` has the error:
+
+| Error | What it means |
+| --- | --- |
+| `StripeFailedError` | Stripe didn't answer or refused the request. `exception` shows the type of error, the HTTP status and Stripe's request ID. A 401 means that the key doesn't work anymore, and a 403 that it misses a permission |
+| `UnknownProductError` | The customer has a subscription for a product that isn't one of our plans |
+| `OldVersionError` | Other events of this customer were saved at the same moment, three times in a row |
+| `OutOfTimeError` | The events before this one took too long |
+| `MissingEventError` | The event is in the queue but not in the table |
+
+When there is nothing about the event, the processor didn't start. Search its log group for `NotASandboxKeyError`, which means that this environment has no Stripe key yet or a live one. [Setup](../setup.md#3-stripe) explains how to save it.
 
 The same error for many customers points to a bad release or a problem at Stripe or AWS. An error for one customer points to something in that customer's data.
 
