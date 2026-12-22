@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.terraform/
+.venv/
+__pycache__/
+.coverage
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.tfplan
+*.tfstate
+*.tfstate.*
+*_override.tf
+dist/
+*.tfvars
