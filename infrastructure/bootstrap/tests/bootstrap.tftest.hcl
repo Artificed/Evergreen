@@ -17,6 +17,12 @@ mock_provider "aws" {
       arn = "arn:aws:kms:us-east-1:123456789012:alias/mock"
     }
   }
+
+  mock_resource "aws_sns_topic" {
+    defaults = {
+      arn = "arn:aws:sns:us-east-1:123456789012:mock"
+    }
+  }
 }
 
 variables {
@@ -109,6 +115,28 @@ run "every_environment_starts_with_a_secret_that_nobody_knows" {
   assert {
     condition     = alltrue([for secret in aws_ssm_parameter.webhook_secret : secret.value_wo_version == 1])
     error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
+  }
+}
+
+run "nobody_gets_alerts_without_an_address" {
+  command = apply
+
+  assert {
+    condition     = length(aws_sns_topic_subscription.alerts) == 0
+    error_message = "The address is optional."
+  }
+}
+
+run "alerts_go_to_the_address" {
+  command = apply
+
+  variables {
+    alert_email = "alerts@example.com"
+  }
+
+  assert {
+    condition     = alltrue([for subscription in aws_sns_topic_subscription.alerts : subscription.protocol == "email"]) && length(aws_sns_topic_subscription.alerts) == 2
+    error_message = "Both topics have to reach the address."
   }
 }
 
