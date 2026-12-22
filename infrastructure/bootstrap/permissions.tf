@@ -1,6 +1,5 @@
 locals {
-  regional     = "us-east-1:${var.account_id}"
-  boundary_arn = "arn:aws:iam::${var.account_id}:policy/evergreen-boundary"
+  regional = "us-east-1:${var.account_id}"
 
   name_patterns = {
     preview    = "evergreen-pr-*"
@@ -21,6 +20,10 @@ locals {
   }
 
   read_actions = {
+    alarms = [
+      "cloudwatch:DescribeAlarms",
+      "cloudwatch:ListTagsForResource",
+    ]
     functions = [
       "lambda:GetFunction",
       "lambda:GetFunctionCodeSigningConfig",
@@ -28,12 +31,22 @@ locals {
       "lambda:ListTags",
       "lambda:ListVersionsByFunction",
     ]
+    queues = [
+      "sqs:GetQueueAttributes",
+      "sqs:ListQueueTags",
+    ]
     roles = [
       "iam:GetRole",
       "iam:GetRolePolicy",
       "iam:ListAttachedRolePolicies",
       "iam:ListInstanceProfilesForRole",
       "iam:ListRolePolicies",
+    ]
+    tables = [
+      "dynamodb:DescribeContinuousBackups",
+      "dynamodb:DescribeTable",
+      "dynamodb:DescribeTimeToLive",
+      "dynamodb:ListTagsOfResource",
     ]
   }
 }
@@ -142,6 +155,91 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
+    sid = "ManageTables"
+    actions = concat(local.read_actions.tables, each.key == "preview" ? ["dynamodb:DeleteTable"] : [], [
+      "dynamodb:CreateTable",
+      "dynamodb:TagResource",
+      "dynamodb:UntagResource",
+      "dynamodb:UpdateContinuousBackups",
+      "dynamodb:UpdateTable",
+      "dynamodb:UpdateTimeToLive",
+    ])
+    resources = ["arn:aws:dynamodb:${local.regional}:table/${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid = "ManageQueues"
+    actions = concat(local.read_actions.queues, [
+      "sqs:CreateQueue",
+      "sqs:DeleteQueue",
+      "sqs:SetQueueAttributes",
+      "sqs:TagQueue",
+      "sqs:UntagQueue",
+    ])
+    resources = ["arn:aws:sqs:${local.regional}:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid = "ManageAlarms"
+    actions = concat(local.read_actions.alarms, [
+      "cloudwatch:DeleteAlarms",
+      "cloudwatch:TagResource",
+      "cloudwatch:UntagResource",
+    ])
+    resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid       = "AlarmsCanOnlySendAlerts"
+    actions   = ["cloudwatch:PutMetricAlarm"]
+    resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "cloudwatch:AlarmActions"
+      values   = [each.key == "preview" ? "previews send no alerts" : local.alert_topic_arns[local.groups[each.key]]]
+    }
+  }
+
+  statement {
+    sid       = "FindTheKeyByItsAlias"
+    actions   = ["kms:DescribeKey"]
+    resources = ["arn:aws:kms:${local.regional}:key/*"]
+
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "kms:ResourceAliases"
+      values   = [local.key_aliases[local.groups[each.key]]]
+    }
+  }
+
+  statement {
+    sid = "EncryptTablesWithTheKey"
+    actions = [
+      "kms:CreateGrant",
+      "kms:Decrypt",
+      "kms:Encrypt",
+      "kms:GenerateDataKey",
+      "kms:GenerateDataKeyWithoutPlaintext",
+      "kms:ReEncryptFrom",
+      "kms:ReEncryptTo",
+    ]
+    resources = ["arn:aws:kms:${local.regional}:key/*"]
+
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "kms:ResourceAliases"
+      values   = [local.key_aliases[local.groups[each.key]]]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["dynamodb.us-east-1.amazonaws.com"]
+    }
+  }
+
+  statement {
     sid = "ManageHttpApis"
     actions = [
       "apigateway:DELETE",
@@ -217,6 +315,36 @@ data "aws_iam_policy_document" "drift" {
     sid       = "ReadRoles"
     actions   = local.read_actions.roles
     resources = ["arn:aws:iam::${var.account_id}:role/evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadTables"
+    actions   = local.read_actions.tables
+    resources = ["arn:aws:dynamodb:${local.regional}:table/evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadQueues"
+    actions   = local.read_actions.queues
+    resources = ["arn:aws:sqs:${local.regional}:evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadAlarms"
+    actions   = local.read_actions.alarms
+    resources = ["arn:aws:cloudwatch:${local.regional}:alarm:evergreen-*"]
+  }
+
+  statement {
+    sid       = "FindTheKeysByTheirAlias"
+    actions   = ["kms:DescribeKey"]
+    resources = ["arn:aws:kms:${local.regional}:key/*"]
+
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "kms:ResourceAliases"
+      values   = values(local.key_aliases)
+    }
   }
 
   statement {

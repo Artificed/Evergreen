@@ -88,6 +88,60 @@ run "roles_can_only_be_changed_inside_the_boundary" {
   }
 }
 
+run "an_environment_can_only_reach_its_own_resources" {
+  command = apply
+
+  assert {
+    condition = alltrue(flatten([
+      for environment in var.environments : [
+        for statement in concat(
+          data.aws_iam_policy_document.deploy[environment].statement,
+          data.aws_iam_policy_document.environment_boundary[environment].statement,
+          ) : [
+          for resource in statement.resources :
+          strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
+        ] if length(regexall("^(cloudwatch|dynamodb|lambda|sqs|ssm|iam):", one(slice(tolist(statement.actions), 0, 1)))) > 0
+      ]
+    ]))
+    error_message = "Every table, queue, alarm, function, role and secret in a policy has to belong to that environment."
+  }
+}
+
+run "the_key_is_found_by_the_alias_of_the_environment" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment in var.environments : environment => join(" ", distinct(flatten([
+        for statement in concat(
+          data.aws_iam_policy_document.deploy[environment].statement,
+          data.aws_iam_policy_document.environment_boundary[environment].statement,
+          ) : [
+          for condition in statement.condition : tolist(condition.values) if condition.variable == "kms:ResourceAliases"
+        ] if anytrue([for action in statement.actions : startswith(action, "kms:")])
+      ])))
+      } == {
+      preview    = "alias/evergreen-nonproduction"
+      staging    = "alias/evergreen-nonproduction"
+      production = "alias/evergreen-production"
+    }
+    error_message = "Only production can use the key of production."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for policies in [data.aws_iam_policy_document.deploy, data.aws_iam_policy_document.environment_boundary] : [
+        for policy in policies : [
+          for statement in policy.statement :
+          contains(statement.condition[*].variable, "kms:ResourceAliases")
+          if anytrue([for action in statement.actions : startswith(action, "kms:")])
+        ]
+      ]
+    ]))
+    error_message = "A key permission without the alias would work on every key of the account."
+  }
+}
+
 run "previews_and_staging_share_one_key" {
   command = apply
 
@@ -108,6 +162,31 @@ run "an_account_without_production_has_one_key" {
   assert {
     condition     = keys(aws_kms_key.data) == ["nonproduction"]
     error_message = "Only the keys of the environments in this account are needed."
+  }
+}
+
+run "only_previews_can_delete_a_table" {
+  command = apply
+
+  assert {
+    condition = [
+      for environment, policy in data.aws_iam_policy_document.deploy : environment
+      if anytrue([for statement in policy.statement : contains(statement.actions, "dynamodb:DeleteTable")])
+    ] == ["preview"]
+    error_message = "The pipeline can't be allowed to delete the table of staging or production."
+  }
+}
+
+run "the_pipeline_never_reads_a_secret" {
+  command = apply
+
+  assert {
+    condition = !anytrue(flatten([
+      for policy in concat(values(data.aws_iam_policy_document.deploy), [data.aws_iam_policy_document.drift]) : [
+        for statement in policy.statement : [for action in statement.actions : startswith(action, "ssm:")]
+      ]
+    ]))
+    error_message = "Only the functions can read the secrets."
   }
 }
 
@@ -150,6 +229,23 @@ run "alerts_go_to_the_address" {
   assert {
     condition     = alltrue([for subscription in aws_sns_topic_subscription.alerts : subscription.protocol == "email"]) && length(aws_sns_topic_subscription.alerts) == 2
     error_message = "Both topics have to reach the address."
+  }
+}
+
+run "an_alarm_can_only_send_alerts_of_its_own_environment" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
+        for statement in policy.statement : [for condition in statement.condition : tolist(condition.values)] if contains(statement.actions, "cloudwatch:PutMetricAlarm")
+      ])
+      } == {
+      preview    = ["previews send no alerts"]
+      staging    = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"]
+      production = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-production"]
+    }
+    error_message = "An alarm can't start anything else, like stopping a server."
   }
 }
 
