@@ -18,7 +18,7 @@ One role for each environment.
 
 - A role only trusts this repository and one GitHub environment. Staging and production also need the `main` branch.
 - A role only manages resources with the name of its environment, like `evergreen-pr-*`.
-- Every role that the pipeline creates has to carry `evergreen-boundary`, a policy that caps what that role can ever do.
+- Every role that the pipeline creates has to carry a permissions boundary, a policy that caps what that role can ever do. Each environment has its own since [decision 10](0010-one-boundary-per-environment.md).
 - The nightly drift check has its own role that can only read.
 
 GitHub's login token holds the repository's name and ID, like `owner@123/name@456`, and the trust policy only accepts that exact value. Someone who takes over an old name has a different ID, so they can't log in.
