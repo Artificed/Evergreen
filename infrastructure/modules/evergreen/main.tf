@@ -1,6 +1,7 @@
 locals {
-  name    = "evergreen-${var.environment}"
-  openapi = jsondecode(file("${var.artifacts}/openapi.json"))
+  name     = "evergreen-${var.environment}"
+  boundary = "evergreen-boundary-${var.environment_type}"
+  openapi  = jsondecode(file("${var.artifacts}/openapi.json"))
 
   api_routes = toset(flatten([
     for path, operations in local.openapi.paths : [
@@ -22,6 +23,7 @@ module "api" {
 
   account_id         = var.account_id
   name               = "${local.name}-api"
+  boundary           = local.boundary
   package            = "${var.artifacts}/api.zip"
   handler            = "evergreen.api.handler.handler"
   layers             = [aws_lambda_layer_version.libraries.arn]

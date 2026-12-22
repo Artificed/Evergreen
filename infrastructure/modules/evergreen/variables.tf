@@ -8,6 +8,16 @@ variable "environment" {
   type        = string
 }
 
+variable "environment_type" {
+  description = "Whether it's a preview, staging or production. All previews share the permissions boundary of their type."
+  type        = string
+
+  validation {
+    condition     = contains(["preview", "staging", "production"], var.environment_type)
+    error_message = "The types are preview, staging and production."
+  }
+}
+
 variable "artifacts" {
   description = "Folder with the build: api.zip, libraries.zip and openapi.json."
   type        = string

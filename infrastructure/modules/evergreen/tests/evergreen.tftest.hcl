@@ -37,6 +37,7 @@ mock_provider "aws" {
 variables {
   account_id         = "123456789012"
   environment        = "pr-12"
+  environment_type   = "preview"
   artifacts          = "./tests/fixtures"
   release            = "abc123"
   log_retention_days = 3
