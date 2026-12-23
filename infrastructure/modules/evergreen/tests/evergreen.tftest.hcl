@@ -41,6 +41,13 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_cognito_user_pool" {
+    defaults = {
+      id       = "us-east-1_mock"
+      endpoint = "cognito-idp.us-east-1.amazonaws.com/us-east-1_mock"
+    }
+  }
+
   mock_resource "aws_cloudwatch_log_group" {
     defaults = {
       arn = "arn:aws:logs:us-east-1:123456789012:log-group:mock"
@@ -101,6 +108,30 @@ run "production_has_its_own_key" {
   assert {
     condition     = data.aws_kms_key.data.key_id == "alias/evergreen-production"
     error_message = "Production can't share its key with another environment."
+  }
+}
+
+run "a_route_is_only_public_when_the_openapi_file_says_so" {
+  command = apply
+
+  assert {
+    condition = { for route, settings in local.api_routes : route => settings.public } == {
+      "GET /v1/hello"         = true
+      "POST /v1/demo/session" = true
+      "GET /v1/invoices"      = false
+      "POST /v1/portal"       = false
+    }
+    error_message = "A route without a word about its security has to stay closed."
+  }
+
+  assert {
+    condition = { for route, settings in local.api_routes : route => settings.burst } == {
+      "GET /v1/hello"         = 40
+      "POST /v1/demo/session" = 10
+      "GET /v1/invoices"      = 40
+      "POST /v1/portal"       = 40
+    }
+    error_message = "What anybody can start needs a low limit."
   }
 }
 
@@ -234,7 +265,7 @@ run "the_processor_gets_only_what_failed_back" {
 
   assert {
     condition     = one(aws_lambda_event_source_mapping.events.scaling_config).maximum_concurrency == 2
-    error_message = "The queue has to leave room for the API, because the account only runs 10 functions at once."
+    error_message = "The queue has to leave room for the API."
   }
 }
 
@@ -347,5 +378,4 @@ run "staging_sends_alerts" {
   assert {
     condition     = aws_cloudwatch_metric_alarm.unpublished.dimensions.QueueName == aws_sqs_queue.unpublished.name && aws_cloudwatch_metric_alarm.unpublished.threshold == 0
     error_message = "One message is enough."
-  }
-}
+  }}

@@ -1,10 +1,9 @@
 locals {
   routes = merge([
-    for key, function in var.functions : { for route in function.routes : route => key }
+    for key, function in var.functions : {
+      for route, settings in function.routes : route => merge(settings, { function = key })
+    }
   ]...)
-  limits = {
-    for route, key in local.routes : route => var.functions[key]
-  }
 
   access_log_fields = {
     requestId          = "$context.requestId"
@@ -22,6 +21,18 @@ resource "aws_apigatewayv2_api" "this" {
   protocol_type = "HTTP"
 }
 
+resource "aws_apigatewayv2_authorizer" "access_token" {
+  api_id           = aws_apigatewayv2_api.this.id
+  name             = "access-token"
+  authorizer_type  = "JWT"
+  identity_sources = ["$request.header.Authorization"]
+
+  jwt_configuration {
+    issuer   = var.login.issuer
+    audience = [var.login.client_id]
+  }
+}
+
 resource "aws_apigatewayv2_integration" "function" {
   for_each = var.functions
 
@@ -32,12 +43,15 @@ resource "aws_apigatewayv2_integration" "function" {
 }
 
 resource "aws_apigatewayv2_route" "function" {
-  #checkov:skip=CKV_AWS_309:The hello route is public, and the webhook checks a signature itself
+  #checkov:skip=CKV_AWS_309:Only the routes that are marked as public work without a token
   for_each = local.routes
 
-  api_id    = aws_apigatewayv2_api.this.id
-  route_key = each.key
-  target    = "integrations/${aws_apigatewayv2_integration.function[each.value].id}"
+  api_id               = aws_apigatewayv2_api.this.id
+  route_key            = each.key
+  target               = "integrations/${aws_apigatewayv2_integration.function[each.value.function].id}"
+  authorization_type   = each.value.public ? "NONE" : "JWT"
+  authorizer_id        = each.value.public ? null : aws_apigatewayv2_authorizer.access_token.id
+  authorization_scopes = each.value.public ? null : [var.login.scope]
 }
 
 resource "aws_lambda_permission" "api" {
@@ -69,8 +83,8 @@ resource "aws_apigatewayv2_stage" "default" {
 
     content {
       route_key              = route_settings.value.route_key
-      throttling_rate_limit  = local.limits[route_settings.key].requests_per_second
-      throttling_burst_limit = local.limits[route_settings.key].burst
+      throttling_rate_limit  = local.routes[route_settings.key].requests_per_second
+      throttling_burst_limit = local.routes[route_settings.key].burst
     }
   }
 

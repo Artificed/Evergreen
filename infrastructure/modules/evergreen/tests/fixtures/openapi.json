@@ -1,6 +1,8 @@
 {
   "paths": {
-    "/v1/hello": { "get": {} },
-    "/v1/portal": { "post": {} }
+    "/v1/hello": { "get": { "security": [] } },
+    "/v1/demo/session": { "post": { "security": [] } },
+    "/v1/invoices": { "get": {} },
+    "/v1/portal": { "post": { "security": [{ "HTTPBearer": [] }] } }
   }
 }

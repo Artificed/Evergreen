@@ -8,11 +8,22 @@ locals {
 
   alarm_topic_arns = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
 
-  api_routes = toset(flatten([
-    for path, operations in local.openapi.paths : [
-      for method in keys(operations) : "${upper(method)} ${path}"
-    ]
-  ]))
+  operations = merge([
+    for path, methods in local.openapi.paths : {
+      for method, operation in methods : "${upper(method)} ${path}" => operation
+    }
+  ]...)
+
+  public_routes = [for route, operation in local.operations : route if try(length(operation.security) == 0, false)]
+
+  api_routes = {
+    for route in keys(local.operations) : route => merge(
+      { public = contains(local.public_routes, route) },
+      contains(local.public_routes, route) && startswith(route, "POST ")
+      ? { requests_per_second = 5, burst = 10 }
+      : { requests_per_second = 20, burst = 40 },
+    )
+  }
 }
 
 data "aws_kms_key" "data" {
@@ -36,6 +47,13 @@ module "table" {
   protected  = !local.is_preview
   sort_key   = true
   stream     = true
+}
+
+module "login" {
+  source = "../login"
+
+  name      = "${local.name}-users"
+  protected = !local.is_preview
 }
 
 module "events" {
@@ -78,22 +96,21 @@ module "http_api" {
   }
 
   name               = "${local.name}-http"
+  login              = module.login
   log_retention_days = var.log_retention_days
 
   functions = {
     api = {
-      name                = module.api.name
-      invoke_arn          = module.api.invoke_arn
-      routes              = local.api_routes
-      requests_per_second = 20
-      burst               = 40
+      name       = module.api.name
+      invoke_arn = module.api.invoke_arn
+      routes     = local.api_routes
     }
     webhook = {
-      name                = module.webhook.name
-      invoke_arn          = module.webhook.invoke_arn
-      routes              = ["POST /webhooks/stripe"]
-      requests_per_second = 50
-      burst               = 100
+      name       = module.webhook.name
+      invoke_arn = module.webhook.invoke_arn
+      routes = {
+        "POST /webhooks/stripe" = { public = true, requests_per_second = 50, burst = 100 }
+      }
     }
   }
 }
