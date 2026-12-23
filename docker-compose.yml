@@ -77,6 +77,14 @@ services:
     command: pytest tests/test_any_order.py tests/test_workflow_any_order.py --hypothesis-profile=full --hypothesis-show-statistics
 
   build:
+    <<: *page
+    profiles: [tools]
+    command: npm run package
+    depends_on:
+      packages:
+        condition: service_completed_successfully
+
+  packages:
     <<: *backend
     profiles: [tools]
     command: python scripts/build.py
