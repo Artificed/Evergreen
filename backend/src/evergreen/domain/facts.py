@@ -202,8 +202,9 @@ def about_decision(refund: Refund) -> str:
     if refund.state is RefundState.REJECTED:
         why = f"They wrote: {refund.note}" if refund.note else "They didn't write why."
         return f"A person rejected it{when}. {why}"
-    money = "is on its way" if refund.state is RefundState.APPROVED else "went back"
-    return f"A person approved it{when}, and the money {money} to the card."
+    if refund.state is RefundState.APPROVED:
+        return f"A person approved it{when}. The money isn't back yet, it's on its way to the card."
+    return f"A person approved it{when}, and the money went back to the card."
 
 
 def about_the_credit(account: Account, invoice: Invoice) -> str:

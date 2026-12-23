@@ -345,3 +345,17 @@ ACCOUNTS["credit_after_pro"] = replace(
     time=on("2027-02-15"),
     entries=(changed("2027-02-08", PRO_WITH_CREDIT, PRO_AFTER_CREDIT), *ACCOUNTS["credit"].entries),
 )
+ACCOUNTS["refund_same_day"] = replace(
+    ACCOUNTS["refund_approved"],
+    time=on("2027-01-06"),
+    entries=(
+        sent("2027-01-06", "refund.approved"),
+        sent("2027-01-06", "refund.requested"),
+        sent("2027-01-06", "email.payment_received"),
+        *ACCOUNTS["refund_approved"].entries[-1:],
+    ),
+    refunds=tuple(
+        replace(each, asked_at=on("2027-01-06"), decided_at=on("2027-01-06"))
+        for each in ACCOUNTS["refund_approved"].refunds
+    ),
+)
