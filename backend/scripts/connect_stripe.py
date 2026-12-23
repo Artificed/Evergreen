@@ -1,5 +1,6 @@
 import argparse
 from typing import TYPE_CHECKING, cast
+from urllib.parse import urljoin
 
 import boto3
 
@@ -24,7 +25,7 @@ def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str
     ]
 
     settings = {
-        "url": f"{address.rstrip('/')}/webhooks/stripe",
+        "url": urljoin(address, "/webhooks/stripe"),
         "enabled_events": sorted(HANDLED_EVENTS),
         "api_version": stripe_api.API_VERSION,
         "description": f"Evergreen {environment}",
