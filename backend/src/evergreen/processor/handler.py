@@ -73,7 +73,7 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
     with logger.append_context_keys(**facts_of_the_event, tries=tries):
         try:
             check_time(lambda_context)
-            result = process(message["event_id"], store, billing, now)
+            result = process(message["event_id"], store, billing, now, tries)
         except Exception:
             logger.exception("Could not apply an event")
             if tries == 1:

@@ -47,6 +47,7 @@ class Change[Event: StoredEvent | OwnEvent]:
     after: State
     saved_at: datetime
     latest_invoices: tuple[Invoice, ...] = ()
+    tries: int = 1
 
     @property
     def version(self) -> int:
@@ -120,6 +121,7 @@ def change_record(change: Change[StoredEvent] | Change[OwnEvent]) -> Record:
         "customer_id": change.customer.id,
         "version": change.version,
         "at": change.at.isoformat(),
+        "tries": change.tries,
         "event": event_record(change.event),
         "changed": change.changed,
         "before": state_record(change.customer.state),

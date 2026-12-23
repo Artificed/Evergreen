@@ -260,6 +260,21 @@ def test_only_the_first_retry_comes_after_ten_seconds(
     assert take(processor.queue) == []
 
 
+def test_the_timeline_says_how_many_tries_an_event_needed(processor: Processor) -> None:
+    created = processor.stripe.events[0]
+    processor.send(created)
+    [message] = take(processor.queue)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(processor.module, "billing", Down())
+        processor.module.handler(from_queue([message]), context())
+    message["Attributes"]["ApproximateReceiveCount"] = "2"
+
+    processor.module.handler(from_queue([message]), context())
+
+    [entry] = processor.table.timeline
+    assert (entry["id"], entry["tries"]) == (created.id, 2)
+
+
 def test_a_failed_event_comes_back_even_when_its_wait_stays_long(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:

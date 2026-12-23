@@ -205,6 +205,7 @@ def test_the_timeline_says_what_every_event_changed(api: Api) -> None:
     newest, oldest = page["items"]
     assert page["next_cursor"] is None
     assert (oldest["version"], newest["version"]) == (1, 2)
+    assert newest["tries"] == 1
     assert newest["event"] == {"source": "stripe", "type": "invoice.paid", "resource_id": "in_1"}
     assert newest["changed"] == [
         "access.features",

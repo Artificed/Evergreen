@@ -40,11 +40,11 @@ class Store(Protocol):
 type Clock = Callable[[], datetime]
 
 
-def process(event_id: str, store: Store, billing: Billing, clock: Clock) -> Result:
+def process(event_id: str, store: Store, billing: Billing, clock: Clock, tries: int = 1) -> Result:
     event = store.event(event_id)
     if not event.done:
         with suppress(AlreadyDoneError):
-            return apply(event, store, billing, clock)
+            return apply(event, store, billing, clock, tries)
     store.count_repeat(event)
     return Result(Outcome.REPEAT)
 
@@ -54,7 +54,7 @@ def skip(event: StoredEvent, outcome: Outcome, store: Store, clock: Clock) -> Re
     return Result(outcome)
 
 
-def apply(event: StoredEvent, store: Store, billing: Billing, clock: Clock) -> Result:
+def apply(event: StoredEvent, store: Store, billing: Billing, clock: Clock, tries: int) -> Result:
     charged = billing.customer_of_charge(event.charge_id) if event.charge_id else None
     for _ in range(TRIES):
         try:
@@ -65,7 +65,7 @@ def apply(event: StoredEvent, store: Store, billing: Billing, clock: Clock) -> R
             return skip(event, Outcome.UNKNOWN_CUSTOMER, store, clock)
         latest = billing.latest(customer)
         now = clock()
-        change = Change(event, customer, next_state(latest, now), now, latest.invoices)
+        change = Change(event, customer, next_state(latest, now), now, latest.invoices, tries)
         with suppress(OldVersionError):
             store.save(change)
             return Result(Outcome.APPLIED, change)

@@ -193,6 +193,7 @@ class TimelineEntry(Answer):
     id: str
     version: int
     at: datetime
+    tries: int = Field(default=1, description="How many tries it took to handle the event")
     event: EventSummary
     changed: list[str]
     before: CustomerState
