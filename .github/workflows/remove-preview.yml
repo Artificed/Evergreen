@@ -63,9 +63,14 @@ jobs:
             echo "::error::Terraform still tracks resources of pr-$PULL_REQUEST"
             exit 1
           fi
-          is_deleted_trigger() {
-            [[ $1 == *:event-source-mapping:* ]] || return 1
-            answer=$(aws lambda get-event-source-mapping --uuid "${1##*:}" 2>&1) || true
+          is_deleted() {
+            case $1 in
+              *:event-source-mapping:*) question=(lambda get-event-source-mapping --uuid "${1##*:}") ;;
+              *:userpool/*) question=(cognito-idp describe-user-pool --user-pool-id "${1##*/}") ;;
+              *:schedule-group/*) question=(scheduler get-schedule-group --name "${1##*/}") ;;
+              *) return 1 ;;
+            esac
+            answer=$(aws "${question[@]}" 2>&1) || true
             [[ $answer == *ResourceNotFoundException* ]]
           }
           for attempt in {1..12}; do
@@ -74,7 +79,7 @@ jobs:
               --query 'ResourceTagMappingList[].ResourceARN' --output text)
             left=()
             for resource in $listed; do
-              is_deleted_trigger "$resource" || left+=("$resource")
+              is_deleted "$resource" || left+=("$resource")
             done
             if [ ${#left[@]} -eq 0 ]; then
               echo "Nothing is left of pr-$PULL_REQUEST." | tee -a "$GITHUB_STEP_SUMMARY"
