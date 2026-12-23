@@ -49,6 +49,17 @@ module "table" {
   stream     = true
 }
 
+module "answers" {
+  source = "../table"
+
+  account_id = var.account_id
+  name       = "${local.name}-idempotency"
+  key_arn    = data.aws_kms_key.data.arn
+  protected  = !local.is_preview
+  sort_key   = false
+  stream     = false
+}
+
 module "login" {
   source = "../login"
 
@@ -65,26 +76,6 @@ module "events" {
   visibility_timeout_seconds = 6 * local.processor_timeout_seconds
   alarm_topic_arns           = local.alarm_topic_arns
   runbook_url                = "${local.runbooks}/dead-letter-queue.md"
-}
-
-module "api" {
-  source = "../function"
-
-  account_id         = var.account_id
-  name               = "${local.name}-api"
-  boundary           = local.boundary
-  package            = "${var.artifacts}/api.zip"
-  handler            = "evergreen.api.handler.handler"
-  layers             = [aws_lambda_layer_version.libraries.arn]
-  memory_mb          = 1024
-  timeout_seconds    = 15
-  log_retention_days = var.log_retention_days
-
-  environment_variables = {
-    ENVIRONMENT             = var.environment
-    RELEASE                 = var.release
-    POWERTOOLS_SERVICE_NAME = "api"
-  }
 }
 
 module "http_api" {

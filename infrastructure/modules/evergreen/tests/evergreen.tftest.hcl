@@ -65,6 +65,7 @@ variables {
   environment_type   = "preview"
   artifacts          = "./tests/fixtures"
   release            = "abc123"
+  page_url           = "https://evergreen.example.com"
   log_retention_days = 3
 }
 
@@ -79,6 +80,7 @@ run "names_carry_the_environment" {
         module.processor.name,
         module.publisher.name,
         module.table.name,
+        module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
         aws_sqs_queue.unpublished.name,
         aws_cloudwatch_metric_alarm.unpublished.alarm_name,
@@ -132,6 +134,114 @@ run "a_route_is_only_public_when_the_openapi_file_says_so" {
       "POST /v1/portal"       = 40
     }
     error_message = "What anybody can start needs a low limit."
+  }
+}
+
+run "the_api_only_gets_the_names_of_its_secrets" {
+  command = apply
+
+  assert {
+    condition     = [local.api_key, local.visitor_secret] == ["/evergreen/preview/stripe/api-key", "/evergreen/preview/visitor-secret"]
+    error_message = "All previews use the secrets of their type."
+  }
+}
+
+run "the_api_can_only_use_exact_resources" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.api.statement : statement.sid => sort(statement.resources)
+      if !startswith(tolist(statement.actions)[0], "kms:")
+      } == {
+      ReadCustomers                         = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      CountDemoAccounts                     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      KeepPlanChanges                       = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      RegisterCustomersOnlyInOneTransaction = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      KeepAnswers                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency"])
+      UserPoolsHaveRandomIdsSoTheTagDecides = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
+      ReadTheStripeKeyAndTheVisitorSecret = tolist([
+        "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/api-key",
+        "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/visitor-secret",
+      ])
+    }
+    error_message = "The API needs its two tables, its user pool and its two secrets."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.api.statement : tolist(statement.actions)
+      ])) == toset([
+      "cognito-idp:AdminAddUserToGroup",
+      "cognito-idp:AdminCreateUser",
+      "cognito-idp:AdminInitiateAuth",
+      "cognito-idp:AdminSetUserPassword",
+      "dynamodb:DeleteItem",
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+      "dynamodb:UpdateItem",
+      "kms:Decrypt",
+      "ssm:GetParameter",
+    ])
+    error_message = "The API makes guests, signs them in, and reads and writes its rows."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.api.statement :
+      contains(statement.condition[*].variable, "kms:ViaService") if contains(statement.actions, "kms:Decrypt")
+    ])
+    error_message = "The API can only use the encryption key through the services that need it."
+  }
+}
+
+run "the_api_only_reaches_the_rows_it_needs" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.api.statement : statement.sid => sort(flatten([
+        for condition in statement.condition : tolist(condition.values) if condition.test == "ForAllValues:StringLike"
+      ])) if contains(statement.resources, module.table.arn)
+      } == {
+      ReadCustomers                         = tolist(["CUSTOMER#*"])
+      CountDemoAccounts                     = tolist(["LIMIT#DEMO#*"])
+      KeepPlanChanges                       = tolist(["CHANGE#*"])
+      RegisterCustomersOnlyInOneTransaction = tolist(["CUSTOMER#*", "STRIPE#*"])
+    }
+    error_message = "Every permission on the table has to name the rows it is for."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.api.statement :
+      contains([for condition in statement.condition : "${condition.test} ${condition.variable}"], "Null dynamodb:LeadingKeys")
+      if contains(statement.resources, module.table.arn)
+    ])
+    error_message = "A request without a row would otherwise pass the check."
+  }
+
+  assert {
+    condition = [
+      for statement in data.aws_iam_policy_document.api.statement : one(flatten([
+        for condition in statement.condition : tolist(condition.values) if condition.variable == "dynamodb:EnclosingOperation"
+      ])) if statement.sid == "RegisterCustomersOnlyInOneTransaction"
+    ] == ["TransactWriteItems"]
+    error_message = "A customer can only be saved together with the way to find it."
+  }
+}
+
+run "users_of_other_environments_stay_out_of_reach" {
+  command = apply
+
+  assert {
+    condition = [
+      for statement in data.aws_iam_policy_document.api.statement : [
+        for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
+      ] if anytrue([for action in statement.actions : startswith(action, "cognito-idp:")])
+    ] == [["StringEquals aws:ResourceTag/Environment pr-12"]]
+    error_message = "The ID of a user pool is random, so its tag has to say whose it is."
   }
 }
 
