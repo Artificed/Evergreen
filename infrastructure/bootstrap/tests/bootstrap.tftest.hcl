@@ -111,11 +111,14 @@ run "an_environment_can_only_reach_its_own_resources" {
         ])
       ]
       ]) == [
-      "preview ReadTriggers",
+      "preview ReadTriggerTags",
+      "preview FindingDeletedTriggersOnlyAcceptsAllResources",
       "preview TheseOnlyAcceptAllResources",
-      "production ReadTriggers",
+      "production ReadTriggerTags",
+      "production FindingDeletedTriggersOnlyAcceptsAllResources",
       "production TheseOnlyAcceptAllResources",
-      "staging ReadTriggers",
+      "staging ReadTriggerTags",
+      "staging FindingDeletedTriggersOnlyAcceptsAllResources",
       "staging TheseOnlyAcceptAllResources",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
@@ -147,6 +150,20 @@ run "triggers_only_start_functions_of_the_same_environment" {
       production = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-production-*"])
     }
     error_message = "The ARN of a trigger doesn't say whose it is, so its function has to."
+  }
+}
+
+run "a_deleted_trigger_can_still_be_looked_up" {
+  command = apply
+
+  assert {
+    condition = alltrue([
+      for policy in concat(values(data.aws_iam_policy_document.deploy), [data.aws_iam_policy_document.drift]) : anytrue([
+        for statement in policy.statement :
+        contains(statement.actions, "lambda:GetEventSourceMapping") && contains(statement.resources, "*")
+      ])
+    ])
+    error_message = "AWS only looks for a deleted trigger in all resources, and a preview can't be removed without it."
   }
 }
 
