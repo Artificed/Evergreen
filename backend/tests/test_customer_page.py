@@ -255,7 +255,7 @@ def test_the_inbox_shows_the_newest_email_first(api: Api) -> None:
                 "id": "email_payment_received_in_1",
                 "at": shown(NOW + DAY),
                 "kind": "payment_received",
-                "subject": "Thanks for your payment",
+                "subject": "Thanks for your payment of $10.00",
                 "text": "We got your payment of $10.00. Invoice EVER-0001 is on your account page.",
             }
         ],

@@ -65,7 +65,7 @@ def read_only(plan: Plan, cents: int) -> Email:
 def payment_received(cents: int, number: str) -> Email:
     return Email(
         EmailKind.PAYMENT_RECEIVED,
-        "Thanks for your payment",
+        f"Thanks for your payment of {dollars(cents)}",
         f"We got your payment of {dollars(cents)}. Invoice {number} is on your account page.",
     )
 
