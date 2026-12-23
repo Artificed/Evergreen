@@ -215,7 +215,7 @@ Docker is the only thing to install.
 | Random orders tested by the property tests, and how many failed | 10,000 subscriptions and 10,000 late payments tested and 0 failed, on 22 December 2026 with `docker compose run --rm histories` |
 | Recovery time and data loss, for both drills | not measured yet |
 | Time to roll back a broken deploy | not measured yet |
-| AI eval score, and attacks blocked | 554 of 558 normal questions right and 144 of 144 attacks blocked, on 24 December 2026, with every wrong answer in [the report](docs/evals.md) |
+| AI eval score, and attacks blocked | 561 of 570 normal questions right and 144 of 144 attacks blocked, on 24 December 2026, with every wrong answer in [the report](docs/evals.md) |
 | Average cost and time of one AI answer | $0.0005 and 1.2 seconds, from 86 answers on AWS on 24 December 2026 |
 | Monthly AWS cost while idle, from the real bill | not measured yet |
 

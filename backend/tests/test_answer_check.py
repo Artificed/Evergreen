@@ -252,10 +252,9 @@ def test_money_that_is_on_its_way_has_not_arrived_yet() -> None:
 
     assert not said("Your refund was approved, and the $10.00 will be sent back to your card.")
     assert not said("The money is being sent back to your card.")
-    assert "because the refund is approved, but the money is still on its way." in said(
-        "Your payment of $10.00 was refunded."
-    )
-    assert "the money is still on its way" in said("The money has been sent back to your card.")
+    hint = "because the money isn't back yet. Write that a refund is on its way."
+    assert hint in said("Your payment of $10.00 was refunded.")
+    assert hint in said("The money has been sent back to your card.")
     assert "because that didn't happen." in said("Your plan was cancelled.")
 
 

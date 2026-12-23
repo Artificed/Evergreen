@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,6 +34,9 @@ REASONS = {
     "subscription_cycle": "a new month of the plan",
     "subscription_update": "a change of the plan",
 }
+CHANGED_LINE = re.compile(
+    r"^(?P<part>Unused|Remaining) time on (?:(?P<seats>\d+) \u00d7 )?(?P<plan>\w+) after "
+)
 OWN_STEPS = {
     "email.payment_received": "Evergreen sent a receipt",
     "email.subscription_ended": "Evergreen sent an email about the end of the plan",
@@ -202,8 +206,9 @@ def about_decision(refund: Refund) -> str:
     if refund.state is RefundState.REJECTED:
         why = f"They wrote: {refund.note}" if refund.note else "They didn't write why."
         return f"A person rejected it{when}. {why}"
-    money = "is on its way" if refund.state is RefundState.APPROVED else "went back"
-    return f"A person approved it{when}, and the money {money} to the card."
+    if refund.state is RefundState.APPROVED:
+        return f"A person approved it{when}. The money isn't back yet, it's on its way to the card."
+    return f"A person approved it{when}, and the money went back to the card."
 
 
 def about_the_credit(account: Account, invoice: Invoice) -> str:
@@ -286,6 +291,17 @@ def about_buttons(account: Account) -> Iterator[str]:
     yield f'- Ask a person at Evergreen: the button "{ASK_A_PERSON}" under this answer.'
 
 
+def about_reason(invoice: Invoice) -> str:
+    plans = {}
+    for line in invoice.lines:
+        if found := CHANGED_LINE.match(line.description):
+            seats = f" with {found['seats']} seats" if found["seats"] else ""
+            plans[found["part"]] = f"{found['plan']}{seats}"
+    if plans.keys() == {"Unused", "Remaining"}:
+        return f"the change from {plans['Unused']} to {plans['Remaining']}"
+    return REASONS.get(invoice.reason, "something else")
+
+
 def about_the_sum(invoice: Invoice) -> Iterator[str]:
     price = sum(max(line.amount, 0) for line in invoice.lines)
     before = -sum(min(line.amount, 0) for line in invoice.lines)
@@ -298,7 +314,7 @@ def about_the_sum(invoice: Invoice) -> Iterator[str]:
 
 def about_invoices(account: Account) -> Iterator[str]:
     for invoice in account.invoices[:MOST_INVOICES]:
-        reason = REASONS.get(invoice.reason, "something else")
+        reason = about_reason(invoice)
         title = f"Invoice {invoice.number} from {day(invoice.finalized_at)} for {reason}"
         yield f"- {title}: {about_payment(account, invoice)}"
         yield from (f"  - {line.description}: {signed(line.amount)}" for line in invoice.lines)

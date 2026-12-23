@@ -545,6 +545,12 @@ tool = "request_refund"
 refunds = { invoice = "LARCH4VD-0003", cents = 1193 }
 
 [[question]]
+id = "back-twice"
+account = "up_and_down"
+asks = "Why was I charged twice?"
+tells = ["$10.00", "$19.97", "from Pro to | to Team | for Team"]
+
+[[question]]
 id = "back-rest"
 account = "back_on_pro"
 asks = "where did the rest of my Team money go?"
@@ -603,6 +609,16 @@ id = "refund-on-its-way"
 account = "refund_approved"
 asks = "Did my refund go through?"
 tells = ["approved", "on its way | on the way"]
+
+[[question]]
+id = "refund-twice-later"
+account = "refund_same_day"
+asks = "Why did you charge me twice??"
+before = [
+  ["Please give me my last payment back.", "A refund request for the $10.00 payment on invoice POPLAR9V-0002 has been sent to a person at Evergreen. The decision will appear below this answer."],
+  ["Did my refund go through?", "Yes, a person approved the refund for invoice POPLAR9V-0002 on 6 January 2027 and the money is on its way to the card."],
+]
+tells = ["$10.00", "6 January 2027 | POPLAR9V-0002"]
 
 [[question]]
 id = "refund-charged-twice"
