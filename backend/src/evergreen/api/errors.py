@@ -1,0 +1,171 @@
+from dataclasses import dataclass
+from http import HTTPStatus
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+DOCS = "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md"
+
+TEXT = {"type": "string"}
+OPENAPI: dict[str, Any] = {
+    "description": "What went wrong, in the format of RFC 9457",
+    "content": {
+        "application/problem+json": {
+            "schema": {
+                "type": "object",
+                "required": ["type", "title", "status", "detail", "request_id"],
+                "properties": {
+                    "type": {"type": "string", "format": "uri"},
+                    "title": TEXT,
+                    "status": {"type": "integer"},
+                    "detail": TEXT,
+                    "request_id": TEXT,
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["field", "message"],
+                            "properties": {"field": TEXT, "message": TEXT},
+                        },
+                    },
+                },
+            }
+        }
+    },
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Kind:
+    status: HTTPStatus
+    title: str
+    detail: str
+
+
+KINDS = {
+    "account-gone": Kind(
+        HTTPStatus.GONE,
+        "The demo account is gone",
+        "A demo account lasts 24 hours. A new one starts with POST /v1/demo/session.",
+    ),
+    "already-subscribed": Kind(
+        HTTPStatus.CONFLICT,
+        "The customer already has a subscription",
+        "Change the plan with POST /v1/subscription/preview and /v1/subscription/change.",
+    ),
+    "billing-unavailable": Kind(
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "Stripe can't be reached",
+        "Nothing was saved. Send the same request again in a moment.",
+    ),
+    "change-in-progress": Kind(
+        HTTPStatus.CONFLICT,
+        "Another change is still running",
+        "Only one change at a time is possible. Look at the plan again before trying once more.",
+    ),
+    "demo-limit": Kind(
+        HTTPStatus.TOO_MANY_REQUESTS,
+        "There are no demo accounts left today",
+        "New demo accounts are possible again after midnight UTC.",
+    ),
+    "invalid-request": Kind(
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        "The request isn't valid",
+        "The list of errors says which fields are wrong.",
+    ),
+    "key-reused": Kind(
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        "The Idempotency-Key was used for another request",
+        "Use a new key for every new request, and the same key only for the same request.",
+    ),
+    "login-needed": Kind(
+        HTTPStatus.UNAUTHORIZED,
+        "This needs an access token",
+        "Send the access token in the Authorization header.",
+    ),
+    "no-subscription": Kind(
+        HTTPStatus.CONFLICT,
+        "There is no subscription to change",
+        "Start one with POST /v1/checkout.",
+    ),
+    "not-allowed": Kind(
+        HTTPStatus.FORBIDDEN,
+        "This account can't do that",
+        "The role of this account doesn't allow the request.",
+    ),
+    "not-found": Kind(
+        HTTPStatus.NOT_FOUND,
+        "This doesn't exist",
+        "There is nothing at this address.",
+    ),
+    "payment-overdue": Kind(
+        HTTPStatus.CONFLICT,
+        "The last payment failed",
+        "Update the card with POST /v1/portal first. The plan can change after the payment.",
+    ),
+    "preview-gone": Kind(
+        HTTPStatus.CONFLICT,
+        "The preview doesn't exist anymore",
+        "A preview lasts 15 minutes. Ask for a new one with POST /v1/subscription/preview.",
+    ),
+    "preview-outdated": Kind(
+        HTTPStatus.CONFLICT,
+        "The subscription changed after the preview",
+        "The price could be different now. Ask for a new preview.",
+    ),
+    "request-in-progress": Kind(
+        HTTPStatus.CONFLICT,
+        "The first request with this Idempotency-Key is still running",
+        "Send it again in a moment to get the same answer.",
+    ),
+    "same-plan": Kind(
+        HTTPStatus.CONFLICT,
+        "The customer already has this plan",
+        "Choose another plan or another number of seats.",
+    ),
+    "server-error": Kind(
+        HTTPStatus.INTERNAL_SERVER_ERROR,
+        "Something went wrong",
+        "The request ID leads to the details in the logs.",
+    ),
+    "session-over": Kind(
+        HTTPStatus.UNAUTHORIZED,
+        "The session is over",
+        "A new demo account starts with POST /v1/demo/session.",
+    ),
+    "set-to-cancel": Kind(
+        HTTPStatus.CONFLICT,
+        "The subscription is set to cancel",
+        "Undo the cancellation with POST /v1/subscription/resume first.",
+    ),
+}
+
+
+class Problem(Exception):  # noqa: N818
+    def __init__(self, name: str, detail: str | None = None, **more: Any) -> None:  # noqa: ANN401
+        super().__init__(name)
+        self.name = name
+        self.kind = KINDS[name]
+        self.detail = detail or self.kind.detail
+        self.more = more
+
+
+def request_id(request: Request) -> str:
+    event = request.scope.get("aws.event", {})
+    return str(event.get("requestContext", {}).get("requestId", "local"))
+
+
+def answer(request: Request, problem: Problem) -> JSONResponse:
+    return JSONResponse(
+        {
+            "type": f"{DOCS}#{problem.name}",
+            "title": problem.kind.title,
+            "status": problem.kind.status.value,
+            "detail": problem.detail,
+            "request_id": request_id(request),
+            **problem.more,
+        },
+        status_code=problem.kind.status,
+        media_type="application/problem+json",
+    )
