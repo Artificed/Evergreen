@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import boto3
 import pytest
+from botocore.stub import Stubber
 from moto import mock_aws
 from stripe import HTTPClient, StripeClient
 
@@ -16,6 +17,7 @@ from evergreen.adapters.stripe_api import API_VERSION
 from evergreen.domain.events import HANDLED_EVENTS
 
 if TYPE_CHECKING:
+    from mypy_boto3_apigatewayv2 import ApiGatewayV2Client
     from mypy_boto3_ssm import SSMClient
 
 ADDRESS = "https://abc123.execute-api.us-east-1.amazonaws.com"
@@ -98,15 +100,33 @@ def stripe(server: FakeStripe) -> StripeClient:
     return stripe_api.connect("sk_test_fake", http_client=server)
 
 
+def gateway_with(*pages: list[str]) -> ApiGatewayV2Client:
+    client = boto3.client("apigatewayv2")
+    stubber = Stubber(client)
+    for number, names in enumerate(pages, start=1):
+        items = [
+            {
+                "Name": name,
+                "ApiEndpoint": f"https://{name}.example.com",
+                "ProtocolType": "HTTP",
+                "RouteSelectionExpression": "$request.method $request.path",
+            }
+            for name in names
+        ]
+        more = {"NextToken": str(number)} if number < len(pages) else {}
+        stubber.add_response("get_apis", {"Items": items, **more})
+    stubber.activate()
+    return client
+
+
 def saved_secret(ssm: SSMClient) -> str:
     return ssm.get_parameter(Name=SECRET_NAME, WithDecryption=True)["Parameter"]["Value"]
 
 
-@pytest.mark.parametrize("path", ["", "/", "/v1/hello"])
 def test_the_endpoint_gets_our_events_in_our_version(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient, path: str
+    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
 ) -> None:
-    endpoint_id = connect_stripe.connect(stripe, ssm, "staging", f"{ADDRESS}{path}")
+    endpoint_id = connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
 
     created = server.endpoints[endpoint_id]
     assert created["url"] == f"{ADDRESS}/webhooks/stripe"
@@ -182,7 +202,8 @@ def test_the_secret_and_the_key_are_never_printed(
     real_connect = stripe_api.connect
     monkeypatch.setattr(stripe_api, "connect", lambda key: real_connect(key, server))
     monkeypatch.setattr(stripe_setup, "getpass", lambda _: "rk_test_typed_7kWv")
-    monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging", ADDRESS])
+    monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging"])
+    monkeypatch.setattr(connect_stripe, "address_of", lambda *_: ADDRESS)
 
     connect_stripe.main()
 
@@ -193,12 +214,35 @@ def test_the_secret_and_the_key_are_never_printed(
     assert saved_secret(ssm) == "whsec_we_1_9zQx"
 
 
-def test_an_address_without_https_is_refused(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging", "http://example.com"])
+@pytest.mark.parametrize("name", ["pr-1", "pr-12", "staging"])
+def test_the_address_is_found_by_the_name_of_the_environment(name: str) -> None:
+    gateway = gateway_with(
+        ["another-project", "evergreen-pr-12-http"],
+        ["evergreen-pr-1-http", "evergreen-staging-http"],
+    )
 
-    with pytest.raises(SystemExit):
-        connect_stripe.main()
+    address = connect_stripe.address_of(gateway, name)
 
-    assert "has to start with https://" in capsys.readouterr().err
+    assert address == f"https://evergreen-{name}-http.example.com"
+
+
+def test_an_environment_has_to_be_deployed_first() -> None:
+    with pytest.raises(SystemExit, match="Deploy pr-1 first"):
+        connect_stripe.address_of(gateway_with(["evergreen-pr-12-http"]), "pr-1")
+
+
+def test_all_previews_share_one_secret() -> None:
+    assert [
+        connect_stripe.kind_of(name) for name in ("pr-1", "pr-12", "staging", "production")
+    ] == [
+        "preview",
+        "preview",
+        "staging",
+        "production",
+    ]
+
+
+@pytest.mark.parametrize("name", ["preview", "pr-", "pr-1x", "local"])
+def test_an_unknown_environment_is_refused(name: str) -> None:
+    with pytest.raises(SystemExit, match="a preview like pr-12"):
+        connect_stripe.kind_of(name)

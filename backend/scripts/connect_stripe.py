@@ -1,6 +1,6 @@
 import argparse
+import re
 from typing import TYPE_CHECKING, cast
-from urllib.parse import urljoin
 
 import boto3
 
@@ -9,6 +9,7 @@ from evergreen.domain.events import HANDLED_EVENTS
 from stripe_setup import ask_for_key, encryption_key_of, save_secret
 
 if TYPE_CHECKING:
+    from mypy_boto3_apigatewayv2 import ApiGatewayV2Client
     from mypy_boto3_ssm import SSMClient
     from stripe import StripeClient
     from stripe.params import WebhookEndpointCreateParams
@@ -25,7 +26,7 @@ def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str
     ]
 
     settings = {
-        "url": urljoin(address, "/webhooks/stripe"),
+        "url": f"{address}/webhooks/stripe",
         "enabled_events": sorted(HANDLED_EVENTS),
         "api_version": stripe_api.API_VERSION,
         "description": f"Evergreen {environment}",
@@ -42,19 +43,35 @@ def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str
     return created.id
 
 
+def kind_of(environment: str) -> str:
+    if environment in ("staging", "production"):
+        return environment
+    if re.fullmatch(r"pr-[0-9]+", environment):
+        return "preview"
+    raise SystemExit("The environment is staging, production or a preview like pr-12.")
+
+
+def address_of(gateway: ApiGatewayV2Client, environment: str) -> str:
+    name = f"evergreen-{environment}-http"
+    for page in gateway.get_paginator("get_apis").paginate():
+        for api in page["Items"]:
+            if api["Name"] == name:
+                return api["ApiEndpoint"]
+    raise SystemExit(f"{name} doesn't exist here. Deploy {environment} first.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Point a Stripe sandbox at an environment and save the signing secret."
     )
-    parser.add_argument("environment", choices=["preview", "staging", "production"])
-    parser.add_argument("address", help="like https://abc123.execute-api.us-east-1.amazonaws.com")
-    chosen = parser.parse_args()
-    if not chosen.address.startswith("https://"):
-        parser.error("the address has to start with https://")
+    parser.add_argument("environment", help="staging, production or a preview like pr-12")
+    environment = parser.parse_args().environment
+    kind = kind_of(environment)
+    address = address_of(boto3.client("apigatewayv2"), environment)
 
     stripe = stripe_api.connect(ask_for_key())
-    endpoint_id = connect(stripe, boto3.client("ssm"), chosen.environment, chosen.address)
-    print(f"{endpoint_id} now sends its events to {chosen.environment}.")
+    endpoint_id = connect(stripe, boto3.client("ssm"), kind, address)
+    print(f"{endpoint_id} now sends its events to {environment}.")
     print("A running function can keep using the old secret for up to 5 minutes.")
 
 
