@@ -36,6 +36,8 @@ resource "aws_sqs_queue_redrive_allow_policy" "dead_letters" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "dead_letters" {
+  count = length(var.alarm_topic_arns) > 0 ? 1 : 0
+
   alarm_name          = "${var.name}-dead-letters"
   alarm_description   = "An event failed 3 times and waits in the dead-letter queue. Runbook: ${var.runbook_url}"
   namespace           = "AWS/SQS"

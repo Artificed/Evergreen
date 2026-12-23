@@ -85,7 +85,6 @@ run "names_carry_the_environment" {
         module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
         aws_sqs_queue.unpublished.name,
-        aws_cloudwatch_metric_alarm.unpublished.alarm_name,
       ] : startswith(name, "evergreen-pr-12-")
     ])
     error_message = "Every name has to match the pattern that the deploy role is allowed to manage."
@@ -491,17 +490,17 @@ run "a_message_that_can_not_be_published_does_not_block_the_rest" {
   }
 }
 
-run "only_previews_send_no_alerts" {
+run "a_preview_has_no_alarms" {
   command = apply
 
   assert {
-    condition     = length(aws_cloudwatch_metric_alarm.unpublished.alarm_actions) == 0
-    error_message = "A preview can't send alerts."
+    condition     = length(concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.unpublished)) == 0
+    error_message = "Every alarm after the tenth has a price, and nobody gets the alerts of a preview."
   }
 
   assert {
-    condition     = length(aws_cloudwatch_metric_alarm.cleanup) == 0
-    error_message = "Every alarm after the tenth has a price, and a preview doesn't live long."
+    condition     = length(local.alarm_topic_arns) == 0
+    error_message = "The queue for events makes no alarm when there's nobody to tell."
   }
 }
 
@@ -514,17 +513,20 @@ run "staging_sends_alerts" {
   }
 
   assert {
-    condition     = aws_cloudwatch_metric_alarm.unpublished.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
-    error_message = "The first message that can't be published has to send an alert."
+    condition = alltrue([
+      for alarm in concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.unpublished) :
+      alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
+    ])
+    error_message = "Every alarm has to send an alert."
   }
 
   assert {
-    condition     = aws_cloudwatch_metric_alarm.unpublished.dimensions.QueueName == aws_sqs_queue.unpublished.name && aws_cloudwatch_metric_alarm.unpublished.threshold == 0
+    condition = {
+      for alarm in aws_cloudwatch_metric_alarm.unpublished : alarm.dimensions.QueueName => alarm.threshold
+      } == {
+      (aws_sqs_queue.unpublished.name) = 0
+    }
     error_message = "One message is enough."
-  }
-  assert {
-    condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].alarm_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
-    error_message = "A cleanup that doesn't work has to send an alert."
   }
 
   assert {
