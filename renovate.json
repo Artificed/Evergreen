@@ -15,6 +15,11 @@
       "matchFileNames": ["frontend/api-types/package.json"],
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<6"
+    },
+    {
+      "matchFileNames": ["frontend/package.json"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
     }
   ]
 }
