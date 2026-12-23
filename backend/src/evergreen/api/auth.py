@@ -7,7 +7,6 @@ from fastapi import Depends, Request, Security
 from fastapi.security import HTTPBearer
 
 from evergreen.api.errors import Problem
-from evergreen.api.log import logger
 
 access_token = HTTPBearer(auto_error=False, bearerFormat="JWT")
 
@@ -33,7 +32,6 @@ def caller(request: Request, _token: Annotated[object, Security(access_token)]) 
     claims = context.get("authorizer", {}).get("jwt", {}).get("claims", {})
     if claims.get("token_use") != "access":
         raise Problem("login-needed")
-    logger.append_keys(customer=claims["username"])
     return Caller(claims["username"], read_groups(claims.get("cognito:groups")))
 
 

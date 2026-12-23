@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -27,6 +28,8 @@ from evergreen.api.subscriptions import Subscriptions
 
 SECRET_MAX_AGE_SECONDS = 300
 STRIPE_READ_SECONDS = 10
+
+logging.getLogger().setLevel(logging.ERROR)
 
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS)

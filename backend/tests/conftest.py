@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Iterator
 
 import pytest
@@ -32,7 +33,20 @@ def stripe() -> FakeStripe:
 
 
 @pytest.fixture
-def api(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
+def lambda_log_level() -> Iterator[None]:
+    root = logging.getLogger()
+    before = root.level
+    root.setLevel(logging.INFO)
+    yield
+    root.setLevel(before)
+
+
+@pytest.fixture
+def api(
+    stripe: FakeStripe,
+    lambda_log_level: None,  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[Api]:
     monkeypatch.setattr(stripe_key, "RequestsClient", lambda **_: stripe)
     stripe_key.client_for.cache_clear()
     with mock_aws():

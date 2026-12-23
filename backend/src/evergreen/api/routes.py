@@ -7,7 +7,6 @@ from fastapi import APIRouter, Cookie, Query, Response
 from evergreen.adapters.cognito_users import SessionOverError, Tokens
 from evergreen.api.cursors import to_cursor, to_position
 from evergreen.api.errors import Problem
-from evergreen.api.log import logger
 from evergreen.api.models import (
     AccessToken,
     CancelResult,
@@ -68,7 +67,6 @@ def start_demo(response: Response, visitor: Visitor, used: Used, once: Repeatabl
         return DemoAccount.read({"customer_id": customer.id, "expires_at": customer.expires_at})
 
     demo = once.run("start-demo", visitor, create, DemoAccount)
-    logger.append_keys(customer=demo.customer_id)
     tokens = used.users.sign_in(demo.customer_id)
     keep_session(response, tokens)
     return DemoSession(

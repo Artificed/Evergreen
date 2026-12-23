@@ -1,5 +1,4 @@
 import json
-import logging
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -14,6 +13,7 @@ from stripe_payloads import PERSONAL
 from tables import TABLE
 
 from evergreen.api.errors import DOCS
+from evergreen.api.log import logger
 from evergreen.api.routes import REFRESH_COOKIE
 
 EMAIL, NAME, PHONE = PERSONAL
@@ -47,12 +47,13 @@ class Guest:
         self.token: str = started.body["access_token"]
         self.cookie = started.cookies[0].split(";")[0]
         self.claims = claims_in(self.token)
-        self.id = self.claims["username"]
+        customer_id = self.claims["username"]
         [stripe_id] = stripe.customers
+        self.ids = {customer_id, stripe_id, *stripe.clocks}
         subscription = stripe.subscribe(
             stripe_id, customer_name=NAME, customer_email=EMAIL, customer_phone=PHONE
         )
-        saved = api.table.account(self.id, NOW)
+        saved = api.table.account(customer_id, NOW)
         assert saved
         invoices = [make_invoice(n, NOW + n * DAY) for n in (2, 1)]
         save(api.table, make_subscription(id=subscription["id"]), invoices=invoices, customer=saved)
@@ -73,16 +74,34 @@ class Guest:
 
 
 @pytest.fixture
-def guest(
-    api: Api, stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> Guest:
-    caplog.set_level(logging.INFO)
+def guest(api: Api, stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Guest:
     client = api.module.app.state.services.users._client  # noqa: SLF001
     result = {"AccessToken": "the.next.token", "RefreshToken": "the-next-one", "ExpiresIn": 3600}
     monkeypatch.setattr(
         client, "get_tokens_from_refresh_token", lambda **_: {"AuthenticationResult": result}
     )
     return Guest(api, stripe)
+
+
+class Written:
+    def __init__(
+        self, api: Api, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+    ) -> None:
+        self.api = api
+        self.caplog = caplog
+        self.capfd = capfd
+
+    def read(self) -> str:
+        printed = self.capfd.readouterr()
+        others = [f"{record.getMessage()} {record.exc_text}" for record in self.caplog.records]
+        return "\n".join([self.api.output.getvalue(), printed.out, printed.err, *others])
+
+
+@pytest.fixture
+def written(
+    guest: Guest, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+) -> Written:
+    return Written(guest.api, caplog, capfd)
 
 
 def nothing(_api: Api, _stripe: FakeStripe) -> None:
@@ -120,33 +139,27 @@ def links_that_can_not_be_read(_api: Api, _stripe: FakeStripe) -> None:
     ],
 )
 def test_no_personal_data_token_or_link_reaches_the_logs(
-    guest: Guest,
-    trouble: Callable[[Api, FakeStripe], None],
-    caplog: pytest.LogCaptureFixture,
-    capfd: pytest.CaptureFixture[str],
+    guest: Guest, written: Written, trouble: Callable[[Api, FakeStripe], None]
 ) -> None:
     trouble(guest.api, guest.api.stripe)
 
     leaks, routes = {}, set()
     for name in OPERATIONS:
-        caplog.clear()
         guest.call(name)
-        printed = capfd.readouterr()
-        others = [f"{record.getMessage()} {record.exc_text}" for record in caplog.records]
-        written = "\n".join([guest.api.output.getvalue(), printed.out, printed.err, *others])
-        private = {*PERSONAL, *LINKS, *guest.secrets, VISITOR, AGENT, KEY, KEY[-4:]}
-        leaks[name] = {each for each in private if each in written}
+        text = written.read()
+        private = {*PERSONAL, *LINKS, *guest.secrets, *guest.ids, VISITOR, AGENT, KEY, KEY[-4:]}
+        leaks[name] = {each for each in private if each in text}
         routes.add(guest.api.log[-1]["route"])
 
     assert not any(leaks.values()), leaks
     assert routes == {operation.route for operation in OPERATIONS.values()}
 
 
-def test_what_a_visitor_types_never_reaches_the_logs(guest: Guest) -> None:
+def test_what_a_visitor_types_never_reaches_the_logs(guest: Guest, written: Written) -> None:
     for operation in OPERATIONS.values():
         guest.api.call(
             operation.method,
-            operation.path,
+            operation.route.replace("{feature}", EMAIL),
             body={"email": EMAIL, "plan": NAME, "preview_id": PHONE},
             claims=guest.claims,
             headers={"idempotency-key": EMAIL, "x-name": NAME},
@@ -155,7 +168,18 @@ def test_what_a_visitor_types_never_reaches_the_logs(guest: Guest) -> None:
         )
     guest.api.call("GET", f"/v1/{EMAIL}", claims=guest.claims)
 
-    assert not {each for each in PERSONAL if each in guest.api.output.getvalue()}
+    text = written.read()
+    assert not {each for each in PERSONAL if each in text}
+
+
+def test_only_our_own_lines_are_written(
+    guest: Guest, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+) -> None:
+    for name in OPERATIONS:
+        guest.call(name)
+
+    assert {record.name for record in caplog.records} == {logger.name}
+    assert capfd.readouterr() == ("", "")
 
 
 def test_every_request_has_one_line_with_what_is_needed_to_find_it(guest: Guest) -> None:
@@ -166,12 +190,12 @@ def test_every_request_has_one_line_with_what_is_needed_to_find_it(guest: Guest)
     guest.call("change_plan")
     guest.api.call("GET", "/v1/nothing")
 
-    fields = ("route", "status", "customer", "problem", "correlation_id")
+    fields = ("route", "status", "problem", "correlation_id")
     lines = [tuple(line.get(field) for field in fields) for line in guest.api.log]
     assert lines == [
-        ("/v1/me", 200, guest.id, None, "request-1"),
-        ("/v1/subscription/change", 409, guest.id, "preview-gone", "request-1"),
-        ("unknown", 404, None, "not-found", "request-1"),
+        ("/v1/me", 200, None, "request-1"),
+        ("/v1/subscription/change", 409, "preview-gone", "request-1"),
+        ("unknown", 404, "not-found", "request-1"),
     ]
     assert all(0 <= line["duration_ms"] < 5000 for line in guest.api.log)
 
