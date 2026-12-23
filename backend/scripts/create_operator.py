@@ -34,13 +34,16 @@ class Login:
 
 
 def find_login(cognito: CognitoIdentityProviderClient, environment: str) -> Login:
+    name = f"evergreen-{environment}-users"
     pages = cognito.get_paginator("list_user_pools").paginate(PaginationConfig={"PageSize": 60})
-    for pool in (pool for page in pages for pool in page["UserPools"]):
-        if pool["Name"] == f"evergreen-{environment}-users":
-            answer = cognito.list_user_pool_clients(UserPoolId=pool["Id"], MaxResults=60)
-            clients = {each["ClientName"]: each["ClientId"] for each in answer["UserPoolClients"]}
-            if OPERATORS in clients:
-                return Login(environment, pool["Id"], clients)
+    pools = [pool["Id"] for page in pages for pool in page["UserPools"] if pool["Name"] == name]
+    if len(pools) > 1:
+        raise SystemExit(f"{len(pools)} user pools are called {name}. Only the real one can stay.")
+    for pool_id in pools:
+        answer = cognito.list_user_pool_clients(UserPoolId=pool_id, MaxResults=60)
+        clients = {each["ClientName"]: each["ClientId"] for each in answer["UserPoolClients"]}
+        if OPERATORS in clients:
+            return Login(environment, pool_id, clients)
     raise SystemExit(f"{environment} has no login page for operators. Deploy it first.")
 
 

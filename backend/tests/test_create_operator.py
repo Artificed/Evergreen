@@ -165,6 +165,15 @@ def test_the_environment_needs_a_login_page(cognito: Cognito, run: Run) -> None:
             run(environment, "ada")
 
 
+def test_a_login_never_goes_into_a_lookalike(cognito: Cognito, run: Run) -> None:
+    cognito.make_pool("staging")
+
+    with pytest.raises(SystemExit, match="2 user pools are called evergreen-staging-users"):
+        run("staging", "ada")
+
+    assert cognito.users == []
+
+
 def test_the_app_knows_which_environment_a_code_is_for(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
