@@ -105,7 +105,7 @@ eval "$(aws configure export-credentials --format env)"
 docker compose run --rm create-operator staging ada
 ```
 
-It shows a QR code for the app and asks for the 6 digits that appear there. Then it prints the address of the operator page and a first password, which works for a day. The login page asks for a new one with 20 characters or more.
+It asks for a password, which needs 20 characters or more, with small and capital letters, numbers and symbols. Then it shows a QR code for the app, asks for the 6 digits that appear there, and prints the address of the operator page.
 
 After a lost phone or a forgotten password, `--replace` at the end deletes the old login and makes a new one. This deletes a login for good:
 
