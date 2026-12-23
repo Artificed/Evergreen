@@ -7,11 +7,13 @@ export type Schema<Name extends keyof components["schemas"]> = components["schem
 
 type Answer<Data> = { data?: Data; error?: unknown; response: Response };
 
-const GIVE_UP_AFTER = 35_000;
+const LONGEST_READ = 10_000;
+const LONGEST_CHANGE = 35_000;
 
 async function send(request: Request): Promise<Response> {
+  const limit = request.method === "GET" ? LONGEST_READ : LONGEST_CHANGE;
   try {
-    return await fetch(request, { signal: AbortSignal.timeout(GIVE_UP_AFTER) });
+    return await fetch(request, { signal: AbortSignal.timeout(limit) });
   } catch (cause) {
     throw new Problem(0, undefined, { cause });
   }
@@ -33,7 +35,7 @@ function makeSession(
   };
 
   async function alone<Result>(run: () => Promise<Result>): Promise<Result> {
-    const signal = AbortSignal.timeout(GIVE_UP_AFTER);
+    const signal = AbortSignal.timeout(LONGEST_CHANGE);
     try {
       return await navigator.locks.request(name, { signal }, run);
     } catch (cause) {
