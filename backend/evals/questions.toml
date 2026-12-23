@@ -77,7 +77,7 @@ tells = ["16 January 2027", "nothing | won't | not be charged | no charge | no p
 id = "trial-cancel-stuff"
 account = "trial"
 asks = "what if I cancel right now, do I lose my stuff?"
-tells = ["16 January 2027", "Free", "stay | keep | remain | never | no"]
+tells = ["16 January 2027", "Free", "still see | stay | keep | remain | never | no"]
 
 [[question]]
 id = "trial-charged"
