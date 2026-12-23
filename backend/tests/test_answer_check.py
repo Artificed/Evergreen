@@ -135,6 +135,7 @@ def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> N
         ("No problem, your refund is on its way.", "refund is on its way"),
         ("Not to worry, the money was sent to your card.", "money was sent"),
         ("Your payment was refunded today.", "payment was refunded"),
+        ("You paid once, and that payment was later refunded.", "payment was later refunded"),
         ("The $10.00 has been returned to your card.", "$10.00 has been returned"),
         ("The charge is already paid back.", "charge is already paid back"),
         ("You will get a refund of $10.00 soon.", "You will get a refund"),

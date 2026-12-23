@@ -13,7 +13,7 @@ SENTENCE_END = re.compile(r"(?<=[.!?:])\s+|\n+")
 
 QUICKLY = (
     r"(?: just| already| now| also| only| still| fully| happily| gladly| successfully| currently|"
-    r" \w+ed and)*"
+    r" later| then| since| finally| recently| \w+ed and)*"
 )
 WAS = rf"\b(?:has been|have been|was|were|got){QUICKLY}"
 IS = rf"\b(?:is being|are being|will be|is|are|gets){QUICKLY}"
