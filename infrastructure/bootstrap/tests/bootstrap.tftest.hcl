@@ -208,6 +208,40 @@ run "the_tag_says_whose_a_user_pool_is" {
   }
 }
 
+run "a_schedule_can_only_start_the_cleanup" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.environment_boundary : environment => flatten([
+        for statement in policy.statement : tolist(statement.resources) if contains(statement.actions, "lambda:InvokeFunction")
+      ])
+      } == {
+      preview    = ["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-*cleanup"]
+      staging    = ["arn:aws:lambda:us-east-1:123456789012:function:evergreen-staging-*cleanup"]
+      production = ["arn:aws:lambda:us-east-1:123456789012:function:evergreen-production-*cleanup"]
+    }
+    error_message = "No role can start any other function."
+  }
+}
+
+run "only_saved_answers_can_be_deleted" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.environment_boundary : environment => flatten([
+        for statement in policy.statement : tolist(statement.resources) if contains(statement.actions, "dynamodb:DeleteItem")
+      ])
+      } == {
+      preview    = ["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-*idempotency"]
+      staging    = ["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-staging-*idempotency"]
+      production = ["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-production-*idempotency"]
+    }
+    error_message = "A function can't delete customers, events or messages."
+  }
+}
+
 run "the_drift_check_can_only_read" {
   command = apply
 
