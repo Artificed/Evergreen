@@ -57,7 +57,7 @@ A new account can only run 10 functions at the same time. Evergreen works with t
 aws service-quotas request-service-quota-increase --region us-east-1 --service-code lambda --quota-code L-B99A9384 --desired-value 1000
 ```
 
-The assistant asks a model at [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html), and an account can use this one without signing up for anything. This asks it all test questions, which costs about 3 cents:
+The assistant asks a model at [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html), and an account can use this one without signing up for anything. This asks it all test questions, which costs about 4 cents:
 
 ```sh
 eval "$(aws configure export-credentials --format env)"
