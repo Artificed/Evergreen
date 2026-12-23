@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatAgo,
   formatDay,
   formatList,
   formatLongDay,
@@ -35,6 +36,14 @@ describe("dates", () => {
     ["2026-12-22T11:00:00Z", "0 minutes"],
   ])("says how long it is until %s", (until, text) => {
     expect(formatTimeLeft(until, "2026-12-22T12:00:00Z")).toBe(text);
+  });
+
+  it.each([
+    ["2026-12-22T09:00:00Z", "3 hours ago"],
+    ["2026-12-22T11:59:00Z", "1 minute ago"],
+    ["2026-12-22T11:59:50Z", "Just now"],
+  ])("says how long ago %s was", (moment, text) => {
+    expect(formatAgo(moment, "2026-12-22T12:00:00Z")).toBe(text);
   });
 });
 
