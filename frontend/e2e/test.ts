@@ -3,6 +3,8 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { FakeApi, LOGOUT_PAGE } from "../src/testing/fake-api";
 import { TOMORROW } from "../src/testing/fixtures";
 
+const LEFT_BEFORE_IT_LOADED = "status=2152398850";
+
 type Fixtures = {
   hasDemo: boolean;
   isOperator: boolean;
@@ -59,9 +61,11 @@ export const test = base.extend<Fixtures>({
       page.on("pageerror", (error) => errors.push(error.message));
       page.on("console", (message) => {
         const { url } = message.location();
-        const isNews = (!url || url.startsWith(baseURL ?? "")) && !refused.has(url);
-        if (["error", "warning"].includes(message.type()) && isNews) {
-          errors.push(message.text());
+        const text = message.text();
+        const isKnown = refused.has(url) || text.includes(LEFT_BEFORE_IT_LOADED);
+        const isOurs = !url || url.startsWith(baseURL ?? "");
+        if (["error", "warning"].includes(message.type()) && isOurs && !isKnown) {
+          errors.push(text);
         }
       });
       await use(undefined);
