@@ -185,6 +185,8 @@ def about_refund(account: Account, invoice: Invoice) -> str | None:
     if refund := account.refund(invoice):
         asked = f"A refund of {dollars(refund.amount)} was asked for on {day(refund.asked_at)}."
         return f"{asked} {about_decision(refund)}"
+    if invoice.total < 0:
+        return "A refund isn't possible, because nothing was paid for this invoice."
     ends = refund_ends(invoice)
     if ends is None:
         return None
