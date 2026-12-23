@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-jq -r '
-  def cents: (. // "0" | tonumber * 100 | round);
+prices='
+  def cents: [.. | objects | .base_monthly_cost? // empty | tonumber] | add // 0 | . * 100 | round;
   def dollars: "$\(. / 100 | floor).\(. % 100 + 100 | tostring | .[1:])";
+'
 
-  (.past_total_monthly_cost | cents) as $before
-  | (.total_monthly_cost | cents) as $after
+jq -rn --slurpfile before "$1" --slurpfile after "$2" "$prices"'
+  ($before[0].projects | cents) as $before
+  | ($after[0].projects | cents) as $after
   | (if $after == $before then
       "The monthly cost stays at about \($after | dollars) at AWS list prices."
     else
@@ -15,4 +17,11 @@ jq -r '
     end) as $text
   | "change=\(if $after == $before then "no" else "yes" end)",
     "text=\($text) It leaves out free tiers and what is paid per use."
-' "$1"
+'
+
+jq -r "$prices"'
+  "| What | Price a month |", "| --- | --- |",
+  (.projects[] | .project_name as $project | .resources[] | select(cents > 0) | "| \($project): `\(.name)` | \(cents | dollars) |"),
+  "",
+  (.projects[] | .project_name as $project | .diagnostics[]? | "- \($project): \(.severity) in \(.location // "no file"), \(.prefix): \(.message)")
+' "$2" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" >&2

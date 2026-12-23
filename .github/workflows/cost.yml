@@ -52,8 +52,8 @@ jobs:
         run: |
           cp head/infracost.yml base/infracost.yml
           ./infracost scan base --json > base.json
-          ./infracost diff head --compare-to base.json --json > change.json
-          head/tools/describe-cost.sh change.json | tee -a "$GITHUB_OUTPUT" | sed -n 's/^text=//p' >> "$GITHUB_STEP_SUMMARY"
+          ./infracost scan head --json > head.json
+          head/tools/describe-cost.sh base.json head.json | tee -a "$GITHUB_OUTPUT"
 
   comment:
     needs: estimate
