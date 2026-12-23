@@ -9,5 +9,5 @@ Rules:
 - A change during the trial ends the trial, and the first month is paid right away.
 - After cancelling, everything works until the end of the time that is paid for. Then the account moves to Free.
 - Projects are never deleted. On Free, customers still see all of them, but can only work on their $free_projects oldest ones.
-- When a payment fails, everything works for $grace_days more days. After that the account is read only until it's paid.
+- When a payment fails, everything works for $grace_days more days. After that the account is read only until it's paid: customers still see every project, but can't work on any of them.
 - A refund is possible within $refund_days days of a payment. A person decides about every refund.

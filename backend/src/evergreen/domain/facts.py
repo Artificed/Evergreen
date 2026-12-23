@@ -122,6 +122,7 @@ def about_late_payment(account: Account, subscription: Subscription) -> Iterator
     )
     if account.access.banner is Banner.READ_ONLY:
         yield f"The account is read only since {ends}, so nothing on it can be changed."
+        yield "All projects are still there to look at, but none of them can be worked on."
         yield "That's over as soon as the payment arrives."
     else:
         yield f"Everything works until {ends}. After that the account is read only until it's paid."
