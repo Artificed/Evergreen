@@ -44,6 +44,7 @@ class Timer:
         customer = self.customers.account(wait.customer_id, now)
         if customer and not is_over(wait, customer, now):
             self.waits.save(wait, customer, now)
+            now = self.clock()
             customer = self.customers.account(wait.customer_id, now)
 
         late = still_late(wait.invoice_id, customer, now)

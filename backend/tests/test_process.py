@@ -55,6 +55,8 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
         "customer_id": "customer-1",
         "version": 1,
         "at": START.isoformat(),
+        "tries": 1,
+        "again": False,
         "event": {
             "source": "stripe",
             "type": "customer.subscription.created",

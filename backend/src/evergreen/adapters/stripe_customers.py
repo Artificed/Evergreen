@@ -4,6 +4,7 @@ from datetime import datetime
 from stripe import StripeClient
 
 from evergreen.adapters.stripe_errors import unless_missing, without_details
+from evergreen.domain.customers import Customer
 
 
 def clock_name(environment: str, customer_id: str = "") -> str:
@@ -33,6 +34,12 @@ class StripeDemoCustomers:
             }
         )
         return customer.id, clock.id
+
+    @without_details()
+    def mark(self, customer: Customer, experiment_id: str) -> None:
+        self._client().v1.customers.update(
+            customer.stripe_id, {"metadata": {"experiment_id": experiment_id}}
+        )
 
 
 class OldClocks:

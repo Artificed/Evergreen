@@ -32,27 +32,34 @@ data "aws_iam_policy_document" "processor" {
     }
   }
 
-  statement {
-    sid       = "SaveChangesOnlyInOneTransaction"
-    actions   = ["dynamodb:PutItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAnyValue:StringEquals"
-      variable = "dynamodb:EnclosingOperation"
-      values   = ["TransactWriteItems"]
+  dynamic "statement" {
+    for_each = {
+      SaveChangesOnlyInOneTransaction      = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*"] }
+      CountExperimentsOnlyInOneTransaction = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
     }
 
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CUSTOMER#*", "OUTBOX#*"]
-    }
+    content {
+      sid       = statement.key
+      actions   = [statement.value.action]
+      resources = [module.table.arn]
 
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
+      condition {
+        test     = "ForAnyValue:StringEquals"
+        variable = "dynamodb:EnclosingOperation"
+        values   = ["TransactWriteItems"]
+      }
+
+      condition {
+        test     = "ForAllValues:StringLike"
+        variable = "dynamodb:LeadingKeys"
+        values   = statement.value.rows
+      }
+
+      condition {
+        test     = "Null"
+        variable = "dynamodb:LeadingKeys"
+        values   = ["false"]
+      }
     }
   }
 
@@ -76,7 +83,7 @@ data "aws_iam_policy_document" "processor" {
 
   statement {
     sid       = "TakeEventsFromTheQueue"
-    actions   = ["sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage"]
+    actions   = ["sqs:ChangeMessageVisibility", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage"]
     resources = [module.events.arn]
   }
 
@@ -133,6 +140,7 @@ module "processor" {
 
   environment_variables = {
     POWERTOOLS_SERVICE_NAME = "processor"
+    QUEUE_URL               = module.events.url
     STRIPE_KEY_PARAMETER    = local.processor_key
     TABLE_NAME              = module.table.name
   }

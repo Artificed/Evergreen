@@ -136,7 +136,10 @@ class FakeStripe(HTTPClient):
         if path[1:] == ["payment_methods"]:
             return listed(self.of_customer(self.cards, path[0]))
         customer = self.customers[path[0]]
-        customer["card"] = fields["invoice_settings[default_payment_method]"]
+        if card := fields.get("invoice_settings[default_payment_method]"):
+            customer["card"] = card
+        if experiment := fields.get("metadata[experiment_id]"):
+            customer["experiment_id"] = experiment
         return {"id": path[0], "object": "customer"}
 
     def answer_payment_methods(self, _method: str, path: list[str], fields: dict[str, str]) -> Row:

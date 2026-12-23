@@ -86,6 +86,24 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
+    sid       = "SendEventsAgain"
+    actions   = ["sqs:SendMessage"]
+    resources = [module.events.arn]
+  }
+
+  statement {
+    sid       = "EncryptQueuedEvents"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+    resources = [data.aws_kms_key.data.arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["sqs.us-east-1.amazonaws.com"]
+    }
+  }
+
+  statement {
     sid = "UserPoolsHaveRandomIdsSoTheTagDecides"
     actions = [
       "cognito-idp:AdminAddUserToGroup",
@@ -144,8 +162,10 @@ module "api" {
   environment_variables = {
     ENVIRONMENT              = var.environment
     IDEMPOTENCY_TABLE_NAME   = module.answers.name
-    PAGE_URL                 = var.page_url
+    ORIGIN_SECRET_HASHES     = join(",", module.site.origin_secret_hashes)
+    PAGE_URL                 = "${module.site.url}/account"
     POWERTOOLS_SERVICE_NAME  = "api"
+    QUEUE_URL                = module.events.url
     RELEASE                  = var.release
     STRIPE_KEY_PARAMETER     = local.api_key
     TABLE_NAME               = module.table.name

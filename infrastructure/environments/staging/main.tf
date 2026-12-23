@@ -11,6 +11,5 @@ module "evergreen" {
   environment_type   = "staging"
   artifacts          = var.artifacts
   release            = var.release
-  page_url           = "https://github.com/Artificed/Evergreen"
   log_retention_days = 30
 }

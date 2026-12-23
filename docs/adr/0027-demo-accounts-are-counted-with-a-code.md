@@ -20,4 +20,4 @@ The counters go up before Stripe is asked for anything, and a request that fails
 
 ## Downside
 
-People in the same office share one address and its 3 accounts. Somebody with many addresses can use up all 50 for the day. When CloudFront is in front of the API, the visitor's address has to come from another place than now.
+People in the same office share one address and its 3 accounts. Somebody with an IPv4 and an IPv6 address gets 3 for each, and somebody with many addresses can use up all 50 for the day.

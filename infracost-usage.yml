@@ -22,3 +22,15 @@ resource_type_default_usage:
     request_duration_ms: 100
   aws_sfn_state_machine:
     monthly_transitions: 1000
+  aws_cloudfront_distribution:
+    monthly_https_requests:
+      us: 100000
+    monthly_data_transfer_to_internet_gb:
+      us: 1
+  aws_cloudfront_function:
+    monthly_requests: 100000
+  aws_s3_bucket:
+    standard:
+      storage_gb: 1
+      monthly_tier_1_requests: 1000
+      monthly_tier_2_requests: 10000

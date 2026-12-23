@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { describeAccount } from "@/account/describe-account";
+import { isLate, isReadOnly, makeMe, onPro, onTrial, RENEWS, TRIAL_ENDS } from "@/testing/fixtures";
+
+describe("the sentence about the account", () => {
+  it.each([
+    ["a new account", makeMe(), "quiet", "You're on the Free plan"],
+    ["a trial", onTrial(), "good", "You're trying Pro until 29 December"],
+    [
+      "a trial that was cancelled",
+      onTrial({ ends_at: TRIAL_ENDS }),
+      "quiet",
+      "Your Pro trial ends on 29 December",
+    ],
+    ["Pro", onPro(), "good", "You're on Pro"],
+    ["Team", onPro({ plan: "team", seats: 10 }), "good", "You're on Team with 10 seats"],
+    [
+      "a cancelled plan",
+      onPro({ ends_at: RENEWS, next_payment_at: null }),
+      "quiet",
+      "Your Pro plan ends on 29 January",
+    ],
+    ["a late payment", isLate(), "bad", "Your payment failed"],
+    ["a payment that is too late", isReadOnly(), "bad", "Your account is read only"],
+    ["a plan that is over", makeMe({ status: "canceled" }), "quiet", "Your plan has ended"],
+    [
+      "a first payment that failed",
+      makeMe({ status: "incomplete" }),
+      "bad",
+      "Your first payment didn't go through",
+    ],
+  ])("knows %s", (_, me, tone, title) => {
+    expect(describeAccount(me)).toMatchObject({ tone, title });
+  });
+
+  it("says what comes next", () => {
+    expect(describeAccount(onTrial()).text).toBe(
+      "After that it costs $10.00 a month, unless you cancel before.",
+    );
+    expect(describeAccount(onPro({ plan: "team", seats: 10 })).text).toBe(
+      "It costs $60.00 a month. The next payment is on Friday, 29 January.",
+    );
+    expect(describeAccount(onPro({ next_payment_at: null })).text).toBe("It costs $10.00 a month.");
+    expect(describeAccount(isLate()).text).toContain("until Friday, 5 February");
+  });
+});

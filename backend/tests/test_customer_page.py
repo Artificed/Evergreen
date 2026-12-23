@@ -52,6 +52,7 @@ def test_a_new_customer_is_on_the_free_plan(api: Api) -> None:
         "read_only_at": None,
         "moving_to": None,
         "next_payment_fails": False,
+        "experiment": None,
         "expires_at": shown(NOW + DAY),
         "version": 0,
     }
@@ -205,6 +206,7 @@ def test_the_timeline_says_what_every_event_changed(api: Api) -> None:
     newest, oldest = page["items"]
     assert page["next_cursor"] is None
     assert (oldest["version"], newest["version"]) == (1, 2)
+    assert (newest["tries"], newest["again"]) == (1, False)
     assert newest["event"] == {"source": "stripe", "type": "invoice.paid", "resource_id": "in_1"}
     assert newest["changed"] == [
         "access.features",

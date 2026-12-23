@@ -12,12 +12,22 @@ from aws_lambda_powertools.utilities.batch import (
 from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from botocore.exceptions import BotoCoreError, ClientError
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
+from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import saved_key
-from evergreen.processor.process import Billing, Result, Store, process
+from evergreen.domain.experiments import Part
+from evergreen.processor.process import (
+    Billing,
+    CrashedOnPurposeError,
+    Delivery,
+    Result,
+    Store,
+    process,
+)
 
 TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
 
@@ -27,12 +37,13 @@ class OutOfTimeError(Exception):
 
 
 logger = Logger()
-batch = BatchProcessor(event_type=EventType.SQS)
+batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"])
 stripe_client()
 store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
 billing: Billing = StripeBilling(stripe_client)
+queue = SqsEventQueue(boto3.client("sqs", config=FAIL_FAST), os.environ["QUEUE_URL"])
 
 
 def now() -> datetime:
@@ -57,14 +68,32 @@ def facts(result: Result) -> dict[str, Any]:
     }
 
 
+def try_again_soon(record: SQSRecord) -> None:
+    try:
+        queue.try_again_soon(record.receipt_handle)
+    except BotoCoreError, ClientError:
+        logger.warning("Could not shorten the wait until the next try", exc_info=True)
+
+
+def read_delivery(record: SQSRecord) -> Delivery:
+    part = record.json_body.get("part")
+    return Delivery(int(record.attributes.approximate_receive_count), part and Part(**part))
+
+
 def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
-    message = record.json_body
-    with logger.append_context_keys(event_id=message["event_id"], event_type=message["type"]):
+    message, delivery = record.json_body, read_delivery(record)
+    keys = {"event_id": message["event_id"], "event_type": message["type"]}
+    with logger.append_context_keys(**keys, tries=delivery.tries):
         try:
             check_time(lambda_context)
-            result = process(message["event_id"], store, billing, now)
-        except Exception:
-            logger.exception("Could not apply an event")
+            result = process(message["event_id"], store, billing, now, delivery)
+        except Exception as error:
+            if isinstance(error, CrashedOnPurposeError):
+                logger.warning("Crashed on purpose")
+            else:
+                logger.exception("Could not apply an event")
+            if delivery.tries == 1:
+                try_again_soon(record)
             raise
         logger.info("Handled an event", extra=facts(result))
 

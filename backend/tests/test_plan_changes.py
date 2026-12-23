@@ -32,6 +32,13 @@ def test_a_first_checkout_for_pro_has_a_trial(shop: Shop) -> None:
         "line_items[0][price]": "price_pro",
         "line_items[0][quantity]": "1",
         "allowed_payment_method_types[0]": "card",
+        "wallet_options[link][display]": "never",
+        "adaptive_pricing[enabled]": "false",
+        "branding_settings[display_name]": "Evergreen",
+        "branding_settings[font_family]": "nunito",
+        "branding_settings[border_style]": "rounded",
+        "branding_settings[background_color]": "#ffffff",
+        "branding_settings[button_color]": "#0d3b2e",
         "success_url": "https://evergreen.example.com?checkout=done",
         "cancel_url": "https://evergreen.example.com?checkout=stopped",
         "subscription_data[trial_period_days]": "7",
@@ -136,7 +143,7 @@ def test_a_page_that_can_not_be_closed_stops_the_checkout(
     assert len(shop.stripe.sessions) == 1
 
 
-def test_the_portal_uses_our_own_settings(shop: Shop) -> None:
+def test_the_portal_opens_the_page_for_a_new_card(shop: Shop) -> None:
     answer = shop.post("/v1/portal")
 
     assert (answer.status, answer.body) == (
@@ -148,6 +155,9 @@ def test_the_portal_uses_our_own_settings(shop: Shop) -> None:
         "customer": "cus_1",
         "configuration": "bpc_ours",
         "return_url": "https://evergreen.example.com",
+        "flow_data[type]": "payment_method_update",
+        "flow_data[after_completion][type]": "redirect",
+        "flow_data[after_completion][redirect][return_url]": "https://evergreen.example.com?card=new",
     }
 
 

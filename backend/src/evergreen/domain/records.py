@@ -7,6 +7,7 @@ from typing import Any
 
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import ClockMove, FailingCard, State
+from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import Invoice, LateInvoice, Line
 from evergreen.domain.plan_changes import Choice, Preview, Price
 from evergreen.domain.plans import PLANS, Feature
@@ -117,6 +118,35 @@ def read_move(record: Record | None) -> ClockMove | None:
         return None
     return ClockMove(
         datetime.fromisoformat(record["to"]), datetime.fromisoformat(record["given_up_at"])
+    )
+
+
+def experiment_record(experiment: Experiment) -> Record:
+    return {
+        "id": experiment.id,
+        "kind": experiment.kind.value,
+        "started_at": experiment.started_at.isoformat(),
+        "sent": experiment.sent,
+        "count": experiment.count,
+        "event_type": experiment.event_type,
+    }
+
+
+def read_experiment(record: Record | None) -> Experiment | None:
+    if record is None:
+        return None
+    return Experiment(
+        id=record["id"],
+        kind=ExperimentKind(record["kind"]),
+        started_at=datetime.fromisoformat(record["started_at"]),
+        sent=int(record["sent"]),
+        count=int(record["count"]),
+        event_type=record["event_type"],
+        handled=len(record.get("handled", ())),
+        changed=len(record.get("changed", ())),
+        handled_at=to_moment(record.get("handled_at")),
+        crashed_at=to_moment(record.get("crashed_at")),
+        crashed_event_id=record.get("crashed_event_id"),
     )
 
 

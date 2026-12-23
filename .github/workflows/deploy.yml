@@ -31,8 +31,9 @@ jobs:
       id-token: write
     environment:
       name: ${{ inputs.environment }}
-      url: ${{ steps.apply.outputs.url }}/v1/hello
+      url: ${{ steps.apply.outputs.url }}
     outputs:
+      api-url: ${{ steps.apply.outputs.api_url }}
       url: ${{ steps.apply.outputs.url }}
     env:
       TF_IN_AUTOMATION: "true"
@@ -54,12 +55,11 @@ jobs:
       - name: Check that this build was signed on main
         if: inputs.environment != 'preview'
         run: |
-          for file in dist/*.zip; do
-            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
-              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" \
-              --deny-self-hosted-runners
-          done
+          find dist -type f -print0 | xargs -0 -n 1 -P 8 gh attestation verify \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+            --source-ref refs/heads/main --source-digest "$GITHUB_SHA" \
+            --deny-self-hosted-runners
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -86,8 +86,14 @@ jobs:
       - id: apply
         run: |
           terraform apply change.tfplan
-          echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
+          for name in api_url page_bucket url; do
+            echo "$name=$(terraform output -raw "$name")" >> "$GITHUB_OUTPUT"
+          done
         working-directory: infrastructure/environments/${{ inputs.environment }}
+
+      - run: tools/upload-page.sh "$PAGE_BUCKET"
+        env:
+          PAGE_BUCKET: ${{ steps.apply.outputs.page_bucket }}
 
   smoke:
     needs: deploy
@@ -107,6 +113,40 @@ jobs:
 
       - run: uv run --project backend --locked pytest tests/smoke
         env:
-          BASE_URL: ${{ needs.deploy.outputs.url }}
+          API_URL: ${{ needs.deploy.outputs.api-url }}
           ENVIRONMENT: ${{ inputs.pull-request && format('pr-{0}', inputs.pull-request) || inputs.environment }}
+          PAGE_URL: ${{ needs.deploy.outputs.url }}
           RELEASE: ${{ github.sha }}
+
+  browser:
+    if: inputs.environment == 'preview'
+    needs: deploy
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.node-version
+          package-manager-cache: false
+
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell
+      - run: npm run test:browser
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.url }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: preview-page-tests
+          path: frontend/playwright-report/
+          retention-days: 7

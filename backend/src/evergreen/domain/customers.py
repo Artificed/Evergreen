@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from evergreen.domain.access import FREE_ACCESS, PAID_STATUSES, Access, current, decide
+from evergreen.domain.experiments import Experiment
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.plans import Feature
 from evergreen.domain.subscriptions import Subscription
@@ -54,6 +55,7 @@ class Customer:
     invoices: dict[str, str] = field(default_factory=dict)
     failing_card: FailingCard | None = None
     move: ClockMove | None = None
+    experiment: Experiment | None = None
 
     @property
     def next_payment_fails(self) -> bool:

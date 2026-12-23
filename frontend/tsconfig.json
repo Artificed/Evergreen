@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "allowUnreachableCode": false,
+    "erasableSyntaxOnly": true,
+    "exactOptionalPropertyTypes": true,
+    "lib": ["DOM", "DOM.Iterable", "ES2025"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ES2024",
+    "types": ["vite/client", "node", "@testing-library/jest-dom/vitest"],
+    "verbatimModuleSyntax": true
+  },
+  "vueCompilerOptions": {
+    "dataAttributes": ["data-*"],
+    "fallthroughAttributes": true,
+    "strictTemplates": true
+  },
+  "include": ["edge", "src", "src/**/*.vue", "e2e", "*.config.ts"]
+}

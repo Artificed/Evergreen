@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import boto3
 import pytest
+from botocore.stub import Stubber
 from moto import mock_aws
 from stripe import HTTPClient, StripeClient
 
@@ -16,6 +17,7 @@ from evergreen.adapters.stripe_api import API_VERSION
 from evergreen.domain.events import HANDLED_EVENTS
 
 if TYPE_CHECKING:
+    from mypy_boto3_apigatewayv2 import ApiGatewayV2Client
     from mypy_boto3_ssm import SSMClient
 
 ADDRESS = "https://abc123.execute-api.us-east-1.amazonaws.com"
@@ -71,7 +73,9 @@ class FakeStripe(HTTPClient):
                 url=form["url"][0],
                 api_version=form["api_version"][0],
                 enabled_events=[form[name][0] for name in form if name.startswith("enabled_")],
-                metadata={"evergreen": form["metadata[evergreen]"][0]},
+                metadata={
+                    label: form[f"metadata[{label}]"][0] for label in ("evergreen", "environment")
+                },
             )
             answer = {**created, "secret": f"whsec_{created['id']}_9zQx"}
         return json.dumps(answer), 200, {}
@@ -98,21 +102,43 @@ def stripe(server: FakeStripe) -> StripeClient:
     return stripe_api.connect("sk_test_fake", http_client=server)
 
 
+def gateway_with(*pages: list[str]) -> ApiGatewayV2Client:
+    client = boto3.client("apigatewayv2")
+    stubber = Stubber(client)
+    for number, names in enumerate(pages, start=1):
+        items = [
+            {
+                "Name": name,
+                "ApiEndpoint": f"https://{name}.example.com",
+                "ProtocolType": "HTTP",
+                "RouteSelectionExpression": "$request.method $request.path",
+            }
+            for name in names
+        ]
+        more = {"NextToken": str(number)} if number < len(pages) else {}
+        stubber.add_response("get_apis", {"Items": items, **more})
+    stubber.activate()
+    return client
+
+
 def saved_secret(ssm: SSMClient) -> str:
     return ssm.get_parameter(Name=SECRET_NAME, WithDecryption=True)["Parameter"]["Value"]
 
 
-@pytest.mark.parametrize("path", ["", "/", "/v1/hello"])
 def test_the_endpoint_gets_our_events_in_our_version(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient, path: str
+    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
 ) -> None:
-    endpoint_id = connect_stripe.connect(stripe, ssm, "staging", f"{ADDRESS}{path}")
+    endpoint_id = connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
 
     created = server.endpoints[endpoint_id]
     assert created["url"] == f"{ADDRESS}/webhooks/stripe"
     assert set(created["enabled_events"]) == HANDLED_EVENTS
     assert created["api_version"] == API_VERSION
     assert server.versions == {API_VERSION}
+
+
+def test_a_broken_endpoint_can_not_hold_back_payments() -> None:
+    assert "invoice.created" not in HANDLED_EVENTS
 
 
 def test_the_secret_is_saved_with_the_key_it_already_had(
@@ -165,6 +191,47 @@ def test_a_new_endpoint_is_removed_when_its_secret_can_not_be_saved(
     assert server.active() == [connected]
 
 
+def test_a_preview_replaces_the_one_before(
+    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+) -> None:
+    ssm.put_parameter(
+        Name="/evergreen/preview/stripe/webhook-secret",
+        Value="random",
+        Type="SecureString",
+        KeyId=KEY,
+    )
+    connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
+    connect_stripe.connect(stripe, ssm, "pr-1", ADDRESS)
+    connect_stripe.connect(stripe, ssm, "pr-12", ADDRESS)
+
+    assert [server.endpoints[name]["metadata"]["environment"] for name in server.active()] == [
+        "staging",
+        "pr-12",
+    ]
+
+
+def test_only_the_named_environment_is_disconnected(
+    server: FakeStripe,
+    stripe: StripeClient,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server.add(metadata={"evergreen": "staging", "environment": "staging"})
+    server.add(metadata={"evergreen": "preview", "environment": "pr-12"})
+    monkeypatch.setenv("STRIPE_API_KEY", "rk_test_fake")
+    monkeypatch.setattr(stripe_api, "connect", lambda _: stripe)
+
+    for environment, left in (("pr-1", ["we_1", "we_2"]), ("pr-12", ["we_1"])):
+        monkeypatch.setattr(sys, "argv", ["connect_stripe.py", environment, "--remove"])
+        connect_stripe.main()
+        assert server.active() == left
+
+    assert capsys.readouterr().out.splitlines() == [
+        "Stripe wasn't sending events to pr-1.",
+        "Stripe no longer sends events to pr-12.",
+    ]
+
+
 @pytest.mark.parametrize("key", ["sk_live_1", "rk_live_1", "pk_test_1", "sk_org_test_1", "x"])
 def test_only_sandbox_keys_are_accepted(key: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STRIPE_API_KEY", key)
@@ -182,7 +249,8 @@ def test_the_secret_and_the_key_are_never_printed(
     real_connect = stripe_api.connect
     monkeypatch.setattr(stripe_api, "connect", lambda key: real_connect(key, server))
     monkeypatch.setattr(stripe_setup, "getpass", lambda _: "rk_test_typed_7kWv")
-    monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging", ADDRESS])
+    monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging"])
+    monkeypatch.setattr(connect_stripe, "address_of", lambda *_: ADDRESS)
 
     connect_stripe.main()
 
@@ -193,12 +261,42 @@ def test_the_secret_and_the_key_are_never_printed(
     assert saved_secret(ssm) == "whsec_we_1_9zQx"
 
 
-def test_an_address_without_https_is_refused(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging", "http://example.com"])
+@pytest.mark.parametrize("name", ["pr-1", "pr-12", "staging"])
+def test_the_address_is_found_by_the_name_of_the_environment(name: str) -> None:
+    gateway = gateway_with(
+        ["another-project", "evergreen-pr-12-http"],
+        ["evergreen-pr-1-http", "evergreen-staging-http"],
+    )
 
-    with pytest.raises(SystemExit):
-        connect_stripe.main()
+    address = connect_stripe.address_of(gateway, name)
 
-    assert "has to start with https://" in capsys.readouterr().err
+    assert address == f"https://evergreen-{name}-http.example.com"
+
+
+def test_an_environment_has_to_be_deployed_first() -> None:
+    with pytest.raises(SystemExit, match="Deploy pr-1 first"):
+        connect_stripe.address_of(gateway_with(["evergreen-pr-12-http"]), "pr-1")
+
+
+def test_an_address_is_never_a_guess() -> None:
+    gateway = gateway_with(["evergreen-production-http"], ["evergreen-production-http"])
+
+    with pytest.raises(SystemExit, match="2 APIs are called evergreen-production-http"):
+        connect_stripe.address_of(gateway, "production")
+
+
+def test_all_previews_share_one_secret() -> None:
+    assert [
+        connect_stripe.kind_of(name) for name in ("pr-1", "pr-12", "staging", "production")
+    ] == [
+        "preview",
+        "preview",
+        "staging",
+        "production",
+    ]
+
+
+@pytest.mark.parametrize("name", ["preview", "pr-", "pr-1x", "local"])
+def test_an_unknown_environment_is_refused(name: str) -> None:
+    with pytest.raises(SystemExit, match="a preview like pr-12"):
+        connect_stripe.kind_of(name)

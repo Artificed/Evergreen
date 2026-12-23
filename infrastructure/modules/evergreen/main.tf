@@ -105,3 +105,22 @@ module "http_api" {
     }
   }
 }
+
+module "firewall" {
+  source = "../firewall"
+  count  = var.firewall ? 1 : 0
+
+  name = "${local.name}-site"
+}
+
+module "site" {
+  source = "../site"
+
+  account_id            = var.account_id
+  name                  = local.name
+  artifacts             = var.artifacts
+  api_url               = module.http_api.url
+  origin_secret_version = var.origin_secret_version
+  firewall_arn          = one(module.firewall[*].arn)
+  protected             = !local.is_preview
+}

@@ -74,6 +74,16 @@ KINDS = {
         "There are no demo accounts left today",
         "New demo accounts are possible again after midnight UTC.",
     ),
+    "experiment-limit": Kind(
+        HTTPStatus.TOO_MANY_REQUESTS,
+        "This demo account can't start another experiment",
+        "Every demo account has 20. A new one starts with POST /v1/demo/session.",
+    ),
+    "experiment-running": Kind(
+        HTTPStatus.CONFLICT,
+        "Another experiment is still running",
+        "GET /v1/me shows how far it is. Try again when it's finished.",
+    ),
     "invalid-request": Kind(
         HTTPStatus.UNPROCESSABLE_ENTITY,
         "The request isn't valid",
@@ -88,6 +98,11 @@ KINDS = {
         HTTPStatus.UNAUTHORIZED,
         "This needs an access token",
         "Send the access token in the Authorization header.",
+    ),
+    "no-events": Kind(
+        HTTPStatus.CONFLICT,
+        "There is no event to send again",
+        "Stripe sends the first ones after POST /v1/checkout.",
     ),
     "no-subscription": Kind(
         HTTPStatus.CONFLICT,
@@ -143,6 +158,11 @@ KINDS = {
         HTTPStatus.CONFLICT,
         "The subscription is set to cancel",
         "Undo the cancellation with POST /v1/subscription/resume first.",
+    ),
+    "wrong-address": Kind(
+        HTTPStatus.FORBIDDEN,
+        "The API doesn't answer at this address",
+        "Send the request to the same path at the address of the page.",
     ),
 }
 

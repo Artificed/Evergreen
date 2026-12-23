@@ -50,9 +50,11 @@ jobs:
 
       - name: Put empty files where the build would be
         run: |
-          mkdir dist
-          touch dist/api.zip dist/functions.zip dist/libraries.zip
+          mkdir -p dist/edge
+          touch dist/{api,functions,libraries}.zip
           echo '{"paths": {}}' > dist/openapi.json
+          echo '{}' > dist/edge/security-headers.json
+          echo '//' | tee dist/edge/{page-address,page-headers,visitor-address}.js
 
       - name: Stop the workflows that still wait
         run: |
@@ -84,10 +86,12 @@ jobs:
               *:stateMachine:*) question=(stepfunctions describe-state-machine --state-machine-arn "$1") ;;
               *:rule/*/*) question=(events describe-rule --name "${1##*/}" --event-bus-name "$(cut -d/ -f2 <<< "$1")") ;;
               *:rule/*) question=(events describe-rule --name "${1##*/}") ;;
+              *:distribution/*) question=(cloudfront get-distribution --id "${1##*/}") ;;
+              *:cloudfront:*:function/*) question=(cloudfront describe-function --name "${1##*/}") ;;
               *) return 1 ;;
             esac
             answer=$(aws "${question[@]}" 2>&1) || true
-            [[ $answer == *ResourceNotFoundException* || $answer == *StateMachineDoesNotExist* ]]
+            [[ $answer =~ ResourceNotFoundException|StateMachineDoesNotExist|NoSuch ]]
           }
           for attempt in {1..12}; do
             listed=$(aws resourcegroupstaggingapi get-resources \

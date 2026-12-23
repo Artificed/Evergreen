@@ -2,12 +2,12 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
-It's being built in phases. So far a visitor can start a demo account, subscribe, change the plan and cancel through the API, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. The web page comes next.
+It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one.
 
 ## From a change to production
 
 ```text
-pull request opened    checks -> preview on AWS (pr-12) -> smoke tests
+pull request opened    checks -> preview on AWS (pr-12) -> smoke and browser tests
 pull request closed    preview removed -> check that nothing is left
 
 merge to main          one signed build -> staging -> smoke tests
@@ -21,6 +21,21 @@ every night            staging and production compared with the code
 - IAM Access Analyzer checks every IAM policy before it gets applied.
 - Each route has its own rate limit, and the routes in API Gateway come from FastAPI's OpenAPI file.
 
+## What happens when somebody opens the page
+
+```text
+Browser
+  -> CloudFront        one address for the page and the API
+       -> S3           the files of the page, which only CloudFront can read
+       -> API Gateway  everything under /v1, checks the token and the rate limit
+            -> api     refuses a request that didn't come through CloudFront
+```
+
+- The page keeps the access token in memory, and the refresh token is in a cookie that scripts can't read.
+- Its Content Security Policy only allows files and requests from its own address, and no inline scripts or styles.
+- The types of the page come from the API's OpenAPI file, and a check fails when the two don't fit.
+- Every state of the page is tested for WCAG 2.2 AA with axe, on a computer's and a phone's screen and with the engines of Chrome, Safari and Firefox.
+
 ## What happens to a webhook
 
 ```text
@@ -29,6 +44,7 @@ Stripe sandbox
   -> webhook           checks the signature on the raw body, a wrong one gets a 400
        -> DynamoDB     stores the event once and counts repeats
        -> SQS FIFO     one event at a time for each customer
+            -> tries a failed event again after 10 seconds, then after 3 minutes
             -> dead-letter queue after 3 failed tries -> alert
   -> processor         asks Stripe for the latest subscription and works out the access
        -> DynamoDB     saves the subscription, access, timeline and a message together
@@ -87,6 +103,9 @@ GET  /v1/timeline               what each event changed, newest first
 GET  /v1/inbox                  the emails, newest first
 POST /v1/demo/time              skips a day, a week or the time until the next payment
 POST /v1/demo/fail-payment      makes the next payment fail
+POST /v1/demo/resend            sends the last event 10 more times
+POST /v1/demo/shuffle           sends the events of the last month again in a random order
+POST /v1/demo/crash             stops the processor in the middle of the next event
 ```
 
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
@@ -101,12 +120,16 @@ Docker is the only thing to install.
 | Command | What it does |
 | --- | --- |
 | `docker compose up api` | Shows the API's docs on http://127.0.0.1:8000/docs. Without AWS only `/v1/hello` works |
+| `docker compose up page` | Shows the page on http://localhost:5173. `API_URL=https://abc123.cloudfront.net` in front of it connects the page to a deployed environment |
 | `docker compose run --rm checks` | Runs the linter, the type checker and the tests |
+| `docker compose run --rm page-checks` | Does the same for the page, and builds it |
+| `docker compose run --rm page-browser` | Clicks through the page with the engines of Chrome, Safari and Firefox, on a computer's and a phone's screen |
+| `docker compose run --rm api-types` | Updates the page's types after a change in the API |
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
-| `docker compose run --rm build` | Builds the Lambda packages into `dist/` |
+| `docker compose run --rm build` | Builds the Lambda packages and the page into `dist/` |
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
 | `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor or the API of an environment |
-| `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment |
+| `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, and disconnects it with `--remove` |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
 | `docker compose run --rm try-again` | Tries emails and steps of late payments again that failed |
 
@@ -117,6 +140,7 @@ Docker is the only thing to install.
 | Folder | What is in it |
 | --- | --- |
 | `backend` | The billing rules, the functions, their tests and the scripts |
+| `frontend` | The page, its tests, its types from the API and the functions that run in CloudFront |
 | `infrastructure/bootstrap` | What the pipeline can't create itself: the state bucket, the roles, the keys, the secrets, the alerts and the budget |
 | `infrastructure/modules` | The Terraform modules that every environment shares |
 | `infrastructure/environments` | Preview, staging and production |
@@ -124,7 +148,7 @@ Docker is the only thing to install.
 | `docs/adr` | The design decisions, with their downsides |
 | `docs/data-model.md` | What the app asks the table, and the keys that answer it |
 | `docs/errors.md` | What each error of the API means |
-| `docs/runbooks` | What to do when an alert goes off |
+| `docs/runbooks` | What to do when an alert goes off or a secret has leaked |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
 
@@ -184,3 +208,15 @@ Docker is the only thing to install.
 36. [One jump of the test clock reaches the next payment](docs/adr/0036-one-jump-of-the-clock-reaches-the-next-payment.md)
 37. [The event bus starts functions directly, and one queue keeps what failed](docs/adr/0037-the-event-bus-starts-the-functions-directly.md)
 38. [The workflow's data is encrypted with our key and stays out of its logs](docs/adr/0038-the-workflows-data-stays-out-of-its-logs.md)
+39. [The page is plain files behind CloudFront](docs/adr/0039-the-page-is-plain-files-behind-cloudfront.md)
+40. [The page and the API share one address](docs/adr/0040-the-page-and-the-api-share-one-address.md)
+41. [The API only answers through the site](docs/adr/0041-the-api-only-answers-through-the-site.md)
+42. [A function adds the security headers](docs/adr/0042-a-function-adds-the-security-headers.md)
+43. [The page gets its types from the OpenAPI file](docs/adr/0043-the-page-gets-its-types-from-the-openapi-file.md)
+44. [The page asks again instead of waiting for a message](docs/adr/0044-the-page-asks-again-instead-of-waiting.md)
+45. [Every price is in dollars](docs/adr/0045-every-price-is-in-dollars.md)
+46. [A failed event is tried again after ten seconds](docs/adr/0046-a-failed-event-is-tried-again-after-ten-seconds.md)
+47. [Experiments use the real queue](docs/adr/0047-experiments-use-the-real-queue.md)
+48. [Everything is shown on the day it happened](docs/adr/0048-everything-is-shown-on-the-day-it-happened.md)
+49. [The page is written in Vue](docs/adr/0049-the-page-is-written-in-vue.md)
+50. [A broken endpoint can't hold back a payment](docs/adr/0050-a-broken-endpoint-cant-hold-back-a-payment.md)

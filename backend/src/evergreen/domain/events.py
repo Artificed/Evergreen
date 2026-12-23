@@ -13,7 +13,6 @@ HANDLED_EVENTS = frozenset(
         "customer.subscription.updated",
         "customer.updated",
         "entitlements.active_entitlement_summary.updated",
-        "invoice.created",
         "invoice.finalization_failed",
         "invoice.marked_uncollectible",
         "invoice.paid",

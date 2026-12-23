@@ -1,0 +1,133 @@
+@import "tailwindcss";
+@import "@fontsource-variable/source-serif-4/opsz.css";
+
+@theme static {
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 44rem;
+  --breakpoint-lg: 52rem;
+  --breakpoint-xl: 64rem;
+
+  --color-*: initial;
+  --color-paper: #ffffff;
+  --color-ink: #000000;
+  --color-pressed: #3d3d3d;
+  --color-soft: #595959;
+  --color-rule: #d9d9d9;
+  --color-wash: #f4f4f4;
+  --color-alarm: #c4122f;
+  --color-alarm-wash: #fbe9ec;
+
+  --font-*: initial;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --default-font-family: var(--font-serif);
+
+  --text-*: initial;
+  --text-small: 1rem;
+  --text-small--line-height: 1.5;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.52;
+  --text-entry: 1.125rem;
+  --text-entry--line-height: 1.35;
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.46;
+  --text-intro: 1.25rem;
+  --text-intro--line-height: 1.46;
+  --text-name: 1.375rem;
+  --text-name--line-height: 1.52;
+  --text-name--letter-spacing: -0.012em;
+  --text-section: 1.5rem;
+  --text-section--line-height: 1.2;
+  --text-section--letter-spacing: -0.008em;
+  --text-title: clamp(2.125rem, 1.5rem + 2.5vw, 3.375rem);
+  --text-title--line-height: 1.07;
+  --text-title--letter-spacing: -0.016em;
+  --text-hero: clamp(2.625rem, 1.55rem + 3.9vw, 4.25rem);
+  --text-hero--line-height: 1.01;
+  --text-hero--letter-spacing: -0.024em;
+
+  --radius-*: initial;
+  --radius-button: 0.25rem;
+  --radius-panel: 0.375rem;
+
+  --animate-*: initial;
+  --animate-appear: appear 0.15s ease-out;
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      translate: 0 0.5rem;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    scroll-padding-top: 1.5rem;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-variant-numeric: lining-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-weight: 500;
+    font-variation-settings: "opsz" 26;
+  }
+
+  :is(h1, h2, h3, h4):focus {
+    outline: none;
+  }
+
+  a {
+    text-decoration: underline 1px;
+    text-underline-offset: 0.2em;
+
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+}
+
+@utility nav-item {
+  text-decoration: none;
+
+  &:is(:hover, [aria-current]) {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.42em;
+  }
+}
+
+@utility numbers {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+@utility page-width {
+  margin-inline: auto;
+  max-width: 75rem;
+  padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+@utility ledger-columns {
+  column-gap: 1.5rem;
+  grid-template-columns: 3.9rem minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr);
+}

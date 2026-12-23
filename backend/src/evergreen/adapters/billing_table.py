@@ -1,4 +1,5 @@
 import math
+from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
@@ -8,12 +9,15 @@ from botocore.exceptions import ClientError
 from evergreen.adapters.change_rows import (
     IS_NEW,
     NewRow,
+    RowUpdate,
     change_rows,
     done_row,
     email_rows,
+    finished,
     fixed_card_rows,
     invoice_rows,
 )
+from evergreen.adapters.experiment_rows import EXPERIMENT, crashed, handled_part
 from evergreen.adapters.stored_events import read_stored_event
 from evergreen.adapters.table_rows import expiry, from_row, is_expired, key, to_row
 from evergreen.domain.changes import (
@@ -24,11 +28,13 @@ from evergreen.domain.changes import (
     StoredEvent,
 )
 from evergreen.domain.customers import Customer, ExpiredCustomerError, State
+from evergreen.domain.experiments import Part
 from evergreen.domain.plans import Feature
 from evergreen.domain.records import (
     Page,
     Record,
     read_access,
+    read_experiment,
     read_failing_card,
     read_move,
     read_subscription,
@@ -37,10 +43,13 @@ from evergreen.domain.records import (
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
-    from mypy_boto3_dynamodb.type_defs import PutTypeDef, TransactWriteItemTypeDef
+    from mypy_boto3_dynamodb.type_defs import (
+        PutTypeDef,
+        TransactWriteItemTypeDef,
+        UpdateTypeDef,
+    )
 
 KEEP_EXPIRED_IDS = timedelta(days=3)
-NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
 
 
 class MissingEventError(Exception):
@@ -63,22 +72,27 @@ class BillingTable:
         )
         return from_row(found["Item"]) if "Item" in found else None
 
-    def _put(self, row: NewRow) -> TransactWriteItemTypeDef:
+    def _put(self, row: NewRow) -> PutTypeDef:
         put: PutTypeDef = {"TableName": self._table, "Item": row.key | to_row(row.record)}
         if row.only_if:
             put["ConditionExpression"] = row.only_if
         if row.values:
             put["ExpressionAttributeValues"] = to_row(row.values)
-        return {"Put": put}
+        return put
 
-    def _finish(self, event: StoredEvent, outcome: str, now: datetime) -> Any:  # noqa: ANN401
+    def _update(self, row: RowUpdate) -> UpdateTypeDef:
         return {
             "TableName": self._table,
-            "Key": key(f"EVENT#{event.id}", "EVENT"),
-            "UpdateExpression": "SET done_at = :now, outcome = :outcome",
-            "ConditionExpression": NOT_DONE,
-            "ExpressionAttributeValues": to_row({":now": now.isoformat(), ":outcome": outcome}),
+            "Key": row.key,
+            "UpdateExpression": row.changes,
+            "ConditionExpression": row.only_if,
+            "ExpressionAttributeValues": to_row(row.values),
         }
+
+    def _item(self, row: NewRow | RowUpdate) -> TransactWriteItemTypeDef:
+        if isinstance(row, RowUpdate):
+            return {"Update": self._update(row)}
+        return {"Put": self._put(row)}
 
     def event(self, event_id: str) -> StoredEvent:
         row = self._get(f"EVENT#{event_id}", "EVENT")
@@ -105,7 +119,7 @@ class BillingTable:
                 if stripe_id
             ),
         ]
-        self._client.transact_write_items(TransactItems=list(map(self._put, rows)))
+        self._client.transact_write_items(TransactItems=list(map(self._item, rows)))
 
     def customer(self, stripe_id: str, now: datetime) -> Customer | None:
         lookup = self._get(f"STRIPE#{stripe_id}", "STRIPE")
@@ -135,6 +149,7 @@ class BillingTable:
             else None,
             failing_card=read_failing_card(rows.get("NOW#CARD")),
             move=read_move(rows.get("NOW#MOVE")),
+            experiment=read_experiment(rows.get(EXPERIMENT)),
         )
         if "NOW#SUBSCRIPTION" not in rows:
             return customer
@@ -168,19 +183,31 @@ class BillingTable:
         return Page(rows, rows[-1]["sk"].removeprefix(prefix) if more else None)
 
     def save(self, change: Change[StoredEvent]) -> None:
-        self._write(
-            {"Update": self._finish(change.event, "applied", change.saved_at)},
-            *change_rows(change),
-            *invoice_rows(change),
-            *fixed_card_rows(change),
-        )
+        first: list[RowUpdate] = []
+        if change.part is None or not change.part.again:
+            first.append(finished(change.event, "applied", change.saved_at))
+        if change.part:
+            news = bool(change.changed or change.invoices)
+            first.append(handled_part(change.part, change.saved_at, news=news))
+        self._write(*first, *change_rows(change), *invoice_rows(change), *fixed_card_rows(change))
 
     def save_own(self, change: Change[OwnEvent]) -> None:
-        self._write(self._put(done_row(change)), *change_rows(change), *email_rows(change))
+        self._write(done_row(change), *change_rows(change), *email_rows(change))
 
-    def _write(self, done: TransactWriteItemTypeDef, *rows: NewRow) -> None:
+    def count_part(self, part: Part, now: datetime) -> None:
+        with suppress(AlreadyDoneError):
+            self._write(handled_part(part, now, news=False))
+
+    def note_crash(self, part: Part, event: StoredEvent, now: datetime) -> bool:
         try:
-            self._client.transact_write_items(TransactItems=[done, *map(self._put, rows)])
+            self._write(crashed(part, event, now))
+        except AlreadyDoneError:
+            return False
+        return True
+
+    def _write(self, *rows: NewRow | RowUpdate) -> None:
+        try:
+            self._client.transact_write_items(TransactItems=list(map(self._item, rows)))
         except self._client.exceptions.TransactionCanceledException as error:
             first, *others = cancellation_codes(error)
             if first == "ConditionalCheckFailed":
@@ -190,8 +217,9 @@ class BillingTable:
             raise
 
     def skip(self, event: StoredEvent, reason: str, now: datetime) -> None:
+        update: Any = self._update(finished(event, reason, now))
         try:
-            self._client.update_item(**self._finish(event, reason, now))
+            self._client.update_item(**update)
         except self._client.exceptions.ConditionalCheckFailedException as error:
             raise AlreadyDoneError from error
 

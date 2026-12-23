@@ -19,7 +19,7 @@ variable "environment_type" {
 }
 
 variable "artifacts" {
-  description = "Folder with the build: api.zip, functions.zip, libraries.zip and openapi.json."
+  description = "Folder with the build: api.zip, functions.zip, libraries.zip, openapi.json and the edge folder."
   type        = string
 }
 
@@ -28,12 +28,19 @@ variable "release" {
   type        = string
 }
 
-variable "page_url" {
-  description = "Address that Stripe sends a customer back to."
-  type        = string
-}
-
 variable "log_retention_days" {
   description = "Days to keep the logs."
   type        = number
+}
+
+variable "firewall" {
+  description = "Whether AWS WAF stands in front of the site. It has a monthly price."
+  type        = bool
+  default     = false
+}
+
+variable "origin_secret_version" {
+  description = "Goes up by one to replace the secret that proves to the API that a request came through the site."
+  type        = number
+  default     = 1
 }
