@@ -158,7 +158,7 @@ run "the_api_can_only_use_exact_resources" {
       ReadCustomers                         = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       CountDemoAccounts                     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       KeepPlanChanges                       = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
-      RegisterCustomersOnlyInOneTransaction = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      SaveCustomersOnlyInOneTransaction     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       KeepAnswers                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency"])
       UserPoolsHaveRandomIdsSoTheTagDecides = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
       ReadTheStripeKeyAndTheVisitorSecret = tolist([
@@ -206,10 +206,10 @@ run "the_api_only_reaches_the_rows_it_needs" {
         for condition in statement.condition : tolist(condition.values) if condition.test == "ForAllValues:StringLike"
       ])) if contains(statement.resources, module.table.arn)
       } == {
-      ReadCustomers                         = tolist(["CUSTOMER#*"])
-      CountDemoAccounts                     = tolist(["LIMIT#DEMO#*"])
-      KeepPlanChanges                       = tolist(["CHANGE#*"])
-      RegisterCustomersOnlyInOneTransaction = tolist(["CUSTOMER#*", "STRIPE#*"])
+      ReadCustomers                     = tolist(["CUSTOMER#*"])
+      CountDemoAccounts                 = tolist(["LIMIT#DEMO#*"])
+      KeepPlanChanges                   = tolist(["CHANGE#*"])
+      SaveCustomersOnlyInOneTransaction = tolist(["CUSTOMER#*", "STRIPE#*"])
     }
     error_message = "Every permission on the table has to name the rows it is for."
   }
@@ -227,7 +227,7 @@ run "the_api_only_reaches_the_rows_it_needs" {
     condition = [
       for statement in data.aws_iam_policy_document.api.statement : one(flatten([
         for condition in statement.condition : tolist(condition.values) if condition.variable == "dynamodb:EnclosingOperation"
-      ])) if statement.sid == "RegisterCustomersOnlyInOneTransaction"
+      ])) if statement.sid == "SaveCustomersOnlyInOneTransaction"
     ] == ["TransactWriteItems"]
     error_message = "A customer can only be saved together with the way to find it."
   }

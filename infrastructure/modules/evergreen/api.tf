@@ -38,7 +38,7 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid       = "RegisterCustomersOnlyInOneTransaction"
+    sid       = "SaveCustomersOnlyInOneTransaction"
     actions   = ["dynamodb:PutItem"]
     resources = [module.table.arn]
 
