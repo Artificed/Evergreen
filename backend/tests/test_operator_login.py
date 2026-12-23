@@ -72,7 +72,7 @@ def test_the_login_page_is_asked_for_a_second_factor_and_a_proof(api: Api) -> No
     asked = dict(parse_qsl(address.query))
     state, verifier = cookie(answer, LOGIN.name).removeprefix(f"{LOGIN.name}=").split(".")
     assert f"{address.scheme}://{address.netloc}{address.path}" == f"{LOGIN_URL}/oauth2/authorize"
-    assert asked["acr_values"] == "urn:cognito:loa:4"
+    assert (asked["acr_values"], asked["prompt"]) == ("urn:cognito:loa:4", "login")
     assert (asked["state"], asked["code_challenge_method"]) == (state, "S256")
     assert len(verifier) >= 43
     assert verifier not in str(answer.body)
@@ -198,20 +198,29 @@ def test_a_session_ends_when_the_role_is_taken_away(api: Api, login: FakeLogin) 
     assert not login.sessions
 
 
-def test_logging_out_ends_the_session_everywhere(api: Api, login: FakeLogin) -> None:
+def test_logging_out_ends_the_session(api: Api, login: FakeLogin) -> None:
     session = cookie(log_in(api, login), OPERATOR_SESSION.name)
 
     answer = api.call("DELETE", SESSION, cookies=[session])
 
-    assert (answer.status, answer.body) == (204, None)
+    assert answer.status == 200
     assert "Max-Age=0" in flags(answer, OPERATOR_SESSION.name)
-    [ended] = login.ended
-    assert ended["revoke_associated_sessions"] == "LINKED"
+    assert login.sessions == {}
     assert refusal(api.call("POST", REFRESH, cookies=[session])) == SESSION_OVER
 
 
+def test_the_login_page_logs_out_too_and_sends_the_browser_back(api: Api) -> None:
+    address = urlsplit(api.call("DELETE", SESSION).body["url"])
+
+    assert f"{address.scheme}://{address.netloc}{address.path}" == f"{LOGIN_URL}/logout"
+    assert dict(parse_qsl(address.query)) == {
+        "client_id": OPERATOR_CLIENT,
+        "logout_uri": OPERATOR_PAGE,
+    }
+
+
 def test_logging_out_without_a_session_changes_nothing(api: Api, login: FakeLogin) -> None:
-    assert api.call("DELETE", SESSION).status == 204
+    assert api.call("DELETE", SESSION).status == 200
     assert login.asked == []
 
 
@@ -265,7 +274,6 @@ def test_the_log_says_who_logged_in_and_never_how(api: Api, login: FakeLogin) ->
         OPERATOR_PAGE,
         "authorization_code",
         "refresh_token",
-        "LINKED",
     }
     tokens = {answer.body.get("access_token", "none") for answer in answers} - {"none"}
     assert len(secrets) >= 6

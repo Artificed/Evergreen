@@ -49,8 +49,8 @@ class AccessToken(Answer):
     expires_in: int = Field(description="Seconds until the access token ends")
 
 
-class LoginAddress(Answer):
-    url: str = Field(repr=False, description="The login page, for the browser that asked")
+class NextPage(Answer):
+    url: str = Field(repr=False, description="Where the browser that asked goes next")
 
 
 class LoginCode(Request):

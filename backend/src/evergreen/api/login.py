@@ -1,4 +1,3 @@
-from http import HTTPStatus
 from secrets import compare_digest
 from typing import Annotated
 
@@ -9,7 +8,7 @@ from evergreen.api.auth import PUBLIC, Role, read_caller, read_claims
 from evergreen.api.cookies import LOGIN, OPERATOR_SESSION
 from evergreen.api.errors import Problem
 from evergreen.api.log import logger
-from evergreen.api.models import AccessToken, LoginAddress, LoginCode, OperatorSession
+from evergreen.api.models import AccessToken, LoginCode, NextPage, OperatorSession
 from evergreen.api.services import Used
 
 LOG_IN_AGAIN = "Log in again with POST /v1/session/operator/start."
@@ -23,10 +22,10 @@ login = APIRouter(prefix="/v1/session/operator")
 
 
 @login.post("/start", openapi_extra=PUBLIC)
-def start_login(response: Response, used: Used) -> LoginAddress:
+def start_login(response: Response, used: Used) -> NextPage:
     started = LoginTry.new()
     LOGIN.keep(response, f"{started.state}.{started.verifier}")
-    return LoginAddress(url=used.login_page.address(started))
+    return NextPage(url=used.login_page.address(started))
 
 
 @login.post("", openapi_extra=PUBLIC)
@@ -73,8 +72,9 @@ def refresh_login(response: Response, used: Used, token: Session = None) -> Acce
     return AccessToken(access_token=tokens.access, expires_in=tokens.expires_in)
 
 
-@login.delete("", status_code=HTTPStatus.NO_CONTENT, openapi_extra=PUBLIC)
-def end_login(response: Response, used: Used, token: Session = None) -> None:
+@login.delete("", openapi_extra=PUBLIC)
+def end_login(response: Response, used: Used, token: Session = None) -> NextPage:
     if token:
         used.login_page.end(token)
     OPERATOR_SESSION.forget(response)
+    return NextPage(url=used.login_page.logout_address())

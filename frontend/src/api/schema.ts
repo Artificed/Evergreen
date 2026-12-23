@@ -856,14 +856,6 @@ export interface components {
             /** Id */
             id: string;
         };
-        /** LoginAddress */
-        LoginAddress: {
-            /**
-             * Url
-             * @description The login page, for the browser that asked
-             */
-            url: string;
-        };
         /** LoginCode */
         LoginCode: {
             /** Code */
@@ -951,6 +943,14 @@ export interface components {
          * @enum {string}
          */
         MoveStatus: "running" | "completed" | "cancelling" | "cancelled" | "failed";
+        /** NextPage */
+        NextPage: {
+            /**
+             * Url
+             * @description Where the browser that asked goes next
+             */
+            url: string;
+        };
         /** OperatorSession */
         OperatorSession: {
             /** Access Token */
@@ -2012,11 +2012,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["NextPage"];
+                };
             };
             /** @description What went wrong, in the format of RFC 9457 */
             default: {
@@ -2097,7 +2099,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoginAddress"];
+                    "application/json": components["schemas"]["NextPage"];
                 };
             };
             /** @description What went wrong, in the format of RFC 9457 */

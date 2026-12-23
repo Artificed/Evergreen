@@ -49,8 +49,13 @@ class LoginPage:
             "code_challenge": login.challenge,
             "code_challenge_method": "S256",
             "acr_values": SECOND_FACTOR,
+            "prompt": "login",
         }
         return f"{self._url}/oauth2/authorize?{urlencode(query)}"
+
+    def logout_address(self) -> str:
+        query = {"client_id": self._client_id, "logout_uri": self._back_to}
+        return f"{self._url}/logout?{urlencode(query)}"
 
     def finish(self, code: str, login: LoginTry) -> Tokens:
         return self._tokens(
@@ -64,7 +69,7 @@ class LoginPage:
         return self._tokens(grant_type="refresh_token", refresh_token=token)
 
     def end(self, token: str) -> None:
-        self._post("revoke", token=token, revoke_associated_sessions="LINKED")
+        self._post("revoke", token=token)
 
     def _tokens(self, **fields: str) -> Tokens:
         answer = self._post("token", **fields).json()

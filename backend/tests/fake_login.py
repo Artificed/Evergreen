@@ -51,7 +51,6 @@ class FakeLogin:
         self.codes: dict[str, tuple[str, User]] = {}
         self.sessions: dict[str, User] = {}
         self.asked: list[tuple[str, dict[str, str]]] = []
-        self.ended: list[dict[str, str]] = []
         self.broken = ""
 
     def log_in(self, address: str, user: User | None = None) -> dict[str, str]:
@@ -79,7 +78,6 @@ class FakeLogin:
         check(fine=form.get("client_id") == OPERATOR_CLIENT, error="invalid_client")
         if path == "/oauth2/revoke":
             self.sessions.pop(form["token"], None)
-            self.ended.append(form)
             return {}
         if form["grant_type"] == "refresh_token":
             check(fine=form["refresh_token"] in self.sessions, error="invalid_grant")
