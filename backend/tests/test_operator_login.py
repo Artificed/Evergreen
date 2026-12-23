@@ -148,8 +148,8 @@ def test_a_code_needs_the_proof_of_its_own_login(api: Api, login: FakeLogin) -> 
 
 @pytest.mark.parametrize(
     "user",
-    [User(groups=()), User(groups=("guest",)), User(ways=("pwd",))],
-    ids=["no role", "guest", "no second factor"],
+    [User(groups=()), User(groups=("guest",)), User(ways=("pwd",)), User(ways=())],
+    ids=["no role", "guest", "no second factor", "nothing about a second factor"],
 )
 def test_nobody_else_gets_a_session(api: Api, login: FakeLogin, user: User) -> None:
     answer = log_in(api, login, user)
@@ -159,14 +159,11 @@ def test_nobody_else_gets_a_session(api: Api, login: FakeLogin, user: User) -> N
     assert login.sessions == {}
 
 
-def test_a_token_from_before_cognito_told_how_somebody_logged_in_still_works(
-    api: Api, login: FakeLogin
+@pytest.mark.parametrize("ways", [("pwd",), ()], ids=["only a password", "nothing"])
+def test_an_operator_without_a_second_factor_is_refused_on_every_route(
+    api: Api, ways: tuple[str, ...]
 ) -> None:
-    assert log_in(api, login, User(ways=None)).status == 200
-
-
-def test_an_operator_without_a_second_factor_is_refused_on_every_route(api: Api) -> None:
-    claims = claims_in(User(ways=("pwd",)).token)
+    claims = claims_in(User(ways=ways).token)
 
     answer = api.call("GET", "/v1/admin/customers", claims=claims)
 

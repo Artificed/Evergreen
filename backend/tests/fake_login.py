@@ -17,7 +17,7 @@ SCOPE = "openid evergreen/operate"
 class User:
     name: str = "paul"
     groups: tuple[str, ...] = ("operator",)
-    ways: tuple[str, ...] | None = ("pwd", "otp", "mfa")
+    ways: tuple[str, ...] = ("mfa", "otp", "pwd")
 
     @property
     def token(self) -> str:

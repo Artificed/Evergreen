@@ -133,7 +133,12 @@ def claims_in(token: str) -> dict[str, str]:
 
 
 def claims_of(username: str, group: str = "guest") -> dict[str, str]:
-    return {"username": username, "cognito:groups": f"[{group}]", "token_use": "access"}
+    return {
+        "username": username,
+        "cognito:groups": f"[{group}]",
+        "amr": "[mfa otp pwd]" if group == "operator" else "[pwd]",
+        "token_use": "access",
+    }
 
 
 @dataclass(frozen=True)

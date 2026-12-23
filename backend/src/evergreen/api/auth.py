@@ -42,7 +42,7 @@ def read_names(claim: Any) -> frozenset[str]:  # noqa: ANN401
 
 def read_caller(claims: Mapping[str, Any]) -> Caller:
     groups, ways = (read_names(claims.get(name)) for name in ("cognito:groups", "amr"))
-    if ways and SECOND_FACTOR not in ways:
+    if SECOND_FACTOR not in ways:
         groups -= {Role.OPERATOR}
     return Caller(claims["username"], groups)
 
