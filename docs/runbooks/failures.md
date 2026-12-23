@@ -47,6 +47,8 @@ docker compose run --rm try-again staging
 
 A function gets the same message once more, and a workflow goes on with the step that failed. Nothing happens twice, because every email is only written once, a refund looks for itself at Stripe first, and an invoice that was paid in the meantime isn't charged again. A workflow can only go on in the first 14 days after it failed.
 
+When Stripe had a problem of its own (a 500), wait for the next full hour before trying a refund again, because Stripe repeats its last answer until then.
+
 Until a refund has worked, its customer reads that it was approved and that Stripe is sending the money back.
 
 The alarm turns off by itself when the queue is empty.

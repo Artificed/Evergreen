@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from datetime import datetime
 
 from stripe import StripeClient
 
@@ -9,8 +10,9 @@ QUESTION_ID = "question_id"
 
 
 class StripeRefunds:
-    def __init__(self, client: Callable[[], StripeClient]) -> None:
+    def __init__(self, client: Callable[[], StripeClient], clock: Callable[[], datetime]) -> None:
         self._client = client
+        self._clock = clock
 
     @without_details()
     def pay_back(self, refund: Refund) -> None:
@@ -26,5 +28,5 @@ class StripeRefunds:
                 "refund_amount": refund.amount,
                 "metadata": {QUESTION_ID: refund.question_id},
             },
-            {"idempotency_key": f"refund-{refund.invoice_id}"},
+            {"idempotency_key": f"refund-{refund.invoice_id}-{self._clock():%Y-%m-%dT%H}"},
         )

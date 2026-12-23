@@ -8,7 +8,7 @@ from typing import Any
 
 import boto3
 import pytest
-from fake_stripe import FakeStripe, RefusedError
+from fake_stripe import Asked, FakeStripe, RefusedError
 from lambda_tools import context, load
 from moto import mock_aws
 from saved_customers import make_customer
@@ -17,6 +17,7 @@ from tables import TABLE, create_table
 
 from evergreen.adapters import stripe_key
 from evergreen.adapters.stripe_errors import StripeFailedError
+from evergreen.adapters.stripe_refunds import StripeRefunds
 from evergreen.domain.questions import Question
 from evergreen.domain.refunds import RefundState
 
@@ -144,6 +145,27 @@ def test_a_refund_that_does_not_work_stays_approved_and_is_tried_again(refunder:
     refunder.stripe.before = lambda _: None
     refunder.run()
     assert [*states, refunder.state] == [RefundState.APPROVED, RefundState.REFUNDED]
+
+
+def test_stripe_repeats_an_old_answer_for_an_hour_at_most(refunder: Refunder) -> None:
+    refunder.approved()
+    refund = question_table().refund(CUSTOMER.id, "in_1")
+    assert refund
+    times = [datetime(2026, 12, 24, *time, tzinfo=UTC) for time in ((10, 0), (10, 59), (11, 0))]
+    clock = iter(times)
+    refunds = StripeRefunds(refunder.module.refunds._client, lambda: next(clock))  # noqa: SLF001
+
+    def refuse(asked: Asked) -> None:
+        if asked.method == "post":
+            raise RefusedError(500, type="api_error")
+
+    refunder.stripe.before = refuse
+    for _ in times:
+        with pytest.raises(StripeFailedError):
+            refunds.pay_back(refund)
+
+    keys = {asked.key for asked in refunder.stripe.asked if asked.method == "post"}
+    assert keys == {"refund-in_1-2026-12-24T10", "refund-in_1-2026-12-24T11"}
 
 
 def test_the_log_leads_to_the_customer_but_not_to_the_key(refunder: Refunder) -> None:

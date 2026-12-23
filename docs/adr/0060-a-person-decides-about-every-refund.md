@@ -18,7 +18,7 @@ The assistant can only ask. Python accepts the request when the invoice belongs 
 
 An operator then sees the question, the answer and all the facts that the assistant had, and approves or rejects it. Visitors approve the refunds of their own demo account, because nobody else would.
 
-The approval goes over the event bus to the function `refunder`. It's the only one with a Stripe key that can give money back, and nothing from the internet reaches it. It looks for an earlier refund of the same request first and sends Stripe the same idempotency key every time, so a repeat doesn't pay twice. The money goes back with a [credit note](https://docs.stripe.com/invoicing/dashboard/credit-notes), so the invoice shows it too.
+The approval goes over the event bus to the function `refunder`. It's the only one with a Stripe key that can give money back, and nothing from the internet reaches it. It looks for an earlier refund of the same request first, so a repeat doesn't pay twice. Two functions at the same moment don't either, because the idempotency key only changes every hour. The money goes back with a [credit note](https://docs.stripe.com/invoicing/dashboard/credit-notes), so the invoice shows it too.
 
 ## Downside
 
