@@ -1,8 +1,10 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from typing import Any
 
 import pytest
 from api_tools import Answer, claims_of, new_key
+from saved_customers import make_customer
 from saved_questions import ask_and_answer, ask_for_a_refund, new_question, question_table
 from shop import GUEST, QUESTIONS, Shop, refused
 from tables import Table
@@ -96,6 +98,26 @@ def test_only_the_first_of_two_decisions_counts(shop: Shop, *, approved: bool) -
     refund = question_table().refund("demo-1", "in_1")
     assert refund
     assert refund.state is RefundState.APPROVED
+
+
+def test_an_operator_sees_every_page_of_the_requests(shop: Shop) -> None:
+    now = datetime.now(UTC)
+    asked = [ask_for_a_refund(shop.customer, now - timedelta(hours=1))]
+    for number in (2, 3):
+        customer = make_customer(number, now + timedelta(days=1))
+        shop.api.table.register(customer, now)
+        asked.append(ask_for_a_refund(customer, now + timedelta(minutes=number)))
+
+    pages, query = [], "limit=2"
+    while query:
+        page = shop.api.call("GET", REQUESTS, claims=OPERATOR, query=query)
+        assert page.status == HTTPStatus.OK
+        pages.append([item["question"]["id"] for item in page.body["items"]])
+        cursor = page.body["next_cursor"]
+        query = f"limit=2&cursor={cursor}" if cursor else ""
+
+    newest_first = [question.id for question in reversed(asked)]
+    assert pages == [newest_first[:2], newest_first[2:]]
 
 
 def test_an_operator_needs_an_existing_customer(shop: Shop) -> None:

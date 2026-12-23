@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query
 
 from evergreen.api.auth import Anybody, Operator, Role
-from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
+from evergreen.api.cursors import REQUEST_POSITION, Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
 from evergreen.api.log import logger
 from evergreen.api.models import (
@@ -126,7 +126,7 @@ def redrive(who: Operator, used: Used, once: Repeatable) -> Redrive:
 
 @admin.get("/requests")
 def admin_requests(shown: Shown, limit: Limit = 20, cursor: Cursor = None) -> RequestPage:
-    page = shown.requests(limit, to_position(cursor))
+    page = shown.requests(limit, to_position(cursor, REQUEST_POSITION))
     return RequestPage(
         items=list(map(WaitingRequest.of, page.items)), next_cursor=to_cursor(page.next_position)
     )
