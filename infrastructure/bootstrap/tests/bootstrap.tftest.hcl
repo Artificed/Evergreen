@@ -121,20 +121,47 @@ run "an_environment_can_only_reach_its_own_resources" {
       "preview ReadTriggerTags",
       "preview FindingDeletedTriggersOnlyAcceptsAllResources",
       "preview ReadUserPoolsWithRandomIds",
+      "preview TheseOnlyAcceptAllResources",
       "preview CheckingAWorkflowOnlyAcceptsAllResources",
       "preview TheseOnlyAcceptAllResources",
       "production ReadTriggerTags",
       "production FindingDeletedTriggersOnlyAcceptsAllResources",
       "production ReadUserPoolsWithRandomIds",
+      "production TheseOnlyAcceptAllResources",
       "production CheckingAWorkflowOnlyAcceptsAllResources",
       "production TheseOnlyAcceptAllResources",
       "staging ReadTriggerTags",
       "staging FindingDeletedTriggersOnlyAcceptsAllResources",
       "staging ReadUserPoolsWithRandomIds",
+      "staging TheseOnlyAcceptAllResources",
       "staging CheckingAWorkflowOnlyAcceptsAllResources",
       "staging TheseOnlyAcceptAllResources",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in data.aws_iam_policy_document.deploy : toset(flatten([
+        for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
+        ])) == toset([
+        "access-analyzer:ValidatePolicy",
+        "cognito-idp:CreateUserPool",
+        "cognito-idp:DescribeUserPoolDomain",
+        "lambda:CreateEventSourceMapping",
+        "lambda:GetEventSourceMapping",
+        "logs:CreateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:DescribeLogGroups",
+        "logs:DescribeResourcePolicies",
+        "logs:GetLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:PutResourcePolicy",
+        "logs:UpdateLogDelivery",
+        "tag:GetResources",
+      ])
+    ])
+    error_message = "The pipeline can only use all resources where AWS accepts nothing else."
   }
 
   assert {
@@ -231,7 +258,7 @@ run "the_tag_says_whose_a_user_pool_is" {
         for policy in policies : [
           for statement in policy.statement :
           contains([for condition in statement.condition : condition.test], "StringLike")
-          if anytrue([for action in statement.actions : can(regex("^cognito-idp:(Admin|Create|Delete|ListUsers|Update)", action))])
+          if anytrue([for action in statement.actions : can(regex("^cognito-idp:(Admin|Create|Delete|ListUsers$|Set|Update)", action))])
         ]
       ]
     ]))
