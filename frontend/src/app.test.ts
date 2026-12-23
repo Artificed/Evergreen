@@ -235,6 +235,29 @@ describe("the account", () => {
     await waitFor(() => expect(goTo).toHaveBeenCalledTimes(2));
   });
 
+  it("goes to Stripe without waiting for the account", async () => {
+    const { user, api } = openPage("/account", { me: isLate() });
+    api.give("POST /v1/portal", { url: "https://billing.stripe.com/p/session/test" });
+    await button("Fix your card");
+    api.hold("GET /v1/me");
+    await user.click(await button("Fix your card"));
+    await waitFor(() => expect(goTo).toHaveBeenCalledOnce());
+  });
+
+  it("doesn't go to Stripe when the visitor is on another page by then", async () => {
+    const { user, api } = openPage("/account", { me: isLate() });
+    api.give("POST /v1/portal", { url: "https://billing.stripe.com/p/session/test" });
+    const answer = api.hold("POST /v1/portal");
+    await user.click(await button("Fix your card"));
+    await user.click(screen.getByRole("link", { name: "Operator page" }));
+    await heading("The operator page");
+    answer();
+    await user.click(screen.getByRole("link", { name: "Your account" }));
+    expect(await button("Fix your card")).toBeVisible();
+    expect(api.sent.map(({ request }) => request)).toContain("POST /v1/portal");
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
   it("undoes a cancellation", async () => {
     const { user, api, look } = openPage("/account", {
       me: onPro({ ends_at: RENEWS, next_payment_at: null }),
@@ -611,6 +634,33 @@ describe("another plan", () => {
     expect(dialog.getByText(/until Friday, 29 January/)).toBeVisible();
     await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
     expect(await screen.findByText(/^Stripe is cancelling Pro\./)).toBeVisible();
+  });
+
+  describe("when Stripe's message is there before the page has looked", () => {
+    it("goes back to the account after a cancellation", async () => {
+      const { user, api } = openPage("/account/plan", { me: onPro() });
+      const me = onPro({ ends_at: RENEWS, version: 9 });
+      api.give("POST /v1/subscription/cancel", { ends_at: RENEWS }, { me });
+      await user.click(await button("Cancel Pro"));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
+      expect(await heading("Your Pro plan ends on 29 January")).toBeVisible();
+      expect(await screen.findByRole("link", { name: "Change plan" })).toBeVisible();
+      expect(screen.queryByText(/^Stripe is cancelling Pro\./)).not.toBeInTheDocument();
+    });
+
+    it("goes back to the account after a change", async () => {
+      const { user, api } = openPage("/account/plan", { me: onPro() });
+      const team = { plan: "team", seats: 10 } as const;
+      const answer = { ...team, status: "done", payment_url: null };
+      api.give("POST /v1/subscription/preview", PREVIEW);
+      api.give("POST /v1/subscription/change", answer, { me: onPro({ ...team, version: 9 }) });
+      await user.click(await button("Change to Team"));
+      await user.click(await button("Pay $53.23 and change"));
+      expect(await heading("You're on Team with 10 seats")).toBeVisible();
+      expect(await screen.findByRole("link", { name: "Change plan" })).toBeVisible();
+      expect(screen.queryByText(/^Stripe is confirming Team/)).not.toBeInTheDocument();
+    });
   });
 
   it("does nothing when the visitor keeps the plan", async () => {
