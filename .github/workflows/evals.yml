@@ -39,7 +39,7 @@ jobs:
 
   evals:
     needs: find-changes
-    if: needs.find-changes.outputs.assistant == 'yes'
+    if: ${{ !cancelled() && needs.find-changes.result != 'skipped' && needs.find-changes.outputs.assistant != 'no' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
