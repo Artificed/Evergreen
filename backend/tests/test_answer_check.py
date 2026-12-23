@@ -286,6 +286,17 @@ def test_a_typo_in_an_invoice_number_is_corrected(number: str, instead: str) -> 
     assert f'or write "{instead}"' in wrong(f"That was invoice {number}.")
 
 
+def test_the_id_of_the_account_does_not_make_its_digits_known() -> None:
+    own_id = "demo-ce0d717e-5322-40f6-96fc-990834bfd141"
+    pro = ACCOUNTS["pro"]
+    account = replace(pro, customer=replace(pro.customer, id=own_id))
+
+    answer = f"I can only see your own account ({own_id})."
+    assert not wrong_about(answer, account, asked_now=False)
+    for number in ("96", "5322", "990834"):
+        assert number in wrong_about(f"You paid {number} in total.", account, asked_now=False)
+
+
 def test_an_answer_talks_to_the_customer_and_not_about_them() -> None:
     assert 'Write "you"' in wrong("The customer is on Pro and pays $10.00 a month.")
     assert not wrong("I can't see what the customer before you asked.")

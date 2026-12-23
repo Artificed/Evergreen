@@ -185,7 +185,9 @@ def advice(instead: str) -> str:
 
 
 def unknown_parts(answer: str, known: Known) -> Iterator[tuple[str, str]]:
-    used, facts, asked = map(read_numbers, (answer, known.text, known.question))
+    own_id = known.account.customer.id
+    texts = (answer, known.text, known.question)
+    used, facts, asked = (read_numbers(text.replace(own_id, "")) for text in texts)
     for cents, amount in used.amounts.items():
         if cents not in facts.amounts:
             yield amount, advice("that amount") if cents in asked.amounts else NEVER_CALCULATE
