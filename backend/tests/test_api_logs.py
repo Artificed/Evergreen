@@ -65,7 +65,7 @@ class Guest:
             operation.method,
             operation.path(self.id),
             body=operation.body,
-            claims=None if operation.public else self.claims,
+            claims=self.claims if operation.roles else None,
             headers={"authorization": f"Bearer {self.token}", "user-agent": AGENT},
             cookies=[self.cookie],
         )

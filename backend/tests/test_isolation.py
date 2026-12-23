@@ -9,14 +9,14 @@ import boto3
 import pytest
 from api_tools import Api, claims_of, new_key
 from fake_stripe import FakeStripe
-from operations import OPERATIONS, OPERATORS_ONLY, PUBLIC, Audience
+from operations import OPERATIONS
 from saved_customers import DAY, NOW, make_customer, make_subscription, save, send_receipt
 from shop import refused
 from simulated_stripe import make_invoice
 from tables import TABLE, read_rows
 
 from evergreen.adapters.failed_events import FailedEvents
-from evergreen.api.auth import Role
+from evergreen.api.auth import Role, read_groups
 from evergreen.api.errors import DOCS
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
@@ -24,6 +24,9 @@ from evergreen.domain.events import Failure
 from evergreen.domain.invoices import InvoiceStatus
 
 OTHER_ADDRESS = "198.51.100.7"
+PUBLIC = {"hello", "start_demo", "refresh_session"}
+VISITORS_TOO = {"admin_customers", "admin_customer", "admin_timeline", "dead_letters"}
+OPERATORS_ONLY = {"redrive"}
 
 
 def as_cursor(position: str) -> str:
@@ -226,8 +229,13 @@ def belongings(stripe: FakeStripe, someone: Someone) -> str:
     return json.dumps([rows, at_stripe], default=str, sort_keys=True)
 
 
-def test_only_these_routes_work_without_a_login() -> None:
-    assert {name for name, operation in OPERATIONS.items() if operation.public} == PUBLIC
+def test_every_route_says_who_may_use_it() -> None:
+    roles = {name: operation.roles for name, operation in OPERATIONS.items()}
+
+    assert {name for name in roles if not roles[name]} == PUBLIC
+    assert {name for name in roles if roles[name] == set(Role)} == VISITORS_TOO
+    assert {name for name in roles if roles[name] == {Role.OPERATOR}} == OPERATORS_ONLY
+    assert all(roles[name] <= set(Role) for name in roles)
 
 
 def test_every_route_is_in_the_list_of_tries() -> None:
@@ -266,9 +274,9 @@ def test_a_customer_never_sees_or_changes_another_customer(
     reached = str([*asked_aws, *stripe.asked])
     assert not {each for each in other.addresses if each in reached}
     assert belongings(stripe, other) == before
-    if operation.audience in {Audience.GUESTS, Audience.BOTH}:
+    if Role.GUEST in operation.roles:
         assert any(f"CUSTOMER#{me.id}" in asked for asked in asked_aws)
-    if operation.audience is Audience.OPERATORS:
+    if operation.roles == {Role.OPERATOR}:
         assert asked_aws == []
 
 
@@ -314,14 +322,14 @@ LOGIN_NEEDED, NOT_ALLOWED, GONE = (
 
 
 @pytest.mark.parametrize(
-    ("claims", "refusals"),
+    ("claims", "refused_with"),
     [
-        (None, [LOGIN_NEEDED] * 3),
-        (claims_of("demo-1") | {"token_use": "id"}, [LOGIN_NEEDED] * 3),
-        (claims_of("demo-1", ""), [NOT_ALLOWED] * 3),
-        (claims_of("demo-1", "Operator"), [NOT_ALLOWED] * 3),
-        (claims_of("demo-1"), [GONE, GONE, NOT_ALLOWED]),
-        (claims_of("demo-1", Role.OPERATOR), [NOT_ALLOWED, None, None]),
+        (None, LOGIN_NEEDED),
+        (claims_of("demo-1") | {"token_use": "id"}, LOGIN_NEEDED),
+        (claims_of("demo-1", ""), NOT_ALLOWED),
+        (claims_of("demo-1", "Operator"), NOT_ALLOWED),
+        (claims_of("demo-1"), GONE),
+        (claims_of("demo-1", Role.OPERATOR), None),
     ],
     ids=["no token", "id token", "no role", "unknown role", "expired account", "operator"],
 )
@@ -329,26 +337,20 @@ def test_every_other_route_checks_who_is_asking(
     api: Api,
     stripe: FakeStripe,
     claims: dict[str, str] | None,
-    refusals: list[tuple[int, str] | None],
+    refused_with: tuple[int, str] | None,
 ) -> None:
     expired = make_customer(1, expires_at=datetime.now(UTC).replace(microsecond=0))
     api.table.register(expired, NOW)
-    audiences = (Audience.GUESTS, Audience.BOTH, Audience.OPERATORS)
-    expected = dict(zip(audiences, refusals, strict=True))
+    roles = read_groups(claims and claims["cognito:groups"])
 
     for name in OPERATIONS.keys() - PUBLIC:
         operation = OPERATIONS[name]
         answer = api.call(operation.method, operation.path(), claims=claims, body=operation.body)
-        refusal = expected[operation.audience]
+        logged_in = refused_with != LOGIN_NEEDED
+        refusal = NOT_ALLOWED if logged_in and not roles & operation.roles else refused_with
         if refusal:
             assert (name, *refused(answer)) == (name, *refusal)
         else:
             assert answer.status in {200, 202, 404}, name
 
     assert stripe.asked == []
-
-
-def test_only_these_routes_need_an_operator() -> None:
-    audience = {name: operation.audience for name, operation in OPERATIONS.items()}
-
-    assert {name for name in audience if audience[name] is Audience.OPERATORS} == OPERATORS_ONLY

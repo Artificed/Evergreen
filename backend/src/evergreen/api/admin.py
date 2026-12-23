@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 
-from evergreen.api.auth import Caller, Role, caller, only
+from evergreen.api.auth import Anybody, Operator, Role
 from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
 from evergreen.api.log import logger
@@ -23,16 +23,12 @@ from evergreen.domain.workflows import workflows_of
 
 admin = APIRouter(prefix="/v1/admin")
 
-Operator = Annotated[Caller, Depends(only(Role.OPERATOR))]
 
-
-def view(who: Annotated[Caller, Depends(caller)], used: Used) -> View:
+def view(who: Anybody, used: Used) -> View:
     if Role.OPERATOR in who.groups:
         logger.append_keys(operator=who.id)
         return Everybody(used.store, used.lists, used.dead_letters, used.clock())
-    if Role.GUEST in who.groups:
-        return OnlyMe(account(who, used), used.lists, used.clock())
-    raise Problem("not-allowed")
+    return OnlyMe(account(who, used), used.lists, used.clock())
 
 
 Shown = Annotated[View, Depends(view)]

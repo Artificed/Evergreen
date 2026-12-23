@@ -1,12 +1,9 @@
 from dataclasses import dataclass
-from enum import Enum, auto
 from typing import Any
 from uuid import uuid4
 
 from evergreen.api.app import app
 
-PUBLIC = {"hello", "start_demo", "refresh_session"}
-OPERATORS_ONLY = {"redrive"}
 BODIES: dict[str, dict[str, Any]] = {
     "skip_time": {"skip": "day"},
     "start_checkout": {"plan": "team"},
@@ -15,27 +12,12 @@ BODIES: dict[str, dict[str, Any]] = {
 }
 
 
-class Audience(Enum):
-    ANYBODY = auto()
-    GUESTS = auto()
-    OPERATORS = auto()
-    BOTH = auto()
-
-
 @dataclass(frozen=True)
 class Operation:
     name: str
     method: str
     route: str
-    public: bool
-
-    @property
-    def audience(self) -> Audience:
-        if self.public:
-            return Audience.ANYBODY
-        if self.name in OPERATORS_ONLY:
-            return Audience.OPERATORS
-        return Audience.BOTH if self.route.startswith("/v1/admin/") else Audience.GUESTS
+    roles: frozenset[str]
 
     def path(self, customer_id: str = "demo-1") -> str:
         path = self.route.replace("{feature}", "export").replace("{customer_id}", customer_id)
@@ -47,9 +29,13 @@ class Operation:
         return BODIES.get(self.name)
 
 
+def roles_of(operation: dict[str, Any]) -> frozenset[str]:
+    return frozenset(role for need in operation["security"] for role in need)
+
+
 OPERATIONS = {
     operation["operationId"]: Operation(
-        operation["operationId"], method.upper(), route, operation.get("security") == []
+        operation["operationId"], method.upper(), route, roles_of(operation)
     )
     for route, methods in app.openapi()["paths"].items()
     for method, operation in methods.items()
