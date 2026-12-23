@@ -3,10 +3,13 @@ import {
   isLate,
   isReadOnly,
   makeExperiment,
+  makeFailedEvent,
   makeMe,
+  makeWorkflow,
   onPro,
   onTrial,
   RENEWS,
+  summaryOf,
 } from "../src/testing/fixtures";
 import {
   lateEmails,
@@ -67,6 +70,81 @@ for (const [name, state] of Object.entries(STATES)) {
     await expect(page.locator("[aria-busy]")).toHaveCount(0);
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
+  });
+}
+
+const FAILED = [
+  makeFailedEvent(),
+  makeFailedEvent({ id: "evt_2", type: "entitlements.active_entitlement_summary.updated" }),
+  makeFailedEvent({ id: "evt_3", customer_id: null }),
+];
+const OPERATOR_PAGES = [
+  { name: "a visitor's own list", address: "/operator", title: "Nothing is stuck", state: {} },
+  {
+    name: "a visitor's stuck events",
+    address: "/operator",
+    title: "3 events are stuck",
+    state: { failed: FAILED },
+  },
+  {
+    name: "a list with stuck events",
+    address: "/operator",
+    title: "5 events are stuck",
+    state: {
+      others: [summaryOf(isLate({ id: "7c21aa90" })), summaryOf(isReadOnly({ id: "b3f8e1d4" }))],
+      failed: FAILED,
+      queue: { waiting: 5, last_move: null },
+    },
+    isOperator: true,
+  },
+  {
+    name: "a search that finds nobody",
+    address: "/operator?search=cus_nobody",
+    title: "Nothing is stuck",
+    state: {},
+  },
+  {
+    name: "a customer with a late payment",
+    address: "/operator/customers/cus-1",
+    title: "The payment failed",
+    state: { me: isLate(), entries: lateEntries, workflows: [makeWorkflow()] },
+  },
+  {
+    name: "a customer who doesn't exist",
+    address: "/operator/customers/nobody",
+    title: "There's no customer with this ID",
+    state: {},
+  },
+  {
+    name: "the operator page without a login",
+    address: "/operator",
+    title: "There's no demo account here",
+    state: {},
+    hasDemo: false,
+  },
+  {
+    name: "a login that didn't work",
+    address: "/operator?error=access_denied",
+    title: "The login didn't work",
+    state: {},
+  },
+];
+
+for (const { address, name, state, title, ...visitor } of OPERATOR_PAGES) {
+  test.describe(name, () => {
+    test.use(visitor);
+
+    test("fits the smallest phone and is accessible", async ({ api, isMobile, page }) => {
+      Object.assign(api, state);
+      if (isMobile) {
+        await page.setViewportSize({ width: 320, height: 640 });
+      }
+      await page.goto(address);
+      await expect(mainHeading(page)).toHaveText(title);
+      await expect(page.locator("[aria-busy]")).toHaveCount(0);
+      await expectNoSidewaysScroll(page);
+      await expectAccessible(page);
+    });
   });
 }
 

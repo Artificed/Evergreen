@@ -1,3 +1,4 @@
+import { LOGIN_PAGE, LOGOUT_PAGE } from "../src/testing/fake-api";
 import {
   isLate,
   isReadOnly,
@@ -168,4 +169,45 @@ test("keeps showing the account while the connection is gone", async ({ api, pag
   api.forget();
   api.me = onPro({ plan: "team", seats: 5, version: 9 });
   await expect(mainHeading(page)).toHaveText("You're on Team with 5 seats");
+});
+
+test.describe("an operator with the link of a customer", () => {
+  test.use({ hasDemo: false });
+
+  test("logs in, lands on that customer and logs out in every tab", async ({
+    api,
+    baseURL,
+    context,
+    page,
+  }) => {
+    Object.assign(api, { me: isLate(), entries: lateEntries });
+    await page.route(LOGIN_PAGE, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<a href="${baseURL}/operator?code=code-1&state=state-1">Log in</a>`,
+      }),
+    );
+
+    await page.goto("/operator/customers/cus-1");
+    await expect(mainHeading(page)).toHaveText("There's no demo account here");
+    await page.getByRole("button", { name: "Log in as an operator" }).click();
+    await page.getByRole("link", { name: "Log in" }).click();
+    await expect(mainHeading(page)).toHaveText("The payment failed");
+    await expect(page).toHaveURL(`${baseURL}/operator/customers/cus-1`);
+
+    await page.reload();
+    const otherTab = await context.newPage();
+    await otherTab.goto("/operator/customers/cus-1");
+    for (const tab of [page, otherTab]) {
+      await expect(mainHeading(tab)).toHaveText("The payment failed");
+    }
+    const logoutPage = page.waitForRequest(LOGOUT_PAGE);
+    await page.getByRole("button", { name: "Log out" }).click();
+    await logoutPage;
+    for (const tab of [page, otherTab]) {
+      await expect(mainHeading(tab)).toHaveText("There's no demo account here");
+    }
+    await page.reload();
+    await expect(mainHeading(page)).toHaveText("There's no demo account here");
+  });
 });

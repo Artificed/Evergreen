@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
-import { makeExperiment, onPro, RENEWS } from "../src/testing/fixtures";
-import { paidEntries } from "../src/testing/story";
+import { LOGOUT_PAGE } from "../src/testing/fake-api";
+import { isLate, makeExperiment, makeFailedEvent, onPro, RENEWS } from "../src/testing/fixtures";
+import { lateEntries, paidEntries } from "../src/testing/story";
 import { expect, mainHeading, test } from "./test";
 
 const MOST_STEPS = 30;
@@ -80,6 +81,58 @@ test("crashes the server without a mouse and keeps the place", async ({ api, pag
   });
   await expect(page.getByText("The next try finished it 11 seconds later.")).toBeVisible();
   await expect(button).toBeFocused();
+});
+
+test("finds a customer without a mouse", async ({ api, page }) => {
+  Object.assign(api, { me: isLate(), entries: lateEntries });
+  await page.goto("/operator");
+  const field = page.getByRole("textbox", { name: "Whole ID of a customer or a test clock" });
+  await expect(field).toBeVisible();
+  await tabTo(page, field);
+  await page.keyboard.type("cus-1");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/search=cus-1$/);
+  await tabTo(page, page.getByRole("link", { name: "cus-1" }));
+  await page.keyboard.press("Enter");
+  await expect(mainHeading(page)).toHaveText("The payment failed");
+  await expect(mainHeading(page)).toBeFocused();
+  await page.goBack();
+  await expect(field).toHaveValue("cus-1");
+});
+
+test.describe("an operator", () => {
+  test.use({ isOperator: true });
+
+  test("sends events back without a mouse and keeps the place", async ({ api, page }) => {
+    Object.assign(api, { failed: [makeFailedEvent()], queue: { waiting: 1, last_move: null } });
+    const started_at = new Date().toISOString();
+    const moved = { waiting: 0, last_move: { status: "completed", started_at, moved: 1 } } as const;
+    api.give("POST /v1/admin/dead-letters/redrive", { events: 1 }, { queue: moved });
+    await page.goto("/operator");
+    const back = page.getByRole("button", { name: "Send everything back" });
+    await expect(back).toBeVisible();
+    await tabTo(page, back);
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Everything went back" }),
+    ).toBeVisible();
+    await expect(back).toBeFocused();
+    api.failed = [];
+    await expect(mainHeading(page)).toHaveText("Nothing is stuck");
+  });
+
+  test("logs out without a mouse", async ({ page }) => {
+    await page.goto("/operator/customers/cus-1");
+    const logOut = page.getByRole("button", { name: "Log out" });
+    await expect(logOut).toBeVisible();
+    await tabTo(page, logOut);
+    const logoutPage = page.waitForRequest(LOGOUT_PAGE);
+    await page.keyboard.press("Enter");
+    await logoutPage;
+    await page.waitForURL("/operator");
+    await expect(mainHeading(page)).toHaveText("Nothing is stuck");
+    await expect(page.getByText("You only see your own demo account.")).toBeVisible();
+  });
 });
 
 test("reaches seats and the price without a mouse", async ({ api, page }) => {
