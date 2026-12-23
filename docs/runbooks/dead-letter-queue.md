@@ -6,7 +6,7 @@ Nothing is lost yet. The message stays in the dead-letter queue for 14 days, and
 
 ## 1. See which events failed
 
-The operator page of the environment, at `/operator`, lists them with the customer, the time and the error. [Setup](../setup.md#4-an-operator) explains how to get a login.
+The operator page of the environment, at `/operator`, lists them with the customer, the time and the error, up to 3 minutes before they reach the queue. [Setup](../setup.md#4-an-operator) explains how to get a login.
 
 An event can be in the queue without being on that page, when the processor stopped before it could write down the error. The queue itself shows all of them:
 
