@@ -34,7 +34,7 @@ Browser
 - The page keeps the access token in memory, and the refresh token is in a cookie that scripts can't read.
 - Its Content Security Policy only allows files and requests from its own address, and no inline scripts or styles.
 - The types of the page come from the API's OpenAPI file, and a check fails when the two don't fit.
-- Every state of the page is tested for WCAG 2.2 AA with axe, on a computer's and a phone's screen.
+- Every state of the page is tested for WCAG 2.2 AA with axe, on a computer's and a phone's screen and with the engines of Chrome, Safari and Firefox.
 
 ## What happens to a webhook
 
@@ -123,7 +123,7 @@ Docker is the only thing to install.
 | `docker compose up page` | Shows the page on http://localhost:5173. `API_URL=https://abc123.cloudfront.net` in front of it connects the page to a deployed environment |
 | `docker compose run --rm checks` | Runs the linter, the type checker and the tests |
 | `docker compose run --rm page-checks` | Does the same for the page, and builds it |
-| `docker compose run --rm page-browser` | Clicks through the page in a real browser, with a computer's and a phone's screen |
+| `docker compose run --rm page-browser` | Clicks through the page with the engines of Chrome, Safari and Firefox, on a computer's and a phone's screen |
 | `docker compose run --rm api-types` | Updates the page's types after a change in the API |
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
 | `docker compose run --rm build` | Builds the Lambda packages and the page into `dist/` |
