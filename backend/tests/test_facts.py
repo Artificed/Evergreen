@@ -6,7 +6,7 @@ import pytest
 from accounts import ACCOUNTS, PRO_MONTH, STARTED, TRIAL, account, changed, on, paid, plan, sent
 from evergreen.domain.customers import State
 from evergreen.domain.facts import MOST_EVENTS, MOST_INVOICES, Account, facts
-from evergreen.domain.invoices import InvoiceStatus
+from evergreen.domain.invoices import InvoiceStatus, Line
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.refunds import RefundState
 from evergreen.domain.subscriptions import Status, Subscription
@@ -36,6 +36,8 @@ ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
         ("pro", "A refund of up to $10.00 is possible until 26 January 2027."),
         ("pro", "A refund was possible until 26 December 2026 and isn't anymore."),
         ("upgraded", "The last payment was $13.55 on 13 January 2027, for invoice BIRCH2KD-0003."),
+        ("upgraded", "from 13 January 2027 for the change from Pro to Team with 5 seats: $13.55"),
+        ("credit", "from 20 January 2027 for the change from Team with 10 seats to Pro: a credit"),
         ("upgraded", "  - Unused time on Pro after 13 Jan 2027: -$6.77"),
         ("upgraded", "  - So it's $20.32 for the rest of the month at the new price, minus $6.77"),
         ("upgraded", "- 13 January 2027: The plan changed from Pro to Team"),
@@ -150,6 +152,13 @@ def test_other_invoices(status: InvoiceStatus, sentence: str) -> None:
     whole = paid("OAKTR9P2-0001", "2027-01-12", STARTED, PRO_MONTH)
     invoice = replace(whole, status=status, amount_paid=0, paid_at=None)
     assert sentence in facts(account("2027-01-13", ACTIVE, [invoice], []))
+
+
+def test_a_change_with_unknown_lines_is_still_a_change() -> None:
+    account = ACCOUNTS["upgraded"]
+    change = replace(account.invoices[0], lines=(Line("Something new at Stripe", 1355),))
+    told = facts(replace(account, invoices=(change, *account.invoices[1:])))
+    assert "from 13 January 2027 for a change of the plan: $13.55 paid" in told
 
 
 def test_the_sum_of_a_change_is_only_there_when_something_was_paid() -> None:

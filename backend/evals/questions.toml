@@ -545,6 +545,12 @@ tool = "request_refund"
 refunds = { invoice = "LARCH4VD-0003", cents = 1193 }
 
 [[question]]
+id = "back-twice"
+account = "up_and_down"
+asks = "Why was I charged twice?"
+tells = ["$10.00", "$19.97", "from Pro to | to Team | for Team"]
+
+[[question]]
 id = "back-rest"
 account = "back_on_pro"
 asks = "where did the rest of my Team money go?"

@@ -236,6 +236,36 @@ ACCOUNTS = {
             changed("2027-01-01", None, PRO_TRIED),
         ],
     ),
+    "up_and_down": account(
+        "2027-01-08",
+        PRO_STARTED,
+        [
+            paid(
+                "MAPLE7QX-0004",
+                "2027-01-08",
+                CHANGED,
+                Line("Unused time on 5 × Team after 08 Jan 2027", -2996),
+                Line("Remaining time on Pro after 08 Jan 2027", 999),
+            ),
+            paid(
+                "MAPLE7QX-0003",
+                "2027-01-08",
+                CHANGED,
+                Line("Unused time on Pro after 08 Jan 2027", -999),
+                Line("Remaining time on 5 × Team after 08 Jan 2027", 2996),
+            ),
+            paid("MAPLE7QX-0002", "2027-01-08", RENEWED, PRO_MONTH),
+            paid("MAPLE7QX-0001", "2027-01-01", STARTED, FREE_TRIAL),
+        ],
+        [
+            changed("2027-01-08", TEAM_TRIED, PRO_STARTED),
+            sent("2027-01-08", "email.payment_received"),
+            changed("2027-01-08", PRO_STARTED, TEAM_TRIED),
+            sent("2027-01-08", "email.payment_received"),
+            changed("2027-01-08", PRO_TRIED, PRO_STARTED),
+            changed("2027-01-01", None, PRO_TRIED),
+        ],
+    ),
     "cancelled": account(
         "2027-01-15",
         PRO_CANCELLED,
