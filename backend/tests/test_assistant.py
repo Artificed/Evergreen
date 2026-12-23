@@ -256,6 +256,29 @@ def test_the_second_of_two_answers_gives_no_money_back(assistant: Assistant) -> 
     assert assistant.spent == MOST_FOR_ONE_ANSWER
 
 
+@pytest.mark.parametrize("busy", [1, 3])
+def test_an_answer_is_saved_again_when_the_table_is_busy(
+    assistant: Assistant, monkeypatch: pytest.MonkeyPatch, busy: int
+) -> None:
+    question = assistant.ask()
+    client = assistant.module.assistant.store._client  # noqa: SLF001
+    write, tries = client.transact_write_items, []
+
+    def busy_at_first(**rows: Any) -> Any:  # noqa: ANN401
+        tries.append(rows)
+        if len(tries) > busy:
+            return write(**rows)
+        reasons = [{"Code": "None"}, {"Code": "TransactionConflict"}]
+        raise client.exceptions.TransactionCanceledException(
+            {"Error": {}, "CancellationReasons": reasons}, "TransactWriteItems"
+        )
+
+    monkeypatch.setattr(client, "transact_write_items", busy_at_first)
+    row = assistant.handle(question, FakeModel(says("You're on Pro.")))
+
+    assert (row["answer"], len(tries)) == ("You're on Pro.", busy + 1)
+
+
 def test_a_question_of_a_customer_who_is_gone_is_skipped(assistant: Assistant) -> None:
     question = new_question(datetime.now(UTC))
 

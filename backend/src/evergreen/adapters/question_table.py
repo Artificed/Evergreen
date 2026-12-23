@@ -1,3 +1,4 @@
+import time
 from collections.abc import Iterable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -43,6 +44,7 @@ if TYPE_CHECKING:
 MOST_INVOICES = 100
 MOST_ENTRIES = 50
 MOST_REFUNDS = 100
+WHILE_BUSY = (0.05, 0.1, 0.2)
 
 
 def is_listed(row: Record) -> bool:
@@ -107,6 +109,11 @@ class QuestionTable(BillingTable):
 
     def save_answer(self, customer: Customer, question: Question, details: Record) -> None:
         answered = question_row(customer, question, STILL_WAITS, details)
+        for wait in WHILE_BUSY:
+            with suppress(OldVersionError):
+                self._write(answered, next_one_allowed(customer))
+                return
+            time.sleep(wait)
         self._write(answered, next_one_allowed(customer))
 
     def close(self, customer: Customer, question: Question) -> bool:
