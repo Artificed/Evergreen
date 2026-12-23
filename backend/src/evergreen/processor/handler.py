@@ -29,6 +29,8 @@ from evergreen.processor.process import (
     process,
 )
 
+MOST_TRIES = int(os.environ["MOST_TRIES"])
+FIRST_RETRY_SECONDS = 10
 TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
 
 
@@ -68,11 +70,18 @@ def facts(result: Result) -> dict[str, Any]:
     }
 
 
-def try_again_soon(record: SQSRecord) -> None:
+def hide_for(seconds: int, record: SQSRecord) -> None:
     try:
-        queue.try_again_soon(record.receipt_handle)
+        queue.hide_for(seconds, record.receipt_handle)
     except BotoCoreError, ClientError:
-        logger.warning("Could not shorten the wait until the next try", exc_info=True)
+        logger.warning("Could not shorten the wait of a failed event", exc_info=True)
+
+
+def after_failing(record: SQSRecord, tries: int) -> None:
+    if tries == 1:
+        hide_for(FIRST_RETRY_SECONDS, record)
+    elif tries >= MOST_TRIES:
+        hide_for(0, record)
 
 
 def read_delivery(record: SQSRecord) -> Delivery:
@@ -92,8 +101,7 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
                 logger.warning("Crashed on purpose")
             else:
                 logger.exception("Could not apply an event")
-            if delivery.tries == 1:
-                try_again_soon(record)
+            after_failing(record, delivery.tries)
             raise
         logger.info("Handled an event", extra=facts(result))
 

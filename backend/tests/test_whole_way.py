@@ -37,6 +37,7 @@ def test_a_webhook_changes_the_access_and_tells_the_others(monkeypatch: pytest.M
             boto3.client("ssm").put_parameter(Name=f"/{name}", Value=value, Type="SecureString")
         for name, value in {
             "EVENT_BUS_NAME": BUS,
+            "MOST_TRIES": "3",
             "QUEUE_URL": queue,
             "STRIPE_KEY_PARAMETER": "/processor-key",
             "STRIPE_WEBHOOK_SECRET_PARAMETER": "/webhook-secret",

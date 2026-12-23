@@ -19,8 +19,8 @@ from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from stripe_payloads import PERSONAL
 from tables import TABLE, Table, create_table, read_rows
 
-from evergreen.adapters import sqs
 from evergreen.adapters.billing_table import MissingEventError
+from evergreen.adapters.sqs import NotSentError, SqsEventQueue
 from evergreen.adapters.stripe_api import NotASandboxKeyError
 from evergreen.adapters.stripe_errors import StripeFailedError
 from evergreen.domain.changes import StoredEvent
@@ -30,6 +30,7 @@ from evergreen.domain.plans import FREE, PRO
 
 KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/processor-key"
+MOST_TRIES = 3
 
 
 def create_queue(name: str, **attributes: str) -> str:
@@ -66,7 +67,7 @@ class Processor:
     def run(self, seconds_left: int = 30) -> int:
         rounds = 0
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(sqs, "FIRST_RETRY_SECONDS", 0)
+            patch.setattr(self.module, "FIRST_RETRY_SECONDS", 0)
             while messages := take(self.queue):
                 rounds += 1
                 answer = self.module.handler(from_queue(messages), context(seconds_left))
@@ -111,12 +112,16 @@ def save_key(key: str) -> None:
 def dead(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     monkeypatch.setenv("TABLE_NAME", TABLE)
     monkeypatch.setenv("STRIPE_KEY_PARAMETER", KEY_NAME)
+    monkeypatch.setenv("MOST_TRIES", str(MOST_TRIES))
     with mock_aws():
         create_table()
         save_key(KEY)
         dead = create_queue("dead")
         arn = boto3.client("sqs").get_queue_attributes(QueueUrl=dead, AttributeNames=["QueueArn"])
-        redrive = {"maxReceiveCount": 3, "deadLetterTargetArn": arn["Attributes"]["QueueArn"]}
+        redrive = {
+            "maxReceiveCount": MOST_TRIES,
+            "deadLetterTargetArn": arn["Attributes"]["QueueArn"],
+        }
         queue = create_queue("events", RedrivePolicy=json.dumps(redrive))
         monkeypatch.setenv("QUEUE_URL", queue)
         yield dead
@@ -246,7 +251,7 @@ def test_only_the_event_that_failed_goes_back_to_the_queue(
     assert processor.customer.state.access.plan is PRO
 
 
-def test_only_the_first_retry_comes_after_ten_seconds(
+def test_an_event_comes_back_after_ten_seconds_and_gives_up_right_after_its_last_try(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     waits: list[int] = []
@@ -262,8 +267,7 @@ def test_only_the_first_retry_comes_after_ten_seconds(
         message["Attributes"]["ApproximateReceiveCount"] = tries
         processor.module.handler(from_queue([message]), context())
 
-    assert waits == [10]
-    assert take(processor.queue) == []
+    assert waits == [10, 0]
 
 
 def test_the_timeline_says_how_many_tries_an_event_needed(processor: Processor) -> None:
@@ -330,8 +334,8 @@ def test_an_event_that_the_queue_did_not_take_is_an_error(processor: Processor) 
     client = Mock()
     client.send_message_batch.return_value = {"Failed": [{"Id": "2", "Code": "InternalError"}]}
 
-    with pytest.raises(sqs.NotSentError, match="InternalError"):
-        sqs.SqsEventQueue(client, "").send_parts(CUSTOMER, parts(processor.stripe.events))
+    with pytest.raises(NotSentError, match="InternalError"):
+        SqsEventQueue(client, "").send_parts(CUSTOMER, parts(processor.stripe.events))
 
 
 def test_a_crash_on_purpose_takes_one_more_try(processor: Processor) -> None:
