@@ -45,8 +45,8 @@ class Tool:
 
 PREVIEW_CHANGE = Tool(
     "preview_change",
-    "Shows the customer the exact price of another paid plan or number of seats, with a button "
-    "to change. Nothing changes until they press it.",
+    "Shows the customer the exact price of another paid plan or number of seats right below your "
+    "answer, with a button to change. Nothing changes until they press it.",
     {
         "plan": {"type": "string", "enum": ["pro", "team"], "description": "The plan they want."},
         "seats": {
@@ -149,8 +149,8 @@ class Toolbox:
         self.suggestion = choice
         trial = " The trial ends then." if subscription.status is Status.TRIALING else ""
         return Result(
-            f"{price}{trial} The price for today and a button to change are right below this "
-            'answer. Tell the customer both, and leave out "Change plan".'
+            f"Tell the customer: {price}{trial} You can see what you pay today right below this "
+            'answer, with a button to change. Leave out "Change plan".'
         )
 
     def _request_refund(self, wish: RefundWish) -> Result:
@@ -176,8 +176,8 @@ class Toolbox:
             question_id=self.question_id,
         )
         return Result(
-            f"The refund of {dollars(cents)} for invoice {number} is requested. A person at "
-            "Evergreen decides about it, and the decision shows up right below this answer. "
-            "Nothing was paid back yet. If the customer also asked for something else, like "
+            f"Tell the customer: A refund of {dollars(cents)} for invoice {number} is requested. "
+            "A person at Evergreen decides about it, and the decision shows up right below this "
+            "answer. Nothing was paid back yet. If they also asked for something else, like "
             f'cancelling, tell them which button does that. Leave out "{ASK_A_PERSON}".'
         )
