@@ -47,13 +47,13 @@ class Guest:
         self.token: str = started.body["access_token"]
         self.cookie = started.cookies[0].split(";")[0]
         self.claims = claims_in(self.token)
-        customer_id = self.claims["username"]
+        self.id: str = self.claims["username"]
         [stripe_id] = stripe.customers
-        self.ids = {customer_id, stripe_id, *stripe.clocks}
+        self.stripe_ids = {stripe_id, *stripe.clocks}
         subscription = stripe.subscribe(
             stripe_id, customer_name=NAME, customer_email=EMAIL, customer_phone=PHONE
         )
-        saved = api.table.account(customer_id, NOW)
+        saved = api.table.account(self.id, NOW)
         assert saved
         invoices = [make_invoice(n, NOW + n * DAY) for n in (2, 1)]
         save(api.table, make_subscription(id=subscription["id"]), invoices=invoices, customer=saved)
@@ -147,8 +147,8 @@ def test_no_personal_data_token_or_link_reaches_the_logs(
     for name in OPERATIONS:
         guest.call(name)
         text = written.read()
-        private = {*PERSONAL, *LINKS, *guest.secrets, *guest.ids, VISITOR, AGENT, KEY, KEY[-4:]}
-        leaks[name] = {each for each in private if each in text}
+        private = {*PERSONAL, *LINKS, *guest.secrets, *guest.stripe_ids, VISITOR, AGENT, KEY}
+        leaks[name] = {each for each in private | {KEY[-4:]} if each in text}
         routes.add(guest.api.log[-1]["route"])
 
     assert not any(leaks.values()), leaks
@@ -190,12 +190,12 @@ def test_every_request_has_one_line_with_what_is_needed_to_find_it(guest: Guest)
     guest.call("change_plan")
     guest.api.call("GET", "/v1/nothing")
 
-    fields = ("route", "status", "problem", "correlation_id")
+    fields = ("route", "status", "problem", "customer", "correlation_id")
     lines = [tuple(line.get(field) for field in fields) for line in guest.api.log]
     assert lines == [
-        ("/v1/me", 200, None, "request-1"),
-        ("/v1/subscription/change", 409, "preview-gone", "request-1"),
-        ("unknown", 404, "not-found", "request-1"),
+        ("/v1/me", 200, None, guest.id, "request-1"),
+        ("/v1/subscription/change", 409, "preview-gone", guest.id, "request-1"),
+        ("unknown", 404, "not-found", None, "request-1"),
     ]
     assert all(0 <= line["duration_ms"] < 5000 for line in guest.api.log)
 

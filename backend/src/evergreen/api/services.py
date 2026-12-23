@@ -9,6 +9,7 @@ from evergreen.adapters.cognito_users import Tokens
 from evergreen.api.auth import Guest
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.errors import Problem
+from evergreen.api.log import logger
 from evergreen.api.once import Answers, Once
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.domain.customers import Customer
@@ -46,6 +47,7 @@ Used = Annotated[Services, Depends(services)]
 
 
 def account(guest: Guest, used: Used) -> Customer:
+    logger.append_keys(customer=guest.id)
     customer = used.store.account(guest.id, used.clock())
     if customer is None:
         raise Problem("account-gone")
