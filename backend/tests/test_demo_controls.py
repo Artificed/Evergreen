@@ -2,15 +2,19 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import boto3
 import pytest
 from api_tools import Api, new_key
 from fake_stripe import RefusedError, Row, fail_with
 from saved_customers import NOW, make_subscription, save
 from shop import GUEST, Shop, refused
+from tables import TABLE
 
-from evergreen.domain.customers import Customer
+from evergreen.domain.changes import Change, StoredEvent
+from evergreen.domain.customers import Customer, State
 
 TIME = "/v1/demo/time"
+FAIL = "/v1/demo/fail-payment"
 DAY = timedelta(days=1)
 AFTER_THE_INVOICE = timedelta(hours=1, minutes=5)
 
@@ -98,9 +102,9 @@ def test_a_move_that_never_arrives_is_forgotten_after_ten_minutes(
     assert me(shop)["moving_to"] is None
 
 
-@pytest.mark.parametrize(("path", "body"), [(TIME, {"skip": "day"})])
+@pytest.mark.parametrize(("path", "body"), [(TIME, {"skip": "day"}), (FAIL, None)])
 def test_nothing_else_happens_while_the_clock_moves(
-    shop: Shop, path: str, body: dict[str, str]
+    shop: Shop, path: str, body: dict[str, str] | None
 ) -> None:
     shop.stripe.subscribe("cus_1")
     shop.post(TIME, {"skip": "day"})
@@ -133,9 +137,9 @@ def test_the_same_request_moves_the_clock_once(shop: Shop) -> None:
     assert refused(shop.post(TIME, {"skip": "week"}, key)) == (422, "key-reused")
 
 
-@pytest.mark.parametrize(("path", "body"), [(TIME, {"skip": "day"})])
+@pytest.mark.parametrize(("path", "body"), [(TIME, {"skip": "day"}), (FAIL, None)])
 def test_a_customer_without_a_test_clock_has_no_demo_controls(
-    api: Api, path: str, body: dict[str, str]
+    api: Api, path: str, body: dict[str, str] | None
 ) -> None:
     api.table.register(Customer("demo-1", "cus_1"), NOW)
 
@@ -143,3 +147,93 @@ def test_a_customer_without_a_test_clock_has_no_demo_controls(
 
     assert refused(answer) == (403, "not-allowed")
     assert api.stripe.asked == []
+
+
+def test_the_next_payment_fails_with_another_card(shop: Shop) -> None:
+    subscription = shop.stripe.subscribe("cus_1", default_payment_method="pm_checkout")
+    save(shop.api.table, make_subscription(id=subscription["id"]))
+    assert not me(shop)["next_payment_fails"]
+
+    answer = shop.post(FAIL)
+
+    assert (answer.status, answer.body) == (200, {"next_payment_fails": True})
+    [card] = shop.stripe.cards.values()
+    assert (card["customer"], card["card"]) == ("cus_1", {"last4": "0341"})
+    assert shop.stripe.customers["cus_1"]["card"] == card["id"]
+    assert subscription["default_payment_method"] is None
+    assert me(shop)["next_payment_fails"]
+
+
+def test_the_failing_card_is_only_added_once(shop: Shop) -> None:
+    shop.stripe.subscribe("cus_1")
+    shop.stripe.add(shop.stripe.cards, "pm", "payment_method", visa())
+
+    for _ in range(2):
+        assert shop.post(FAIL).status == 200
+
+    assert [card["card"]["last4"] for card in shop.stripe.cards.values()] == ["4242", "0341"]
+    assert shop.stripe.customers["cus_1"]["card"] == "pm_2"
+
+
+def visa() -> Row:
+    return {"customer": "cus_1", "card": {"last4": "4242"}}
+
+
+def test_another_card_ends_the_failing_payment(shop: Shop) -> None:
+    subscription = shop.stripe.subscribe("cus_1")
+    save(shop.api.table, make_subscription(id=subscription["id"]))
+    shop.post(FAIL)
+    table, now = shop.api.table, datetime.now(UTC)
+
+    event = StoredEvent("evt_card", "customer.updated", "cus_1", now, now, new_card="pm_new")
+    table.receive([event])
+    customer = table.account("demo-1", now)
+    assert customer
+    table.save(Change(event, customer, customer.state, now))
+
+    assert not me(shop)["next_payment_fails"]
+
+
+@pytest.mark.parametrize(
+    ("subscription", "name"),
+    [
+        (None, "no-subscription"),
+        ({"status": "past_due"}, "payment-overdue"),
+        ({"cancel_at": 1900000000}, "set-to-cancel"),
+    ],
+)
+def test_only_a_subscription_that_renews_can_fail(
+    shop: Shop, subscription: dict[str, Any] | None, name: str
+) -> None:
+    if subscription:
+        shop.stripe.subscribe("cus_1", **subscription)
+
+    assert refused(shop.post(FAIL)) == (409, name)
+    assert shop.stripe.cards == {}
+
+
+def test_a_failing_card_only_counts_for_its_own_subscription(shop: Shop) -> None:
+    subscription = shop.stripe.subscribe("cus_1")
+    save(shop.api.table, make_subscription(id=subscription["id"]))
+    shop.post(FAIL)
+
+    save(shop.api.table, make_subscription(id="sub_new"))
+
+    assert not me(shop)["next_payment_fails"]
+    customer = shop.api.table.account("demo-1", NOW)
+    assert customer
+    assert customer.failing_card
+    assert not replace(customer, state=State()).next_payment_fails
+
+
+def test_the_demo_controls_only_write_rows_of_the_customer(shop: Shop) -> None:
+    shop.stripe.subscribe("cus_1")
+    shop.post(FAIL)
+    shop.post(TIME, {"skip": "day"})
+
+    rows = boto3.client("dynamodb").scan(TableName=TABLE)["Items"]
+    saved = {row["sk"]["S"]: row for row in rows if row["pk"]["S"] == "CUSTOMER#demo-1"}
+
+    assert {"NOW#CARD", "NOW#MOVE"} <= saved.keys()
+    ends = saved["NOW#PROFILE"]["expires_at"]
+    assert saved["NOW#CARD"]["expires_at"] == saved["NOW#MOVE"]["expires_at"] == ends

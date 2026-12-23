@@ -16,6 +16,7 @@ from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.demo_limits import DemoLimits
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
+from evergreen.adapters.stripe_cards import StripeCards
 from evergreen.adapters.stripe_clocks import StripeClocks
 from evergreen.adapters.stripe_customers import StripeDemoCustomers
 from evergreen.adapters.stripe_key import saved_key
@@ -69,6 +70,7 @@ def connect_services() -> Services:
         ),
         controls=DemoControls(
             clocks=StripeClocks(stripe_client),
+            cards=StripeCards(stripe_client),
             billing=billing,
             changes=changes,
             store=DemoTable(dynamodb, table),

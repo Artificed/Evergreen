@@ -16,6 +16,7 @@ from evergreen.api.models import (
     Checkout,
     DemoAccount,
     DemoSession,
+    FailPaymentResult,
     FeatureAccess,
     Hello,
     InboxPage,
@@ -86,6 +87,15 @@ def skip_time(wanted: TimeRequest, customer: Account, used: Used, once: Repeatab
         return TimeResult(moving_to=used.controls.skip(customer, wanted.skip))
 
     return once.run("skip-time", customer.id, skip, TimeResult, wanted)
+
+
+@v1.post("/demo/fail-payment")
+def fail_payment(customer: Account, used: Used, once: Repeatable) -> FailPaymentResult:
+    def fail() -> FailPaymentResult:
+        used.controls.fail_the_next_payment(customer)
+        return FailPaymentResult(next_payment_fails=True)
+
+    return once.run("fail-payment", customer.id, fail, FailPaymentResult)
 
 
 @v1.post("/session/refresh", openapi_extra=PUBLIC)

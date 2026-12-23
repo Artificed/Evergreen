@@ -322,7 +322,8 @@ def test_many_changes_at_once_charge_the_customer_once(shop: Shop) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["/v1/checkout", "/v1/subscription/cancel", CHANGE, "/v1/demo/time"]
+    "path",
+    ["/v1/checkout", "/v1/subscription/cancel", CHANGE, "/v1/demo/time", "/v1/demo/fail-payment"],
 )
 def test_only_one_action_of_a_customer_runs_at_a_time(shop: Shop, path: str) -> None:
     shop.stripe.subscribe("cus_1")

@@ -107,7 +107,7 @@ KINDS = {
     "payment-overdue": Kind(
         HTTPStatus.CONFLICT,
         "The last payment failed",
-        "Update the card with POST /v1/portal first. The plan can change after the payment.",
+        "Update the card with POST /v1/portal first. This works again after the payment.",
     ),
     "preview-gone": Kind(
         HTTPStatus.CONFLICT,

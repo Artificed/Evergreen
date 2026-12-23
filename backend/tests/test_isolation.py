@@ -75,6 +75,11 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {"body": {"skip": "renewal"}, "headers": {"idempotency-key": other.key}},
         {"body": {"skip": "week", "customer_id": other.id}},
     ],
+    "fail_payment": lambda other: [
+        {},
+        {"headers": {"idempotency-key": other.key}},
+        {"body": {"customer_id": other.id}},
+    ],
     "start_checkout": lambda other: [
         {"body": {"plan": "team"}},
         {"body": {"plan": "team"}, "headers": {"idempotency-key": other.key}},
@@ -161,7 +166,7 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
 
 def belongings(stripe: FakeStripe, someone: Someone) -> str:
     rows = [row for row in read_rows() if any(each in str(row) for each in someone.everything)]
-    tables = (stripe.customers, stripe.subscriptions, stripe.sessions, stripe.clocks)
+    tables = (stripe.customers, stripe.cards, stripe.subscriptions, stripe.sessions, stripe.clocks)
     at_stripe = [
         row
         for table in tables

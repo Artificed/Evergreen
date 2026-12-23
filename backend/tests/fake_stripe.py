@@ -61,6 +61,7 @@ class FakeStripe(HTTPClient):
     asked: list[Asked] = field(default_factory=list)
     clocks: dict[str, Row] = field(default_factory=dict)
     customers: dict[str, Row] = field(default_factory=dict)
+    cards: dict[str, Row] = field(default_factory=dict)
     invoices: dict[str, Row] = field(default_factory=dict)
     sessions: dict[str, Row] = field(default_factory=dict)
     subscriptions: dict[str, Row] = field(default_factory=dict)
@@ -132,9 +133,15 @@ class FakeStripe(HTTPClient):
     def answer_customers(self, _method: str, path: list[str], fields: dict[str, str]) -> Row:
         if not path:
             return self.add(self.customers, "cus", "customer", fields)
+        if path[1:] == ["payment_methods"]:
+            return listed(self.of_customer(self.cards, path[0]))
         customer = self.customers[path[0]]
         customer["card"] = fields["invoice_settings[default_payment_method]"]
         return {"id": path[0], "object": "customer"}
+
+    def answer_payment_methods(self, _method: str, path: list[str], fields: dict[str, str]) -> Row:
+        last4 = {"pm_card_chargeCustomerFail": "0341", "pm_card_visa": "4242"}[path[0]]
+        return self.add(self.cards, "pm", "payment_method", {**fields, "card": {"last4": last4}})
 
     def answer_billing_portal(self, method: str, _path: list[str], fields: dict[str, str]) -> Row:
         if method == "get":

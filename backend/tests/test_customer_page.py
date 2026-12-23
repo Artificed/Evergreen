@@ -51,6 +51,7 @@ def test_a_new_customer_is_on_the_free_plan(api: Api) -> None:
         "ends_at": None,
         "read_only_at": None,
         "moving_to": None,
+        "next_payment_fails": False,
         "expires_at": shown(NOW + DAY),
         "version": 0,
     }

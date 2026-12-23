@@ -74,6 +74,7 @@ class Me(Answer):
     read_only_at: datetime | None = Field(description="When a late payment makes it read only")
     now: datetime = Field(description="The time of the customer, which a test clock can move")
     moving_to: datetime | None = Field(description="Where the test clock moves to right now")
+    next_payment_fails: bool = Field(description="Whether POST /v1/demo/fail-payment still counts")
     expires_at: datetime | None = Field(description="When the demo account ends")
     version: int = Field(description="Goes up by one with every entry in the timeline")
 
@@ -101,6 +102,7 @@ class Me(Answer):
                 "read_only_at": access.valid_until if late else None,
                 "now": customer.state.time(now),
                 "moving_to": customer.moving_to(now),
+                "next_payment_fails": customer.next_payment_fails,
                 "expires_at": customer.expires_at,
                 "version": customer.version,
             }
@@ -222,6 +224,10 @@ class TimeRequest(Request):
 
 class TimeResult(Answer):
     moving_to: datetime = Field(description="Where the test clock moves to")
+
+
+class FailPaymentResult(Answer):
+    next_payment_fails: bool
 
 
 class PlanRequest(Request):

@@ -64,7 +64,7 @@ Status 404. There is no route with this address.
 
 ## payment-overdue
 
-Status 409. The last payment failed, and the plan can only change after it is paid. The customer can update the card on the page from `POST /v1/portal`.
+Status 409. The last payment failed. The plan can only change after it is paid, and there is no other payment that could be made to fail. The customer can choose another card on the page from `POST /v1/portal`.
 
 ## preview-gone
 
@@ -92,4 +92,4 @@ Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` st
 
 ## set-to-cancel
 
-Status 409. The subscription ends at the end of the period, so its plan can't change. `POST /v1/subscription/resume` undoes the cancellation.
+Status 409. The subscription ends at the end of the period, so its plan can't change and there is no next payment. `POST /v1/subscription/resume` undoes the cancellation.
