@@ -11,6 +11,8 @@ from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plan_changes import Choice, Preview, Price
 from evergreen.domain.plans import PLANS, Feature
+from evergreen.domain.questions import Question, QuestionState
+from evergreen.domain.refunds import Refund, RefundState
 from evergreen.domain.subscriptions import Status, Subscription
 
 type Record = dict[str, Any]
@@ -193,6 +195,54 @@ def read_invoice(record: Record) -> Invoice:
         lines=read_lines(record["lines"]),
         page_url=record.get("page_url"),
         pdf_url=record.get("pdf_url"),
+    )
+
+
+def refund_record(refund: Refund) -> Record:
+    return {
+        "invoice_id": refund.invoice_id,
+        "number": refund.number,
+        "amount": refund.amount,
+        "currency": refund.currency,
+        "asked_at": refund.asked_at.isoformat(),
+        "question_id": refund.question_id,
+        "refund_state": refund.state.value,
+        "decided_at": to_text(refund.decided_at),
+        "note": refund.note,
+    }
+
+
+def read_refund(record: Record) -> Refund:
+    return Refund(
+        invoice_id=record["invoice_id"],
+        number=record["number"],
+        amount=int(record["amount"]),
+        currency=record["currency"],
+        asked_at=datetime.fromisoformat(record["asked_at"]),
+        question_id=record["question_id"],
+        state=RefundState(record["refund_state"]),
+        decided_at=to_moment(record["decided_at"]),
+        note=record["note"],
+    )
+
+
+def question_record(question: Question) -> Record:
+    return {
+        "id": question.id,
+        "question": question.text,
+        "asked_at": question.asked_at.isoformat(),
+        "question_state": question.state.value,
+        "answer": question.answer,
+    }
+
+
+def read_question(record: Record) -> Question:
+    return Question(
+        id=record["id"],
+        text=record["question"],
+        asked_at=datetime.fromisoformat(record["asked_at"]),
+        state=QuestionState(record["question_state"]),
+        answer=record["answer"],
     )
 
 
