@@ -162,6 +162,7 @@ class Toolbox:
         if invoice is None:
             return Result("This account has no invoice with that number.", ok=False)
         account, most = self.account, self.account.refundable(invoice)
+        subscription = account.subscription
         amount = wanted(wish.amount, self.question, most)
         try:
             cents = check_refund(invoice, amount, account.refunds, most, account.time)
@@ -175,9 +176,15 @@ class Toolbox:
             asked_at=self.account.time,
             question_id=self.question_id,
         )
+        plan = self.account.access.plan
+        goes_on = plan is not FREE and not (subscription and subscription.cancel_at)
+        cancelling = (
+            f" If they wrote about cancelling, say that {plan.name} isn't cancelled and which "
+            "button does that."
+        )
         return Result(
             f"Tell the customer: A refund of {dollars(cents)} for invoice {number} is requested. "
             "A person at Evergreen decides about it, and the decision shows up right below this "
-            "answer. Nothing was paid back yet. If they also asked for something else, like "
-            f'cancelling, tell them which button does that. Leave out "{ASK_A_PERSON}".'
+            f"answer. Nothing was paid back yet.{cancelling if goes_on else ''} "
+            f'Leave out "{ASK_A_PERSON}".'
         )
