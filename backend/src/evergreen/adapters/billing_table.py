@@ -18,8 +18,17 @@ from evergreen.adapters.change_rows import (
     invoice_rows,
 )
 from evergreen.adapters.experiment_rows import EXPERIMENT, crashed, handled_part
+from evergreen.adapters.lists import List, listed
 from evergreen.adapters.stored_events import read_stored_event
-from evergreen.adapters.table_rows import expiry, from_row, is_expired, key, to_row
+from evergreen.adapters.table_rows import (
+    expiry,
+    from_row,
+    is_expired,
+    key,
+    page_of,
+    sortable,
+    to_row,
+)
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
@@ -106,6 +115,7 @@ class BillingTable:
             "stripe_id": customer.stripe_id,
             "clock_id": customer.clock_id,
             "created_at": now.isoformat(),
+            **listed(List.CUSTOMERS, sortable(now), customer.id),
         }
         lookup: Record = {"customer_id": customer.id}
         if customer.expires_at:
@@ -178,9 +188,7 @@ class BillingTable:
             ConsistentRead=True,
             **start,
         )
-        rows = [from_row(row) for row in found["Items"][:limit]]
-        more = len(found["Items"]) > limit or "LastEvaluatedKey" in found
-        return Page(rows, rows[-1]["sk"].removeprefix(prefix) if more else None)
+        return page_of(found, limit, lambda row: row["sk"].removeprefix(prefix))
 
     def save(self, change: Change[StoredEvent]) -> None:
         first: list[RowUpdate] = []

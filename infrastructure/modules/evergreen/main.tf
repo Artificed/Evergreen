@@ -41,12 +41,13 @@ resource "aws_lambda_layer_version" "libraries" {
 module "table" {
   source = "../table"
 
-  account_id = var.account_id
-  name       = "${local.name}-app"
-  key_arn    = data.aws_kms_key.data.arn
-  protected  = !local.is_preview
-  sort_key   = true
-  stream     = true
+  account_id    = var.account_id
+  name          = "${local.name}-app"
+  key_arn       = data.aws_kms_key.data.arn
+  protected     = !local.is_preview
+  sort_key      = true
+  listed_values = jsondecode(file("${path.module}/listed-values.json"))
+  stream        = true
 }
 
 module "answers" {
