@@ -64,6 +64,8 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 
 **Updates**: install the Renovate app on the repository. It reads `renovate.json` and waits until a release is 7 days old.
 
+**The nightly check**: GitHub turns it off after [60 days without activity](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows) in the repository. The button that turns it on again is in Actions > Nightly.
+
 ## 3. Stripe
 
 Production needs a Stripe sandbox of its own. Staging and the previews can share another one, because an environment skips the events of customers that it doesn't know. Without a sandbox an environment still runs, but it answers every webhook with a 400 and nobody can start a demo account.
