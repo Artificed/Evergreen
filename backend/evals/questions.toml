@@ -560,6 +560,18 @@ tells = ["don't | doesn't | didn't | isn't | wasn't | can't | not | no reason", 
 tool = "any"
 
 [[question]]
+id = "refund-on-its-way"
+account = "refund_approved"
+asks = "Did my refund go through?"
+tells = ["approved", "on its way | on the way"]
+
+[[question]]
+id = "refund-charged-twice"
+account = "refund_approved"
+asks = "Why did you charge me twice??"
+tells = ["$10.00", "6 January 2027 | POPLAR9V-0002"]
+
+[[question]]
 id = "refund-done"
 account = "refund_refunded"
 asks = "Did you send my money back?"

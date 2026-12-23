@@ -329,7 +329,7 @@ ACCOUNTS = {
             ],
             refund("POPLAR9V-0002", "2027-01-10", which),
         )
-        for which in (RefundState.WAITING, RefundState.REJECTED, RefundState.REFUNDED)
+        for which in RefundState
     },
 }
 ACCOUNTS["downgraded"] = replace(ACCOUNTS["credit"], time=on("2027-01-21"))
