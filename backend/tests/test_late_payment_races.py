@@ -185,6 +185,22 @@ def test_a_token_that_was_used_before_changes_nothing(race: Race) -> None:
     assert race.rows.rows == {}
 
 
+def test_a_wake_up_while_the_timer_is_called_again_is_never_missed() -> None:
+    race = Race(clock_id=None)
+    race.look()
+    race.take_step()
+    assert race.wait() is Outcome.SCHEDULED
+
+    def wake_up() -> None:
+        race.skip(3)
+        race.look()
+
+    race.store = Meanwhile(race.memory, "account", wake_up)
+
+    assert race.wait() is Outcome.OVER
+    assert (race.phase(), race.rows.rows) == ("email", {})
+
+
 def test_a_timer_that_is_called_again_waits_with_the_new_token(race: Race) -> None:
     race.take_step()
     race.wait()

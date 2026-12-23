@@ -16,7 +16,7 @@ The workflow has to wait until day 3 and day 7. For a demo customer those days c
 
 Each waiting step hands out a task token. The function `timer` saves it in the table, and the function `watcher`, which hears about every change of a late customer on the event bus, sends it back when the day has come, the invoice is paid or the subscription ended. A test clock reports its new time like any other change, so a jump over both days ends both waits one after the other. For a customer without a test clock, the timer also makes a schedule in EventBridge Scheduler that starts the watcher on the right day.
 
-A payment can arrive while the timer is still busy. The timer therefore saves the token first and looks at the customer after that, while the watcher reads the tokens first and then the customer, so at least one of them notices it. When both do, Step Functions refuses the second one.
+A payment can arrive while the timer is still busy, and so can the day itself. The timer therefore saves the token first and looks at the customer and the clock after that, while the watcher reads the tokens first and then the other two, so at least one of them notices it. When both do, Step Functions refuses the second one.
 
 Every wait also has a limit, which is an hour after the end of a demo account and an hour after the day of the step for everybody else. The workflow then goes on without the token, and the next step looks at the customer as usual.
 
