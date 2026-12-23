@@ -48,7 +48,7 @@ const hasLeftovers = computed(
             </a>
             <template v-else>{{ formatDay(finalized_at) }}</template>
           </th>
-          <td class="py-2.5 text-right">{{ formatMoney(total, currency) }}</td>
+          <td class="py-2.5 text-right whitespace-nowrap">{{ formatMoney(total, currency) }}</td>
           <td
             :class="{ 'text-alarm': status === 'open' && me.banner }"
             class="w-22 py-2.5 text-right"

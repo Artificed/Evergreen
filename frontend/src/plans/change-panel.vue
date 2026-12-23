@@ -51,7 +51,7 @@ onMounted(() => heading.value?.focus());
           class="border-t border-rule align-top"
         >
           <th class="py-2 pr-6 text-left font-normal" scope="row">{{ description }}</th>
-          <td class="py-2 text-right">{{ money(amount) }}</td>
+          <td class="py-2 text-right whitespace-nowrap">{{ money(amount) }}</td>
         </tr>
       </tbody>
     </table>
