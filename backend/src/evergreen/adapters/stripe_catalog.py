@@ -4,6 +4,7 @@ from evergreen.domain.plans import PAID_PLANS, Plan
 
 if TYPE_CHECKING:
     from stripe import StripeClient
+    from stripe.billing_portal import Configuration
 
 PLAN_OF_PRODUCT = {f"evergreen_{plan.id}": plan for plan in PAID_PLANS}
 PORTAL = {"used_by": "evergreen"}
@@ -28,10 +29,17 @@ def price_id(client: StripeClient, plan: Plan) -> str:
     return found[0].id
 
 
-def portal_id(client: StripeClient) -> str:
+def find_portal(client: StripeClient) -> Configuration | None:
     listed = client.v1.billing_portal.configurations.list({"active": True, "limit": 100})
-    for configuration in listed.auto_paging_iter():
-        marks = configuration.metadata.to_dict() if configuration.metadata else {}
+    for portal in listed.auto_paging_iter():
+        marks = portal.metadata.to_dict() if portal.metadata else {}
         if marks.items() >= PORTAL.items():
-            return configuration.id
-    raise MissingCatalogError("customer portal")
+            return portal
+    return None
+
+
+def portal_id(client: StripeClient) -> str:
+    portal = find_portal(client)
+    if portal is None:
+        raise MissingCatalogError("customer portal")
+    return portal.id

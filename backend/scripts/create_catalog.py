@@ -1,7 +1,7 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from evergreen.adapters.stripe_api import connect
-from evergreen.adapters.stripe_catalog import price_key, product_id
+from evergreen.adapters.stripe_catalog import PORTAL, find_portal, price_key, product_id
 from evergreen.domain.plans import PAID_PLANS, Feature, Plan
 from stripe_setup import ask_for_key
 
@@ -13,6 +13,14 @@ FEATURE_NAMES = {
     Feature.ANALYTICS: "Analytics",
     Feature.API_ACCESS: "API access",
     Feature.EXPORT: "Export",
+}
+PORTAL_PARTS = {
+    "customer_update": False,
+    "invoice_history": True,
+    "payment_method_update": True,
+    "subscription_cancel": False,
+    "subscription_pause": False,
+    "subscription_update": False,
 }
 
 
@@ -89,17 +97,32 @@ def link_features(stripe: StripeClient, plan: Plan, features: dict[str, str]) ->
         print(f"Removed {extra} from {plan.name}.")
 
 
+def save_portal(stripe: StripeClient) -> None:
+    portals = stripe.v1.billing_portal.configurations
+    features: Any = {name: {"enabled": enabled} for name, enabled in PORTAL_PARTS.items()}
+    portal = find_portal(stripe)
+    if portal is None:
+        portals.create({"name": "Evergreen", "features": features, "metadata": PORTAL})
+        print("Created the customer portal.")
+        return
+    current = portal.features.to_dict()
+    if any(current[name]["enabled"] != enabled for name, enabled in PORTAL_PARTS.items()):
+        portals.update(portal.id, {"features": features})
+        print("Updated the customer portal.")
+
+
 def create_catalog(stripe: StripeClient) -> None:
     features = save_features(stripe)
     for plan in PAID_PLANS:
         save_product(stripe, plan)
         save_price(stripe, plan)
         link_features(stripe, plan, features)
+    save_portal(stripe)
 
 
 def main() -> None:
     create_catalog(connect(ask_for_key()))
-    print("The sandbox has every plan.")
+    print("The sandbox has every plan and the customer portal.")
 
 
 if __name__ == "__main__":
