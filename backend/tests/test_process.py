@@ -90,6 +90,8 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
                 "period_end": (START + timedelta(days=30)).isoformat(),
                 "trial_end": None,
                 "cancel_at": None,
+                "cancel_reason": None,
+                "ended_at": None,
                 "late_invoice": None,
             },
             "access": {
@@ -112,6 +114,7 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
                 "total": 1000,
                 "amount_due": 1000,
                 "amount_paid": 1000,
+                "paid_at": START.isoformat(),
                 "lines": [{"description": "Pro (at $10.00 / month)", "amount": 1000}],
             }
         ],

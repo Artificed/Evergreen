@@ -41,6 +41,8 @@ def subscription_record(subscription: Subscription) -> Record:
         "period_end": subscription.period_end.isoformat(),
         "trial_end": to_text(subscription.trial_end),
         "cancel_at": to_text(subscription.cancel_at),
+        "cancel_reason": subscription.cancel_reason,
+        "ended_at": to_text(subscription.ended_at),
         "late_invoice": late and {"id": late.id, "finalized_at": late.finalized_at.isoformat()},
     }
 
@@ -57,6 +59,8 @@ def read_subscription(record: Record) -> Subscription:
         period_end=datetime.fromisoformat(record["period_end"]),
         trial_end=to_moment(record["trial_end"]),
         cancel_at=to_moment(record["cancel_at"]),
+        cancel_reason=record.get("cancel_reason"),
+        ended_at=to_moment(record.get("ended_at")),
         late_invoice=late and LateInvoice(late["id"], datetime.fromisoformat(late["finalized_at"])),
     )
 
@@ -104,6 +108,7 @@ def invoice_record(invoice: Invoice) -> Record:
         "total": invoice.total,
         "amount_due": invoice.amount_due,
         "amount_paid": invoice.amount_paid,
+        "paid_at": to_text(invoice.paid_at),
         "lines": line_records(invoice.lines),
     }
 

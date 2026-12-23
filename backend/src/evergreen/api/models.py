@@ -127,6 +127,7 @@ class ChangedInvoice(Answer):
     total: int
     amount_due: int
     amount_paid: int
+    paid_at: datetime | None = None
     lines: list[InvoiceLine]
 
 
@@ -155,6 +156,8 @@ class SubscriptionState(Answer):
     period_end: datetime
     trial_end: datetime | None
     cancel_at: datetime | None
+    cancel_reason: str | None = Field(default=None, description="The reason that Stripe gives")
+    ended_at: datetime | None = None
     late_invoice: LateInvoiceState | None
 
 

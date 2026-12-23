@@ -203,6 +203,8 @@ class FakeStripe(HTTPClient):
         row |= {
             "status": "active",
             "cancel_at": None,
+            "cancellation_details": {"reason": None},
+            "ended_at": None,
             "trial_end": None,
             "test_clock": self.clocks.get(clock or ""),
             "latest_invoice": f"in_{len(self.subscriptions)}",

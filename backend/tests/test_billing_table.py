@@ -10,7 +10,7 @@ from botocore.exceptions import ClientError
 from memory_store import MemoryStore
 from moto import mock_aws
 from simulated_stripe import make_invoice
-from tables import Table, create_table, read_rows
+from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
 from evergreen.domain.access import decide
@@ -107,6 +107,17 @@ def test_what_was_saved_is_read_back_with_the_next_version(store: AnyStore, afte
     store.save(change(after=after))
 
     assert store.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=after)
+
+
+def test_a_subscription_that_was_saved_with_fewer_fields_can_still_be_read(table: Table) -> None:
+    table.save(change())
+    boto3.client("dynamodb").update_item(
+        TableName=TABLE,
+        Key={"pk": {"S": "CUSTOMER#customer-1"}, "sk": {"S": "NOW#SUBSCRIPTION"}},
+        UpdateExpression="REMOVE subscription.cancel_reason, subscription.ended_at",
+    )
+
+    assert table.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=state())
 
 
 def test_an_event_is_done_in_the_same_write_as_its_change(store: AnyStore) -> None:

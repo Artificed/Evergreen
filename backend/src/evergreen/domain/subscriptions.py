@@ -28,4 +28,6 @@ class Subscription:
     period_end: datetime
     trial_end: datetime | None = None
     cancel_at: datetime | None = None
+    cancel_reason: str | None = None
+    ended_at: datetime | None = None
     late_invoice: LateInvoice | None = None

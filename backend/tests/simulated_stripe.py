@@ -42,6 +42,7 @@ def make_invoice(
         total=1000,
         amount_due=1000,
         amount_paid=1000 if paid else 0,
+        paid_at=finalized_at if paid else None,
         lines=(Line("Pro (at $10.00 / month)", 1000),),
         page_url=f"https://invoice.stripe.com/i/in_{number}",
         pdf_url=f"https://pay.stripe.com/invoice/in_{number}/pdf",
@@ -209,7 +210,16 @@ class SimulatedStripe:
     def cancel(self) -> None:
         if self.live:
             self.live.charge_at = None
-            self.set(self.live, "deleted", status=Status.CANCELED)
+            self.end(self.live, "cancellation_requested")
+
+    def end(self, each: Simulated, reason: str) -> None:
+        self.set(
+            each,
+            "deleted",
+            status=Status.CANCELED,
+            cancel_reason=reason,
+            ended_at=self.time,
+        )
 
     def use_card(self, *, works: bool | None) -> None:
         self.card_works = works
@@ -227,7 +237,11 @@ class SimulatedStripe:
         if each.now.status not in {Status.PAST_DUE, Status.INCOMPLETE}:
             return
         each.invoices[0] = replace(
-            each.invoices[0], status=InvoiceStatus.PAID, unpaid=False, amount_paid=1000
+            each.invoices[0],
+            status=InvoiceStatus.PAID,
+            unpaid=False,
+            amount_paid=1000,
+            paid_at=self.time,
         )
         self.send("invoice.paid")
         self.set(each, status=Status.ACTIVE)
@@ -270,14 +284,14 @@ class SimulatedStripe:
             self.set(each, status=Status.INCOMPLETE_EXPIRED)
         elif each.now.status is Status.PAST_DUE:
             each.features_stay = True
-            self.set(each, "deleted", status=Status.CANCELED)
+            self.end(each, "payment_failed")
         elif each.charge_at:
             each.charge_at = None
             self.bill(each, paid=bool(self.card_works))
             if not self.card_works:
                 self.set(each, status=Status.PAST_DUE)
         elif each.now.cancel_at:
-            self.set(each, "deleted", status=Status.CANCELED)
+            self.end(each, "cancellation_requested")
         elif each.now.status is Status.TRIALING and self.card_works is None:
             self.set(each, "paused", status=Status.PAUSED)
         else:
