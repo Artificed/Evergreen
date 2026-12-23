@@ -283,7 +283,7 @@ run "every_environment_starts_with_a_secret_that_nobody_knows" {
   }
 }
 
-run "every_environment_has_a_place_for_its_stripe_key" {
+run "every_environment_has_a_place_for_its_stripe_keys" {
   command = apply
 
   assert {
@@ -298,8 +298,39 @@ run "every_environment_has_a_place_for_its_stripe_key" {
   }
 
   assert {
-    condition     = alltrue([for key in aws_ssm_parameter.processor_key : key.value_wo_version == 1])
+    condition = {
+      for environment, key in aws_ssm_parameter.api_key : environment => [key.name, key.type, key.key_id]
+      } == {
+      preview    = ["/evergreen/preview/stripe/api-key", "SecureString", "alias/evergreen-nonproduction"]
+      staging    = ["/evergreen/staging/stripe/api-key", "SecureString", "alias/evergreen-nonproduction"]
+      production = ["/evergreen/production/stripe/api-key", "SecureString", "alias/evergreen-production"]
+    }
+    error_message = "The API can change things at Stripe, so it can't share the key of the processor."
+  }
+
+  assert {
+    condition     = alltrue([for key in concat(values(aws_ssm_parameter.processor_key), values(aws_ssm_parameter.api_key)) : key.value_wo_version == 1])
     error_message = "A new version would write over the key that the script saved."
+  }
+}
+
+run "every_environment_hides_the_addresses_of_visitors_with_its_own_secret" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, secret in aws_ssm_parameter.visitor_secret : environment => [secret.name, secret.type, secret.key_id]
+      } == {
+      preview    = ["/evergreen/preview/visitor-secret", "SecureString", "alias/evergreen-nonproduction"]
+      staging    = ["/evergreen/staging/visitor-secret", "SecureString", "alias/evergreen-nonproduction"]
+      production = ["/evergreen/production/visitor-secret", "SecureString", "alias/evergreen-production"]
+    }
+    error_message = "Every environment needs a secret that is encrypted with its own key."
+  }
+
+  assert {
+    condition     = alltrue([for secret in aws_ssm_parameter.visitor_secret : secret.value_wo_version == 1])
+    error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
   }
 }
 

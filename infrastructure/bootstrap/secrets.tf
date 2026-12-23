@@ -26,3 +26,32 @@ resource "aws_ssm_parameter" "processor_key" {
   value_wo         = "not saved yet"
   value_wo_version = 1
 }
+
+resource "aws_ssm_parameter" "api_key" {
+  for_each = var.environments
+
+  name             = "/evergreen/${each.key}/stripe/api-key"
+  description      = "Restricted key that the API and the cleanup use Stripe with. They work without Stripe until backend/scripts/save_stripe_key.py saves the real one."
+  type             = "SecureString"
+  key_id           = aws_kms_alias.data[local.groups[each.key]].name
+  value_wo         = "not saved yet"
+  value_wo_version = 1
+}
+
+ephemeral "random_password" "visitor_secret" {
+  for_each = var.environments
+
+  length  = 64
+  special = false
+}
+
+resource "aws_ssm_parameter" "visitor_secret" {
+  for_each = var.environments
+
+  name             = "/evergreen/${each.key}/visitor-secret"
+  description      = "Turns the address of a visitor into a code, so the table never holds the address itself."
+  type             = "SecureString"
+  key_id           = aws_kms_alias.data[local.groups[each.key]].name
+  value_wo         = ephemeral.random_password.visitor_secret[each.key].result
+  value_wo_version = 1
+}
