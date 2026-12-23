@@ -1,3 +1,5 @@
+from urllib.parse import urljoin, urlsplit
+
 import pytest
 from asking import PAGE, ask, wait_for
 
@@ -14,3 +16,15 @@ def test_api_gateway_refuses_a_request_without_a_good_token(
     answer = ask(f"{PAGE}{path}", method, headers)
 
     assert (answer.status, answer.json) == (401, {"message": "Unauthorized"})
+
+
+def test_operators_reach_the_login_page() -> None:
+    start = f"{PAGE}/v1/session/operator/start"
+    wait_for(lambda: ask(start, "POST").status == 200)
+
+    address = ask(start, "POST").json["url"]
+    answer = ask(address)
+    login_page = urljoin(address, answer.headers["location"])
+
+    assert (answer.status, urlsplit(login_page).path) == (302, "/login")
+    assert ask(login_page).status == 200
