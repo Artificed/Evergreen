@@ -455,12 +455,12 @@ describe("moving between the pages", () => {
   });
 
   it("only links the marks of the chart where the days are listed", async () => {
-    const { user } = openPage("/account", { me: onTrial(), entries: trialEntries });
-    const name = "22 December: Trial started";
-    expect(await screen.findByRole("link", { name })).toBeVisible();
-    await user.click(await screen.findByRole("link", { name: "Change plan" }));
+    const { user } = openPage("/", { me: onTrial(), entries: trialEntries });
+    const name = /: Trial started$/;
     expect(await screen.findByText(name)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("link", { name: "Back to your demo" }));
+    expect(await screen.findByRole("link", { name })).toBeVisible();
   });
 });
 
@@ -612,7 +612,7 @@ describe("another plan", () => {
       "https://invoice.stripe.com/i/test",
     );
     await look({ me: onPro({ plan: "team", seats: 10, version: 12 }) });
-    expect(await heading("You're on Team with 10 seats")).toBeVisible();
+    expect(await screen.findByText(/^You're on Team with 10 seats\./)).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -675,10 +675,10 @@ describe("another plan", () => {
 
   it.each([
     ["is late", isLate(), "Fix your card first."],
-    ["was cancelled", onPro({ ends_at: RENEWS }), "Your plan is set to end."],
+    ["was cancelled", onPro({ ends_at: RENEWS }), "Keep it first, then you can change it."],
   ])("has no buttons when the plan %s", async (_, me, reason) => {
     openPage("/account/plan", { me });
-    expect(await screen.findByText(new RegExp(`^${reason}`))).toBeVisible();
+    expect(await screen.findByText(reason, { exact: false })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Change to Team" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel Pro" })).not.toBeInTheDocument();
   });

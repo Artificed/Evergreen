@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import { describeAccount } from "@/account/describe-account";
+import { describeAccount, describePlanPage } from "@/account/describe-account";
 import KeepButton from "@/account/keep-button.vue";
 import PortalButton from "@/account/portal-button.vue";
 import type { Me } from "@/api/queries";
@@ -14,7 +14,7 @@ const emit = defineEmits<{ news: [text: string] }>();
 
 const route = useRoute();
 const isPlanPage = computed(() => route.name === "plan");
-const summary = computed(() => describeAccount(me));
+const summary = computed(() => (isPlanPage.value ? describePlanPage(me) : describeAccount(me)));
 </script>
 
 <template>
