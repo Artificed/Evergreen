@@ -7,14 +7,22 @@ const { plan, seats = 1 } = defineProps<{ plan: Plan; isCurrent?: boolean; seats
 
 const heading = useTemplateRef<HTMLHeadingElement>("heading");
 
+const hasSeats = computed(() => plan.seats_per_price > 1);
+
 const price = computed(() => {
   const cents = monthlyPrice(plan, seats);
-  return cents > 0 ? `${formatMoney(cents)} a month` : "$0";
+  const monthly = `${formatMoney(cents)} a month`;
+  if (hasSeats.value) {
+    return `${monthly} for ${seats} seats`;
+  }
+  return cents > 0 ? monthly : "$0";
 });
 
-const included = computed(() =>
-  formatList([`${formatProjects(plan.projects)} projects`, ...plan.features.map(inSentence)]),
-);
+const included = computed(() => {
+  const all = [`${formatProjects(plan.projects)} projects`, ...plan.features.map(inSentence)];
+  const step = `Every ${plan.seats_per_price} seats cost ${formatMoney(plan.monthly_cents)}.`;
+  return hasSeats.value ? `${formatList(all)}. ${step}` : formatList(all);
+});
 
 defineExpose({ focus: () => heading.value?.focus() });
 </script>

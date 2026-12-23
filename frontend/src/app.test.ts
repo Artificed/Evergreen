@@ -396,8 +396,9 @@ describe("a new plan", () => {
   it("has seats for Team, five at a time", async () => {
     const { user, api } = openPage("/account");
     api.refuse("POST /v1/checkout", "already-subscribed", 409);
+    expect(await screen.findByText(/Every 5 seats cost \$30\.00\.$/)).toBeVisible();
     await user.click(await button("More seats"));
-    expect(screen.getByText("$60.00 a month")).toBeVisible();
+    expect(screen.getByText("$60.00 a month for 10 seats")).toBeVisible();
     await user.click(await button("Choose Team"));
     expect(await screen.findByRole("alert")).toHaveTextContent("You already have a plan");
     expect(api.sent).toContainEqual({
