@@ -84,6 +84,20 @@ run "operators_log_in_on_the_page_of_cognito" {
   }
 }
 
+run "the_login_page_looks_like_the_site" {
+  command = apply
+
+  assert {
+    condition     = toset([for asset in aws_cognito_managed_login_branding.operator.asset : asset.category]) == toset(["FAVICON_SVG", "FORM_LOGO"])
+    error_message = "An operator has to see whose login page this is before typing a password."
+  }
+
+  assert {
+    condition     = !jsondecode(aws_cognito_managed_login_branding.operator.settings).components.pageBackground.image.enabled
+    error_message = "The site has no colorful shapes in the background."
+  }
+}
+
 run "the_login_page_has_an_address_that_nobody_else_has" {
   command = apply
 

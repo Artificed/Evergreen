@@ -28,4 +28,4 @@ A user pool can't demand a second factor from one group only, so two things make
 
 Cognito only [adds this to its tokens little by little](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-step-up-authentication.html), and operators can't log in as long as a user pool doesn't have it. A second user pool wouldn't need it, but [a route has one authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html) and an authorizer knows one user pool, so every shared route would exist twice.
 
-The login page also looks like Cognito and not like Evergreen, and an access token keeps working for up to 15 minutes after logging out.
+The login page has Evergreen's name and colors but not its font, because Cognito doesn't offer a choice. An access token keeps working for up to 15 minutes after logging out.
