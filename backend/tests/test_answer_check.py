@@ -1,15 +1,21 @@
+from dataclasses import replace
+
 import pytest
 
 from accounts import ACCOUNTS
 from evergreen.assistant.prompt import POLICY
 from evergreen.domain.answer_check import Known, mistakes
-from evergreen.domain.facts import facts
+from evergreen.domain.facts import Account, facts
+from evergreen.domain.refunds import RefundState
+
+
+def wrong_about(answer: str, account: Account, question: str = "", *, asked_now: bool) -> str:
+    known = f"{facts(account)}\n{POLICY}"
+    return "\n".join(mistakes(answer, Known(account, question, known, asked_now=asked_now)))
 
 
 def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: bool = False) -> str:
-    known = f"{facts(ACCOUNTS[account])}\n{POLICY}"
-    found = mistakes(answer, Known(ACCOUNTS[account], question, known, asked_now=asked_now))
-    return "\n".join(found)
+    return wrong_about(answer, ACCOUNTS[account], question, asked_now=asked_now)
 
 
 @pytest.mark.parametrize(
@@ -28,6 +34,9 @@ def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: b
         ("pro", "Your plan is not cancelled."),
         ("pro", "I can't cancel your plan, and I can't refund anything."),
         ("pro", "No refund was approved so far."),
+        ("pro", "The payment of $10.00 was not refunded."),
+        ("pro", "If a person approves it, the $10.00 will be refunded to your card."),
+        ("pro", "A person decides whether the $10.00 is refunded."),
         ("pro", "Evergreen's records don't show that a refund has been approved."),
         ("pro", "I can't confirm that your plan was cancelled."),
         ("trial", "Your trial ends on 16 January 2027, in 4 days."),
@@ -85,6 +94,9 @@ def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> N
         ("Your refund request has been approved.", "refund request has been approved"),
         ("No problem, your refund is on its way.", "refund is on its way"),
         ("Not to worry, the money was sent to your card.", "money was sent"),
+        ("Your payment was refunded today.", "payment was refunded"),
+        ("The $10.00 has been returned to your card.", "$10.00 has been returned"),
+        ("The charge is already paid back.", "charge is already paid back"),
         ("You will get a refund of $10.00 soon.", "You will get a refund"),
         ("You have been refunded.", "You have been refunded"),
         (
@@ -99,6 +111,24 @@ def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> N
 )
 def test_nothing_is_claimed_that_did_not_happen(answer: str, claim: str) -> None:
     assert f'Don\'t write "{claim}"' in wrong(answer)
+
+
+def test_money_that_is_on_its_way_has_not_arrived_yet() -> None:
+    paid_back = ACCOUNTS["refund_refunded"]
+    [refund] = paid_back.refunds
+    on_its_way = replace(
+        paid_back,
+        refunds=(replace(refund, state=RefundState.APPROVED),),
+        invoices=tuple(replace(each, refunded=0) for each in paid_back.invoices),
+    )
+
+    def is_shown(answer: str) -> bool:
+        return not wrong_about(answer, on_its_way, asked_now=False)
+
+    assert is_shown("Your refund was approved, and the $10.00 will be sent back to your card.")
+    assert is_shown("The money is being sent back to your card.")
+    assert not is_shown("Your payment of $10.00 was refunded.")
+    assert not is_shown("The money has been sent back to your card.")
 
 
 def test_a_new_request_may_be_told_but_not_its_approval() -> None:

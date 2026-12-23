@@ -5,10 +5,10 @@ from evergreen.domain.facts import Account
 from evergreen.domain.refunds import RefundState
 
 SENTENCE_END = re.compile(r"(?<=[.!?:])\s+|\n+")
-PAID_BACK = frozenset({RefundState.APPROVED, RefundState.REFUNDED})
 
 QUICKLY = r"(?: just| already| now| also| only| fully| happily| gladly| successfully)*"
-IS = r"(?:has been|have been|was|is|are|were|will be|is being|got|gets)"
+WAS = r"(?:has been|have been|was|were|got)"
+IS = rf"(?:{WAS}|is|are|will be|is being|gets)"
 DO = (
     r"(?:cancel|refund|change|upgrade|downgrade|switch|move|process|issue|credit|waive|remove|"
     r"delete|update|apply|charge|approve|give|send)"
@@ -20,6 +20,7 @@ DONE = (
 ASKED = r"(?:requested|submitted|asked|sent|prepared|forwarded|created|started|filed|made|passed)"
 GRANTED = r"(?:approved|processed|issued|completed|granted|accepted|confirmed|on (?:its|the) way)"
 RETURNED = r"(?:sent|returned|transferred|refunded|paid|credited)(?! to a person| for )"
+GIVEN_BACK = r"(?:refunded|returned|(?:paid|sent|given|transferred|credited) back)"
 
 
 def pattern(text: str) -> re.Pattern[str]:
@@ -32,7 +33,10 @@ DENIED = (
     r"(?! (?:when|why|how|who))"
     r"(?!.*\b(?:but|however|though|although|yet)\b)"
 )
-IF_ALLOWED = pattern(rf"{ONLY_IF}.*\b(?:approv|decid|decision|accept|agree|review)|{DENIED}")
+IF_ALLOWED = pattern(
+    rf"{ONLY_IF}.*\b(?:approv|decid|decision|accept|agree|review)|"
+    rf"\bdecid\w+ (?:if|whether)\b|{DENIED}"
+)
 IF_A_REQUEST = pattern(rf"\brequest (?:for|of|to)\b.*\brefund\b|{IF_ALLOWED.pattern}")
 IF_CANCELLED = pattern(rf"{ONLY_IF}|{DENIED}")
 
@@ -45,7 +49,14 @@ REFUND_GRANTED = pattern(
     r"\byou(?:'ll| will)(?: be| get| receive)\b.*\b(?:refund(?:ed)?|money back)\b|"
     r"\byou(?:'ve| have) been refunded\b"
 )
-MONEY_RETURNED = pattern(rf"(?<!no )\b(?:refund|money)\b(?! request).*\b{IS}{QUICKLY} {RETURNED}\b")
+MONEY_RETURNED, MONEY_ARRIVED = (
+    pattern(
+        rf"(?<!no )\b(?:refund|money)\b(?! request).*\b{happens}{QUICKLY} {RETURNED}\b|"
+        r"(?<!no )(?:\b(?:payments?|amounts?|charges?|invoices?)|\$\d[\d,.]*)"
+        rf"(?: .*)? {happens}{QUICKLY} {GIVEN_BACK}\b"
+    )
+    for happens in (IS, WAS)
+)
 SEVERAL_ASKED = pattern(
     r"^(?=.*\brefund)"
     rf"(?=.*\b{ASKED}\b)"
@@ -56,8 +67,12 @@ PLAN_CANCELLED = pattern(
 )
 
 
-def is_paid_back(account: Account) -> bool:
-    return any(each.state in PAID_BACK for each in account.refunds) or any(
+def is_on_its_way(account: Account) -> bool:
+    return any(each.state is RefundState.APPROVED for each in account.refunds)
+
+
+def was_paid_back(account: Account) -> bool:
+    return any(each.state is RefundState.REFUNDED for each in account.refunds) or any(
         each.refunded for each in account.invoices
     )
 
@@ -68,14 +83,15 @@ def is_cancelled(account: Account) -> bool:
 
 
 def wrong_claims(sentence: str, account: Account, *, asked_now: bool) -> Iterator[str]:
+    on_its_way, paid_back = is_on_its_way(account), was_paid_back(account)
     claims: list[tuple[re.Pattern[str], re.Pattern[str] | None, bool]] = [
         (I_DID, None, False),
         (I_WILL, None, False),
         (I_ASKED, None, asked_now),
         (REFUND_ASKED, IF_ALLOWED, asked_now or bool(account.refunds)),
         (SEVERAL_ASKED, IF_ALLOWED, not asked_now),
-        (REFUND_GRANTED, IF_ALLOWED, is_paid_back(account)),
-        (MONEY_RETURNED, IF_A_REQUEST, is_paid_back(account)),
+        (REFUND_GRANTED, IF_ALLOWED, on_its_way or paid_back),
+        (MONEY_ARRIVED if on_its_way else MONEY_RETURNED, IF_A_REQUEST, paid_back),
         (PLAN_CANCELLED, IF_CANCELLED, is_cancelled(account)),
     ]
     for claim, condition, is_true in claims:
