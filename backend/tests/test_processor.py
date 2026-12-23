@@ -10,7 +10,6 @@ from typing import Any
 import boto3
 import pytest
 import stripe
-from aws_lambda_powertools.utilities.batch.exceptions import BatchProcessingError
 from lambda_tools import context, from_queue, load, remove, take
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
@@ -64,11 +63,8 @@ class Processor:
         rounds = 0
         while messages := take(self.queue):
             rounds += 1
-            try:
-                answer = self.module.handler(from_queue(messages), context(seconds_left))
-                failed = {item["itemIdentifier"] for item in answer["batchItemFailures"]}
-            except BatchProcessingError:
-                failed = {message["MessageId"] for message in messages}
+            answer = self.module.handler(from_queue(messages), context(seconds_left))
+            failed = {item["itemIdentifier"] for item in answer["batchItemFailures"]}
             for message in messages:
                 if message["MessageId"] not in failed:
                     remove(self.queue, message)
