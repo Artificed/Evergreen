@@ -27,5 +27,5 @@
     "fallthroughAttributes": true,
     "strictTemplates": true
   },
-  "include": ["src", "src/**/*.vue", "e2e", "*.config.ts"]
+  "include": ["edge", "src", "src/**/*.vue", "e2e", "*.config.ts"]
 }

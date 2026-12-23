@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
     build: { assetsInlineLimit: 0 },
     test: {
       environment: "jsdom",
-      include: ["src/**/*.test.ts"],
+      include: ["{edge,src}/**/*.test.ts"],
       setupFiles: ["src/testing/setup.ts"],
       coverage: {
         include: ["src/**/*.{ts,vue}"],
