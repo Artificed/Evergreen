@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from mypy_boto3_ssm import SSMClient
 
 ENCRYPTION_KEY = "alias/evergreen-nonproduction"
-SLOTS = {name: f"/evergreen/staging/stripe/{name}-key" for name in ("api", "processor")}
+SLOTS = {name: f"/evergreen/staging/stripe/{name}-key" for name in ("api", "processor", "refunder")}
 KEY = "rk_test_only_for_tests_7kWv"
 READS = {
     "charges": "charge_read",
@@ -35,6 +35,7 @@ WRITES = {
     "subscriptions/sub_missing": "subscription_write",
     "test_helpers/test_clocks/clock_missing/advance": "billing_clock_write",
 }
+REFUNDS = {"credit_notes": "credit_note_write"}
 
 
 class FakeStripe(HTTPClient):
@@ -55,7 +56,7 @@ class FakeStripe(HTTPClient):
         **_: object,
     ) -> tuple[str, int, Mapping[str, str]]:
         path = urlsplit(url).path.removeprefix("/v1/")
-        permission = (READS if method == "get" else WRITES)[path]
+        permission = (READS if method == "get" else WRITES | REFUNDS)[path]
         self.checked.add(permission)
         if not self.known:
             return json.dumps({"error": {"message": "Invalid API Key provided"}}), 401, {}
@@ -89,26 +90,28 @@ def save(
     save_stripe_key.save_key(client, ssm, environment, function, KEY)
 
 
-@pytest.mark.parametrize(("function", "other"), [("api", "processor"), ("processor", "api")])
+@pytest.mark.parametrize("function", SLOTS)
 def test_a_key_with_every_permission_is_saved_with_the_same_encryption_key(
-    ssm: SSMClient, function: str, other: str
+    ssm: SSMClient, function: str
 ) -> None:
     save(ssm, FakeStripe(), function)
 
-    assert (saved(ssm, function), saved(ssm, other)) == (KEY, "random")
+    assert {name for name in SLOTS if saved(ssm, name) == KEY} == {function}
     parameters = {each["Name"]: each for each in ssm.describe_parameters()["Parameters"]}
     parameter = parameters[SLOTS[function]]
     assert (parameter["Type"], parameter["KeyId"]) == ("SecureString", ENCRYPTION_KEY)
 
 
 def test_every_function_is_checked_for_its_own_permissions(ssm: SSMClient) -> None:
-    processor, api = FakeStripe(), FakeStripe()
+    processor, api, refunder = FakeStripe(), FakeStripe(), FakeStripe()
 
     save(ssm, processor)
     save(ssm, api, "api")
+    save(ssm, refunder, "refunder")
 
     assert processor.checked == set(READS.values()) - {"plan_read"}
     assert api.checked == {*WRITES.values(), "plan_read"}
+    assert refunder.checked == set(REFUNDS.values())
 
 
 @pytest.mark.parametrize(
@@ -116,6 +119,7 @@ def test_every_function_is_checked_for_its_own_permissions(ssm: SSMClient) -> No
     [
         ("processor", ("charge_read", "invoice_read")),
         ("api", ("customer_write", "plan_read", "subscription_write")),
+        ("refunder", ("credit_note_write",)),
     ],
 )
 def test_a_key_that_can_not_do_enough_is_not_saved(
@@ -153,6 +157,7 @@ def test_a_key_with_full_access_is_refused(monkeypatch: pytest.MonkeyPatch) -> N
         (["staging"], "processor"),
         (["staging", "processor"], "processor"),
         (["staging", "api"], "api"),
+        (["staging", "refunder"], "refunder"),
     ],
 )
 def test_the_key_goes_to_the_chosen_function_and_is_never_printed(

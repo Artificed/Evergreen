@@ -145,7 +145,7 @@ Docker is the only thing to install.
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
 | `docker compose run --rm build` | Builds the Lambda packages and the page into `dist/` |
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
-| `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor or the API of an environment |
+| `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor, the API or the refunder of an environment |
 | `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, and disconnects it with `--remove` |
 | `docker compose run --rm create-operator` | Makes a login for the operator page of an environment |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |

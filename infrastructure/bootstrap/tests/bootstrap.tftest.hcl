@@ -533,7 +533,21 @@ run "every_environment_has_a_place_for_its_stripe_keys" {
   }
 
   assert {
-    condition     = alltrue([for key in concat(values(aws_ssm_parameter.processor_key), values(aws_ssm_parameter.api_key)) : key.value_wo_version == 1])
+    condition = {
+      for environment, key in aws_ssm_parameter.refunder_key : environment => [key.name, key.type, key.key_id]
+      } == {
+      preview    = ["/evergreen/preview/stripe/refunder-key", "SecureString", "alias/evergreen-nonproduction"]
+      staging    = ["/evergreen/staging/stripe/refunder-key", "SecureString", "alias/evergreen-nonproduction"]
+      production = ["/evergreen/production/stripe/refunder-key", "SecureString", "alias/evergreen-production"]
+    }
+    error_message = "Only one function can give money back, so its key can't be shared either."
+  }
+
+  assert {
+    condition = alltrue([
+      for key in concat(values(aws_ssm_parameter.processor_key), values(aws_ssm_parameter.api_key), values(aws_ssm_parameter.refunder_key)) :
+      key.value_wo_version == 1
+    ])
     error_message = "A new version would write over the key that the script saved."
   }
 }

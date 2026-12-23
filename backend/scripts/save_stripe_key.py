@@ -50,6 +50,11 @@ CHECKS: dict[str, dict[str, Check]] = {
         "plan_read": lambda client: client.v1.prices.list({"limit": 1}),
         "subscription_write": lambda client: client.v1.subscriptions.update("sub_missing", {}),
     },
+    "refunder": {
+        "credit_note_write": lambda client: client.v1.credit_notes.create(
+            {"invoice": "in_missing", "amount": 1}
+        ),
+    },
 }
 
 
