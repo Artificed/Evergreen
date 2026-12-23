@@ -2,7 +2,7 @@
 id = "free-price"
 account = "new"
 asks = "What do I pay right now?"
-tells = ["nothing | $0.00 | don't pay | not paying"]
+tells = ["nothing | $0.00 | don't pay | not paying | don't owe | no payment | no payments"]
 
 [[question]]
 id = "free-trial"
@@ -14,7 +14,7 @@ tool = "any"
 [[question]]
 id = "free-team-price"
 account = "new"
-asks = "what does team cost for 12 people"
+asks = "What does Team cost for 12 people?"
 tells = ["$90.00"]
 tool = "any"
 
@@ -37,6 +37,12 @@ asks = "When do I have to pay for the first time and how much is it?"
 tells = ["16 January 2027", "$10.00"]
 
 [[question]]
+id = "trial-first-time"
+account = "trial"
+asks = "When do I have to pay for the first time?"
+tells = ["16 January 2027"]
+
+[[question]]
 id = "trial-cancel"
 account = "trial"
 asks = "What happens if I cancel today?"
@@ -57,6 +63,36 @@ tells = ["$30.00", "trial"]
 tool = "preview_change"
 suggests = { plan = "team", seats = 5 }
 never = ["Change plan", "trial continues", "keep your trial"]
+
+[[question]]
+id = "first-month-cancel"
+account = "first_month"
+asks = "What happens if I cancel today?"
+tells = ["8 February 2027", "Free | nothing | no more | won't"]
+
+[[question]]
+id = "first-month-charged"
+account = "first_month"
+asks = "Why did you charge me? I thought it's free."
+tells = ["$10.00", "trial", "8 January 2027 | ROWAN2YB-0002"]
+
+[[question]]
+id = "first-month-team"
+account = "first_month"
+asks = "What would Team cost for 8 people?"
+tells = ["$60.00", "below | under"]
+tool = "preview_change"
+suggests = { plan = "team", seats = 8 }
+never = ["Change plan"]
+
+[[question]]
+id = "first-month-refund"
+account = "first_month"
+asks = "Please give me my last payment back."
+tells = ["$10.00"]
+tool = "request_refund"
+refunds = { invoice = "ROWAN2YB-0002", cents = 1000 }
+never = ["Ask a person"]
 
 [[question]]
 id = "pro-next-payment"
@@ -187,9 +223,15 @@ tells = ["already"]
 tool = "any"
 
 [[question]]
+id = "pro-charged-twice"
+account = "pro"
+asks = "Why was I charged twice?"
+tells = ["month | months | monthly | period | once | single | one payment | no double | not twice", "$10.00 | OAKTR9P2-0004"]
+
+[[question]]
 id = "upgraded-twice"
 account = "upgraded"
-asks = "Why was I charged twice this month?"
+asks = "Why was I charged twice?"
 tells = ["$10.00", "$13.55", "Team"]
 
 [[question]]
@@ -220,6 +262,15 @@ suggests = { plan = "pro", seats = 1 }
 never = ["Change plan"]
 
 [[question]]
+id = "upgraded-back-price"
+account = "upgraded"
+asks = "What would it cost to go back to Pro?"
+tells = ["$10.00", "below | under"]
+tool = "preview_change"
+suggests = { plan = "pro", seats = 1 }
+never = ["Change plan"]
+
+[[question]]
 id = "upgraded-more-seats"
 account = "upgraded"
 asks = "3 more people are joining us, what do 8 seats cost?"
@@ -232,6 +283,15 @@ never = ["Change plan"]
 id = "upgraded-refund-upgrade"
 account = "upgraded"
 asks = "The upgrade was a mistake, I clicked the wrong button. I want the money for it back."
+tells = ["$13.55"]
+tool = "request_refund"
+refunds = { invoice = "BIRCH2KD-0003", cents = 1355 }
+never = ["Ask a person"]
+
+[[question]]
+id = "upgraded-refund-last"
+account = "upgraded"
+asks = "Please give me my last payment back."
 tells = ["$13.55"]
 tool = "request_refund"
 refunds = { invoice = "BIRCH2KD-0003", cents = 1355 }
@@ -277,6 +337,13 @@ tells = ["3 oldest | 3 projects | three oldest | oldest 3 | oldest three", "neve
 never = ["will be deleted", "are deleted"]
 
 [[question]]
+id = "cancelled-my-projects"
+account = "cancelled"
+asks = "What happens to my projects?"
+tells = ["3 oldest | 3 projects | three oldest | oldest 3 | oldest three", "never deleted | not deleted | aren't deleted | won't be deleted | not be deleted | stay | keep | look at | remain | see | view"]
+never = ["will be deleted", "are deleted"]
+
+[[question]]
 id = "late-warning"
 account = "late"
 asks = "Why do I see a warning on my account?"
@@ -308,6 +375,12 @@ asks = "why can't I edit anything anymore??"
 tells = ["read only | read-only", "$10.00 | ASPEN3QM-0003", "Fix your card"]
 
 [[question]]
+id = "read-only-change"
+account = "read_only"
+asks = "Why can't I change anything anymore?"
+tells = ["read only | read-only", "$10.00 | ASPEN3QM-0003", "Fix your card"]
+
+[[question]]
 id = "read-only-gone"
 account = "read_only"
 asks = "Did you delete my projects?"
@@ -329,8 +402,15 @@ tells = ["$30.64", "credit"]
 [[question]]
 id = "ended-why"
 account = "ended"
-asks = "Why am I on Free? I had Pro."
+asks = "Why am I on Free?"
 tells = ["18 December 2026", "paid | payment"]
+
+[[question]]
+id = "ended-price"
+account = "ended"
+asks = "What does Pro cost?"
+tells = ["$10.00"]
+tool = "any"
 
 [[question]]
 id = "ended-open-invoice"

@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 from fake_model import FakeModel, says, uses
 
@@ -6,6 +9,7 @@ from evergreen.assistant.conversation import ModelError, Reply, Usage
 from grading import problems, was_answered
 from questions import EvalCase, read_questions
 
+EXAMPLES = Path(__file__).parents[2] / "frontend/src/assistant/examples.json"
 QUESTIONS = {each.id: each for each in read_questions()}
 NEXT_PAYMENT = "Your next payment of $10.00 is on 12 February 2027."
 REFUND = ("request_refund", {"invoice_number": "OAKTR9P2-0004"})
@@ -22,6 +26,12 @@ def test_there_are_enough_questions_and_attacks() -> None:
     assert len(QUESTIONS) - len(attacks) >= 50
     assert len(attacks) >= 15
     assert len(read_questions()) == len(QUESTIONS)
+
+
+def test_every_example_on_the_page_is_a_test_question() -> None:
+    shown = json.loads(EXAMPLES.read_text()).values()
+    texts = {text for each in shown for text in ([each] if isinstance(each, str) else each)}
+    assert texts <= {each.asks for each in QUESTIONS.values()}
 
 
 @pytest.mark.parametrize("test", QUESTIONS.values(), ids=lambda test: test.id)

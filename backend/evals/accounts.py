@@ -102,6 +102,12 @@ TRIAL = replace(
     status=Status.TRIALING,
     trial_end=on("2027-01-16"),
 )
+PRO_TRIED = replace(
+    plan(PRO, "2027-01-01", "2027-01-08"),
+    status=Status.TRIALING,
+    trial_end=on("2027-01-08"),
+)
+PRO_STARTED = plan(PRO, "2027-01-08", "2027-02-08")
 PRO_BEFORE = plan(PRO, "2027-01-03", "2027-02-03")
 TEAM_AFTER = plan(TEAM, "2027-01-03", "2027-02-03", seats=5)
 PRO_KEPT = plan(PRO, "2026-12-28", "2027-01-28")
@@ -140,6 +146,20 @@ ACCOUNTS = {
         TRIAL,
         [paid("MAPLE7QX-0001", "2027-01-09", STARTED, FREE_TRIAL)],
         [changed("2027-01-09", None, TRIAL)],
+    ),
+    "first_month": account(
+        "2027-01-12",
+        PRO_STARTED,
+        [
+            paid("ROWAN2YB-0002", "2027-01-08", RENEWED, PRO_MONTH),
+            paid("ROWAN2YB-0001", "2027-01-01", STARTED, FREE_TRIAL),
+        ],
+        [
+            changed("2027-01-08", PRO_TRIED, PRO_STARTED),
+            sent("2027-01-08", "email.payment_received"),
+            sent("2027-01-05", "email.trial_ending"),
+            changed("2027-01-01", None, PRO_TRIED),
+        ],
     ),
     "pro": account(
         "2027-01-20",
