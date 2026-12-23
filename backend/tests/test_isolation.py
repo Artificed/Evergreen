@@ -1,7 +1,7 @@
 import json
 from base64 import urlsafe_b64encode
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -118,7 +118,7 @@ def pretend_to_be(other: Someone, attempt: dict[str, Any]) -> dict[str, Any]:
 
 
 def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
-    customer = make_customer(number)
+    customer = replace(make_customer(number), id=f"demo-saved-{number}")
     clock = {"id": customer.clock_id, "frozen_time": int(NOW.timestamp())}
     stripe.clocks[str(customer.clock_id)] = {**clock, "object": "test_helpers.test_clock"}
     stripe.customers[customer.stripe_id] = {
