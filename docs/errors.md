@@ -93,3 +93,7 @@ Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` st
 ## set-to-cancel
 
 Status 409. The subscription ends at the end of the period, so its plan can't change and there is no next payment. `POST /v1/subscription/resume` undoes the cancellation.
+
+## wrong-address
+
+Status 403. The request went straight to API Gateway. The API only answers requests that come through the site, at the address of the page and with the same path.

@@ -3,6 +3,7 @@ import json
 from base64 import b64encode, urlsafe_b64decode
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from hashlib import sha256
 from io import StringIO
 from types import ModuleType
 from typing import Any
@@ -19,6 +20,8 @@ KEY = "rk_test_only_for_tests_7xQz"
 STRIPE_KEY = "/evergreen/test/stripe/api-key"
 VISITOR_SECRET = "/evergreen/test/visitor-secret"  # noqa: S105
 VISITOR = "192.0.2.1"
+CLOUDFRONT = "198.51.100.7"
+SITE_SECRETS = ("the first secret", "the second secret")
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,10 @@ def create_users() -> dict[str, str]:
     }
 
 
+def hash_of(secret: str) -> str:
+    return sha256(secret.encode()).hexdigest()
+
+
 def environment_of_the_api() -> dict[str, str]:
     create_table()
     create_answers()
@@ -75,6 +82,7 @@ def environment_of_the_api() -> dict[str, str]:
         "STRIPE_KEY_PARAMETER": STRIPE_KEY,
         "VISITOR_SECRET_PARAMETER": VISITOR_SECRET,
         "PAGE_URL": "https://evergreen.example.com",
+        "ORIGIN_SECRET_HASHES": ",".join(hash_of(secret) for secret in SITE_SECRETS),
         **create_users(),
     }
 
@@ -103,6 +111,7 @@ class Call:
     query: str = ""
     cookies: list[str] = field(default_factory=list)
     address: str = VISITOR
+    secret: str = SITE_SECRETS[0]
     raw: bytes | None = None
 
     @property
@@ -125,6 +134,8 @@ class Call:
                 "host": "abc.execute-api.us-east-1.amazonaws.com",
                 "content-type": "application/json",
                 **self.headers,
+                "x-origin-secret": self.secret,
+                "x-visitor-address": self.address,
             },
             "requestContext": {
                 **({"authorizer": authorizer} if self.claims else {}),
@@ -132,7 +143,7 @@ class Call:
                     "method": self.method,
                     "path": self.path,
                     "protocol": "HTTP/1.1",
-                    "sourceIp": self.address,
+                    "sourceIp": CLOUDFRONT,
                     "userAgent": "pytest",
                 },
                 "requestId": "request-1",

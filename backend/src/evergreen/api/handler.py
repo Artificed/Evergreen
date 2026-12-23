@@ -28,6 +28,7 @@ from evergreen.api.demo_controls import DemoControls
 from evergreen.api.log import logger
 from evergreen.api.once import Answers
 from evergreen.api.services import Services
+from evergreen.api.site import OnlyThroughTheSite
 from evergreen.api.subscriptions import Subscriptions
 
 SECRET_MAX_AGE_SECONDS = 300
@@ -92,7 +93,9 @@ def connect_services() -> Services:
 
 app.state.services = connect_services()
 respond = Mangum(
-    app, lifespan="off", text_mime_types=["application/json", "application/problem+json"]
+    OnlyThroughTheSite(app, os.environ["ORIGIN_SECRET_HASHES"].split(",")),
+    lifespan="off",
+    text_mime_types=["application/json", "application/problem+json"],
 )
 
 

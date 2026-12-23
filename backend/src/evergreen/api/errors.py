@@ -144,6 +144,11 @@ KINDS = {
         "The subscription is set to cancel",
         "Undo the cancellation with POST /v1/subscription/resume first.",
     ),
+    "wrong-address": Kind(
+        HTTPStatus.FORBIDDEN,
+        "The API doesn't answer at this address",
+        "Send the request to the same path at the address of the page.",
+    ),
 }
 
 
