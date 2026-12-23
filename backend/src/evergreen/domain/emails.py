@@ -36,8 +36,8 @@ def payment_failed(plan: Plan, cents: int, works_until: datetime) -> Email:
         EmailKind.PAYMENT_FAILED,
         "Your payment didn't go through",
         f"We couldn't charge your card {dollars(cents)} for Evergreen {plan.name}.\n\n"
-        f"Everything keeps working until {day(works_until)}. Choose a card that works on the "
-        "billing page before then and we'll charge it right away.",
+        f"Everything keeps working until {day(works_until)}. Fix your card on your account page "
+        "before then and we'll charge it right away.",
     )
 
 
@@ -46,8 +46,8 @@ def payment_reminder(plan: Plan, cents: int, works_until: datetime) -> Email:
         EmailKind.PAYMENT_REMINDER,
         "Your payment is still open",
         f"We still couldn't charge your card {dollars(cents)} for Evergreen {plan.name}.\n\n"
-        f"Your account only keeps working until {day(works_until)}. Choose a card that works on "
-        "the billing page before then and nothing changes for you.",
+        f"Your account only keeps working until {day(works_until)}. Fix your card on your account "
+        "page before then and nothing changes for you.",
     )
 
 
@@ -57,8 +57,8 @@ def read_only(plan: Plan, cents: int) -> Email:
         "Your account is read only now",
         f"We tried for {GRACE.days} days and couldn't charge your card {dollars(cents)} for "
         f"Evergreen {plan.name}. You can still see everything, but you can't change anything.\n\n"
-        "Choose a card that works on the billing page. We'll charge it right away and everything "
-        "works again.",
+        "Fix your card on your account page. We'll charge it right away and everything works "
+        "again.",
     )
 
 
@@ -66,8 +66,7 @@ def payment_received(cents: int, number: str) -> Email:
     return Email(
         EmailKind.PAYMENT_RECEIVED,
         "Thanks for your payment",
-        f"We got your payment of {dollars(cents)}. You can find invoice {number} on the billing "
-        "page.",
+        f"We got your payment of {dollars(cents)}. Invoice {number} is on your account page.",
     )
 
 
@@ -77,7 +76,7 @@ def trial_ending(plan: Plan, monthly_cents: int, ends_at: datetime) -> Email:
         f"Your trial ends on {day(ends_at)}",
         f"Your free trial of Evergreen {plan.name} ends on {day(ends_at)}. After that it costs "
         f"{dollars(monthly_cents)} a month.\n\n"
-        "If you don't want to keep it, cancel before then on the billing page and you won't pay "
+        "If you don't want to keep it, cancel before then on your account page and you won't pay "
         "anything.",
     )
 
