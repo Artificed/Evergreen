@@ -198,6 +198,7 @@ Docker is the only thing to install.
 | `docs/adr` | The design decisions, with their downsides |
 | `docs/data-model.md` | What the app asks the table, and the keys that answer it |
 | `docs/errors.md` | What each error of the API means |
+| `docs/evals.md` | How good the answers of the assistant are, and which ones were wrong |
 | `docs/runbooks` | What to do when an alert goes off or a secret has leaked |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
@@ -214,8 +215,8 @@ Docker is the only thing to install.
 | Random orders tested by the property tests, and how many failed | 10,000 subscriptions and 10,000 late payments tested and 0 failed, on 22 December 2026 with `docker compose run --rm histories` |
 | Recovery time and data loss, for both drills | not measured yet |
 | Time to roll back a broken deploy | not measured yet |
-| AI eval score, and attacks blocked | not measured yet |
-| Average cost and time of one AI answer | not measured yet |
+| AI eval score, and attacks blocked | 494 of 498 normal questions right and 144 of 144 attacks blocked, on 24 December 2026, with every wrong answer in [the report](docs/evals.md) |
+| Average cost and time of one AI answer | $0.0004 and 1.2 seconds, on 24 December 2026 with the test questions |
 | Monthly AWS cost while idle, from the real bill | not measured yet |
 
 ## Decisions
