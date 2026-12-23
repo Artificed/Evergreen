@@ -11,6 +11,7 @@ from evergreen.adapters.change_rows import (
     change_rows,
     done_row,
     email_rows,
+    fixed_card_rows,
     invoice_rows,
 )
 from evergreen.adapters.stored_events import read_stored_event
@@ -28,6 +29,8 @@ from evergreen.domain.records import (
     Page,
     Record,
     read_access,
+    read_failing_card,
+    read_move,
     read_subscription,
     to_moment,
 )
@@ -130,6 +133,8 @@ class BillingTable:
             expires_at=datetime.fromtimestamp(int(profile["expires_at"]), UTC)
             if "expires_at" in profile
             else None,
+            failing_card=read_failing_card(rows.get("NOW#CARD")),
+            move=read_move(rows.get("NOW#MOVE")),
         )
         if "NOW#SUBSCRIPTION" not in rows:
             return customer
@@ -167,6 +172,7 @@ class BillingTable:
             {"Update": self._finish(change.event, "applied", change.saved_at)},
             *change_rows(change),
             *invoice_rows(change),
+            *fixed_card_rows(change),
         )
 
     def save_own(self, change: Change[OwnEvent]) -> None:

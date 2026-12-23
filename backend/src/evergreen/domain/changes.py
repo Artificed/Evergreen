@@ -73,6 +73,13 @@ class Change[Event: StoredEvent | OwnEvent]:
         known, latest = self.customer.invoices, self.fingerprints
         return [each for each in self.latest_invoices if known.get(each.id) != latest[each.id]]
 
+    @property
+    def replaces_failing_card(self) -> bool:
+        event, failing = self.event, self.customer.failing_card
+        if isinstance(event, OwnEvent) or event.new_card is None or failing is None:
+            return False
+        return event.new_card != failing.id and event.created >= failing.since
+
 
 def own_change(event: OwnEvent, customer: Customer, now: datetime) -> Change[OwnEvent]:
     after = replace(customer.state, access=access_now(customer.state, now))

@@ -13,6 +13,7 @@ from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
+from evergreen.adapters.demo_table import DemoTable
 from evergreen.domain.access import Banner, decide
 from evergreen.domain.changes import (
     AlreadyDoneError,
@@ -23,13 +24,20 @@ from evergreen.domain.changes import (
     change_record,
     own_change,
 )
-from evergreen.domain.customers import Customer, ExpiredCustomerError, State
+from evergreen.domain.customers import (
+    ClockMove,
+    Customer,
+    ExpiredCustomerError,
+    FailingCard,
+    State,
+)
 from evergreen.domain.emails import Email, EmailKind
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.subscriptions import Status, Subscription
 
 NOW = datetime(2026, 12, 22, 10, 30, 0, 123456, tzinfo=UTC)
+DAY = timedelta(days=1)
 CUSTOMER = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
 EVENT = StoredEvent(
     "evt_1",
@@ -373,6 +381,8 @@ REMINDER = OwnEvent(
     at=NOW + timedelta(days=1),
     email=Email(EmailKind.PAYMENT_REMINDER, "Your payment is still open", "Choose a card."),
 )
+CARD = FailingCard("pm_bad", "sub_1", since=NOW)
+NEW_CARD = replace(EVENT, id="evt_card", new_card="pm_good", created=NOW + timedelta(seconds=9))
 
 
 def save_late_customer(store: AnyStore) -> Customer:
@@ -466,7 +476,57 @@ def test_the_rows_of_a_step_expire_with_the_demo_customer(table: Table) -> None:
     table.register(demo, NOW)
 
     table.save_own(own_change(REMINDER, demo, NOW))
+    DemoTable(boto3.client("dynamodb"), TABLE).save_failing_card(demo, CARD)
 
     written = rows("CUSTOMER#customer-2") + rows("OUTBOX#")
-    assert len(written) == 7
+    assert len(written) == 8
     assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}
+
+
+def test_a_move_of_the_clock_and_a_failing_card_belong_to_the_customer(table: Table) -> None:
+    demo, move = DemoTable(boto3.client("dynamodb"), TABLE), ClockMove(NOW, NOW)
+    demo.save_move(CUSTOMER, move)
+    demo.save_failing_card(CUSTOMER, CARD)
+
+    assert table.account("customer-1", NOW) == replace(CUSTOMER, move=move, failing_card=CARD)
+
+
+@pytest.mark.parametrize(
+    ("event", "expected"),
+    [
+        (NEW_CARD, None),
+        (replace(NEW_CARD, new_card="pm_bad"), CARD),
+        (replace(NEW_CARD, created=NOW - timedelta(seconds=1)), CARD),
+        (replace(NEW_CARD, new_card=None), CARD),
+    ],
+    ids=["fixed", "the failing card itself", "older card", "no card"],
+)
+def test_only_a_newer_card_replaces_the_failing_one(
+    table: Table, event: StoredEvent, expected: FailingCard | None
+) -> None:
+    DemoTable(boto3.client("dynamodb"), TABLE).save_failing_card(CUSTOMER, CARD)
+    table.receive([event])
+    customer = table.account("customer-1", NOW)
+    assert customer
+
+    table.save(change(customer, event))
+
+    saved = table.account("customer-1", NOW)
+    assert saved
+    assert saved.failing_card == expected
+
+
+def test_a_card_that_fails_again_in_the_meantime_is_not_lost(table: Table) -> None:
+    demo, again = DemoTable(boto3.client("dynamodb"), TABLE), replace(CARD, since=NOW + DAY)
+    demo.save_failing_card(CUSTOMER, CARD)
+    table.receive([NEW_CARD])
+    read = table.account("customer-1", NOW)
+    assert read
+    demo.save_failing_card(CUSTOMER, again)
+
+    with pytest.raises(OldVersionError):
+        table.save(change(read, NEW_CARD))
+
+    saved = table.account("customer-1", NOW)
+    assert saved
+    assert (saved.version, saved.failing_card) == (0, again)

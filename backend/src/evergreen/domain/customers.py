@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from evergreen.domain.access import FREE_ACCESS, Access, current, decide
+from evergreen.domain.access import FREE_ACCESS, PAID_STATUSES, Access, current, decide
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.plans import Feature
 from evergreen.domain.subscriptions import Subscription
@@ -31,6 +31,19 @@ class State:
 
 
 @dataclass(frozen=True, slots=True)
+class FailingCard:
+    id: str
+    subscription_id: str
+    since: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ClockMove:
+    to: datetime
+    given_up_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class Customer:
     id: str
     stripe_id: str
@@ -39,6 +52,21 @@ class Customer:
     version: int = 0
     state: State = State()
     invoices: dict[str, str] = field(default_factory=dict)
+    failing_card: FailingCard | None = None
+    move: ClockMove | None = None
+
+    @property
+    def next_payment_fails(self) -> bool:
+        card, subscription = self.failing_card, self.state.subscription
+        if card is None or subscription is None or subscription.status not in PAID_STATUSES:
+            return False
+        return card.subscription_id == subscription.id
+
+    def moving_to(self, now: datetime) -> datetime | None:
+        if self.move is None or now >= self.move.given_up_at:
+            return None
+        clock = self.state.clock
+        return self.move.to if clock is None or clock < self.move.to else None
 
 
 def next_state(latest: Latest, now: datetime) -> State:

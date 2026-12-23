@@ -65,6 +65,13 @@ def invoice_rows(change: Change[StoredEvent]) -> Iterator[NewRow]:
         yield customer_row(change.customer, sort, invoice_record(invoice) | links)
 
 
+def fixed_card_rows(change: Change[StoredEvent]) -> Iterator[NewRow]:
+    failing = change.customer.failing_card
+    if failing and change.replaces_failing_card:
+        as_read = ("since = :since", {":since": failing.since.isoformat()})
+        yield customer_row(change.customer, "NOW#CARD", {"id": None}, *as_read)
+
+
 def done_row(change: Change[OwnEvent]) -> NewRow:
     done = {"done_at": change.saved_at.isoformat()}
     return customer_row(change.customer, f"DONE#{change.event.id}", done, IS_NEW)

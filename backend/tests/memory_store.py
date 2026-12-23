@@ -92,11 +92,14 @@ class MemoryStore:
         customer = self.customers[change.customer.id]
         if customer.version != change.customer.version:
             raise OldVersionError
+        if change.replaces_failing_card and customer.failing_card != change.customer.failing_card:
+            raise OldVersionError
         self.customers[customer.id] = replace(
             customer,
             version=change.version,
             state=change.after,
             invoices=change.fingerprints,
+            failing_card=None if change.replaces_failing_card else customer.failing_card,
         )
         self.timeline.append(change_record(change))
         self.outbox.append(change_record(change))
