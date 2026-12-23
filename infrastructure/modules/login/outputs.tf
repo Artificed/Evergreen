@@ -28,13 +28,3 @@ output "url" {
   description = "Address of the login page for operators."
   value       = "https://${aws_cognito_user_pool_domain.this.domain}.auth.us-east-1.amazoncognito.com"
 }
-
-output "client_id" {
-  description = "ID that the API signs its users in with."
-  value       = aws_cognito_user_pool_client.api.id
-}
-
-output "scope" {
-  description = "Scope that Cognito puts in every access token of a user who signed in through its API. An ID token has no scope."
-  value       = "aws.cognito.signin.user.admin"
-}

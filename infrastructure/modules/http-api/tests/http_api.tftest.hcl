@@ -27,9 +27,9 @@ variables {
   log_retention_days = 3
 
   login = {
-    issuer    = "https://login.example.com/pool"
-    client_id = "client"
-    scope     = "scope-of-access-tokens"
+    issuer     = "https://login.example.com/pool"
+    client_ids = { guest = "client-for-guests", operator = "client-for-operators" }
+    scopes     = { guest = "scope-of-guests", operator = "scope-of-operators" }
   }
 
   functions = {
@@ -37,16 +37,18 @@ variables {
       name       = "evergreen-test-api"
       invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/api/invocations"
       routes = {
-        "GET /v1/hello"         = { public = true, requests_per_second = 20, burst = 40 }
-        "POST /v1/demo/session" = { public = true, requests_per_second = 2, burst = 5 }
-        "POST /v1/portal"       = { public = false, requests_per_second = 20, burst = 40 }
+        "GET /v1/hello"           = { roles = [], requests_per_second = 20, burst = 40 }
+        "POST /v1/demo/session"   = { roles = [], requests_per_second = 2, burst = 5 }
+        "POST /v1/portal"         = { roles = ["guest"], requests_per_second = 20, burst = 40 }
+        "GET /v1/admin/customers" = { roles = ["guest", "operator"], requests_per_second = 20, burst = 40 }
+        "POST /v1/admin/redrive"  = { roles = ["operator"], requests_per_second = 20, burst = 40 }
       }
     }
     webhook = {
       name       = "evergreen-test-webhook"
       invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/webhook/invocations"
       routes = {
-        "POST /webhooks/stripe" = { public = true, requests_per_second = 50, burst = 100 }
+        "POST /webhooks/stripe" = { roles = [], requests_per_second = 50, burst = 100 }
       }
     }
   }
@@ -56,7 +58,14 @@ run "only_listed_routes_exist_and_each_has_a_limit" {
   command = apply
 
   assert {
-    condition     = toset(keys(aws_apigatewayv2_route.function)) == toset(["GET /v1/hello", "POST /v1/demo/session", "POST /v1/portal", "POST /webhooks/stripe"])
+    condition = keys(aws_apigatewayv2_route.function) == [
+      "GET /v1/admin/customers",
+      "GET /v1/hello",
+      "POST /v1/admin/redrive",
+      "POST /v1/demo/session",
+      "POST /v1/portal",
+      "POST /webhooks/stripe",
+    ]
     error_message = "The API has to expose exactly the listed routes."
   }
 
@@ -65,40 +74,51 @@ run "only_listed_routes_exist_and_each_has_a_limit" {
       for settings in aws_apigatewayv2_stage.default.route_settings :
       settings.route_key => [settings.throttling_rate_limit, settings.throttling_burst_limit]
       } == {
-      "GET /v1/hello"         = [20, 40]
-      "POST /v1/demo/session" = [2, 5]
-      "POST /v1/portal"       = [20, 40]
-      "POST /webhooks/stripe" = [50, 100]
+      "GET /v1/hello"           = [20, 40]
+      "POST /v1/demo/session"   = [2, 5]
+      "POST /v1/portal"         = [20, 40]
+      "GET /v1/admin/customers" = [20, 40]
+      "POST /v1/admin/redrive"  = [20, 40]
+      "POST /webhooks/stripe"   = [50, 100]
     }
     error_message = "Every route needs its own limits."
   }
 }
 
-run "only_public_routes_work_without_an_access_token" {
+run "every_route_only_accepts_the_tokens_of_its_roles" {
   command = apply
 
   assert {
     condition = {
       for key, route in aws_apigatewayv2_route.function : key => route.authorization_type
       } == {
-      "GET /v1/hello"         = "NONE"
-      "POST /v1/demo/session" = "NONE"
-      "POST /v1/portal"       = "JWT"
-      "POST /webhooks/stripe" = "NONE"
+      "GET /v1/hello"           = "NONE"
+      "POST /v1/demo/session"   = "NONE"
+      "POST /v1/portal"         = "JWT"
+      "GET /v1/admin/customers" = "JWT"
+      "POST /v1/admin/redrive"  = "JWT"
+      "POST /webhooks/stripe"   = "NONE"
     }
-    error_message = "A route that isn't marked as public has to check the token."
+    error_message = "A route with a role has to check the token."
   }
 
   assert {
-    condition     = aws_apigatewayv2_route.function["POST /v1/portal"].authorizer_id == "mock" && aws_apigatewayv2_route.function["POST /v1/portal"].authorization_scopes == toset(["scope-of-access-tokens"])
-    error_message = "Without the scope, API Gateway would also accept an ID token."
+    condition = {
+      for key, route in aws_apigatewayv2_route.function : key => sort(route.authorization_scopes)
+      if route.authorizer_id == "mock"
+      } == {
+      "POST /v1/portal"         = tolist(["scope-of-guests"])
+      "GET /v1/admin/customers" = tolist(["scope-of-guests", "scope-of-operators"])
+      "POST /v1/admin/redrive"  = tolist(["scope-of-operators"])
+    }
+    error_message = "Without the scope, API Gateway would also accept an ID token or the token of another role."
   }
 
   assert {
     condition = [
       for settings in aws_apigatewayv2_authorizer.access_token.jwt_configuration : [settings.issuer, tolist(settings.audience)]
-    ] == [["https://login.example.com/pool", tolist(["client"])]]
-    error_message = "Only tokens that our own user pool made for our own client can be accepted."
+    ] == [["https://login.example.com/pool", tolist(["client-for-guests", "client-for-operators"])]]
+    error_message = "Only tokens that our own user pool made for our own clients can be accepted."
   }
 }
 

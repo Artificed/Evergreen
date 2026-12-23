@@ -199,25 +199,27 @@ run "production_has_its_own_key" {
   }
 }
 
-run "a_route_is_only_public_when_the_openapi_file_says_so" {
+run "the_openapi_file_says_who_may_use_a_route" {
   command = apply
 
   assert {
-    condition = { for route, settings in local.api_routes : route => settings.public } == {
-      "GET /v1/hello"         = true
-      "POST /v1/demo/session" = true
-      "GET /v1/invoices"      = false
-      "POST /v1/portal"       = false
+    condition = { for route, settings in local.api_routes : route => join(" ", settings.roles) } == {
+      "GET /v1/hello"           = ""
+      "POST /v1/demo/session"   = ""
+      "GET /v1/invoices"        = "operator"
+      "POST /v1/portal"         = "guest"
+      "GET /v1/admin/customers" = "guest operator"
     }
     error_message = "A route without a word about its security has to stay closed."
   }
 
   assert {
     condition = { for route, settings in local.api_routes : route => settings.burst } == {
-      "GET /v1/hello"         = 40
-      "POST /v1/demo/session" = 10
-      "GET /v1/invoices"      = 40
-      "POST /v1/portal"       = 40
+      "GET /v1/hello"           = 40
+      "POST /v1/demo/session"   = 10
+      "GET /v1/invoices"        = 40
+      "POST /v1/portal"         = 40
+      "GET /v1/admin/customers" = 40
     }
     error_message = "What anybody can start needs a low limit."
   }

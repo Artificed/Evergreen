@@ -227,7 +227,7 @@ module "api" {
     RELEASE                  = var.release
     STRIPE_KEY_PARAMETER     = local.api_key
     TABLE_NAME               = module.table.name
-    USER_POOL_CLIENT_ID      = module.login.client_id
+    USER_POOL_CLIENT_ID      = module.login.client_ids.guest
     USER_POOL_ID             = module.login.pool_id
     VISITOR_SECRET_PARAMETER = local.visitor_secret
   }

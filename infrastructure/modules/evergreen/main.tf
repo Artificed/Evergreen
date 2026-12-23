@@ -14,12 +14,15 @@ locals {
     }
   ]...)
 
-  public_routes = [for route, operation in local.operations : route if try(length(operation.security) == 0, false)]
+  roles = {
+    for route, operation in local.operations :
+    route => try(flatten([for allowed in operation.security : keys(allowed)]), ["operator"])
+  }
 
   api_routes = {
-    for route in keys(local.operations) : route => merge(
-      { public = contains(local.public_routes, route) },
-      contains(local.public_routes, route) && startswith(route, "POST ")
+    for route, roles in local.roles : route => merge(
+      { roles = roles },
+      length(roles) == 0 && startswith(route, "POST ")
       ? { requests_per_second = 5, burst = 10 }
       : { requests_per_second = 20, burst = 40 },
     )
@@ -102,7 +105,7 @@ module "http_api" {
       name       = module.webhook.name
       invoke_arn = module.webhook.invoke_arn
       routes = {
-        "POST /webhooks/stripe" = { public = true, requests_per_second = 50, burst = 100 }
+        "POST /webhooks/stripe" = { roles = [], requests_per_second = 50, burst = 100 }
       }
     }
   }
