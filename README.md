@@ -173,6 +173,7 @@ Docker is the only thing to install.
 | `docker compose run --rm page-checks` | Does the same for the page, and builds it |
 | `docker compose run --rm page-browser` | Clicks through the page with the engines of Chrome, Safari and Firefox, on a computer's and a phone's screen |
 | `docker compose run --rm api-types` | Updates the page's types after a change in the API |
+| `docker compose run --rm evals` | Asks the assistant all test questions with the real model at Bedrock, which costs about 4 cents, and shows what it got wrong |
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
 | `docker compose run --rm build` | Builds the Lambda packages and the page into `dist/` |
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
@@ -180,15 +181,15 @@ Docker is the only thing to install.
 | `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, and disconnects it with `--remove` |
 | `docker compose run --rm create-operator` | Makes a login for the operator page of an environment |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
-| `docker compose run --rm try-again` | Tries emails and steps of late payments again that failed |
+| `docker compose run --rm try-again` | Tries emails, refunds and steps of late payments again that failed |
 
-[Setup](docs/setup.md) explains the commands for Stripe and for operators, and the last two are in the runbooks about [messages](docs/runbooks/unpublished-messages.md) and [failures](docs/runbooks/failures.md).
+[Setup](docs/setup.md) explains the commands for Stripe, for operators and for the test questions, and the last two are in the runbooks about [messages](docs/runbooks/unpublished-messages.md) and [failures](docs/runbooks/failures.md).
 
 ## Folders
 
 | Folder | What is in it |
 | --- | --- |
-| `backend` | The billing rules, the functions, their tests and the scripts |
+| `backend` | The billing rules, the functions, their tests, the scripts and the test questions for the assistant |
 | `frontend` | The page, its tests, its types from the API and the functions that run in CloudFront |
 | `infrastructure/bootstrap` | What the pipeline can't create itself: the state bucket, the roles, the keys, the secrets, the alerts and the budget |
 | `infrastructure/modules` | The Terraform modules that every environment shares |
