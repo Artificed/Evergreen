@@ -69,7 +69,7 @@ services:
   checks:
     <<: *backend
     profiles: [tools]
-    command: sh -c "ruff check .. && ruff format --check .. && mypy && pytest --cov"
+    command: sh -c "ruff check .. && ruff format --check .. && mypy && pytest -n logical --dist worksteal --cov"
 
   histories:
     <<: *backend
