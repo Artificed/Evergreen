@@ -1,0 +1,168 @@
+import os
+from http import HTTPStatus
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Cookie, Query, Response
+
+from evergreen.adapters.cognito_users import SessionOverError, Tokens
+from evergreen.api.cursors import to_cursor, to_position
+from evergreen.api.errors import Problem
+from evergreen.api.log import logger
+from evergreen.api.models import (
+    AccessToken,
+    CancelResult,
+    ChangePreview,
+    ChangeRequest,
+    ChangeResult,
+    Checkout,
+    DemoAccount,
+    DemoSession,
+    FeatureAccess,
+    Hello,
+    InvoicePage,
+    Me,
+    PlanRequest,
+    Portal,
+    TimelinePage,
+    feature_access,
+)
+from evergreen.api.services import Account, Repeatable, Used, Visitor
+from evergreen.domain.customers import access_now
+from evergreen.domain.demo import DEMO_LASTS
+from evergreen.domain.plans import Feature
+
+REFRESH_COOKIE = "__Secure-evergreen-session"
+PUBLIC: dict[str, Any] = {"security": []}
+
+v1 = APIRouter(prefix="/v1")
+
+Limit = Annotated[int, Query(ge=1, le=100)]
+Cursor = Annotated[str | None, Query(max_length=400)]
+
+
+def keep_session(response: Response, tokens: Tokens) -> None:
+    response.set_cookie(
+        REFRESH_COOKIE,
+        tokens.refresh,
+        max_age=int(DEMO_LASTS.total_seconds()),
+        path="/v1/session",
+        secure=True,
+        httponly=True,
+        samesite="strict",
+    )
+
+
+@v1.get("/hello", openapi_extra=PUBLIC)
+def hello() -> Hello:
+    return Hello(
+        message="Hello from Evergreen",
+        environment=os.environ["ENVIRONMENT"],
+        release=os.environ["RELEASE"],
+    )
+
+
+@v1.post("/demo/session", status_code=HTTPStatus.CREATED, openapi_extra=PUBLIC)
+def start_demo(response: Response, visitor: Visitor, used: Used, once: Repeatable) -> DemoSession:
+    def create() -> DemoAccount:
+        customer = used.accounts.create(visitor)
+        return DemoAccount.read({"customer_id": customer.id, "expires_at": customer.expires_at})
+
+    demo = once.run("start-demo", visitor, create, DemoAccount)
+    logger.append_keys(customer=demo.customer_id)
+    tokens = used.users.sign_in(demo.customer_id)
+    keep_session(response, tokens)
+    return DemoSession(
+        access_token=tokens.access,
+        expires_in=tokens.expires_in,
+        customer_id=demo.customer_id,
+        expires_at=demo.expires_at,
+    )
+
+
+@v1.post("/session/refresh", openapi_extra=PUBLIC)
+def refresh_session(
+    response: Response,
+    used: Used,
+    token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE, pattern=r"^[\w.=-]+$")] = None,
+) -> AccessToken:
+    if token is None:
+        raise Problem("session-over")
+    try:
+        tokens = used.users.refresh(token)
+    except SessionOverError:
+        raise Problem("session-over") from None
+    keep_session(response, tokens)
+    return AccessToken(access_token=tokens.access, expires_in=tokens.expires_in)
+
+
+@v1.get("/me")
+def me(customer: Account, used: Used) -> Me:
+    return Me.of(customer, used.clock())
+
+
+@v1.get("/access/{feature}")
+def access(feature: Feature, customer: Account, used: Used) -> FeatureAccess:
+    listed = feature_access(access_now(customer.state, used.clock()))
+    return next(each for each in listed if each.feature is feature)
+
+
+@v1.get("/invoices")
+def invoices(
+    customer: Account, used: Used, limit: Limit = 20, cursor: Cursor = None
+) -> InvoicePage:
+    page = used.store.newest(customer.id, "INVOICE", limit, to_position(cursor))
+    return InvoicePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+
+
+@v1.get("/timeline")
+def timeline(
+    customer: Account, used: Used, limit: Limit = 20, cursor: Cursor = None
+) -> TimelinePage:
+    page = used.store.newest(customer.id, "TIMELINE", limit, to_position(cursor))
+    return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+
+
+@v1.post("/checkout")
+def start_checkout(
+    wanted: PlanRequest, customer: Account, used: Used, once: Repeatable
+) -> Checkout:
+    def start() -> Checkout:
+        return Checkout.of(used.subscriptions.start(customer, wanted.choice))
+
+    return once.run("start-checkout", customer.id, start, Checkout, wanted)
+
+
+@v1.post("/portal")
+def open_portal(customer: Account, used: Used) -> Portal:
+    return Portal(url=used.subscriptions.pages.open_portal(customer))
+
+
+@v1.post("/subscription/preview")
+def preview_change(wanted: PlanRequest, customer: Account, used: Used) -> ChangePreview:
+    return ChangePreview.of(used.subscriptions.preview(customer, wanted.choice))
+
+
+@v1.post("/subscription/change")
+def change_plan(
+    wanted: ChangeRequest, customer: Account, used: Used, once: Repeatable
+) -> ChangeResult:
+    def change() -> ChangeResult:
+        return ChangeResult.of(*used.subscriptions.change(customer, str(wanted.preview_id)))
+
+    return once.run("change-plan", customer.id, change, ChangeResult, wanted)
+
+
+@v1.post("/subscription/cancel")
+def cancel_subscription(customer: Account, used: Used, once: Repeatable) -> CancelResult:
+    def cancel() -> CancelResult:
+        return CancelResult.of(used.subscriptions.set_to_cancel(customer, cancel=True))
+
+    return once.run("cancel-subscription", customer.id, cancel, CancelResult)
+
+
+@v1.post("/subscription/resume")
+def resume_subscription(customer: Account, used: Used, once: Repeatable) -> CancelResult:
+    def resume() -> CancelResult:
+        return CancelResult.of(used.subscriptions.set_to_cancel(customer, cancel=False))
+
+    return once.run("resume-subscription", customer.id, resume, CancelResult)

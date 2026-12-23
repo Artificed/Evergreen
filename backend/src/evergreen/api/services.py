@@ -1,0 +1,83 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Annotated, Protocol
+
+from fastapi import Depends, Header, Request
+
+from evergreen.adapters.cognito_users import Tokens
+from evergreen.api.auth import Guest
+from evergreen.api.demo import DemoAccounts
+from evergreen.api.errors import Problem
+from evergreen.api.once import Answers, Once
+from evergreen.api.subscriptions import Subscriptions
+from evergreen.domain.customers import Customer
+from evergreen.domain.demo import day_of, visitor
+from evergreen.domain.records import Page
+
+
+class Store(Protocol):
+    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
+    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page: ...
+
+
+class Users(Protocol):
+    def sign_in(self, customer_id: str) -> Tokens: ...
+    def refresh(self, token: str) -> Tokens: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Services:
+    accounts: DemoAccounts
+    subscriptions: Subscriptions
+    store: Store
+    users: Users
+    answers: Answers
+    visitor_secret: Callable[[], str]
+    clock: Callable[[], datetime]
+
+
+def services(request: Request) -> Services:
+    found: Services = request.app.state.services
+    return found
+
+
+Used = Annotated[Services, Depends(services)]
+
+
+def account(guest: Guest, used: Used) -> Customer:
+    customer = used.store.account(guest.id, used.clock())
+    if customer is None:
+        raise Problem("account-gone")
+    return customer
+
+
+Account = Annotated[Customer, Depends(account)]
+
+
+def visitor_id(request: Request, used: Used) -> str:
+    address = request.client.host if request.client else "0.0.0.0"  # noqa: S104
+    return visitor(address, used.visitor_secret(), day_of(used.clock()))
+
+
+Visitor = Annotated[str, Depends(visitor_id)]
+
+
+def once(
+    request: Request,
+    used: Used,
+    key: Annotated[
+        str | None,
+        Header(
+            alias="Idempotency-Key",
+            min_length=16,
+            max_length=255,
+            pattern=r"^[\x21-\x7e]+$",
+            description="A random value. The same key gets the same answer again for 24 hours.",
+        ),
+    ] = None,
+) -> Once:
+    return Once(used.answers, key, request.scope.get("aws.context"))
+
+
+Repeatable = Annotated[Once, Depends(once)]

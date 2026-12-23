@@ -1,5 +1,12 @@
+from collections.abc import Iterator
+
 import pytest
+from api_tools import Api, environment_of_the_api
+from fake_stripe import FakeStripe
 from hypothesis import settings
+from moto import mock_aws
+
+from evergreen.adapters import stripe_key
 
 settings.register_profile(
     "quick", max_examples=500, deadline=None, database=None, derandomize=False, print_blob=True
@@ -17,3 +24,22 @@ def environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     monkeypatch.setenv("AWS_SESSION_TOKEN", "testing")
+
+
+@pytest.fixture
+def stripe() -> FakeStripe:
+    return FakeStripe()
+
+
+@pytest.fixture
+def api(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
+    monkeypatch.setattr(stripe_key, "RequestsClient", lambda **_: stripe)
+    stripe_key.client_for.cache_clear()
+    with mock_aws():
+        for name, value in environment_of_the_api().items():
+            monkeypatch.setenv(name, value)
+        api = Api(stripe)
+        for handler in api.module.logger.handlers:
+            monkeypatch.setattr(handler, "stream", api.output)
+        yield api
+    stripe_key.client_for.cache_clear()

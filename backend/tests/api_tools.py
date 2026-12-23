@@ -1,0 +1,177 @@
+import asyncio
+import json
+from base64 import urlsafe_b64decode
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from io import StringIO
+from types import ModuleType
+from typing import Any
+from uuid import uuid4
+
+import boto3
+from boto3.dynamodb.types import TypeDeserializer
+from fake_stripe import FakeStripe
+from lambda_tools import context, load
+from tables import TABLE, Table, create_table
+
+ANSWERS = "evergreen-test-idempotency"
+KEY = "rk_test_only_for_tests_7xQz"
+STRIPE_KEY = "/evergreen/test/stripe/api-key"
+VISITOR_SECRET = "/evergreen/test/visitor-secret"  # noqa: S105
+VISITOR = "192.0.2.1"
+
+
+@dataclass(frozen=True)
+class Answer:
+    status: int
+    headers: dict[str, str]
+    body: Any
+    cookies: list[str]
+
+
+def save_parameter(name: str, value: str) -> None:
+    boto3.client("ssm").put_parameter(Name=name, Value=value, Type="SecureString", Overwrite=True)
+
+
+def create_answers() -> None:
+    boto3.client("dynamodb").create_table(
+        TableName=ANSWERS,
+        BillingMode="PAY_PER_REQUEST",
+        KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}],
+        AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
+    )
+
+
+def saved_answers() -> list[dict[str, Any]]:
+    read = TypeDeserializer().deserialize
+    rows = boto3.client("dynamodb").scan(TableName=ANSWERS)["Items"]
+    return [{name: read(value) for name, value in row.items()} for row in rows]
+
+
+def create_users() -> dict[str, str]:
+    cognito = boto3.client("cognito-idp")
+    pool = cognito.create_user_pool(PoolName="evergreen-test-users")["UserPool"]["Id"]
+    for group in ("guest", "operator"):
+        cognito.create_group(UserPoolId=pool, GroupName=group)
+    client = cognito.create_user_pool_client(
+        UserPoolId=pool,
+        ClientName="page",
+        ExplicitAuthFlows=["ALLOW_ADMIN_USER_PASSWORD_AUTH"],
+    )
+    return {
+        "USER_POOL_ID": pool,
+        "USER_POOL_CLIENT_ID": client["UserPoolClient"]["ClientId"],
+    }
+
+
+def environment_of_the_api() -> dict[str, str]:
+    create_table()
+    create_answers()
+    save_parameter(STRIPE_KEY, KEY)
+    save_parameter(VISITOR_SECRET, "only for tests")
+    return {
+        "TABLE_NAME": TABLE,
+        "IDEMPOTENCY_TABLE_NAME": ANSWERS,
+        "STRIPE_KEY_PARAMETER": STRIPE_KEY,
+        "VISITOR_SECRET_PARAMETER": VISITOR_SECRET,
+        "PAGE_URL": "https://evergreen.example.com",
+        **create_users(),
+    }
+
+
+def as_api_gateway(claim: object) -> str:
+    return f"[{' '.join(claim)}]" if isinstance(claim, list) else str(claim)
+
+
+def claims_in(token: str) -> dict[str, str]:
+    payload = token.split(".")[1]
+    claims = json.loads(urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    return {name: as_api_gateway(claim) for name, claim in claims.items()}
+
+
+def claims_of(username: str, group: str = "guest") -> dict[str, str]:
+    return {"username": username, "cognito:groups": f"[{group}]", "token_use": "access"}
+
+
+@dataclass(frozen=True)
+class Call:
+    method: str
+    path: str
+    body: Any = None
+    claims: dict[str, str] | None = None
+    headers: dict[str, str] = field(default_factory=dict)
+    query: str = ""
+    cookies: list[str] = field(default_factory=list)
+    address: str = VISITOR
+
+    @property
+    def event(self) -> dict[str, Any]:
+        route = f"{self.method} {self.path}"
+        authorizer = {"jwt": {"claims": self.claims, "scopes": None}}
+        return {
+            "version": "2.0",
+            "routeKey": route,
+            "rawPath": self.path,
+            "rawQueryString": self.query,
+            "cookies": self.cookies,
+            "headers": {
+                "host": "abc.execute-api.us-east-1.amazonaws.com",
+                "content-type": "application/json",
+                **self.headers,
+            },
+            "requestContext": {
+                **({"authorizer": authorizer} if self.claims else {}),
+                "http": {
+                    "method": self.method,
+                    "path": self.path,
+                    "protocol": "HTTP/1.1",
+                    "sourceIp": self.address,
+                    "userAgent": "pytest",
+                },
+                "requestId": "request-1",
+                "routeKey": route,
+                "stage": "$default",
+            },
+            "body": None if self.body is None else json.dumps(self.body),
+            "isBase64Encoded": False,
+        }
+
+
+class Api:
+    def __init__(self, stripe: FakeStripe) -> None:
+        self.stripe = stripe
+        self.output = StringIO()
+        self.module: ModuleType = load("api")
+        self.table = Table()
+
+    @property
+    def log(self) -> list[dict[str, Any]]:
+        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+
+    def send(self, call: Call) -> Answer:
+        answer = self.module.handler(call.event, context())
+        return Answer(
+            answer["statusCode"],
+            answer["headers"],
+            json.loads(answer["body"]),
+            answer.get("cookies", []),
+        )
+
+    def call(self, method: str, path: str, **more: Any) -> Answer:  # noqa: ANN401
+        return self.send(Call(method, path, **more))
+
+    def together(self, *calls: Call) -> list[Answer]:
+        def send(call: Call) -> Answer:
+            asyncio.set_event_loop(asyncio.new_event_loop())
+            return self.send(call)
+
+        with ThreadPoolExecutor(len(calls)) as pool:
+            return list(pool.map(send, calls))
+
+    def start_demo(self, address: str = VISITOR, key: str | None = None) -> Answer:
+        headers = {"idempotency-key": key} if key else {}
+        return self.call("POST", "/v1/demo/session", headers=headers, address=address)
+
+
+def new_key() -> str:
+    return str(uuid4())

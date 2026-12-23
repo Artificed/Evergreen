@@ -1,14 +1,87 @@
-from aws_lambda_powertools import Logger
+import os
+from contextlib import suppress
+from datetime import UTC, datetime
+
+import boto3
 from aws_lambda_powertools.logging import correlation_paths
+from aws_lambda_powertools.utilities.parameters import SSMProvider
 from mangum import Mangum
 from mangum.types import LambdaContext, LambdaEvent
 
+from evergreen.adapters.aws import FAIL_FAST
+from evergreen.adapters.billing_table import BillingTable
+from evergreen.adapters.change_table import ChangeTable
+from evergreen.adapters.cognito_users import CognitoUsers
+from evergreen.adapters.demo_limits import DemoLimits
+from evergreen.adapters.stripe_api import KeyNotSavedYetError
+from evergreen.adapters.stripe_customers import StripeDemoCustomers
+from evergreen.adapters.stripe_key import saved_key
+from evergreen.adapters.stripe_pages import StripePages
+from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
 from evergreen.api.app import app
+from evergreen.api.demo import DemoAccounts
+from evergreen.api.log import logger
+from evergreen.api.once import Answers
+from evergreen.api.services import Services
+from evergreen.api.subscriptions import Subscriptions
 
-logger = Logger()
-respond = Mangum(app, lifespan="off")
+SECRET_MAX_AGE_SECONDS = 300
+STRIPE_READ_SECONDS = 10
+
+parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
+stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS)
+with suppress(KeyNotSavedYetError):
+    stripe_client()
 
 
-@logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_HTTP)
+def visitor_secret() -> str:
+    name = os.environ["VISITOR_SECRET_PARAMETER"]
+    return str(parameters.get(name, max_age=SECRET_MAX_AGE_SECONDS, decrypt=True))
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def connect_services() -> Services:
+    dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
+    table = os.environ["TABLE_NAME"]
+    store = BillingTable(dynamodb, table)
+    users = CognitoUsers(
+        boto3.client("cognito-idp", config=FAIL_FAST),
+        os.environ["USER_POOL_ID"],
+        os.environ["USER_POOL_CLIENT_ID"],
+    )
+    return Services(
+        accounts=DemoAccounts(
+            limits=DemoLimits(dynamodb, table),
+            stripe=StripeDemoCustomers(stripe_client, os.environ["ENVIRONMENT"]),
+            store=store,
+            users=users,
+            clock=now,
+        ),
+        subscriptions=Subscriptions(
+            pages=StripePages(stripe_client, os.environ["PAGE_URL"]),
+            billing=StripeSubscriptions(stripe_client),
+            changes=ChangeTable(dynamodb, table),
+            clock=now,
+        ),
+        store=store,
+        users=users,
+        answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
+        visitor_secret=visitor_secret,
+        clock=now,
+    )
+
+
+app.state.services = connect_services()
+respond = Mangum(
+    app, lifespan="off", text_mime_types=["application/json", "application/problem+json"]
+)
+
+
+@logger.inject_lambda_context(
+    correlation_id_path=correlation_paths.API_GATEWAY_HTTP, clear_state=True
+)
 def handler(event: LambdaEvent, context: LambdaContext) -> dict[str, object]:
     return respond(event, context)
