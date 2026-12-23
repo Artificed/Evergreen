@@ -1,14 +1,18 @@
 from collections.abc import Callable
+from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from evergreen.adapters.table_rows import Row, key, page_of, to_row
+from evergreen.adapters.pages import read_page
+from evergreen.adapters.table_rows import Row, key, to_row
 from evergreen.domain.records import Page, Record
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
+    from mypy_boto3_dynamodb.type_defs import QueryInputTypeDef
 
 INDEX = "lists"
+NOT_EXPIRED = "attribute_not_exists(expires_at) OR expires_at > :now"
 
 
 class List(StrEnum):
@@ -26,27 +30,44 @@ def listed(which: List, *order: str) -> Record:
     return {"listed_in": which.value, "listed_by": "#".join(order)}
 
 
+def id_in(row: Record) -> str:
+    return str(row["pk"].partition("#")[2])
+
+
 class Lists:
     def __init__(self, client: DynamoDBClient, table: str) -> None:
         self._client = client
         self._table = table
 
-    def newest(self, which: List, limit: int, after: str | None = None, start: str = "") -> Page:
-        condition, values = "listed_in = :list", {":list": which.value}
+    def customer_ids(self, now: datetime, limit: int, after: str | None = None) -> Page[str]:
+        page = self._newest(List.CUSTOMERS, now, limit, after)
+        return Page([id_in(row) for row in page.items], page.next_position)
+
+    def failed_events(
+        self, group: str, now: datetime, limit: int, after: str | None = None
+    ) -> Page[str]:
+        page = self._newest(List.FAILED_EVENTS, now, limit, after, f"{group}#")
+        return Page([id_in(row) for row in page.items], page.next_position)
+
+    def _newest(
+        self, which: List, now: datetime, limit: int, after: str | None, start: str | None = None
+    ) -> Page[Record]:
+        condition = "listed_in = :list"
+        values: Record = {":list": which.value, ":now": int(now.timestamp())}
         if start:
             condition += " AND begins_with(listed_by, :start)"
             values[":start"] = start
-        position: Any = {}
+        query: QueryInputTypeDef = {
+            "TableName": self._table,
+            "IndexName": INDEX,
+            "KeyConditionExpression": condition,
+            "FilterExpression": NOT_EXPIRED,
+            "ExpressionAttributeValues": to_row(values),
+            "ScanIndexForward": False,
+        }
         if after:
             row_key = TABLE_KEYS[which](after.rpartition("#")[2])
-            position = {"ExclusiveStartKey": row_key | to_row(listed(which, start + after))}
-        found = self._client.query(
-            TableName=self._table,
-            IndexName=INDEX,
-            KeyConditionExpression=condition,
-            ExpressionAttributeValues=to_row(values),
-            ScanIndexForward=False,
-            Limit=limit + 1,
-            **position,
+            query["ExclusiveStartKey"] = row_key | to_row(listed(which, (start or "") + after))
+        return read_page(
+            self._client, query, limit, lambda row: row["listed_by"].removeprefix(start or "")
         )
-        return page_of(found, limit, lambda row: row["listed_by"].removeprefix(start))

@@ -69,7 +69,9 @@ class MemoryStore:
             return None
         return customer
 
-    def newest(self, _customer_id: str, kind: str, limit: int, _after: str | None = None) -> Page:
+    def newest(
+        self, _customer_id: str, kind: str, limit: int, _after: str | None = None
+    ) -> Page[Record]:
         assert kind == "INVOICE"
         newest_first = sorted(
             self.invoices.values(), key=lambda each: each.finalized_at, reverse=True

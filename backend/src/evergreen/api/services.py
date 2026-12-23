@@ -16,12 +16,14 @@ from evergreen.api.once import Answers, Once
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import day_of, visitor
-from evergreen.domain.records import Page
+from evergreen.domain.records import Page, Record
 
 
 class Store(Protocol):
     def account(self, customer_id: str, now: datetime) -> Customer | None: ...
-    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page: ...
+    def newest(
+        self, customer_id: str, kind: str, limit: int, after: str | None = None
+    ) -> Page[Record]: ...
 
 
 class Users(Protocol):

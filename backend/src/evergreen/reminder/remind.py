@@ -5,7 +5,7 @@ from typing import Protocol
 from evergreen.domain.changes import Change, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.late_payments import NEXT, Step, longest_wait, step_event, still_late
-from evergreen.domain.records import Page
+from evergreen.domain.records import Page, Record
 from evergreen.own_events import Clock, Result, save_own_event
 
 NEWEST_INVOICES = 50
@@ -13,7 +13,9 @@ NEWEST_INVOICES = 50
 
 class Store(Protocol):
     def account(self, customer_id: str, now: datetime) -> Customer | None: ...
-    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page: ...
+    def newest(
+        self, customer_id: str, kind: str, limit: int, after: str | None = None
+    ) -> Page[Record]: ...
     def save_own(self, change: Change[OwnEvent]) -> None: ...
 
 

@@ -18,7 +18,9 @@ ENTRIES_AT_ONCE = 100
 
 
 class Timeline(Protocol):
-    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page: ...
+    def newest(
+        self, customer_id: str, kind: str, limit: int, after: str | None = None
+    ) -> Page[Record]: ...
 
 
 class Store(Protocol):

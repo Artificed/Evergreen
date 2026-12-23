@@ -19,13 +19,13 @@ from evergreen.adapters.change_rows import (
 )
 from evergreen.adapters.experiment_rows import EXPERIMENT, crashed, handled_part
 from evergreen.adapters.lists import List, listed
+from evergreen.adapters.pages import read_page
 from evergreen.adapters.stored_events import read_stored_event
 from evergreen.adapters.table_rows import (
     expiry,
     from_row,
     is_expired,
     key,
-    page_of,
     sortable,
     to_row,
 )
@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
     from mypy_boto3_dynamodb.type_defs import (
         PutTypeDef,
+        QueryInputTypeDef,
         TransactWriteItemTypeDef,
         UpdateTypeDef,
     )
@@ -176,19 +177,20 @@ class BillingTable:
             ),
         )
 
-    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page:
+    def newest(
+        self, customer_id: str, kind: str, limit: int, after: str | None = None
+    ) -> Page[Record]:
         partition, prefix = f"CUSTOMER#{customer_id}", f"{kind}#"
-        start: Any = {"ExclusiveStartKey": key(partition, prefix + after)} if after else {}
-        found = self._client.query(
-            TableName=self._table,
-            KeyConditionExpression="pk = :pk AND begins_with(sk, :prefix)",
-            ExpressionAttributeValues=to_row({":pk": partition, ":prefix": prefix}),
-            ScanIndexForward=False,
-            Limit=limit + 1,
-            ConsistentRead=True,
-            **start,
-        )
-        return page_of(found, limit, lambda row: row["sk"].removeprefix(prefix))
+        query: QueryInputTypeDef = {
+            "TableName": self._table,
+            "KeyConditionExpression": "pk = :pk AND begins_with(sk, :prefix)",
+            "ExpressionAttributeValues": to_row({":pk": partition, ":prefix": prefix}),
+            "ScanIndexForward": False,
+            "ConsistentRead": True,
+        }
+        if after:
+            query["ExclusiveStartKey"] = key(partition, prefix + after)
+        return read_page(self._client, query, limit, lambda row: row["sk"].removeprefix(prefix))
 
     def save(self, change: Change[StoredEvent]) -> None:
         first: list[RowUpdate] = []

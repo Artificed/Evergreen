@@ -1,13 +1,12 @@
-from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 
-from evergreen.domain.records import Page, Record
+from evergreen.domain.records import Record
 
 if TYPE_CHECKING:
-    from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef, QueryOutputTypeDef
+    from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef
 
 type Row = dict[str, AttributeValueTypeDef]
 
@@ -25,12 +24,6 @@ def from_row(row: Any) -> Record:  # noqa: ANN401
 
 def key(partition: str, sort: str) -> Row:
     return {"pk": {"S": partition}, "sk": {"S": sort}}
-
-
-def page_of(found: QueryOutputTypeDef, limit: int, position: Callable[[Record], str]) -> Page:
-    rows = [from_row(row) for row in found["Items"][:limit]]
-    more = len(found["Items"]) > limit or "LastEvaluatedKey" in found
-    return Page(rows, position(rows[-1]) if more else None)
 
 
 def sortable(moment: datetime) -> str:

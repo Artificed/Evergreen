@@ -17,8 +17,8 @@ type Record = dict[str, Any]
 
 
 @dataclass(frozen=True, slots=True)
-class Page:
-    items: list[Record]
+class Page[Item]:
+    items: list[Item]
     next_position: str | None = None
 
 
