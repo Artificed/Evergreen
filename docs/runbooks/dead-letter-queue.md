@@ -6,6 +6,10 @@ Nothing is lost yet. The message stays in the dead-letter queue for 14 days, and
 
 ## 1. See which events failed
 
+The operator page of the environment, at `/operator`, lists them with the customer, the time and the error. [Setup](../setup.md#4-an-operator) explains how to get a login.
+
+An event can be in the queue without being on that page, when the processor stopped before it could write down the error. The queue itself shows all of them:
+
 ```sh
 name=evergreen-staging-events-dead-letters.fifo
 queue=$(aws sqs get-queue-url --queue-name "$name" --query QueueUrl --output text)
@@ -40,7 +44,7 @@ The same error for many customers points to a bad release or a problem at Stripe
 
 ## 3. Send it back
 
-Fix the cause first, because the event goes straight back to the dead-letter queue otherwise.
+Fix the cause first, because the event goes straight back to the dead-letter queue otherwise. Then press **Send everything back** on the operator page. This does the same without the page:
 
 ```sh
 arn=$(aws sqs get-queue-attributes --queue-url "$queue" --attribute-names QueueArn --query Attributes.QueueArn --output text)
