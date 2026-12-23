@@ -46,6 +46,10 @@
             "integration_id": 15368
           },
           {
+            "context": "evals",
+            "integration_id": 15368
+          },
+          {
             "context": "dependencies (backend)",
             "integration_id": 15368
           },
