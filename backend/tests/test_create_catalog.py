@@ -35,6 +35,7 @@ class FakeStripe(HTTPClient):
         self.products: dict[str, dict[str, Any]] = {}
         self.prices: dict[str, dict[str, Any]] = {}
         self.links: dict[str, dict[str, Any]] = {}
+        self.cards: dict[str, dict[str, Any]] = {}
         self.portals: dict[str, dict[str, Any]] = {}
         self.writes = 0
         self.stop_after: int | None = None
@@ -62,6 +63,8 @@ class FakeStripe(HTTPClient):
                 answer = self.answer_products(method, product, fields)
             case ["prices", *price]:
                 answer = self.answer_prices(method, price, fields)
+            case ["payment_method_configurations"]:
+                answer = self.answer_cards(method, fields)
             case ["billing_portal", "configurations", *portal]:
                 answer = self.answer_portals(method, portal, fields)
         return json.dumps(answer), 200, {}
@@ -122,17 +125,24 @@ class FakeStripe(HTTPClient):
         feature = self.features[fields["entitlement_feature"]]
         return add(self.links, "prodft", product=product, entitlement_feature=feature)
 
+    def answer_cards(self, method: str, fields: dict[str, str]) -> dict[str, Any]:
+        if method == "get":
+            return listed(self.cards.values())
+        return add(self.cards, "payment_method_configuration", active=True, **fields)
+
     def answer_portals(
         self, method: str, portal: list[str], fields: dict[str, str]
     ) -> dict[str, Any]:
         if method == "get":
             assert fields["active"] == "true"
             return listed(self.portals.values())
-        features = {
-            name.split("[")[1].rstrip("]"): {"enabled": value == "true"}
-            for name, value in fields.items()
-            if name.startswith("features[")
-        }
+        features: dict[str, dict[str, Any]] = {}
+        for name, value in fields.items():
+            if name.startswith("features["):
+                feature, setting = name.removeprefix("features[").rstrip("]").split("][")
+                features.setdefault(feature, {})[setting] = (
+                    value == "true" if setting == "enabled" else value
+                )
         if portal:
             self.portals[portal[0]]["features"].update(features)
             return self.portals[portal[0]]
@@ -197,7 +207,7 @@ def test_a_second_run_changes_nothing(
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("writes", range(13))
+@pytest.mark.parametrize("writes", range(14))
 def test_a_run_that_stopped_anywhere_is_finished_by_the_next_one(
     server: FakeStripe, stripe: StripeClient, writes: int
 ) -> None:
@@ -208,7 +218,7 @@ def test_a_run_that_stopped_anywhere_is_finished_by_the_next_one(
 
     create_catalog.create_catalog(stripe)
 
-    assert server.writes == 13
+    assert server.writes == 14
     assert len(server.portals) == 1
     assert len(server.prices) == len(PAID_PLANS)
     assert server.features_of("evergreen_pro") == PRO.features
@@ -267,6 +277,28 @@ def test_the_portal_only_changes_cards_and_shows_invoices(
     [portal] = [portal for portal in server.portals.values() if portal["metadata"]]
     enabled = {name for name, feature in portal["features"].items() if feature["enabled"]}
     assert enabled == {"invoice_history", "payment_method_update"}
+
+
+def test_the_portal_only_accepts_cards(
+    server: FakeStripe, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    add(server.cards, "payment_method_configuration", name="Default", active=True)
+    create_catalog.create_catalog(stripe)
+    [portal] = server.portals.values()
+    _, cards = server.cards.values()
+    only_cards = {"enabled": True, "payment_method_configuration": cards["id"]}
+    assert portal["features"]["payment_method_update"] == only_cards
+    assert [name for name in cards if "preference" in name] == [
+        "card[display_preference][preference]"
+    ]
+    portal["features"]["payment_method_update"] = {"enabled": True}
+    capsys.readouterr()
+
+    create_catalog.create_catalog(stripe)
+
+    assert portal["features"]["payment_method_update"] == only_cards
+    assert capsys.readouterr().out == "Updated the customer portal.\n"
+    assert len(server.cards) == 2
 
 
 def test_a_portal_that_someone_changed_is_set_back(

@@ -14,6 +14,7 @@ FEATURE_NAMES = {
     Feature.API_ACCESS: "API access",
     Feature.EXPORT: "Export",
 }
+CARDS = "Evergreen cards"
 PORTAL_PARTS = {
     "customer_update": False,
     "invoice_history": True,
@@ -97,16 +98,29 @@ def link_features(stripe: StripeClient, plan: Plan, features: dict[str, str]) ->
         print(f"Removed {extra} from {plan.name}.")
 
 
-def save_portal(stripe: StripeClient) -> None:
+def save_cards(stripe: StripeClient) -> str:
+    configurations = stripe.v1.payment_method_configurations
+    for found in configurations.list({"limit": 100}).auto_paging_iter():
+        if found.active and found.name == CARDS:
+            return found.id
+    cards = configurations.create(
+        {"name": CARDS, "card": {"display_preference": {"preference": "on"}}}
+    )
+    print("Created the settings that only accept cards.")
+    return cards.id
+
+
+def save_portal(stripe: StripeClient, cards: str) -> None:
     portals = stripe.v1.billing_portal.configurations
     features: Any = {name: {"enabled": enabled} for name, enabled in PORTAL_PARTS.items()}
+    features["payment_method_update"]["payment_method_configuration"] = cards
     portal = find_portal(stripe)
     if portal is None:
         portals.create({"name": "Evergreen", "features": features, "metadata": PORTAL})
         print("Created the customer portal.")
         return
     current = portal.features.to_dict()
-    if any(current[name]["enabled"] != enabled for name, enabled in PORTAL_PARTS.items()):
+    if not all(wanted.items() <= current[name].items() for name, wanted in features.items()):
         portals.update(portal.id, {"features": features})
         print("Updated the customer portal.")
 
@@ -117,7 +131,7 @@ def create_catalog(stripe: StripeClient) -> None:
         save_product(stripe, plan)
         save_price(stripe, plan)
         link_features(stripe, plan, features)
-    save_portal(stripe)
+    save_portal(stripe, save_cards(stripe))
 
 
 def main() -> None:
