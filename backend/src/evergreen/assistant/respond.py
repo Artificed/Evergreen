@@ -13,6 +13,7 @@ from evergreen.domain.facts import Account
 from evergreen.domain.questions import ATTACK_CHECK_COSTS, Question, QuestionState
 from evergreen.domain.records import Record, read_question
 from evergreen.domain.refunds import Refund
+from evergreen.own_events import Outcome as Saving
 from evergreen.own_events import Store as OwnEvents
 from evergreen.own_events import save_own_event
 
@@ -45,6 +46,7 @@ class Store(Protocol):
     def earlier_questions(self, customer_id: str) -> list[Question]: ...
     def about(self, customer: Customer, now: datetime) -> Account: ...
     def save_answer(self, customer: Customer, question: Question, details: Record) -> None: ...
+    def close(self, customer: Customer, question: Question) -> bool: ...
     def with_refund(
         self, customer: Customer, question: Question, details: Record, refund: Refund
     ) -> OwnEvents: ...
@@ -88,43 +90,48 @@ class Assistant:
         question = read_question(saved)
         if question.state is not QuestionState.WAITING:
             return Result(Ending.REPEAT)
-        try:
-            if not question.can_wait(started):
-                self._give_up(customer, question)
-                return Result(Ending.TOO_LATE)
-            if self.attacks.finds_attack(question.text):
-                return self._block(customer, question)
-            return self._answer(customer, question, started)
-        except AlreadyDoneError, OldVersionError:
-            return Result(Ending.TOO_LATE)
+        if not question.can_wait(started):
+            return self._give_up(customer, question)
+        if self.attacks.finds_attack(question.text):
+            return self._block(customer, question)
+        return self._answer(customer, question, started)
 
-    def _give_up(self, customer: Customer, question: Question) -> None:
+    def _give_up(self, customer: Customer, question: Question) -> Result:
         failed = replace(question, state=QuestionState.FAILED)
-        self.store.save_answer(customer, failed, {"error": Ending.TOO_LATE.value})
+        self._end(customer, failed, {"error": Ending.TOO_LATE.value, "micro_dollars": 0})
+        return Result(Ending.TOO_LATE)
 
     def _block(self, customer: Customer, question: Question) -> Result:
         blocked = replace(question, state=QuestionState.BLOCKED)
-        self.store.save_answer(customer, blocked, {"micro_dollars": ATTACK_CHECK_COSTS})
-        self.budget.settle(question.asked_at, ATTACK_CHECK_COSTS)
-        return Result(Ending.BLOCKED)
+        return self._end(customer, blocked, {"micro_dollars": ATTACK_CHECK_COSTS})
 
     def _answer(self, customer: Customer, question: Question, started: datetime) -> Result:
         account = self.store.about(customer, started)
         earlier = self.store.earlier_questions(customer.id)
         outcome = answer(question, account, self.model, earlier)
-        spent = outcome.usage.micro_dollars + ATTACK_CHECK_COSTS
         state = QuestionState.ANSWERED if outcome.text else QuestionState.FAILED
         answered = replace(question, state=state, answer=outcome.text)
         details = {
             **details_of(outcome),
-            "micro_dollars": spent,
+            "micro_dollars": outcome.usage.micro_dollars + ATTACK_CHECK_COSTS,
             "milliseconds": round((self.clock() - started).total_seconds() * 1000),
             "model": self.model_name,
             "prompt_version": VERSION,
         }
-        self._save(customer, answered, details, outcome.refund)
-        self.budget.settle(question.asked_at, spent)
-        return Result(ENDINGS[state], details)
+        return self._end(customer, answered, details, outcome.refund)
+
+    def _end(
+        self, customer: Customer, question: Question, details: Record, refund: Refund | None = None
+    ) -> Result:
+        ending = ENDINGS[question.state]
+        try:
+            self._save(customer, question, details, refund)
+        except AlreadyDoneError, OldVersionError:
+            ending = Ending.TOO_LATE
+            if not self.store.close(customer, question):
+                return Result(ending, details)
+        self.budget.settle(question.asked_at, details["micro_dollars"])
+        return Result(ending, details)
 
     def _save(
         self, customer: Customer, question: Question, details: Record, refund: Refund | None
@@ -134,4 +141,6 @@ class Assistant:
             return
         requested = OwnEvent("refund.requested", refund.invoice_id, refund.asked_at)
         together = self.store.with_refund(customer, question, details, refund)
-        save_own_event(customer.id, lambda *_: requested, together, self.clock)
+        saved = save_own_event(customer.id, lambda *_: requested, together, self.clock)
+        if saved.outcome is Saving.REPEAT:
+            raise AlreadyDoneError

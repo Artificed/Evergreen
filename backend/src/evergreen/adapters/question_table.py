@@ -14,6 +14,7 @@ from evergreen.adapters.question_rows import (
     REFUND,
     STILL_WAITS,
     answered_by_a_person,
+    closed,
     counted,
     for_a_person,
     next_one_allowed,
@@ -107,6 +108,13 @@ class QuestionTable(BillingTable):
     def save_answer(self, customer: Customer, question: Question, details: Record) -> None:
         answered = question_row(customer, question, STILL_WAITS, details)
         self._write(answered, next_one_allowed(customer))
+
+    def close(self, customer: Customer, question: Question) -> bool:
+        try:
+            self._write(closed(customer, question))
+        except AlreadyDoneError:
+            return False
+        return True
 
     def with_refund(
         self, customer: Customer, question: Question, details: Record, refund: Refund

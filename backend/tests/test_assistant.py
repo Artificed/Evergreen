@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from io import StringIO
@@ -12,18 +12,23 @@ from fake_model import FakeModel, says, uses
 from lambda_tools import context, load
 from moto import mock_aws
 from saved_customers import make_customer, make_subscription, save
-from saved_questions import new_question, question_table
+from saved_questions import answered, new_question, question_table, request_refund
 from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.attack_check import AttackCheck
+from evergreen.adapters.change_rows import IS_NEW
 from evergreen.adapters.model_budget import ModelBudget
+from evergreen.adapters.question_rows import question_row
+from evergreen.adapters.question_table import QuestionTable
 from evergreen.assistant.conversation import ModelError, Reply
 from evergreen.assistant.prompt import VERSION
 from evergreen.domain.customers import Customer
+from evergreen.domain.facts import Account
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.questions import ATTACK_CHECK_COSTS, MOST_FOR_ONE_ANSWER, Question
 from evergreen.domain.refunds import RefundState
+from evergreen.own_events import Outcome
 
 REFUND = ("request_refund", {"invoice_number": "EVER-0001"})
 DAY = timedelta(days=1)
@@ -73,6 +78,16 @@ class Assistant:
         body = json.dumps({"customer_id": "demo-1", "question_id": question.id})
         self.module.handler({"Records": [{"body": body}]}, context())
         return self.table.question("demo-1", question.id) or {}
+
+    def meanwhile(self, happens: Callable[[Customer, datetime], None]) -> None:
+        about = QuestionTable.about
+
+        def read_first(table: QuestionTable, customer: Customer, now: datetime) -> Account:
+            account = about(table, customer, now)
+            happens(customer, now)
+            return account
+
+        self.patch.setattr(QuestionTable, "about", read_first)
 
     @property
     def spent(self) -> int:
@@ -180,23 +195,64 @@ def test_nobody_answers_a_question_that_waited_too_long(assistant: Assistant) ->
     row = assistant.handle(question, FakeModel())
 
     assert (row["question_state"], row["error"]) == ("failed", "too_late")
-    assert assistant.spent == MOST_FOR_ONE_ANSWER
+    assert assistant.spent == 0
+    assert assistant.ask("And now?")
+
+
+def test_a_question_that_a_person_got_costs_nothing(assistant: Assistant) -> None:
+    question = assistant.ask(ago=61)
+    assistant.table.send_to_a_person(assistant.customer, question, datetime.now(UTC))
+
+    first, second = (assistant.handle(question, FakeModel()) for _ in range(2))
+
+    assert first == second
+    assert (first["question_state"], first["listed_in"]) == ("failed", "REQUESTS")
+    assert assistant.spent == 0
 
 
 @pytest.mark.parametrize(
-    "replies", [[says("You're on Pro.")], [uses(REFUND), says("I've requested the refund.")]]
+    ("replies", "calls"),
+    [([says("You're on Pro.")], 1), ([uses(REFUND), says("I've requested the refund.")], 2)],
 )
 def test_an_answer_that_comes_after_a_person_was_asked_is_dropped(
-    assistant: Assistant, replies: list[Reply]
+    assistant: Assistant, replies: list[Reply], calls: int
 ) -> None:
     question = assistant.ask()
     assistant.table.send_to_a_person(assistant.customer, question, datetime.now(UTC))
 
     row = assistant.handle(question, FakeModel(*replies))
 
-    assert (row["question_state"], row["answer"]) == ("waiting", None)
+    assert (row["question_state"], row["answer"]) == ("failed", None)
     assert row["listed_in"] == "REQUESTS"
     assert assistant.table.refund("demo-1", "in_1") is None
+    assert assistant.spent == calls * 210 + ATTACK_CHECK_COSTS
+
+
+def test_two_questions_never_ask_for_the_same_refund(assistant: Assistant) -> None:
+    question = assistant.ask("I want my money back.")
+
+    def ask_too(customer: Customer, now: datetime) -> None:
+        other = new_question(now - timedelta(minutes=2), "Refund me.")
+        assistant.table._write(question_row(customer, other, IS_NEW))  # noqa: SLF001
+        assert request_refund(customer, other) is Outcome.SAVED
+
+    assistant.meanwhile(ask_too)
+    row = assistant.handle(question, FakeModel(uses(REFUND), says("I've requested the refund.")))
+
+    assert (row["question_state"], row["answer"]) == ("failed", None)
+    assert assistant.spent == 2 * 210 + ATTACK_CHECK_COSTS
+    [refund] = assistant.table.refunds("demo-1")
+    assert refund.question_id != question.id
+
+
+def test_the_second_of_two_answers_gives_no_money_back(assistant: Assistant) -> None:
+    question = assistant.ask()
+    first = answered(question, "You're on Pro.")
+    assistant.meanwhile(lambda customer, _: assistant.table.save_answer(customer, first, {}))
+
+    row = assistant.handle(question, FakeModel(says("It's $10.00 a month.")))
+
+    assert row["answer"] == "You're on Pro."
     assert assistant.spent == MOST_FOR_ONE_ANSWER
 
 

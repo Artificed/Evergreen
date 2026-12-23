@@ -51,6 +51,15 @@ def question_row(
     return customer_row(customer, f"{QUESTION}#{question.id}", record, only_if, values)
 
 
+def closed(customer: Customer, question: Question) -> RowUpdate:
+    return RowUpdate(
+        question_key(customer.id, question.id),
+        "SET question_state = :failed",
+        "question_state = :waiting",
+        {":failed": QuestionState.FAILED.value, ":waiting": QuestionState.WAITING.value},
+    )
+
+
 def for_a_person(customer: Customer, question: Question) -> Record:
     return listed(List.REQUESTS, sortable(question.asked_at), customer.id, question.id)
 
