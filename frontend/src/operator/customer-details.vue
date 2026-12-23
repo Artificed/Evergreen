@@ -34,7 +34,6 @@ const days = computed(() => layOutDays(account.value, timeline.data ?? []));
       :days="days"
       :label="`The customer's days. Today is ${formatLongDay(account.now)}`"
       :moving-to="account.moving_to ? toDay(account.moving_to) : null"
-      caption="Solid is what happened. Dashed is what comes next if nothing changes."
       linked
     />
     <div

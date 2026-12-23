@@ -33,7 +33,6 @@ provide(ACCOUNT, reactive({ me: toRef(() => me), timeline, waitFor }));
       :label="`Your days. Today is ${formatLongDay(me.now)}`"
       :linked="route.name === 'account'"
       :moving-to="me.moving_to ? toDay(me.moving_to) : null"
-      caption="Solid is what happened. Dashed is what comes next if nothing changes."
     />
     <TimeMachine v-if="me.plan !== 'free'" :me="me" />
     <TestCard v-if="needsCard" class="mt-9">
