@@ -62,8 +62,8 @@ class Questions:
         if self.budget.hold(question.asked_at):
             self.queue.send(customer.id, question.id)
         else:
-            failed = replace(question, state=QuestionState.FAILED)
-            self.store.save_answer(customer, failed, {"error": "no_money_left"})
+            refused = replace(question, state=QuestionState.NO_BUDGET)
+            self.store.save_answer(customer, refused, {})
         return self.one(customer, question.id)
 
     def one(self, customer: Customer, question_id: str) -> Shown:

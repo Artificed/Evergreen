@@ -20,6 +20,7 @@ class QuestionState(StrEnum):
     ANSWERED = "answered"
     BLOCKED = "blocked"
     FAILED = "failed"
+    NO_BUDGET = "no_budget"
 
 
 @dataclass(frozen=True, slots=True)

@@ -1152,7 +1152,7 @@ export interface components {
          * QuestionState
          * @enum {string}
          */
-        QuestionState: "waiting" | "answered" | "blocked" | "failed";
+        QuestionState: "waiting" | "answered" | "blocked" | "failed" | "no_budget";
         /** Redrive */
         Redrive: {
             /**

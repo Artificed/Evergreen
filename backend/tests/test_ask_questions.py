@@ -70,13 +70,13 @@ def test_a_demo_account_has_a_few_questions(shop: Shop) -> None:
     assert shop.api.call("GET", QUESTIONS, claims=GUEST).body == {"items": [], "left": 0}
 
 
-def test_a_question_without_money_left_can_still_go_to_a_person(shop: Shop) -> None:
+def test_a_question_without_budget_left_can_still_go_to_a_person(shop: Shop) -> None:
     today = day_of(datetime.now(UTC))
     use_up(f"LIMIT#ASSISTANT#{today}", "EVERYONE", used=DAILY_BUDGET)
 
     answer = ask(shop)
 
-    assert (answer.status, answer.body["state"]) == (202, "failed")
+    assert (answer.status, answer.body["state"]) == (202, "no_budget")
     assert queued() == []
     sent = shop.post(f"{QUESTIONS}/{answer.body['id']}/person")
     assert sent.body["person"]["answer"] is None
