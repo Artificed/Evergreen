@@ -38,12 +38,13 @@ variables {
   log_retention_days = 3
 }
 
-run "every_role_of_the_workflow_can_only_do_its_own_work" {
+run "every_role_can_only_do_its_own_work" {
   command = plan
 
   assert {
     condition = {
       for role, policy in {
+        assistant     = data.aws_iam_policy_document.assistant.json
         collector     = data.aws_iam_policy_document.collector.json
         late_payments = data.aws_iam_policy_document.late_payments.json
         notifier      = data.aws_iam_policy_document.notifier.json
@@ -53,6 +54,19 @@ run "every_role_of_the_workflow_can_only_do_its_own_work" {
         watcher       = data.aws_iam_policy_document.watcher.json
       } : role => sort(distinct(flatten([for statement in jsondecode(policy).Statement : statement.Action])))
       } == {
+      assistant = tolist([
+        "bedrock:InvokeGuardrailChecks",
+        "bedrock:InvokeModel",
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem",
+        "kms:Decrypt",
+        "sqs:ChangeMessageVisibility",
+        "sqs:DeleteMessage",
+        "sqs:GetQueueAttributes",
+        "sqs:ReceiveMessage",
+      ])
       collector = tolist(["kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage", "ssm:GetParameter"])
       late_payments = tolist([
         "kms:Decrypt",
@@ -100,6 +114,7 @@ run "every_role_of_the_workflow_can_only_do_its_own_work" {
     condition = {
       for sid, resources in merge([
         for policy in [
+          data.aws_iam_policy_document.assistant.json,
           data.aws_iam_policy_document.collector.json,
           data.aws_iam_policy_document.late_payments.json,
           data.aws_iam_policy_document.notifier.json,
@@ -114,22 +129,40 @@ run "every_role_of_the_workflow_can_only_do_its_own_work" {
       ContinuingAStepOnlyAcceptsAllResources = "*"
       ScheduleWakeUps                        = "arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-pr-12-wake-ups/*"
       SendingLogsOnlyAcceptsAllResources     = "*"
+      TheAttackCheckOnlyAcceptsAllResources  = "*"
       XRayOnlyAcceptsAllResources            = "*"
     }
     error_message = "Every other statement has to name its exact resources."
   }
 }
 
-run "every_role_of_the_workflow_only_reaches_its_own_rows" {
+run "every_policy_is_small_enough_for_aws" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for policy in [
+        data.aws_iam_policy_document.api,
+        data.aws_iam_policy_document.assistant,
+        data.aws_iam_policy_document.processor,
+        data.aws_iam_policy_document.timer,
+      ] : length(policy.minified_json) <= 9500
+    ])
+    error_message = "The inline policies of a role can have 10,240 characters together, and every function also gets the statements for its logs."
+  }
+}
+
+run "every_role_only_reaches_its_own_rows" {
   command = plan
 
   assert {
     condition = {
       for role, policy in {
-        notifier = data.aws_iam_policy_document.notifier.json
-        reminder = data.aws_iam_policy_document.save_steps.json
-        timer    = data.aws_iam_policy_document.timer.json
-        watcher  = data.aws_iam_policy_document.watcher.json
+        assistant = data.aws_iam_policy_document.assistant.json
+        notifier  = data.aws_iam_policy_document.notifier.json
+        reminder  = data.aws_iam_policy_document.save_steps.json
+        timer     = data.aws_iam_policy_document.timer.json
+        watcher   = data.aws_iam_policy_document.watcher.json
         } : role => sort(flatten([
           for statement in jsondecode(policy).Statement : [
             for pair in setproduct(
@@ -139,6 +172,14 @@ run "every_role_of_the_workflow_only_reaches_its_own_rows" {
           ] if anytrue([for action in flatten([statement.Action]) : startswith(action, "dynamodb:")])
       ]))
       } == {
+      assistant = tolist([
+        "dynamodb:GetItem CUSTOMER#*",
+        "dynamodb:PutItem CUSTOMER#*",
+        "dynamodb:PutItem OUTBOX#*",
+        "dynamodb:Query CUSTOMER#*",
+        "dynamodb:UpdateItem CUSTOMER#*",
+        "dynamodb:UpdateItem LIMIT#ASSISTANT#*",
+      ])
       notifier = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
       reminder = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
       timer    = tolist(["dynamodb:PutItem WAIT#*", "dynamodb:Query CUSTOMER#*", "dynamodb:UpdateItem WAIT#*"])
@@ -150,6 +191,7 @@ run "every_role_of_the_workflow_only_reaches_its_own_rows" {
   assert {
     condition = alltrue(flatten([
       for policy in [
+        data.aws_iam_policy_document.assistant.json,
         data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
         data.aws_iam_policy_document.watcher.json,
@@ -163,10 +205,16 @@ run "every_role_of_the_workflow_only_reaches_its_own_rows" {
   }
 
   assert {
-    condition = one([
-      for statement in jsondecode(data.aws_iam_policy_document.save_steps.json).Statement :
-      statement.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] if statement.Action == "dynamodb:PutItem"
-    ]) == "TransactWriteItems"
+    condition = alltrue(flatten([
+      for policy in [
+        data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.save_steps.json,
+        ] : [
+        for statement in jsondecode(policy).Statement :
+        statement.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == "TransactWriteItems"
+        if statement.Action == "dynamodb:PutItem" || endswith(statement.Sid, "OnlyInOneTransaction")
+      ]
+    ]))
     error_message = "A step can only be saved together with its message."
   }
 }

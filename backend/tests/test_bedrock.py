@@ -1,3 +1,5 @@
+import re
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import boto3
@@ -5,13 +7,22 @@ import pytest
 from botocore.exceptions import ClientError, ReadTimeoutError
 from botocore.stub import ANY, Stubber
 
-from evergreen.adapters.bedrock import MODELS, PATIENT, BedrockModel, ModelSettings
+from evergreen.adapters.bedrock import (
+    LONGEST_REPLY,
+    MODELS,
+    PATIENT,
+    BedrockModel,
+    ModelSettings,
+)
+from evergreen.assistant.answering import MOST_MODEL_CALLS
 from evergreen.assistant.conversation import ModelError, ToolCall, Usage, customer_says
 from evergreen.assistant.tools import TOOLS
+from evergreen.domain.questions import ATTACK_CHECK_COSTS, MOST_FOR_ONE_ANSWER
 
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime import BedrockRuntimeClient
 
+INFRASTRUCTURE = Path(__file__).parents[2] / "infrastructure"
 SETTINGS = ModelSettings("example.model-v1:0", 0.15, 0.60, {"temperature": 0.0}, {"effort": "low"})
 ASKED = [customer_says("When do I pay?")]
 
@@ -95,6 +106,21 @@ def test_a_model_that_breaks_down_names_the_reason(
     with pytest.raises(ModelError) as failed:
         model.reply("Be kind.", ASKED, TOOLS)
     assert failed.value.reason == reason
+
+
+def test_the_functions_and_the_test_questions_may_use_the_model_that_they_ask() -> None:
+    settings = (INFRASTRUCTURE / "modules" / "evergreen" / "assistant.tf").read_text()
+    [chosen] = re.findall(r'assistant_model\s+= "(.+)"', settings)
+    arn = f'"arn:aws:bedrock:us-east-1::foundation-model/{MODELS[chosen].id}"'
+
+    assert arn in settings
+    assert arn in (INFRASTRUCTURE / "bootstrap" / "evals.tf").read_text()
+
+
+def test_the_money_that_is_set_aside_covers_the_dearest_answer() -> None:
+    dearest_call = MODELS["gpt-oss-120b"].micro_dollars(6_000, LONGEST_REPLY)
+
+    assert MOST_MODEL_CALLS * dearest_call + ATTACK_CHECK_COSTS <= MOST_FOR_ONE_ANSWER
 
 
 def test_a_model_is_not_waited_for_longer_than_the_queue_waits() -> None:
