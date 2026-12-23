@@ -211,3 +211,4 @@ Docker is the only thing to install.
 43. [The page gets its types from the OpenAPI file](docs/adr/0043-the-page-gets-its-types-from-the-openapi-file.md)
 44. [The page asks again instead of waiting for a message](docs/adr/0044-the-page-asks-again-instead-of-waiting.md)
 45. [Every price is in dollars](docs/adr/0045-every-price-is-in-dollars.md)
+46. [A failed event is tried again after ten seconds](docs/adr/0046-a-failed-event-is-tried-again-after-ten-seconds.md)
