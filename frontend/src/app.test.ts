@@ -226,10 +226,13 @@ describe("the time machine", () => {
   });
 
   it("only skips days while a payment is late", async () => {
-    openPage("/account", { me: isLate() });
+    openPage("/account", { me: isLate({ next_payment_fails: true }) });
     expect(await button("Skip 7 days")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^Skip to/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Make the next/ })).not.toBeInTheDocument();
+    expect(await button("Fix your card")).toBeVisible();
+    for (const name of [/^Skip to/, /^Make the next/, "Use a working card"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText("Your card will be declined next time.")).not.toBeInTheDocument();
   });
 
   it("makes the next payment fail and offers a card that works", async () => {
