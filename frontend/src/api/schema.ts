@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/demo/crash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crash */
+        post: operations["crash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo/fail-payment": {
         parameters: {
             query?: never;
@@ -55,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/demo/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend */
+        post: operations["resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo/session": {
         parameters: {
             query?: never;
@@ -66,6 +100,23 @@ export interface paths {
         put?: never;
         /** Start Demo */
         post: operations["start_demo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/demo/shuffle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shuffle */
+        post: operations["shuffle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -467,6 +518,47 @@ export interface components {
             /** Type */
             type: string;
         };
+        /**
+         * ExperimentKind
+         * @enum {string}
+         */
+        ExperimentKind: "crash" | "resend" | "shuffle";
+        /** ExperimentState */
+        ExperimentState: {
+            /**
+             * Changed
+             * @description How many of them changed something, because Stripe had news
+             */
+            changed: number;
+            /** Crashed At */
+            crashed_at: string | null;
+            /**
+             * Event Type
+             * @description The type of the event that was sent again, or that crashed
+             */
+            event_type: string | null;
+            /**
+             * Handled
+             * @description How many of them are handled
+             */
+            handled: number;
+            /**
+             * Handled At
+             * @description When the last one of them was handled
+             */
+            handled_at: string | null;
+            kind: components["schemas"]["ExperimentKind"];
+            /**
+             * Sent
+             * @description How many events it's about
+             */
+            sent: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
         /** FailPaymentResult */
         FailPaymentResult: {
             /** Next Payment Fails */
@@ -538,6 +630,8 @@ export interface components {
              * @description When a cancelled subscription ends
              */
             ends_at: string | null;
+            /** @description What happened to the last experiment, until ten minutes after its start */
+            experiment: components["schemas"]["ExperimentState"] | null;
             /**
              * Expires At
              * @description When the demo account ends
@@ -701,6 +795,12 @@ export interface components {
         TimelineEntry: {
             after: components["schemas"]["CustomerState"];
             /**
+             * Again
+             * @description Whether POST /v1/demo/shuffle sent an event that had been handled before
+             * @default false
+             */
+            again: boolean;
+            /**
              * At
              * Format: date-time
              */
@@ -713,6 +813,12 @@ export interface components {
             id: string;
             /** Invoices */
             invoices: components["schemas"]["ChangedInvoice"][];
+            /**
+             * Tries
+             * @description How many tries it took to handle the event
+             * @default 1
+             */
+            tries: number;
             /** Version */
             version: number;
         };
@@ -834,6 +940,49 @@ export interface operations {
             };
         };
     };
+    crash: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentState"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
     fail_payment: {
         parameters: {
             query?: never;
@@ -877,6 +1026,49 @@ export interface operations {
             };
         };
     };
+    resend: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentState"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
     start_demo: {
         parameters: {
             query?: never;
@@ -896,6 +1088,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemoSession"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    shuffle: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentState"];
                 };
             };
             /** @description What went wrong, in the format of RFC 9457 */
