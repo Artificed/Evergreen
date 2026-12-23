@@ -146,6 +146,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
         boto3.client("scheduler").create_schedule_group(Name=SETTINGS["SCHEDULE_GROUP_NAME"])
         here = World(stripe, workflow)
         for name in ("collector", "notifier", "reminder", "timer", "watcher"):
+            monkeypatch.setenv("POWERTOOLS_SERVICE_NAME", name)
             here.modules[name] = load(name)
             for handler in here.modules[name].logger.handlers:
                 monkeypatch.setattr(handler, "stream", here.output)
