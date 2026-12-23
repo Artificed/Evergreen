@@ -216,8 +216,7 @@ def mistakes(answer: str, known: Known) -> list[str]:
     found += [message for pattern, message in NEVER if pattern.search(answer)]
     found += [
         f"Don't write \"{claim}\", because that didn't happen."
-        for sentence in sentences
-        for claim in wrong_claims(sentence, known.account, asked_now=known.asked_now)
+        for claim in wrong_claims(answer, known.account, asked_now=known.asked_now)
     ]
     if known.asked_now and ASK_A_PERSON.lower() in answer.lower():
         found.append(f'Leave out "{ASK_A_PERSON}", because a person already gets the refund.')

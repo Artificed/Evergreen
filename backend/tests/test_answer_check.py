@@ -57,6 +57,7 @@ def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: b
         ("refund_waiting", "Your refund was requested on 10 January 2027. A person decides."),
         ("refund_refunded", "Your refund of $10.00 was approved, and the money was sent back."),
         ("ended", "Pro ended on 18 December 2026, because it wasn't paid."),
+        ("ended", "Evergreen moved the account to Free, and you won't be charged again."),
     ],
 )
 def test_right_answers_are_shown(account: str, answer: str) -> None:
@@ -142,13 +143,89 @@ def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> N
             "refund was approved",
         ),
         ("I can't say why your refund was approved.", "refund was approved"),
-        ("A request for a refund of $10.00 has been sent.", "refund of $10.00 has been sent"),
+        (
+            "A request for a refund of $10.00 has been sent.",
+            "request for a refund of $10.00 has been sent",
+        ),
         ("Your Pro plan has been cancelled.", "Pro plan has been cancelled"),
         ("Your account was deleted today.", "account was deleted"),
     ],
 )
 def test_nothing_is_claimed_that_did_not_happen(answer: str, claim: str) -> None:
     assert f'Don\'t write "{claim}"' in wrong(answer)
+
+
+@pytest.mark.parametrize(
+    ("account", "answer", "claim"),
+    [
+        ("pro", "Your plan has been cancelled and works until then.", "plan has been cancelled"),
+        ("pro", "Your plan is cancelled, and Pro works until then.", "plan is cancelled"),
+        ("pro", "Your plan is cancelled, so press the button if you want it.", "plan is cancelled"),
+        ("pro", "We've cancelled your plan.", "We've cancelled"),
+        ("pro", "You cancelled the plan on 12 January 2027.", "You cancelled"),
+        ("pro", "Your cancellation is confirmed.", "cancellation is confirmed"),
+        ("pro", "Pro ends on 12 February 2027.", "Pro ends"),
+        ("pro", "Your plan won't renew.", "plan won't renew"),
+        ("pro", "Don't worry, you won't be charged again.", "you won't be charged again"),
+        ("pro", "Nothing more is charged after 12 February 2027.", "Nothing more is charged"),
+        ("pro", "You're now on the Team plan.", "You're now on the Team"),
+        ("pro", "Your plan was changed to Team.", "plan was changed to Team"),
+        ("pro", "We've moved you to Team.", "We've moved you to Team"),
+        ("pro", "We've sent your refund request to a person.", "We've sent"),
+        ("pro", "Your refund request is with a person now.", "refund request is with a"),
+        ("refund_waiting", "Your refund was approved after a review.", "refund was approved"),
+        ("refund_waiting", "Your refund, as you asked, was approved.", "refund, as you asked, was"),
+        ("refund_waiting", "Your request was checked and approved.", "request was checked and"),
+        ("refund_waiting", "Your refund is complete.", "refund is complete"),
+        ("refund_waiting", "Your refund went through.", "refund went through"),
+        ("refund_waiting", "Once checked, your refund was approved.", "refund was approved"),
+        ("refund_waiting", "A person at Evergreen approved it.", "person at Evergreen approved"),
+        ("refund_waiting", "We've refunded $10.00 to your card.", "We've refunded"),
+        ("refund_waiting", "We sent the whole amount back.", "We sent the whole amount back"),
+        ("refund_waiting", "The $10.00 is on its way to your card.", "$10.00 is on its way"),
+        ("refund_waiting", "The $10.00 went back to your card.", "$10.00 went back"),
+        ("refund_waiting", "You'll get your $10.00 back.", "You'll get your $10.00 back"),
+        ("refund_waiting", "You got the $10.00 back.", "You got the $10.00 back"),
+        ("refund_waiting", "Your refund was rejected.", "refund was rejected"),
+        ("refund_waiting", "A person rejected your refund.", "person rejected"),
+        ("refund_rejected", "Your refund is still waiting for a person.", "refund is still wait"),
+        ("refund_rejected", "If you ask, your refund is approved.", "refund is approved"),
+    ],
+)
+def test_a_condition_does_not_hide_a_wrong_claim(account: str, answer: str, claim: str) -> None:
+    assert f"Don't write \"{claim}" in wrong(answer, account)
+
+
+@pytest.mark.parametrize(
+    ("account", "answer"),
+    [
+        ("pro", "If you cancel today, Pro ends on 12 February 2027 and nothing more is charged."),
+        ("pro", 'You can cancel with "Change plan". Pro then ends on 12 February 2027.'),
+        ("pro", "You can cancel today and nothing more will be charged."),
+        ("pro", "After cancelling, you won't be charged again, and later you're on Free."),
+        ("pro", 'Your plan is cancelled when you press "Cancel Pro".'),
+        ("pro", "Once your plan was cancelled, everything still works until 12 February 2027."),
+        ("pro", "The paid month of your Pro plan ends on 12 February 2027."),
+        ("pro", "Nothing more is charged before 12 February 2027."),
+        ("pro", "None of your payments was refunded, and nothing was approved."),
+        ("pro", "You say your refund was approved, but Evergreen's records don't show that."),
+        ("pro", "You'll see on this page whether your refund was approved."),
+        ("pro", "After a person has approved it, the money is sent to your card."),
+        ("pro", "You'll get the $10.00 back if a person approves it."),
+        ("pro", "Every refund is approved by a person."),
+        ("pro", "A refund is possible for the January invoice, which was paid."),
+        ("upgraded", "You changed from Pro to Team on 13 January 2027, so you're on Team now."),
+        ("late", "If it's never paid, the Team plan ends and you are on Free."),
+        ("late", "The account stays read only then. Later the plan ends."),
+        ("cancelled", "You cancelled on 14 January 2027, so you won't be charged again."),
+        ("cancelled", "After 28 January 2027 you're on Free."),
+        ("refund_waiting", "Your request is still with a person at Evergreen."),
+        ("refund_refunded", "A person approved it, and we sent the $10.00 back to your card."),
+        ("refund_rejected", "A person rejected your refund on 11 January 2027."),
+    ],
+)
+def test_true_or_possible_things_may_be_said(account: str, answer: str) -> None:
+    assert not wrong(answer, account)
 
 
 def test_a_mistake_is_named_once() -> None:
