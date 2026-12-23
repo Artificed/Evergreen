@@ -47,6 +47,11 @@ describe("an answer", () => {
       makeQuestion({ state: "failed", answer: null }),
       "The assistant couldn't answer this. Try it again in a moment, or ask a person.",
     ],
+    [
+      "says when the budget of the day is used up",
+      makeQuestion({ state: "no_budget", answer: null }),
+      "The assistant has used up its budget for today and is back tomorrow. A person can still answer this.",
+    ],
   ])("%s", (_, question, text) => {
     expect(describeAnswer(question)).toBe(text);
   });
