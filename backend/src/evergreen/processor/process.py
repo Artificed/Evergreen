@@ -6,13 +6,14 @@ from enum import StrEnum
 from typing import Protocol
 
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, StoredEvent
-from evergreen.domain.customers import Customer, Latest, next_state
+from evergreen.domain.customers import Customer, ExpiredCustomerError, Latest, next_state
 
 TRIES = 3
 
 
 class Outcome(StrEnum):
     APPLIED = "applied"
+    EXPIRED_CUSTOMER = "expired_customer"
     REPEAT = "repeat"
     UNKNOWN_CUSTOMER = "unknown_customer"
 
@@ -48,13 +49,20 @@ def process(event_id: str, store: Store, billing: Billing, clock: Clock) -> Resu
     return Result(Outcome.REPEAT)
 
 
+def skip(event: StoredEvent, outcome: Outcome, store: Store, clock: Clock) -> Result:
+    store.skip(event, outcome, clock())
+    return Result(outcome)
+
+
 def apply(event: StoredEvent, store: Store, billing: Billing, clock: Clock) -> Result:
     charged = billing.customer_of_charge(event.charge_id) if event.charge_id else None
     for _ in range(TRIES):
-        customer = store.customer(charged or event.group, clock())
+        try:
+            customer = store.customer(charged or event.group, clock())
+        except ExpiredCustomerError:
+            return skip(event, Outcome.EXPIRED_CUSTOMER, store, clock)
         if customer is None:
-            store.skip(event, Outcome.UNKNOWN_CUSTOMER, clock())
-            return Result(Outcome.UNKNOWN_CUSTOMER)
+            return skip(event, Outcome.UNKNOWN_CUSTOMER, store, clock)
         latest = billing.latest(customer)
         now = clock()
         change = Change(event, customer, next_state(latest, now), now, latest.invoices)

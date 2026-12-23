@@ -7,6 +7,10 @@ from evergreen.domain.plans import Feature
 from evergreen.domain.subscriptions import Subscription
 
 
+class ExpiredCustomerError(Exception):
+    pass
+
+
 @dataclass(frozen=True, slots=True)
 class Latest:
     subscriptions: tuple[Subscription, ...] = ()

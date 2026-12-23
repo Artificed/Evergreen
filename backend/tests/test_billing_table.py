@@ -21,7 +21,7 @@ from evergreen.domain.changes import (
     StoredEvent,
     change_record,
 )
-from evergreen.domain.customers import Customer, State
+from evergreen.domain.customers import Customer, ExpiredCustomerError, State
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.subscriptions import Status, Subscription
@@ -229,15 +229,34 @@ def test_every_row_of_a_demo_customer_expires_with_the_customer(table: Table) ->
 
     table.save(change(demo, latest_invoices=(make_invoice(1, NOW),)))
 
-    written = rows("CUSTOMER#customer-2") + rows("STRIPE#cus_2") + rows("OUTBOX#")
-    written += rows("STRIPE#clock_2")
-    assert len(written) == 8
+    written = rows("CUSTOMER#customer-2") + rows("OUTBOX#")
+    assert len(written) == 6
     assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}
     saved = table.customer("cus_2", NOW)
     assert saved
     assert saved == replace(demo, version=1, state=state(), invoices=saved.invoices)
-    assert table.customer("cus_2", expires - timedelta(seconds=1)) is not None
-    assert table.customer("cus_2", expires) is None
+    assert table.account("customer-2", expires - timedelta(seconds=1)) == saved
+    assert table.account("customer-2", expires) is None
+
+
+def test_the_stripe_ids_stay_a_few_days_longer_than_the_demo_customer(table: Table) -> None:
+    expires = NOW.replace(microsecond=0) + timedelta(hours=24)
+    table.register(Customer("customer-2", "cus_2", "clock_2", expires_at=expires), NOW)
+
+    ids = rows("STRIPE#cus_2") + rows("STRIPE#clock_2")
+    assert len(ids) == 2
+    assert {int(row["expires_at"]) for row in ids} == {
+        int((expires + timedelta(days=3)).timestamp())
+    }
+    for stripe_id in ("cus_2", "clock_2"):
+        assert table.customer(stripe_id, expires - timedelta(seconds=1)) is not None
+        with pytest.raises(ExpiredCustomerError):
+            table.customer(stripe_id, expires)
+
+
+def test_a_customer_is_found_by_our_own_id(table: Table) -> None:
+    assert table.account("customer-1", NOW) == CUSTOMER
+    assert table.account("customer-2", NOW) is None
 
 
 def test_a_customer_is_registered_only_once(table: Table) -> None:

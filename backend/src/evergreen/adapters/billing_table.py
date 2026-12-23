@@ -1,4 +1,5 @@
 import json
+import math
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
@@ -13,7 +14,7 @@ from evergreen.domain.changes import (
     StoredEvent,
     change_record,
 )
-from evergreen.domain.customers import Customer, State
+from evergreen.domain.customers import Customer, ExpiredCustomerError, State
 from evergreen.domain.plans import Feature
 from evergreen.domain.records import (
     Record,
@@ -33,6 +34,7 @@ if TYPE_CHECKING:
     type Row = dict[str, AttributeValueTypeDef]
 
 KEEP_MESSAGES = timedelta(days=30)
+KEEP_EXPIRED_IDS = timedelta(days=3)
 NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
 
 to_attribute = TypeSerializer().serialize
@@ -121,11 +123,14 @@ class BillingTable:
             "clock_id": customer.clock_id,
             "created_at": now.isoformat(),
         }
-        lookup = {"customer_id": customer.id}
+        lookup: Record = {"customer_id": customer.id}
+        if customer.expires_at:
+            lookup |= expiry(customer.expires_at + KEEP_EXPIRED_IDS)
+            lookup["customer_expires_at"] = expires["expires_at"]
         rows = [
             self._put(key(f"CUSTOMER#{customer.id}", "NOW#PROFILE"), profile | expires),
             *(
-                self._put(key(f"STRIPE#{stripe_id}", "STRIPE"), lookup | expires)
+                self._put(key(f"STRIPE#{stripe_id}", "STRIPE"), lookup)
                 for stripe_id in (customer.stripe_id, customer.clock_id)
                 if stripe_id
             ),
@@ -136,20 +141,25 @@ class BillingTable:
 
     def customer(self, stripe_id: str, now: datetime) -> Customer | None:
         lookup = self._get(f"STRIPE#{stripe_id}", "STRIPE")
-        if lookup is None or is_expired(lookup, now):
+        if lookup is None:
             return None
+        if lookup.get("customer_expires_at", math.inf) <= now.timestamp():
+            raise ExpiredCustomerError
+        return self.account(lookup["customer_id"], now)
+
+    def account(self, customer_id: str, now: datetime) -> Customer | None:
         found = self._client.query(
             TableName=self._table,
             KeyConditionExpression="pk = :pk AND begins_with(sk, :now)",
-            ExpressionAttributeValues=to_row(
-                {":pk": f"CUSTOMER#{lookup['customer_id']}", ":now": "NOW#"}
-            ),
+            ExpressionAttributeValues=to_row({":pk": f"CUSTOMER#{customer_id}", ":now": "NOW#"}),
             ConsistentRead=True,
         )
         rows = {row["sk"]: row for row in map(from_row, found["Items"])}
-        profile = rows["NOW#PROFILE"]
+        profile = rows.get("NOW#PROFILE")
+        if profile is None or is_expired(profile, now):
+            return None
         customer = Customer(
-            id=lookup["customer_id"],
+            id=customer_id,
             stripe_id=profile["stripe_id"],
             clock_id=profile["clock_id"],
             expires_at=datetime.fromtimestamp(int(profile["expires_at"]), UTC)

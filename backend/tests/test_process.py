@@ -239,6 +239,15 @@ def test_an_event_of_somebody_else_is_marked_as_done_without_a_change(shop: Shop
     assert shop.store.timeline == shop.store.outbox == []
 
 
+def test_an_event_of_a_demo_customer_who_expired_is_skipped(shop: Shop) -> None:
+    expired = Customer("customer-1", CUSTOMER, CLOCK, expires_at=START)
+    shop.store.register(expired, START)
+
+    assert shop.deliver("evt_1") is Outcome.EXPIRED_CUSTOMER
+    assert shop.deliver("evt_1") is Outcome.REPEAT
+    assert shop.store.timeline == shop.store.outbox == []
+
+
 def test_a_dispute_is_found_through_its_charge(shop: Shop) -> None:
     shop.stripe.dispute()
 
