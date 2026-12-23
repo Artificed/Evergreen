@@ -152,6 +152,11 @@ def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> N
             "A request for a refund of $10.00 has been sent.",
             "request for a refund of $10.00 has been sent",
         ),
+        (
+            "A person at Evergreen has been asked to refund invoice OAKTR9P2-0003.",
+            "person at Evergreen has been asked",
+        ),
+        ("Our team was informed about the refund.", "team was informed"),
         ("Your Pro plan has been cancelled.", "Pro plan has been cancelled"),
         ("Your account was deleted today.", "account was deleted"),
     ],
@@ -220,6 +225,7 @@ def test_a_condition_does_not_hide_a_wrong_claim(account: str, answer: str, clai
         ("pro", "Every refund is approved by a person."),
         ("pro", "A refund is possible for the January invoice, which was paid."),
         ("pro", "A refund can only be given for a payment that was made."),
+        ("pro", 'A person at Evergreen is asked when you press "Ask a person".'),
         ("upgraded", "You changed from Pro to Team on 13 January 2027, so you're on Team now."),
         ("late", "If it's never paid, the Team plan ends and you are on Free."),
         ("late", "The account stays read only then. Later the plan ends."),
@@ -261,6 +267,7 @@ def test_a_new_request_may_be_told_but_not_its_approval() -> None:
     assert not wrong("I've requested the refund of $10.00. A person decides.", asked_now=True)
     assert not wrong("A request for a refund of $10.00 has been sent.", asked_now=True)
     assert not wrong("I've sent the $10.00 to a person, who decides about it.", asked_now=True)
+    assert not wrong("A person has been asked to give the $10.00 back.", asked_now=True)
     assert wrong("I've requested the refund of $10.00 and it is approved.", asked_now=True)
 
 

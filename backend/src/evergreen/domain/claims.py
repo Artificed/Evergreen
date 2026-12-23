@@ -218,6 +218,11 @@ CLAIMS = (
     Claim(REFUND, rf"{IS} {ASKED}", Told.was_asked, before_a_decision),
     Claim(r"\b(?:we|evergreen)$", rf"{DID} {ASKED}(?=[^,;]* refund\b)", Told.was_asked),
     Claim(
+        r"\b(?:person|operator|someone|team)(?: at evergreen)? $",
+        rf"{WAS} (?:asked|told|informed|notified|contacted)",
+        Told.was_asked,
+    ),
+    Claim(
         REFUNDS,
         r"\b(?:is|are)(?: still| now| already| currently)*"
         r" (?:with (?:a|our|the)|waiting|pending|under review|in review|"
