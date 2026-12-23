@@ -1,10 +1,12 @@
 locals {
   api_key        = "/evergreen/${var.environment_type}/stripe/api-key"
+  api_key_arn    = "arn:aws:ssm:us-east-1:${var.account_id}:parameter${local.api_key}"
   visitor_secret = "/evergreen/${var.environment_type}/visitor-secret"
   user_pools     = "arn:aws:cognito-idp:us-east-1:${var.account_id}:userpool/*"
 
   api_secret_arns = [
-    for name in [local.api_key, local.visitor_secret] : "arn:aws:ssm:us-east-1:${var.account_id}:parameter${name}"
+    local.api_key_arn,
+    "arn:aws:ssm:us-east-1:${var.account_id}:parameter${local.visitor_secret}",
   ]
 }
 
