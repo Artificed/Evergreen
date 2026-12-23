@@ -167,17 +167,23 @@ run "triggers_only_start_functions_of_the_same_environment" {
 
   assert {
     condition = {
-      for environment, policy in data.aws_iam_policy_document.deploy : environment => distinct(flatten([
-        for statement in policy.statement : [
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => {
+        for statement in policy.statement : statement.sid => toset([
           for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
-        ] if length(setintersection(statement.actions, ["lambda:CreateEventSourceMapping", "lambda:DeleteEventSourceMapping", "lambda:UpdateEventSourceMapping"])) > 0
-      ]))
+        ]) if length(setintersection(statement.actions, ["lambda:CreateEventSourceMapping", "lambda:DeleteEventSourceMapping", "lambda:UpdateEventSourceMapping"])) > 0
+      }
       } == {
-      preview    = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-*"])
-      staging    = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-staging-*"])
-      production = tolist(["ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-production-*"])
+      for environment, name in { preview = "pr-*", staging = "staging", production = "production" } : environment => {
+        CreatingTriggersOnlyAcceptsAllResources = toset([
+          "ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-${trimsuffix(name, "-*")}-*",
+        ])
+        ChangeTriggers = toset([
+          "ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-${trimsuffix(name, "-*")}-*",
+          "StringLike aws:ResourceTag/Environment ${name}",
+        ])
+      }
     }
-    error_message = "The ARN of a trigger doesn't say whose it is, so its function has to."
+    error_message = "The ARN of a trigger doesn't say whose it is, so its function and its tag have to."
   }
 }
 

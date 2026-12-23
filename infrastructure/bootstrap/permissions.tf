@@ -140,6 +140,12 @@ data "aws_iam_policy_document" "deploy" {
       variable = "lambda:FunctionArn"
       values   = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}"]
     }
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:ResourceTag/Environment"
+      values   = [local.environment_tags[each.key]]
+    }
   }
 
   statement {
