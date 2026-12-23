@@ -18,6 +18,7 @@ from evergreen.api.models import (
     DemoSession,
     FeatureAccess,
     Hello,
+    InboxPage,
     InvoicePage,
     Me,
     PlanRequest,
@@ -118,6 +119,12 @@ def timeline(
 ) -> TimelinePage:
     page = used.store.newest(customer.id, "TIMELINE", limit, to_position(cursor))
     return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+
+
+@v1.get("/inbox")
+def inbox(customer: Account, used: Used, limit: Limit = 20, cursor: Cursor = None) -> InboxPage:
+    page = used.store.newest(customer.id, "INBOX", limit, to_position(cursor))
+    return InboxPage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
 @v1.post("/checkout")

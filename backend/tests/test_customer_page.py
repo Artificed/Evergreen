@@ -234,6 +234,32 @@ def test_the_timeline_also_shows_what_evergreen_did(api: Api) -> None:
     assert me(api)["version"] == 2
 
 
+def test_the_inbox_shows_the_newest_email_first(api: Api) -> None:
+    invoices = [make_invoice(n, NOW + n * DAY, InvoiceStatus.PAID) for n in (3, 2, 1)]
+    save(api.table, make_subscription(), invoices=invoices)
+    for invoice in invoices:
+        send_receipt(api.table, "demo-1", invoice)
+
+    first = api.call("GET", "/v1/inbox", claims=GUEST, query="limit=2").body
+    cursor = first["next_cursor"]
+    second = api.call("GET", "/v1/inbox", claims=GUEST, query=f"limit=2&cursor={cursor}").body
+
+    assert [each["at"] for each in first["items"]] == [shown(NOW + 3 * DAY), shown(NOW + 2 * DAY)]
+    assert second == {
+        "items": [
+            {
+                "id": "email_payment_received_in_1",
+                "at": shown(NOW + DAY),
+                "kind": "payment_received",
+                "subject": "Thanks for your payment",
+                "text": "We got your payment of $10.00. You can find invoice EVER-0001 on the "
+                "billing page.",
+            }
+        ],
+        "next_cursor": None,
+    }
+
+
 def cursor(position: str) -> str:
     return urlsafe_b64encode(position.encode()).decode().rstrip("=")
 

@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import Customer, access_now
+from evergreen.domain.emails import EmailKind
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
 from evergreen.domain.plans import FREE, PLANS, Feature
@@ -196,6 +197,19 @@ class TimelineEntry(Answer):
 
 class TimelinePage(Answer):
     items: list[TimelineEntry]
+    next_cursor: str | None
+
+
+class SentEmail(Answer):
+    id: str
+    at: datetime = Field(description="The time of the customer when it was sent")
+    kind: EmailKind
+    subject: str
+    text: str
+
+
+class InboxPage(Answer):
+    items: list[SentEmail]
     next_cursor: str | None
 
 

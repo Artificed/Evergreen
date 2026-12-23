@@ -9,7 +9,7 @@ import pytest
 from api_tools import Api, claims_of, new_key
 from fake_stripe import FakeStripe
 from operations import OPERATIONS, PUBLIC
-from saved_customers import DAY, NOW, make_customer, make_subscription, save
+from saved_customers import DAY, NOW, make_customer, make_subscription, save, send_receipt
 from simulated_stripe import make_invoice
 from tables import read_rows
 
@@ -69,6 +69,7 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {"query": f"cursor={other.cursor(other.invoice_ids[1])}&limit=100"},
     ],
     "timeline": lambda other: [{}, {"query": f"cursor={other.cursor(other.invoice_ids[0])}"}],
+    "inbox": lambda other: [{}, {"query": f"cursor={other.cursor(other.invoice_ids[0])}"}],
     "start_checkout": lambda other: [
         {"body": {"plan": "team"}},
         {"body": {"plan": "team"}, "headers": {"idempotency-key": other.key}},
@@ -133,6 +134,7 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
         invoices=invoices,
         customer=customer,
     )
+    send_receipt(api.table, customer.id, invoices[0])
     claims, headers = claims_of(customer.id), {"idempotency-key": new_key()}
     preview = api.call("POST", "/v1/subscription/preview", body={"plan": "team"}, claims=claims)
     for path in ("cancel", "resume"):
@@ -219,9 +221,11 @@ def test_a_customer_sees_its_own_data(api: Api, stripe: FakeStripe) -> None:
     me = sign_up(api, stripe, 1)
     sign_up(api, stripe, 2)
 
-    page = api.call("GET", "/v1/invoices", claims=claims_of(me.id)).body
+    invoices = api.call("GET", "/v1/invoices", claims=claims_of(me.id)).body["items"]
+    emails = api.call("GET", "/v1/inbox", claims=claims_of(me.id)).body["items"]
 
-    assert [invoice["id"] for invoice in page["items"]] == list(me.invoice_ids)
+    assert [invoice["id"] for invoice in invoices] == list(me.invoice_ids)
+    assert [email["id"] for email in emails] == [f"email_payment_received_{me.invoice_ids[0]}"]
 
 
 @pytest.mark.parametrize(
