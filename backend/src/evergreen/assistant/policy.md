@@ -4,8 +4,8 @@ $plans
 - The first Pro plan of an account starts with a free trial of $trial_days days.
 - Every plan is paid by the month with a card, in US dollars. There are no yearly plans, no discounts and no other prices.
 - The free trial needs a card too, but nothing is charged before it ends.
-- Stripe keeps the card and takes the payments. Evergreen never sees the number of a card.
-- Evergreen is a demo. Everybody pays with the test card 4242 4242 4242 4242 instead of a real one, so no real money is ever charged or paid back. Only mention that when the customer asks about real money or which card to use.
+- Customers enter their card on Stripe's own page, and only Stripe keeps it. Evergreen never sees or saves its number.
+- Evergreen is a demo. Everybody enters the test card 4242 4242 4242 4242 instead of a real one, so no real money is ever charged or paid back. Only mention that when the customer asks about real money or which card to use.
 
 Rules:
 - A change of the plan starts right away. The customer pays the new price for the days that are left, minus what they already paid for those days. If something is left over, it becomes a credit for the next payments.
