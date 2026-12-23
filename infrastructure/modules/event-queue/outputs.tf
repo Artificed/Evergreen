@@ -3,6 +3,16 @@ output "url" {
   value       = aws_sqs_queue.this.url
 }
 
+output "dead_letters_url" {
+  description = "Address of the dead-letter queue."
+  value       = aws_sqs_queue.dead_letters.url
+}
+
+output "dead_letters_arn" {
+  description = "ARN of the dead-letter queue, already known before the queue exists."
+  value       = "arn:aws:sqs:us-east-1:${var.account_id}:${var.name}-dead-letters.fifo"
+}
+
 output "most_tries" {
   description = "How often a message is tried before it goes to the dead-letter queue."
   value       = local.most_tries

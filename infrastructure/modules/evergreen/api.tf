@@ -13,9 +13,10 @@ locals {
 data "aws_iam_policy_document" "api" {
   dynamic "statement" {
     for_each = {
-      ReadCustomers     = { actions = ["dynamodb:Query"], rows = ["CUSTOMER#*"] }
-      CountDemoAccounts = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#DEMO#*"] }
-      KeepPlanChanges   = { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], rows = ["CHANGE#*"] }
+      ReadCustomers                = { actions = ["dynamodb:BatchGetItem", "dynamodb:Query"], rows = ["CUSTOMER#*"] }
+      FindCustomersByTheirStripeId = { actions = ["dynamodb:GetItem"], rows = ["STRIPE#*"] }
+      CountDemoAccounts            = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#DEMO#*"] }
+      KeepPlanChanges              = { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], rows = ["CHANGE#*"] }
     }
 
     content {
@@ -35,6 +36,48 @@ data "aws_iam_policy_document" "api" {
         values   = ["false"]
       }
     }
+  }
+
+  statement {
+    sid       = "ReadLists"
+    actions   = ["dynamodb:Query"]
+    resources = [module.table.lists_arn]
+  }
+
+  statement {
+    sid       = "SeeTheNextStepOfWorkflowsWithoutTheirTokens"
+    actions   = ["dynamodb:Query"]
+    resources = [module.table.arn]
+
+    condition {
+      test     = "ForAllValues:StringLike"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["WAIT#*"]
+    }
+
+    condition {
+      test     = "Null"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["false"]
+    }
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "dynamodb:Attributes"
+      values   = ["pk", "sk", "step"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "dynamodb:Select"
+      values   = ["SPECIFIC_ATTRIBUTES"]
+    }
+  }
+
+  statement {
+    sid       = "SeeWhetherWorkflowsAreRunning"
+    actions   = ["states:DescribeExecution"]
+    resources = ["${replace(local.late_payments_arn, ":stateMachine:", ":execution:")}:*"]
   }
 
   statement {
@@ -89,6 +132,18 @@ data "aws_iam_policy_document" "api" {
     sid       = "SendEventsAgain"
     actions   = ["sqs:SendMessage"]
     resources = [module.events.arn]
+  }
+
+  statement {
+    sid = "SendFailedEventsBack"
+    actions = [
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ListMessageMoveTasks",
+      "sqs:ReceiveMessage",
+      "sqs:StartMessageMoveTask",
+    ]
+    resources = [module.events.dead_letters_arn]
   }
 
   statement {
@@ -160,8 +215,11 @@ module "api" {
   log_retention_days = var.log_retention_days
 
   environment_variables = {
+    DEAD_LETTERS_ARN         = module.events.dead_letters_arn
+    DEAD_LETTERS_URL         = module.events.dead_letters_url
     ENVIRONMENT              = var.environment
     IDEMPOTENCY_TABLE_NAME   = module.answers.name
+    LATE_PAYMENTS_ARN        = aws_sfn_state_machine.late_payments.arn
     ORIGIN_SECRET_HASHES     = join(",", module.site.origin_secret_hashes)
     PAGE_URL                 = "${module.site.url}/account"
     POWERTOOLS_SERVICE_NAME  = "api"

@@ -234,19 +234,24 @@ run "the_api_can_only_use_exact_resources" {
       for statement in data.aws_iam_policy_document.api.statement : statement.sid => sort(statement.resources)
       if !startswith(tolist(statement.actions)[0], "kms:")
       } == {
-      ReadCustomers                         = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
-      CountDemoAccounts                     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
-      KeepPlanChanges                       = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
-      SaveCustomersOnlyInOneTransaction     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
-      KeepAnswers                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency"])
-      SendEventsAgain                       = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events.fifo"])
-      UserPoolsHaveRandomIdsSoTheTagDecides = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
+      ReadCustomers                               = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      FindCustomersByTheirStripeId                = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      CountDemoAccounts                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      KeepPlanChanges                             = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      SaveCustomersOnlyInOneTransaction           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      SeeTheNextStepOfWorkflowsWithoutTheirTokens = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      ReadLists                                   = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/index/lists"])
+      KeepAnswers                                 = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency"])
+      SeeWhetherWorkflowsAreRunning               = tolist(["arn:aws:states:us-east-1:123456789012:execution:evergreen-pr-12-late-payments:*"])
+      SendEventsAgain                             = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events.fifo"])
+      SendFailedEventsBack                        = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events-dead-letters.fifo"])
+      UserPoolsHaveRandomIdsSoTheTagDecides       = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
       ReadTheStripeKeyAndTheVisitorSecret = tolist([
         "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/api-key",
         "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/visitor-secret",
       ])
     }
-    error_message = "The API needs its two tables, the queue of events, its user pool and its two secrets."
+    error_message = "The API needs its two tables, the queue of events and the one for failed events, its workflows, its user pool and its two secrets."
   }
 
   assert {
@@ -257,6 +262,7 @@ run "the_api_can_only_use_exact_resources" {
       "cognito-idp:AdminCreateUser",
       "cognito-idp:AdminInitiateAuth",
       "cognito-idp:AdminSetUserPassword",
+      "dynamodb:BatchGetItem",
       "dynamodb:DeleteItem",
       "dynamodb:GetItem",
       "dynamodb:PutItem",
@@ -264,10 +270,16 @@ run "the_api_can_only_use_exact_resources" {
       "dynamodb:UpdateItem",
       "kms:Decrypt",
       "kms:GenerateDataKey",
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ListMessageMoveTasks",
+      "sqs:ReceiveMessage",
       "sqs:SendMessage",
+      "sqs:StartMessageMoveTask",
       "ssm:GetParameter",
+      "states:DescribeExecution",
     ])
-    error_message = "The API makes guests, signs them in, reads and writes its rows, and sends events again."
+    error_message = "The API makes guests, signs them in, reads and writes its rows, sends events again and looks at workflows."
   }
 
   assert {
@@ -288,10 +300,12 @@ run "the_api_only_reaches_the_rows_it_needs" {
         for condition in statement.condition : tolist(condition.values) if condition.test == "ForAllValues:StringLike"
       ])) if contains(statement.resources, module.table.arn)
       } == {
-      ReadCustomers                     = tolist(["CUSTOMER#*"])
-      CountDemoAccounts                 = tolist(["LIMIT#DEMO#*"])
-      KeepPlanChanges                   = tolist(["CHANGE#*"])
-      SaveCustomersOnlyInOneTransaction = tolist(["CUSTOMER#*", "STRIPE#*"])
+      ReadCustomers                               = tolist(["CUSTOMER#*"])
+      FindCustomersByTheirStripeId                = tolist(["STRIPE#*"])
+      CountDemoAccounts                           = tolist(["LIMIT#DEMO#*"])
+      KeepPlanChanges                             = tolist(["CHANGE#*"])
+      SaveCustomersOnlyInOneTransaction           = tolist(["CUSTOMER#*", "STRIPE#*"])
+      SeeTheNextStepOfWorkflowsWithoutTheirTokens = tolist(["WAIT#*"])
     }
     error_message = "Every permission on the table has to name the rows it is for."
   }
@@ -312,6 +326,19 @@ run "the_api_only_reaches_the_rows_it_needs" {
       ])) if statement.sid == "SaveCustomersOnlyInOneTransaction"
     ] == ["TransactWriteItems"]
     error_message = "A customer can only be saved together with the way to find it."
+  }
+
+  assert {
+    condition = [
+      for statement in data.aws_iam_policy_document.api.statement : {
+        for condition in statement.condition : "${condition.test} ${condition.variable}" => sort(condition.values)
+        if !strcontains(condition.variable, "LeadingKeys")
+      } if statement.sid == "SeeTheNextStepOfWorkflowsWithoutTheirTokens"
+      ] == [{
+        "ForAllValues:StringEquals dynamodb:Attributes" = tolist(["pk", "sk", "step"])
+        "StringEquals dynamodb:Select"                  = tolist(["SPECIFIC_ATTRIBUTES"])
+    }]
+    error_message = "Whoever has the token of a workflow can make it go on, so the API never gets to see one."
   }
 }
 
