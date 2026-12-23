@@ -1,31 +1,46 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
-import { FakeApi } from "../src/testing/fake-api";
+import { FakeApi, LOGOUT_PAGE } from "../src/testing/fake-api";
 import { TOMORROW } from "../src/testing/fixtures";
 
 type Fixtures = {
   hasDemo: boolean;
+  isOperator: boolean;
   api: FakeApi;
   quietConsole: undefined;
 };
 
 export const test = base.extend<Fixtures>({
   hasDemo: [true, { option: true }],
+  isOperator: [false, { option: true }],
 
   api: [
-    async ({ hasDemo, page }, use) => {
-      const api = new FakeApi();
-      await page.route("**/v1/**", async (route) => {
+    async ({ baseURL, context, hasDemo, isOperator }, use) => {
+      const api = Object.assign(new FakeApi(), { signedIn: hasDemo, isOperator });
+      await context.route("**/v1/**", async (route) => {
         const request = route.request();
         const { body, status } = api.answer(
           request.method(),
           request.url(),
           request.postDataJSON(),
+          await request.headerValue("Authorization"),
         );
-        await route.fulfill({ status, json: body });
+        await route.fulfill(body === null ? { status } : { status, json: body });
       });
+      await context.route(LOGOUT_PAGE, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: `<script>location.replace("${baseURL}/operator")</script>`,
+        }),
+      );
       if (hasDemo) {
-        await page.addInitScript((ends) => localStorage.setItem("demo-ends", ends), TOMORROW);
+        await context.addInitScript((ends) => localStorage.setItem("demo-ends", ends), TOMORROW);
+      }
+      if (isOperator) {
+        await context.addInitScript(
+          (ends) => localStorage.setItem("operator-ends", ends),
+          TOMORROW,
+        );
       }
       await use(api);
     },
