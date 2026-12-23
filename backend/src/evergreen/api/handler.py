@@ -15,6 +15,7 @@ from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.demo_limits import DemoLimits
 from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_cards import StripeCards
 from evergreen.adapters.stripe_clocks import StripeClocks
@@ -25,6 +26,7 @@ from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
 from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
+from evergreen.api.experiments import Experiments
 from evergreen.api.log import logger
 from evergreen.api.once import Answers
 from evergreen.api.services import Services
@@ -54,8 +56,9 @@ def now() -> datetime:
 def connect_services() -> Services:
     dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
     table = os.environ["TABLE_NAME"]
-    store = BillingTable(dynamodb, table)
+    store, demo = BillingTable(dynamodb, table), DemoTable(dynamodb, table)
     billing, changes = StripeSubscriptions(stripe_client), ChangeTable(dynamodb, table)
+    customers = StripeDemoCustomers(stripe_client, os.environ["ENVIRONMENT"])
     users = CognitoUsers(
         boto3.client("cognito-idp", config=FAIL_FAST),
         os.environ["USER_POOL_ID"],
@@ -64,7 +67,7 @@ def connect_services() -> Services:
     return Services(
         accounts=DemoAccounts(
             limits=DemoLimits(dynamodb, table),
-            stripe=StripeDemoCustomers(stripe_client, os.environ["ENVIRONMENT"]),
+            stripe=customers,
             store=store,
             users=users,
             clock=now,
@@ -74,7 +77,14 @@ def connect_services() -> Services:
             cards=StripeCards(stripe_client),
             billing=billing,
             changes=changes,
-            store=DemoTable(dynamodb, table),
+            store=demo,
+            clock=now,
+        ),
+        experiments=Experiments(
+            timeline=store,
+            store=demo,
+            queue=SqsEventQueue(boto3.client("sqs", config=FAIL_FAST), os.environ["QUEUE_URL"]),
+            marks=customers,
             clock=now,
         ),
         subscriptions=Subscriptions(

@@ -38,6 +38,14 @@ Status 409. The customer's test clock is still moving, which takes a few seconds
 
 Status 429. There can be 50 new demo accounts a day for everyone, and 3 a day from the same address. The day ends at midnight UTC.
 
+## experiment-limit
+
+Status 429. The demo account has already started 20 experiments with `POST /v1/demo/resend`, `/shuffle` and `/crash`. `POST /v1/demo/session` starts a new account.
+
+## experiment-running
+
+Status 409. The last experiment of the same customer isn't finished yet. `GET /v1/me` has it in `experiment`, with how many events were sent and how many of them are handled. An experiment that didn't finish after 10 minutes is over as well.
+
 ## invalid-request
 
 Status 422. The list in `errors` has the name of each wrong field and what is wrong with it.
@@ -49,6 +57,10 @@ Status 422. The `Idempotency-Key` was sent before with another request. Every ne
 ## login-needed
 
 Status 401. The request has no access token.
+
+## no-events
+
+Status 409. Stripe hasn't sent an event for this customer in the last month of the customer's clock, so there is nothing to send again. The first ones come after `POST /v1/checkout`.
 
 ## no-subscription
 

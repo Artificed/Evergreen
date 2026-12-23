@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any, Literal, Self
 from uuid import UUID
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.emails import EmailKind
+from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
 from evergreen.domain.plans import FREE, PLANS, Feature
@@ -59,6 +61,23 @@ class FeatureAccess(Answer):
     read_only: bool
 
 
+class ExperimentState(Answer):
+    kind: ExperimentKind
+    event_type: str | None = Field(
+        description="The type of the event that was sent again, or that crashed"
+    )
+    started_at: datetime
+    sent: int = Field(description="How many events it's about")
+    handled: int = Field(description="How many of them are handled")
+    changed: int = Field(description="How many of them changed something, because Stripe had news")
+    crashed_at: datetime | None
+    handled_at: datetime | None = Field(description="When the last one of them was handled")
+
+    @classmethod
+    def of(cls, experiment: Experiment) -> Self:
+        return cls.read(asdict(experiment))
+
+
 class Me(Answer):
     id: str
     plan: PlanName
@@ -75,6 +94,9 @@ class Me(Answer):
     now: datetime = Field(description="The time of the customer, which a test clock can move")
     moving_to: datetime | None = Field(description="Where the test clock moves to right now")
     next_payment_fails: bool = Field(description="Whether POST /v1/demo/fail-payment still counts")
+    experiment: ExperimentState | None = Field(
+        description="What happened to the last experiment, until ten minutes after its start"
+    )
     expires_at: datetime | None = Field(description="When the demo account ends")
     version: int = Field(description="Goes up by one with every entry in the timeline")
 
@@ -84,6 +106,7 @@ class Me(Answer):
         paid = customer.state.subscription if access.plan is not FREE else None
         renews = paid and paid.status is not Status.PAST_DUE and not paid.cancel_at
         late = access.banner is Banner.PAYMENT_FAILED
+        last = customer.experiment
         return cls.model_validate(
             {
                 "id": customer.id,
@@ -103,6 +126,7 @@ class Me(Answer):
                 "now": customer.state.time(now),
                 "moving_to": customer.moving_to(now),
                 "next_payment_fails": customer.next_payment_fails,
+                "experiment": ExperimentState.of(last) if last and last.is_recent(now) else None,
                 "expires_at": customer.expires_at,
                 "version": customer.version,
             }

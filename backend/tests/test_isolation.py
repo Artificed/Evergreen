@@ -80,6 +80,14 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {"headers": {"idempotency-key": other.key}},
         {"body": {"customer_id": other.id}},
     ],
+    **dict.fromkeys(
+        ("resend", "shuffle", "crash"),
+        lambda other: [
+            {},
+            {"headers": {"idempotency-key": other.key}},
+            {"body": {"customer_id": other.id}},
+        ],
+    ),
     "start_checkout": lambda other: [
         {"body": {"plan": "team"}},
         {"body": {"plan": "team"}, "headers": {"idempotency-key": other.key}},

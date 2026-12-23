@@ -16,6 +16,7 @@ from evergreen.api.models import (
     Checkout,
     DemoAccount,
     DemoSession,
+    ExperimentState,
     FailPaymentResult,
     FeatureAccess,
     Hello,
@@ -29,9 +30,11 @@ from evergreen.api.models import (
     TimeResult,
     feature_access,
 )
-from evergreen.api.services import Account, Repeatable, Used, Visitor
-from evergreen.domain.customers import access_now
+from evergreen.api.once import Once
+from evergreen.api.services import Account, Repeatable, Services, Used, Visitor
+from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.demo import DEMO_LASTS
+from evergreen.domain.experiments import ExperimentKind
 from evergreen.domain.plans import Feature
 
 REFRESH_COOKIE = "__Secure-evergreen-session"
@@ -96,6 +99,30 @@ def fail_payment(customer: Account, used: Used, once: Repeatable) -> FailPayment
         return FailPaymentResult(next_payment_fails=True)
 
     return once.run("fail-payment", customer.id, fail, FailPaymentResult)
+
+
+def start_experiment(
+    kind: ExperimentKind, customer: Customer, used: Services, once: Once
+) -> ExperimentState:
+    def start() -> ExperimentState:
+        return ExperimentState.of(used.experiments.start(customer, kind))
+
+    return once.run(kind.value, customer.id, start, ExperimentState)
+
+
+@v1.post("/demo/resend")
+def resend(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
+    return start_experiment(ExperimentKind.RESEND, customer, used, once)
+
+
+@v1.post("/demo/shuffle")
+def shuffle(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
+    return start_experiment(ExperimentKind.SHUFFLE, customer, used, once)
+
+
+@v1.post("/demo/crash")
+def crash(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
+    return start_experiment(ExperimentKind.CRASH, customer, used, once)
 
 
 @v1.post("/session/refresh", openapi_extra=PUBLIC)
