@@ -53,7 +53,6 @@ run "an_environment_can_only_reach_its_own_site" {
       ]
       } == {
       for environment in var.environments : environment => [
-        "ReadDistributionsWithRandomIds",
         "CreatingOriginAccessControlsOnlyAcceptsAllResources",
         "OriginAccessControlsCanOnlyBeDeletedWhenNobodyUsesThem",
       ]
@@ -68,6 +67,21 @@ run "an_environment_can_only_reach_its_own_site" {
       ]
     ]))
     error_message = "An access control has no tag, so changing one could take down the site of another environment."
+  }
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy_site : environment => flatten([
+        for statement in policy.statement : [
+          for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
+        ] if contains(statement.actions, "cloudfront:GetDistribution")
+      ])
+      } == {
+      preview    = ["StringLikeIfExists aws:ResourceTag/Environment pr-*"]
+      staging    = ["StringLikeIfExists aws:ResourceTag/Environment staging"]
+      production = ["StringLikeIfExists aws:ResourceTag/Environment production"]
+    }
+    error_message = "A distribution shows the origin secret to everybody who can read it."
   }
 }
 

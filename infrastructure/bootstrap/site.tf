@@ -90,6 +90,12 @@ data "aws_iam_policy_document" "deploy_site" {
     sid       = "ReadDistributionsWithRandomIds"
     actions   = local.site_read_actions.distributions
     resources = [local.distributions]
+
+    condition {
+      test     = "StringLikeIfExists"
+      variable = "aws:ResourceTag/Environment"
+      values   = [local.environment_tags[each.key]]
+    }
   }
 
   statement {
