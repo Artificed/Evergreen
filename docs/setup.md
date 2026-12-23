@@ -95,3 +95,23 @@ docker compose run --rm connect-stripe staging
 - `connect-stripe` finds the API of the environment in AWS. It creates the webhook endpoint with the events and the API version from the code, saves the signing secret in SSM, and removes the endpoint that the environment had before. Run it again after the events or the API version have changed.
 
 For a preview, use `preview` for its keys, and connect it by its name, like `connect-stripe pr-12`. All previews share their keys and one signing secret, so only the one that was connected last accepts webhooks. After the pull request is closed, `connect-stripe pr-12 --remove` takes the endpoint away again. Otherwise Stripe [waits up to 10 seconds](https://docs.stripe.com/checkout/fulfillment) for it before it sends a customer back from the payment page.
+
+## 4. An operator
+
+An operator needs a name and an authenticator app on their phone. The name isn't an email address, because it's in the logs.
+
+```sh
+eval "$(aws configure export-credentials --format env)"
+docker compose run --rm create-operator staging ada
+```
+
+It shows a QR code for the app and asks for the 6 digits that appear there. Then it prints the address of the operator page and a first password, which works for a day. The login page asks for a new one with 20 characters or more.
+
+After a lost phone or a forgotten password, `--replace` at the end deletes the old login and makes a new one. This deletes a login for good:
+
+```sh
+pool=$(aws cognito-idp list-user-pools --max-results 60 --query "UserPools[?Name=='evergreen-staging-users'].Id" --output text)
+aws cognito-idp admin-delete-user --user-pool-id "$pool" --username ada
+```
+
+Somebody who is logged in at that moment can go on for up to 15 minutes.
