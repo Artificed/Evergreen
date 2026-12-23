@@ -135,6 +135,10 @@ def test_the_endpoint_gets_our_events_in_our_version(
     assert server.versions == {API_VERSION}
 
 
+def test_a_broken_endpoint_can_not_hold_back_payments() -> None:
+    assert "invoice.created" not in HANDLED_EVENTS
+
+
 def test_the_secret_is_saved_with_the_key_it_already_had(
     stripe: StripeClient, ssm: SSMClient
 ) -> None:

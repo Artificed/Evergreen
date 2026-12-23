@@ -319,7 +319,6 @@ class SimulatedStripe:
         elif each.now.status is Status.TRIALING and self.card_works is None:
             self.set(each, "paused", status=Status.PAUSED)
         else:
-            self.send("invoice.created")
             each.charge_at = each.now.period_end + DRAFT
             self.start_period(each, each.now.period_end)
 
