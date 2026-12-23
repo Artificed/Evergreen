@@ -1,7 +1,8 @@
 from collections.abc import Callable
 from contextlib import suppress
-from datetime import timedelta
-from itertools import pairwise
+from dataclasses import replace
+from datetime import datetime, timedelta
+from itertools import count, pairwise
 from random import Random
 from typing import Any
 
@@ -15,8 +16,9 @@ from tables import Table, create_table
 from evergreen.domain.access import Access
 from evergreen.domain.changes import OldVersionError
 from evergreen.domain.customers import Customer, access_now, next_state
+from evergreen.domain.experiments import Experiment, ExperimentKind, Part
 from evergreen.domain.plans import PRO, TEAM
-from evergreen.processor.process import process
+from evergreen.processor.process import Delivery, process
 
 type Action = Callable[[SimulatedStripe], None]
 
@@ -83,6 +85,10 @@ class Run:
         self.store.register(Customer("customer-1", CUSTOMER, clock_id), self.stripe.clock())
         self.actions = [ACTIONS[name] for name in reversed(history)]
         self.received = 0
+        self.ticks = count()
+
+    def clock(self) -> datetime:
+        return self.stripe.clock() + timedelta(microseconds=next(self.ticks))
 
     def act(self) -> None:
         self.actions.pop()(self.stripe)
@@ -91,28 +97,46 @@ class Run:
         self.store.receive(self.stripe.events[self.received :])
         self.received = len(self.stripe.events)
 
-    def access(self) -> Access:
+    @property
+    def customer(self) -> Customer:
         customer = self.store.customer(CUSTOMER, self.stripe.clock())
         assert customer
-        return access_now(customer.state, self.stripe.clock())
+        return customer
+
+    def access(self) -> Access:
+        return access_now(self.customer.state, self.stripe.clock())
 
     def once_and_in_order(self) -> None:
         while self.actions:
             delivered = self.received
             self.act()
             for sent in self.stripe.events[delivered:]:
-                process(sent.id, self.store, self.stripe, self.stripe.clock)
+                process(sent.id, self.store, self.stripe, self.clock)
 
     def in_any_order(self, random: Random) -> None:
-        AnyOrder(self, random).finish()
+        AnyOrder(self, random, {}).finish()
+
+    def everything_again(self, random: Random) -> None:
+        ids = [sent.id for sent in self.stripe.events]
+        shuffle = Experiment(
+            "experiment-1", ExperimentKind.SHUFFLE, self.stripe.clock(), sent=len(ids)
+        )
+        self.store.save_experiment(self.customer, shuffle)
+        parts = {
+            event_id: Delivery(part=Part("customer-1", shuffle.id, number, again=True))
+            for number, event_id in enumerate(ids, start=1)
+        }
+        AnyOrder(self, random, parts).finish()
 
 
 class AnyOrder:
-    def __init__(self, run: Run, random: Random) -> None:
+    def __init__(self, run: Run, random: Random, deliveries: dict[str, Delivery]) -> None:
         self.actions = run.actions
         self.act = run.act
         self.stripe = run.stripe
+        self.clock = run.clock
         self.random = random
+        self.deliveries = deliveries
         self.handled: set[str] = set()
         self.in_progress: list[str] = []
         self.crashes = 5
@@ -142,7 +166,8 @@ class AnyOrder:
         event_id = self.random.choice(events)
         self.in_progress.append(event_id)
         with suppress(CrashError, OldVersionError):
-            process(event_id, self.store, self.billing, self.stripe.clock)
+            delivery = self.deliveries.get(event_id, Delivery())
+            process(event_id, self.store, self.billing, self.clock, delivery)
             self.handled.add(event_id)
         self.in_progress.remove(event_id)
 
@@ -183,6 +208,22 @@ def check(ordered: Run, shuffled: Run, random: Random) -> None:
         assert later["before"] == earlier["after"]
 
 
+def check_again(run: Run, random: Random) -> None:
+    before, invoices = run.customer, run.store.invoice_statuses
+    events = len(run.stripe.events)
+
+    run.everything_again(random)
+
+    after = run.customer
+    assert replace(after, version=before.version, experiment=None) == before
+    assert run.store.invoice_statuses == invoices
+    assert after.experiment
+    assert (after.experiment.handled, after.experiment.changed) == (events, 0)
+    again = run.store.timeline[events:]
+    assert len(again) == events
+    assert all(not entry["changed"] and not entry["invoices"] for entry in again)
+
+
 clocks = st.sampled_from([None, CLOCK])
 randoms = st.randoms(use_true_random=False)
 
@@ -198,6 +239,14 @@ def test_any_order_with_repeats_and_crashes_gives_the_same_access(
     )
 
 
+@given(history=histories, random=randoms)
+def test_every_event_again_in_any_order_changes_nothing(history: list[str], random: Random) -> None:
+    run = Run(history, MemoryStore(), CLOCK)
+    run.once_and_in_order()
+
+    check_again(run, random)
+
+
 @settings(max_examples=20, phases=[Phase.generate])
 @given(history=histories, clock_id=clocks, random=randoms)
 def test_the_same_goes_for_the_real_table(
@@ -205,8 +254,7 @@ def test_the_same_goes_for_the_real_table(
 ) -> None:
     with mock_aws():
         create_table()
-        check(
-            Run(history, MemoryStore(), clock_id),
-            Run(history, Table(), clock_id),
-            random,
-        )
+        shuffled = Run(history, Table(), clock_id)
+        check(Run(history, MemoryStore(), clock_id), shuffled, random)
+        if clock_id:
+            check_again(shuffled, random)

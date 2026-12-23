@@ -19,7 +19,15 @@ from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import saved_key
-from evergreen.processor.process import Billing, Result, Store, process
+from evergreen.domain.experiments import Part
+from evergreen.processor.process import (
+    Billing,
+    CrashedOnPurposeError,
+    Delivery,
+    Result,
+    Store,
+    process,
+)
 
 TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
 
@@ -67,16 +75,24 @@ def try_again_soon(record: SQSRecord) -> None:
         logger.warning("Could not shorten the wait until the next try", exc_info=True)
 
 
+def read_delivery(record: SQSRecord) -> Delivery:
+    part = record.json_body.get("part")
+    return Delivery(int(record.attributes.approximate_receive_count), part and Part(**part))
+
+
 def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
-    message, tries = record.json_body, int(record.attributes.approximate_receive_count)
-    facts_of_the_event = {"event_id": message["event_id"], "event_type": message["type"]}
-    with logger.append_context_keys(**facts_of_the_event, tries=tries):
+    message, delivery = record.json_body, read_delivery(record)
+    keys = {"event_id": message["event_id"], "event_type": message["type"]}
+    with logger.append_context_keys(**keys, tries=delivery.tries):
         try:
             check_time(lambda_context)
-            result = process(message["event_id"], store, billing, now, tries)
-        except Exception:
-            logger.exception("Could not apply an event")
-            if tries == 1:
+            result = process(message["event_id"], store, billing, now, delivery)
+        except Exception as error:
+            if isinstance(error, CrashedOnPurposeError):
+                logger.warning("Crashed on purpose")
+            else:
+                logger.exception("Could not apply an event")
+            if delivery.tries == 1:
                 try_again_soon(record)
             raise
         logger.info("Handled an event", extra=facts(result))

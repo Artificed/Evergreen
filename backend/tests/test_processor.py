@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from io import StringIO
 from types import ModuleType
 from typing import Any
+from unittest.mock import Mock
 
 import boto3
 import pytest
@@ -24,6 +25,7 @@ from evergreen.adapters.stripe_api import NotASandboxKeyError
 from evergreen.adapters.stripe_errors import StripeFailedError
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer, Latest
+from evergreen.domain.experiments import Experiment, ExperimentKind, Part, PastEvent
 from evergreen.domain.plans import FREE, PRO
 
 KEY = "rk_test_only_for_tests_7xQz"
@@ -95,6 +97,10 @@ class Processor:
     @property
     def log(self) -> list[dict[str, Any]]:
         return [json.loads(line) for line in self.output.getvalue().splitlines()]
+
+    def start(self, kind: ExperimentKind, sent: int) -> None:
+        experiment = Experiment("experiment-1", kind, self.stripe.clock(), sent)
+        self.table.save_experiment(self.customer, experiment)
 
 
 def save_key(key: str) -> None:
@@ -290,6 +296,56 @@ def test_a_failed_event_comes_back_even_when_its_wait_stays_long(
 
     assert answer == {"batchItemFailures": [{"itemIdentifier": message["MessageId"]}]}
     assert [line["level"] for line in processor.log] == ["ERROR", "WARNING"]
+
+
+def parts(events: list[StoredEvent]) -> list[tuple[PastEvent, Part]]:
+    return [
+        (
+            PastEvent(event.id, event.type),
+            Part("customer-1", "experiment-1", number, again=True),
+        )
+        for number, event in enumerate(events, start=1)
+    ]
+
+
+def test_events_that_are_sent_again_arrive_one_by_one_in_the_order_they_were_sent(
+    processor: Processor,
+) -> None:
+    created, *others = processor.stripe.events
+    processor.send(created, *others)
+    processor.run()
+    again = [*others, created] * 4
+    processor.start(ExperimentKind.SHUFFLE, sent=len(again))
+
+    processor.module.queue.send_parts(CUSTOMER, parts(again))
+    processor.run()
+
+    assert processor.customer.experiment
+    assert processor.customer.experiment.handled == len(again) == 12
+    handled = [(line["event_id"], line["outcome"]) for line in processor.log[-len(again) :]]
+    assert handled == [(event.id, "applied") for event in again]
+
+
+def test_an_event_that_the_queue_did_not_take_is_an_error(processor: Processor) -> None:
+    client = Mock()
+    client.send_message_batch.return_value = {"Failed": [{"Id": "2", "Code": "InternalError"}]}
+
+    with pytest.raises(sqs.NotSentError, match="InternalError"):
+        sqs.SqsEventQueue(client, "").send_parts(CUSTOMER, parts(processor.stripe.events))
+
+
+def test_a_crash_on_purpose_takes_one_more_try(processor: Processor) -> None:
+    processor.start(ExperimentKind.CRASH, sent=1)
+    processor.send(processor.stripe.events[0])
+
+    assert processor.run() == 2
+
+    assert [(line["message"], line["level"], line["tries"]) for line in processor.log] == [
+        ("Crashed on purpose", "WARNING", 1),
+        ("Handled an event", "INFO", 2),
+    ]
+    assert processor.customer.experiment
+    assert processor.customer.experiment.handled == 1
 
 
 def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processor) -> None:
