@@ -16,7 +16,7 @@ When every event of a batch failed, the processor also ended with an error. Lamb
 
 ## Choice
 
-The processor shortens the wait after the first failed try to 10 seconds. The second retry still comes after 3 minutes, and after three failed tries the event goes to the dead-letter queue as before. A function that crashes or takes too long can't shorten anything, so its events come back after 3 minutes.
+The processor shortens the wait after the first failed try to 10 seconds. The second retry still comes after 3 minutes. After the third failed try there is no wait at all, so SQS moves the event to the dead-letter queue right away and the customer's other events can go on. A function that crashes or takes too long can't shorten anything, so its events come back after 3 minutes.
 
 The processor always gives AWS the list of events that failed, also when that is every event of the batch. [Lambda doesn't slow down the queue](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html) after an answer like that.
 
