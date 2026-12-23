@@ -1,8 +1,8 @@
-import { screen } from "@testing-library/dom";
+import { screen, waitFor, within } from "@testing-library/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Question } from "@/assistant/queries";
 import { button, link } from "@/testing/find";
-import { isLate, makeQuestion, onPro } from "@/testing/fixtures";
+import { isLate, makeQuestion, onPro, TRIAL_ENDS } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
 import { PREVIEW, paidInvoices } from "@/testing/story";
 
@@ -172,5 +172,36 @@ describe("an answer about another plan", () => {
     api.give(PRICE, PREVIEW);
     await user.click(await button("See what you'd pay today"));
     expect(await screen.findByRole("heading", { name: "You pay $53.23 today" })).toBeVisible();
+  });
+});
+
+describe("asking a person", () => {
+  it("sends the question on and shows the answer", async () => {
+    const { api, look, user } = openPage("/account", {
+      me: onPro(),
+      questions: [makeQuestion({ state: "failed", answer: null })],
+    });
+    const request = "POST /v1/assistant/questions/question-1/person";
+    const person = { sent_at: TRIAL_ENDS, answer: null, answered_at: null };
+    const sent = makeQuestion({ state: "failed", answer: null, person });
+    api.give(request, sent, { questions: [sent] });
+    const ask = await button("Ask a person");
+    await user.click(ask);
+    expect(await screen.findByText(/^It's on the operator page now/)).toBeVisible();
+    expect(await button("Sent to a person")).toHaveAttribute("aria-disabled", "true");
+    expect(ask).toHaveFocus();
+
+    const answered = { ...person, answer: "It was a mistake.", answered_at: TRIAL_ENDS };
+    await look({ questions: [{ ...sent, person: answered }] }, "questions");
+    const title = await screen.findByRole("heading", { name: "A person answered" });
+    expect(within(title.parentElement as HTMLElement).getByText("It was a mistake.")).toBeVisible();
+  });
+
+  it("says when it couldn't be sent", async () => {
+    const { api, user } = openPage("/account", { me: onPro(), questions: [makeQuestion()] });
+    api.refuse("POST /v1/assistant/questions/question-1/person", "server-error", 500);
+    await user.click(await button("Ask a person"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("went wrong"));
+    expect(await button("Ask a person")).not.toHaveAttribute("aria-disabled");
   });
 });

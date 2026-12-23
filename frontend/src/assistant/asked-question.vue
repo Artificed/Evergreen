@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AnswerText from "@/assistant/answer-text.vue";
+import AskPerson from "@/assistant/ask-person.vue";
 import { describeAnswer } from "@/assistant/describe-answer";
 import { isWaiting, type Question } from "@/assistant/queries";
 import SuggestedChange from "@/assistant/suggested-change.vue";
@@ -15,10 +16,13 @@ const { question } = defineProps<{ question: Question; isNewest?: boolean }>();
       <p v-if="isWaiting(question)" class="mt-1.5">Looking at your account<MovingDots /></p>
       <AnswerText v-else :text="describeAnswer(question)" class="mt-1.5" />
     </div>
-    <SuggestedChange
-      v-if="question.suggestion"
-      :is-newest="isNewest"
-      :suggestion="question.suggestion"
-    />
+    <template v-if="!isWaiting(question)">
+      <SuggestedChange
+        v-if="question.suggestion"
+        :is-newest="isNewest"
+        :suggestion="question.suggestion"
+      />
+      <AskPerson :question="question" />
+    </template>
   </article>
 </template>

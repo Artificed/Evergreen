@@ -40,7 +40,7 @@ describe("an answer", () => {
     [
       "says what to do when it failed",
       makeQuestion({ state: "failed", answer: null }),
-      "The assistant couldn't answer this. Try it again in a moment.",
+      "The assistant couldn't answer this. Try it again in a moment, or ask a person.",
     ],
   ])("%s", (_, question, text) => {
     expect(describeAnswer(question)).toBe(text);

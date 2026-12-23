@@ -17,5 +17,5 @@ export function describeAnswer({ answer, state }: Question): string {
   if (state === "blocked") {
     return "I can only help with questions about your plan, invoices and payments.";
   }
-  return answer ?? "The assistant couldn't answer this. Try it again in a moment.";
+  return answer ?? "The assistant couldn't answer this. Try it again in a moment, or ask a person.";
 }
