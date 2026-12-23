@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from mypy_boto3_cognito_idp import CognitoIdentityProviderClient
 
 PAGE = "https://evergreen.example/operator"
+PHRASE = "Correct horse battery 1 staple"
 Run = Callable[..., str]
 
 
@@ -57,18 +58,27 @@ def cognito(monkeypatch: pytest.MonkeyPatch) -> Iterator[Cognito]:
         yield Cognito(client)
 
 
+def typed(words: tuple[str, ...]) -> Callable[[str], str]:
+    left = iter(words)
+
+    def answer(_: str) -> str:
+        try:
+            return next(left)
+        except StopIteration:
+            raise KeyboardInterrupt from None
+
+    return answer
+
+
 @pytest.fixture
 def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Run:
-    def go(*words: str, codes: tuple[str, ...] = ("123456",)) -> str:
-        typed = iter(codes)
-
-        def answer(_: str) -> str:
-            try:
-                return next(typed)
-            except StopIteration:
-                raise KeyboardInterrupt from None
-
-        monkeypatch.setattr("builtins.input", answer)
+    def go(
+        *words: str,
+        passwords: tuple[str, ...] = (PHRASE, PHRASE),
+        codes: tuple[str, ...] = ("123456",),
+    ) -> str:
+        monkeypatch.setattr(create_operator, "getpass", typed(passwords))
+        monkeypatch.setattr("builtins.input", typed(codes))
         monkeypatch.setattr(sys, "argv", ["create_operator.py", *words])
         create_operator.main()
         return capsys.readouterr().out
@@ -89,18 +99,40 @@ def test_an_operator_gets_the_role_after_the_second_factor(cognito: Cognito, run
     assert PAGE in said
 
 
-def test_the_password_on_the_screen_only_works_once(cognito: Cognito, run: Run) -> None:
+def test_the_password_is_typed_and_never_shown(cognito: Cognito, run: Run) -> None:
     said = run("staging", "ada")
 
-    passwords = [params for name, params in cognito.calls if name == "AdminSetUserPassword"]
-    assert [each["Permanent"] for each in passwords] == [True, False]
-    first, second = (each["Password"] for each in passwords)
-    assert first not in said
-    assert second in said
+    [password] = [params for name, params in cognito.calls if name == "AdminSetUserPassword"]
+    assert (password["Password"], password["Permanent"]) == (PHRASE, True)
+    assert PHRASE not in said
     user = cognito.client.admin_get_user(UserPoolId=cognito.pool, Username="ada")
-    assert user["UserStatus"] == "FORCE_CHANGE_PASSWORD"
+    assert user["UserStatus"] == "CONFIRMED"
     names = [name for name, _ in cognito.calls]
     assert names.index("AdminUserGlobalSignOut") > names.index("AdminInitiateAuth")
+
+
+def test_a_password_can_be_typed_again(
+    cognito: Cognito, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    save, errors = cognito.client.admin_set_user_password, cognito.client.exceptions
+    refused = {"short": errors.InvalidPasswordException, "": errors.InvalidParameterException}
+
+    def set_password(**sent: Any) -> Any:  # noqa: ANN401
+        if error := refused.get(sent["Password"]):
+            raise error({"Error": {"Message": "Password not long enough"}}, "AdminSetUserPassword")
+        return save(**sent)
+
+    monkeypatch.setattr(cognito.client, "admin_set_user_password", set_password)
+    passwords = (PHRASE, "typo", "short", "short", "", "", PHRASE, PHRASE)
+
+    said = run("staging", "ada", passwords=passwords).splitlines()
+
+    assert said[1:4] == [
+        "These two aren't the same.",
+        "Password not long enough",
+        "It can't be empty, and it can't start or end with a space.",
+    ]
+    assert cognito.operators == ["ada"]
 
 
 def test_a_wrong_code_can_be_corrected(
@@ -125,14 +157,15 @@ def test_a_wrong_code_can_be_corrected(
     assert cognito.operators == ["ada"]
 
 
+@pytest.mark.parametrize("asked_for", ["passwords", "codes"])
 @pytest.mark.parametrize(
-    ("codes", "stop"), [((), KeyboardInterrupt), (("no",) * 5, SystemExit)], ids=["left", "wrong"]
+    ("words", "stop"), [((), KeyboardInterrupt), (("no",) * 10, SystemExit)], ids=["left", "wrong"]
 )
-def test_nobody_is_left_behind_without_a_second_factor(
-    cognito: Cognito, run: Run, codes: tuple[str, ...], stop: type[BaseException]
+def test_nobody_is_left_behind_without_both_factors(
+    cognito: Cognito, run: Run, asked_for: str, words: tuple[str, ...], stop: type[BaseException]
 ) -> None:
     with pytest.raises(stop):
-        run("staging", "ada", codes=codes)
+        run("staging", "ada", **{asked_for: words})
 
     assert (cognito.users, cognito.operators) == ([], [])
 

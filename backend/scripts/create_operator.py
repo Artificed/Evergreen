@@ -1,8 +1,8 @@
 import argparse
 import re
-import secrets
 from contextlib import suppress
 from dataclasses import dataclass
+from getpass import getpass
 from io import StringIO
 from typing import TYPE_CHECKING, TypedDict
 from urllib.parse import quote, urlencode
@@ -47,10 +47,6 @@ def find_login(cognito: CognitoIdentityProviderClient, environment: str) -> Logi
     raise SystemExit(f"{environment} has no login page for operators. Deploy it first.")
 
 
-def new_password() -> str:
-    return f"Aa1!{secrets.token_urlsafe(18)}"
-
-
 def show_key(key: str, environment: str, name: str) -> None:
     issuer = f"Evergreen {environment}"
     settings = urlencode({"secret": key, "issuer": issuer}, quote_via=quote)
@@ -61,6 +57,28 @@ def show_key(key: str, environment: str, name: str) -> None:
     for line in picture.getvalue().splitlines():
         print(f"{WHITE_ON_BLACK}{line}{PLAIN}")
     print(f"Scan this with an authenticator app, or type the key into it: {key}")
+
+
+def choose_password(cognito: CognitoIdentityProviderClient, user: User) -> str:
+    errors = cognito.exceptions
+    print(
+        "The password needs 20 characters or more, "
+        "with small and capital letters, numbers and symbols."
+    )
+    for _ in range(TRIES):
+        password = getpass("New password: ")
+        if getpass("The same again: ") != password:
+            print("These two aren't the same.")
+            continue
+        try:
+            cognito.admin_set_user_password(**user, Password=password, Permanent=True)
+        except errors.InvalidPasswordException as error:
+            print(error.response["Error"]["Message"])
+        except errors.InvalidParameterException:
+            print("It can't be empty, and it can't start or end with a space.")
+        else:
+            return password
+    raise SystemExit("Without a password there is no new operator.")
 
 
 def is_right(cognito: CognitoIdentityProviderClient, token: str, code: str) -> bool:
@@ -87,15 +105,14 @@ def connect_app(
     raise SystemExit("The app isn't connected, so there is no new operator.")
 
 
-def create_operator(cognito: CognitoIdentityProviderClient, login: Login, name: str) -> str:
+def create_operator(cognito: CognitoIdentityProviderClient, login: Login, name: str) -> None:
     user: User = {"UserPoolId": login.pool_id, "Username": name}
     try:
         cognito.admin_create_user(**user, MessageAction="SUPPRESS")
     except cognito.exceptions.UsernameExistsException:
         raise SystemExit(f"{name} already exists. --replace deletes that login first.") from None
     try:
-        password = new_password()
-        cognito.admin_set_user_password(**user, Password=password, Permanent=True)
+        password = choose_password(cognito, user)
         answer = cognito.admin_initiate_auth(
             UserPoolId=login.pool_id,
             ClientId=login.clients["api"],
@@ -107,14 +124,11 @@ def create_operator(cognito: CognitoIdentityProviderClient, login: Login, name: 
         cognito.admin_set_user_mfa_preference(
             **user, SoftwareTokenMfaSettings={"Enabled": True, "PreferredMfa": True}
         )
-        first_password = new_password()
-        cognito.admin_set_user_password(**user, Password=first_password, Permanent=False)
         cognito.admin_user_global_sign_out(**user)
         cognito.admin_add_user_to_group(**user, GroupName=OPERATORS)
     except BaseException:
         cognito.admin_delete_user(**user)
         raise
-    return first_password
 
 
 def name_of_operator(text: str) -> str:
@@ -141,15 +155,13 @@ def main() -> None:
     if chosen.replace:
         with suppress(cognito.exceptions.UserNotFoundException):
             cognito.admin_delete_user(UserPoolId=login.pool_id, Username=chosen.name)
-    password = create_operator(cognito, login, chosen.name)
+    create_operator(cognito, login, chosen.name)
 
     client = cognito.describe_user_pool_client(
         UserPoolId=login.pool_id, ClientId=login.clients[OPERATORS]
     )["UserPoolClient"]
     print(f"{chosen.name} is an operator of {chosen.environment} now.")
-    print(f"Page:           {client['CallbackURLs'][0]}")
-    print(f"First password: {password}")
-    print("It works for a day, and then the login page asks for one with 20 characters or more.")
+    print(f"They can log in at {client['CallbackURLs'][0]} with the password and the app.")
 
 
 if __name__ == "__main__":
