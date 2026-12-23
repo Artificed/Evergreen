@@ -239,13 +239,14 @@ run "the_api_can_only_use_exact_resources" {
       KeepPlanChanges                       = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       SaveCustomersOnlyInOneTransaction     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       KeepAnswers                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency"])
+      SendEventsAgain                       = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events.fifo"])
       UserPoolsHaveRandomIdsSoTheTagDecides = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
       ReadTheStripeKeyAndTheVisitorSecret = tolist([
         "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/api-key",
         "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/visitor-secret",
       ])
     }
-    error_message = "The API needs its two tables, its user pool and its two secrets."
+    error_message = "The API needs its two tables, the queue of events, its user pool and its two secrets."
   }
 
   assert {
@@ -262,9 +263,11 @@ run "the_api_can_only_use_exact_resources" {
       "dynamodb:Query",
       "dynamodb:UpdateItem",
       "kms:Decrypt",
+      "kms:GenerateDataKey",
+      "sqs:SendMessage",
       "ssm:GetParameter",
     ])
-    error_message = "The API makes guests, signs them in, and reads and writes its rows."
+    error_message = "The API makes guests, signs them in, reads and writes its rows, and sends events again."
   }
 
   assert {
@@ -441,14 +444,15 @@ run "the_processor_only_reaches_the_rows_it_needs" {
 
   assert {
     condition = {
-      for statement in data.aws_iam_policy_document.processor.statement : one(statement.actions) => sort(flatten([
+      for statement in data.aws_iam_policy_document.processor.statement : "${statement.sid} ${one(statement.actions)}" => sort(flatten([
         for condition in statement.condition : tolist(condition.values) if condition.test == "ForAllValues:StringLike"
       ])) if startswith(tolist(statement.actions)[0], "dynamodb:")
       } == {
-      "dynamodb:GetItem"    = tolist(["EVENT#*", "STRIPE#*"])
-      "dynamodb:PutItem"    = tolist(["CUSTOMER#*", "OUTBOX#*"])
-      "dynamodb:Query"      = tolist(["CUSTOMER#*"])
-      "dynamodb:UpdateItem" = tolist(["EVENT#*"])
+      "ReadEventsAndLookups dynamodb:GetItem"                    = tolist(["EVENT#*", "STRIPE#*"])
+      "ReadCustomers dynamodb:Query"                             = tolist(["CUSTOMER#*"])
+      "MarkEvents dynamodb:UpdateItem"                           = tolist(["EVENT#*"])
+      "SaveChangesOnlyInOneTransaction dynamodb:PutItem"         = tolist(["CUSTOMER#*", "OUTBOX#*"])
+      "CountExperimentsOnlyInOneTransaction dynamodb:UpdateItem" = tolist(["CUSTOMER#*"])
     }
     error_message = "Every permission on the table has to name the rows it is for."
   }
@@ -463,11 +467,14 @@ run "the_processor_only_reaches_the_rows_it_needs" {
   }
 
   assert {
-    condition = [
-      for statement in data.aws_iam_policy_document.processor.statement : one(flatten([
+    condition = {
+      for statement in data.aws_iam_policy_document.processor.statement : statement.sid => one(flatten([
         for condition in statement.condition : tolist(condition.values) if condition.variable == "dynamodb:EnclosingOperation"
-      ])) if contains(statement.actions, "dynamodb:PutItem")
-    ] == ["TransactWriteItems"]
+      ])) if endswith(statement.sid, "OnlyInOneTransaction")
+      } == {
+      SaveChangesOnlyInOneTransaction      = "TransactWriteItems"
+      CountExperimentsOnlyInOneTransaction = "TransactWriteItems"
+    }
     error_message = "A change can only be saved together with its message."
   }
 }
