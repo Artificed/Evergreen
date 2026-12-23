@@ -23,5 +23,5 @@ jq -r "$prices"'
   "| What | Price a month |", "| --- | --- |",
   (.projects[] | .project_name as $project | .resources[] | select(cents > 0) | "| \($project): `\(.name)` | \(cents | dollars) |"),
   "",
-  (.projects[] | .project_name as $project | .diagnostics[]? | "- \($project): \(.severity) in \(.location // "no file"), \(.prefix): \(.message)")
+  (.projects[] | .project_name as $project | .diagnostics[]? | select(.severity != "info") | "- \($project): \(.severity) in \(.location // "no file"), \(.prefix): \(.message)")
 ' "$2" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" >&2
