@@ -67,7 +67,7 @@ def test_a_refund_is_requested_for_an_own_invoice(amount: float | None, cents: i
     ("account", "number", "amount", "text"),
     [
         ("pro", "BIRCH2KD-0003", None, "This account has no invoice with that number."),
-        ("pro", "OAKTR9P2-0003", None, "that was only possible until 26 December 2026."),
+        ("pro", "OAKTR9P2-0003", None, "until 26 December 2026 and today is 20 January 2027."),
         ("pro", "OAKTR9P2-0004", 500, "at most $10.00 can be given back."),
         (
             "downgraded",

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
@@ -73,7 +74,7 @@ REQUEST_REFUND = Tool(
 TOOLS = (PREVIEW_CHANGE, REQUEST_REFUND)
 
 
-def why_not(reason: NoRefund, invoice: Invoice, most: int) -> str:
+def why_not(reason: NoRefund, invoice: Invoice, most: int, time: datetime) -> str:
     number, ends, rest = invoice.number, refund_ends(invoice), ""
     match reason:
         case NoRefund.ALREADY_ASKED:
@@ -81,7 +82,7 @@ def why_not(reason: NoRefund, invoice: Invoice, most: int) -> str:
         case NoRefund.NOTHING_PAID:
             why = "there is no payment to give back"
         case NoRefund.TOO_LATE if ends:
-            why = f"that was only possible until {day(ends)}"
+            why = f"that was only possible until {day(ends)} and today is {day(time)}"
         case _:
             why = f"at most {dollars(most)} can be given back"
             rest = about_the_rest(invoice, most)
@@ -168,7 +169,7 @@ class Toolbox:
         try:
             cents = check_refund(invoice, amount, account.refunds, most, account.time)
         except NoRefundError as error:
-            return Result(why_not(error.reason, invoice, most), ok=False)
+            return Result(why_not(error.reason, invoice, most, account.time), ok=False)
         self.refund = Refund(
             invoice_id=invoice.id,
             number=number,
