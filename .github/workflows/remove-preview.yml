@@ -54,6 +54,19 @@ jobs:
           touch dist/api.zip dist/functions.zip dist/libraries.zip
           echo '{"paths": {}}' > dist/openapi.json
 
+      - name: Stop the workflows that still wait
+        run: |
+          workflow="arn:aws:states:us-east-1:$TF_VAR_account_id:stateMachine:evergreen-pr-$PULL_REQUEST-late-payments"
+          if waiting=$(aws stepfunctions list-executions --state-machine-arn "$workflow" --status-filter RUNNING \
+            --query 'executions[].executionArn' --output text 2> error.txt); then
+            for execution in $waiting; do
+              aws stepfunctions stop-execution --execution-arn "$execution"
+            done
+          elif ! grep -q StateMachineDoesNotExist error.txt; then
+            cat error.txt
+            exit 1
+          fi
+
       - run: terraform destroy -auto-approve
         working-directory: infrastructure/environments/preview
 
@@ -68,10 +81,13 @@ jobs:
               *:event-source-mapping:*) question=(lambda get-event-source-mapping --uuid "${1##*:}") ;;
               *:userpool/*) question=(cognito-idp describe-user-pool --user-pool-id "${1##*/}") ;;
               *:schedule-group/*) question=(scheduler get-schedule-group --name "${1##*/}") ;;
+              *:stateMachine:*) question=(stepfunctions describe-state-machine --state-machine-arn "$1") ;;
+              *:rule/*/*) question=(events describe-rule --name "${1##*/}" --event-bus-name "$(cut -d/ -f2 <<< "$1")") ;;
+              *:rule/*) question=(events describe-rule --name "${1##*/}") ;;
               *) return 1 ;;
             esac
             answer=$(aws "${question[@]}" 2>&1) || true
-            [[ $answer == *ResourceNotFoundException* ]]
+            [[ $answer == *ResourceNotFoundException* || $answer == *StateMachineDoesNotExist* ]]
           }
           for attempt in {1..12}; do
             listed=$(aws resourcegroupstaggingapi get-resources \
