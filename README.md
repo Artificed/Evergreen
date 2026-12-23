@@ -129,7 +129,7 @@ Docker is the only thing to install.
 | `docker compose run --rm build` | Builds the Lambda packages and the page into `dist/` |
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
 | `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor or the API of an environment |
-| `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment |
+| `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, and disconnects it with `--remove` |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
 | `docker compose run --rm try-again` | Tries emails and steps of late payments again that failed |
 

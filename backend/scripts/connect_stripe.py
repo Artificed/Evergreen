@@ -15,22 +15,27 @@ if TYPE_CHECKING:
     from stripe.params import WebhookEndpointCreateParams
 
 
+def endpoints_of(stripe: StripeClient, label: str, value: str) -> list[str]:
+    return [
+        endpoint.id
+        for endpoint in stripe.v1.webhook_endpoints.list({"limit": 100}).auto_paging_iter()
+        if endpoint.metadata.to_dict().get(label) == value
+    ]
+
+
 def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str) -> str:
-    secret_name = f"/evergreen/{environment}/stripe/webhook-secret"
+    kind = kind_of(environment)
+    secret_name = f"/evergreen/{kind}/stripe/webhook-secret"
     encryption_key = encryption_key_of(ssm, secret_name)
     endpoints = stripe.v1.webhook_endpoints
-    older = [
-        endpoint.id
-        for endpoint in endpoints.list({"limit": 100}).auto_paging_iter()
-        if endpoint.metadata.to_dict().get("evergreen") == environment
-    ]
+    older = endpoints_of(stripe, "evergreen", kind)
 
     settings = {
         "url": f"{address}/webhooks/stripe",
         "enabled_events": sorted(HANDLED_EVENTS),
         "api_version": stripe_api.API_VERSION,
         "description": f"Evergreen {environment}",
-        "metadata": {"evergreen": environment},
+        "metadata": {"evergreen": kind, "environment": environment},
     }
     created = endpoints.create(cast("WebhookEndpointCreateParams", settings))
     try:
@@ -41,6 +46,13 @@ def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str
     for endpoint_id in older:
         endpoints.delete(endpoint_id)
     return created.id
+
+
+def disconnect(stripe: StripeClient, environment: str) -> list[str]:
+    connected = endpoints_of(stripe, "environment", environment)
+    for endpoint_id in connected:
+        stripe.v1.webhook_endpoints.delete(endpoint_id)
+    return connected
 
 
 def kind_of(environment: str) -> str:
@@ -67,12 +79,19 @@ def main() -> None:
         description="Point a Stripe sandbox at an environment and save the signing secret."
     )
     parser.add_argument("environment", help="staging, production or a preview like pr-12")
-    environment = parser.parse_args().environment
-    kind = kind_of(environment)
-    address = address_of(boto3.client("apigatewayv2"), environment)
+    parser.add_argument("--remove", action="store_true", help="take its endpoint away again")
+    asked = parser.parse_args()
+    environment = asked.environment
+    kind_of(environment)
+    if asked.remove:
+        removed = disconnect(stripe_api.connect(ask_for_key()), environment)
+        change = "no longer sends" if removed else "wasn't sending"
+        print(f"Stripe {change} events to {environment}.")
+        return
 
+    address = address_of(boto3.client("apigatewayv2"), environment)
     stripe = stripe_api.connect(ask_for_key())
-    endpoint_id = connect(stripe, boto3.client("ssm"), kind, address)
+    endpoint_id = connect(stripe, boto3.client("ssm"), environment, address)
     print(f"{endpoint_id} now sends its events to {environment}.")
     print("A running function can keep using the old secret for up to 5 minutes.")
 

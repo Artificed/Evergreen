@@ -73,7 +73,9 @@ class FakeStripe(HTTPClient):
                 url=form["url"][0],
                 api_version=form["api_version"][0],
                 enabled_events=[form[name][0] for name in form if name.startswith("enabled_")],
-                metadata={"evergreen": form["metadata[evergreen]"][0]},
+                metadata={
+                    label: form[f"metadata[{label}]"][0] for label in ("evergreen", "environment")
+                },
             )
             answer = {**created, "secret": f"whsec_{created['id']}_9zQx"}
         return json.dumps(answer), 200, {}
@@ -187,6 +189,47 @@ def test_a_new_endpoint_is_removed_when_its_secret_can_not_be_saved(
         connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
 
     assert server.active() == [connected]
+
+
+def test_a_preview_replaces_the_one_before(
+    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+) -> None:
+    ssm.put_parameter(
+        Name="/evergreen/preview/stripe/webhook-secret",
+        Value="random",
+        Type="SecureString",
+        KeyId=KEY,
+    )
+    connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
+    connect_stripe.connect(stripe, ssm, "pr-1", ADDRESS)
+    connect_stripe.connect(stripe, ssm, "pr-12", ADDRESS)
+
+    assert [server.endpoints[name]["metadata"]["environment"] for name in server.active()] == [
+        "staging",
+        "pr-12",
+    ]
+
+
+def test_only_the_named_environment_is_disconnected(
+    server: FakeStripe,
+    stripe: StripeClient,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server.add(metadata={"evergreen": "staging", "environment": "staging"})
+    server.add(metadata={"evergreen": "preview", "environment": "pr-12"})
+    monkeypatch.setenv("STRIPE_API_KEY", "rk_test_fake")
+    monkeypatch.setattr(stripe_api, "connect", lambda _: stripe)
+
+    for environment, left in (("pr-1", ["we_1", "we_2"]), ("pr-12", ["we_1"])):
+        monkeypatch.setattr(sys, "argv", ["connect_stripe.py", environment, "--remove"])
+        connect_stripe.main()
+        assert server.active() == left
+
+    assert capsys.readouterr().out.splitlines() == [
+        "Stripe wasn't sending events to pr-1.",
+        "Stripe no longer sends events to pr-12.",
+    ]
 
 
 @pytest.mark.parametrize("key", ["sk_live_1", "rk_live_1", "pk_test_1", "sk_org_test_1", "x"])
