@@ -87,7 +87,7 @@ resource "aws_cognito_user_pool_client" "operator" {
   explicit_auth_flows                  = ["ALLOW_ADMIN_USER_PASSWORD_AUTH"]
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]
-  allowed_oauth_scopes                 = aws_cognito_resource_server.api.scope_identifiers
+  allowed_oauth_scopes                 = concat(["openid"], aws_cognito_resource_server.api.scope_identifiers)
   callback_urls                        = [var.operator_page]
   logout_urls                          = [var.operator_page]
   supported_identity_providers         = ["COGNITO"]

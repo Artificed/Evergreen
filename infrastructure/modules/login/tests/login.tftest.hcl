@@ -121,8 +121,8 @@ run "each_role_has_its_own_client_and_scope" {
   }
 
   assert {
-    condition     = aws_cognito_user_pool_client.operator.allowed_oauth_scopes == toset(["evergreen/operate"])
-    error_message = "With any other scope, the token of an operator could also change the user."
+    condition     = aws_cognito_user_pool_client.operator.allowed_oauth_scopes == toset(["openid", "evergreen/operate"])
+    error_message = "Cognito leaves the role out of a token without openid, and with any other scope the token could also change the user."
   }
 }
 

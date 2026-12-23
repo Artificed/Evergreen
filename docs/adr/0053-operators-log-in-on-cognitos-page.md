@@ -18,7 +18,7 @@ Everybody is in one user pool, and operators log in on [Cognito's login page](ht
 
 That page sends the browser back with a code that works once. The API trades it for the tokens, gives the page an access token for 15 minutes and keeps the refresh token in a cookie that scripts can't read. After 8 hours the operator logs in again. A login only works in the browser that started it, because the API also needs the secret from that browser's cookie (PKCE) for the trade.
 
-The access token of an operator has its own scope. API Gateway asks for that scope on the route that sends events back, and FastAPI checks the role on every route.
+The access token of an operator has its own scope. API Gateway asks for that scope on the route that sends events back, and FastAPI checks the role on every route. The login also asks for the scope `openid`, because Cognito leaves the role out of the token without it.
 
 Cognito remembers a login for an hour with [a cookie of its own](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html). Logging out therefore ends the refresh token and then sends the browser through [Cognito's logout page](https://docs.aws.amazon.com/cognito/latest/developerguide/logout-endpoint.html), which removes that cookie. Every login asks for the password and the code again, even while the cookie is still there. A logout counts in every tab, and a new token can't arrive after it, because the tabs renew and end a login [one at a time](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API).
 

@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from api_tools import OPERATOR_CLIENT, OPERATOR_PAGE
 
-SCOPE = "evergreen/operate"
+SCOPE = "openid evergreen/operate"
 
 
 @dataclass(frozen=True)
