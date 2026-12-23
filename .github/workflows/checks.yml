@@ -36,7 +36,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run --no-sync ruff check .. && uv run --no-sync ruff format --check ..
       - run: uv run --no-sync mypy
-      - run: uv run --no-sync pytest --cov --hypothesis-profile=full --hypothesis-show-statistics
+      - run: uv run --no-sync pytest -n logical --dist worksteal --cov --hypothesis-profile=full --hypothesis-show-statistics
 
   page:
     runs-on: ubuntu-24.04-arm
