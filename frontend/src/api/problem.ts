@@ -1,0 +1,68 @@
+const CODES: Record<number, string> = {
+  0: "offline",
+  401: "login-needed",
+  403: "not-allowed",
+  404: "not-found",
+  429: "too-many-requests",
+};
+const TEMPORARY = new Set([
+  "billing-unavailable",
+  "clock-moving",
+  "offline",
+  "request-in-progress",
+  "too-many-requests",
+]);
+const SIGNED_OUT = new Set(["account-gone", "login-needed", "session-over"]);
+
+type Body = { type?: unknown; title?: unknown; request_id?: unknown };
+
+const textOf = (value: unknown) => (typeof value === "string" ? value : null);
+
+export class Problem extends Error {
+  override readonly name = "Problem";
+  readonly status: number;
+  readonly code: string;
+  readonly requestId: string | null;
+
+  constructor(status: number, body?: unknown, options?: ErrorOptions) {
+    const { type, title, request_id }: Body = typeof body === "object" && body ? body : {};
+    super(textOf(title) ?? `The API answered with status ${status}`, options);
+    this.status = status;
+    this.code = textOf(type)?.split("#")[1] ?? CODES[status] ?? "server-error";
+    this.requestId = textOf(request_id);
+  }
+}
+
+const isOneOf = (codes: Set<string>, error: unknown) =>
+  error instanceof Problem && codes.has(error.code);
+
+export const isTemporary = (error: unknown) => isOneOf(TEMPORARY, error);
+
+export const isSignedOut = (error: unknown) => isOneOf(SIGNED_OUT, error);
+
+const EXPLANATIONS: Record<string, string> = {
+  "already-subscribed": "You already have a plan. Change that one instead.",
+  "billing-unavailable": "Stripe didn't answer, so nothing was changed. Try again in a moment.",
+  "change-in-progress": "Another change is still running. Wait a few seconds and try again.",
+  "clock-moving": "The clock is still moving. Try again when it has arrived.",
+  "demo-limit":
+    "All demo accounts for today are taken. New ones are available after midnight, UTC time.",
+  "experiment-limit": "This demo account has used all of its 20 tries.",
+  "experiment-running": "The last one is still running. Wait a few seconds and try again.",
+  "no-events": "Stripe sent nothing in the last month, so there's no event to send again.",
+  "no-subscription": "There's no plan to change yet. Pick one first.",
+  offline: "The page can't reach Evergreen. Check your connection and try again.",
+  "payment-overdue": "Your last payment is still open. Fix your card first, then change the plan.",
+  "preview-gone": "This price is too old. Check it again before you change the plan.",
+  "preview-outdated":
+    "Something changed since this price was made. Check it again before you change the plan.",
+  "request-in-progress": "This is still running. Give it a few seconds.",
+  "same-plan": "You already have this plan with this many seats.",
+  "set-to-cancel": "Your plan is set to end. Keep it first, then change it.",
+  "too-many-requests": "That was a lot at once. Wait a few seconds and try again.",
+};
+
+export function explain(error: unknown): string {
+  const known = error instanceof Problem ? EXPLANATIONS[error.code] : undefined;
+  return known ?? "Something went wrong on our side. Try again in a moment.";
+}
