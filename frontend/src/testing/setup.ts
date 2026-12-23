@@ -17,6 +17,7 @@ const LETTER = 7;
 vi.stubGlobal("ResizeObserver", NoResizing);
 vi.stubGlobal("matchMedia", () => ({ matches: motion.reduced }));
 vi.stubGlobal("scrollTo", vi.fn());
+Element.prototype.scrollIntoView = vi.fn();
 Object.defineProperty(navigator, "locks", { value: locks });
 Object.defineProperty(document, "fonts", { value: new EventTarget() });
 Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {

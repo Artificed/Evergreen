@@ -113,6 +113,7 @@ run "names_carry_the_environment" {
     condition = alltrue([
       for name in [
         module.api.name,
+        module.assistant.name,
         module.webhook.name,
         module.processor.name,
         module.publisher.name,
@@ -120,6 +121,7 @@ run "names_carry_the_environment" {
         module.cleanup_schedule.name,
         module.collector.name,
         module.notifier.name,
+        module.refunder.name,
         module.reminder.name,
         module.timer.name,
         module.watcher.name,
@@ -256,21 +258,26 @@ run "the_api_can_only_use_exact_resources" {
       ReadCustomers                               = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       FindCustomersByTheirStripeId                = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       CountDemoAccounts                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      SetMoneyAsideForAnswers                     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       KeepPlanChanges                             = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       SaveCustomersOnlyInOneTransaction           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      ChangeQuestionsOnlyInOneTransaction         = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       SeeTheNextStepOfWorkflowsWithoutTheirTokens = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       ReadLists                                   = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/index/lists"])
       KeepAnswers                                 = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency"])
       SeeWhetherWorkflowsAreRunning               = tolist(["arn:aws:states:us-east-1:123456789012:execution:evergreen-pr-12-late-payments:*"])
-      SendEventsAgain                             = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events.fifo"])
-      SendFailedEventsBack                        = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events-dead-letters.fifo"])
-      UserPoolsHaveRandomIdsSoTheTagDecides       = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
+      SendEventsAgainAndQuestions = tolist([
+        "arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events.fifo",
+        "arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-questions.fifo",
+      ])
+      SendFailedEventsBack                  = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events-dead-letters.fifo"])
+      UserPoolsHaveRandomIdsSoTheTagDecides = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
       ReadTheStripeKeyAndTheVisitorSecret = tolist([
         "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/api-key",
         "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/visitor-secret",
       ])
     }
-    error_message = "The API needs its two tables, the queue of events and the one for failed events, its workflows, its user pool and its two secrets."
+    error_message = "The API needs its two tables, the queues of events and questions and the one for failed events, its workflows, its user pool and its two secrets."
   }
 
   assert {
@@ -298,7 +305,7 @@ run "the_api_can_only_use_exact_resources" {
       "ssm:GetParameter",
       "states:DescribeExecution",
     ])
-    error_message = "The API makes guests, signs them in, reads and writes its rows, sends events again and looks at workflows."
+    error_message = "The API makes guests, signs them in, reads and writes its rows, sends events and questions and looks at workflows."
   }
 
   assert {
@@ -322,8 +329,10 @@ run "the_api_only_reaches_the_rows_it_needs" {
       ReadCustomers                               = tolist(["CUSTOMER#*"])
       FindCustomersByTheirStripeId                = tolist(["STRIPE#*"])
       CountDemoAccounts                           = tolist(["LIMIT#DEMO#*"])
+      SetMoneyAsideForAnswers                     = tolist(["LIMIT#ASSISTANT#*"])
       KeepPlanChanges                             = tolist(["CHANGE#*"])
-      SaveCustomersOnlyInOneTransaction           = tolist(["CUSTOMER#*", "STRIPE#*"])
+      SaveCustomersOnlyInOneTransaction           = tolist(["CUSTOMER#*", "OUTBOX#*", "STRIPE#*"])
+      ChangeQuestionsOnlyInOneTransaction         = tolist(["CUSTOMER#*"])
       SeeTheNextStepOfWorkflowsWithoutTheirTokens = tolist(["WAIT#*"])
     }
     error_message = "Every permission on the table has to name the rows it is for."
@@ -339,12 +348,15 @@ run "the_api_only_reaches_the_rows_it_needs" {
   }
 
   assert {
-    condition = [
-      for statement in data.aws_iam_policy_document.api.statement : one(flatten([
+    condition = {
+      for statement in data.aws_iam_policy_document.api.statement : statement.sid => one(flatten([
         for condition in statement.condition : tolist(condition.values) if condition.variable == "dynamodb:EnclosingOperation"
-      ])) if statement.sid == "SaveCustomersOnlyInOneTransaction"
-    ] == ["TransactWriteItems"]
-    error_message = "A customer can only be saved together with the way to find it."
+      ])) if endswith(statement.sid, "OnlyInOneTransaction")
+      } == {
+      SaveCustomersOnlyInOneTransaction   = "TransactWriteItems"
+      ChangeQuestionsOnlyInOneTransaction = "TransactWriteItems"
+    }
+    error_message = "A customer can only be saved together with the way to find it, and a decision together with its message."
   }
 
   assert {
@@ -536,6 +548,35 @@ run "the_processor_gets_only_what_failed_back" {
   assert {
     condition     = one(aws_lambda_event_source_mapping.events.scaling_config).maximum_concurrency == 2
     error_message = "The queue has to leave room for the API."
+  }
+}
+
+run "the_assistant_can_only_ask_one_model" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.assistant.statement : statement.sid => one(statement.resources)
+      if anytrue([for action in statement.actions : startswith(action, "bedrock:")])
+      } == {
+      AskOneModel                           = "arn:aws:bedrock:us-east-1::foundation-model/openai.gpt-oss-120b-1:0"
+      TheAttackCheckOnlyAcceptsAllResources = "*"
+    }
+    error_message = "Another model could cost a lot more."
+  }
+
+  assert {
+    condition     = one(aws_lambda_event_source_mapping.questions.scaling_config).maximum_concurrency == 2
+    error_message = "The queue has to leave room for the API."
+  }
+}
+
+run "refunds_have_a_key_of_their_own" {
+  command = apply
+
+  assert {
+    condition     = local.refunder_key == "/evergreen/preview/stripe/refunder-key"
+    error_message = "No other function can use the key that gives money back."
   }
 }
 
@@ -745,6 +786,11 @@ run "no_listener_hears_what_evergreen_did_itself" {
   assert {
     condition     = local.patterns.collector.detail.event.new_card == [true]
     error_message = "Only a new card is a reason to try a payment again."
+  }
+
+  assert {
+    condition     = local.patterns.refunder.detail.event == { source = ["evergreen"], type = ["refund.approved"] }
+    error_message = "Only the approval of a person sends money back."
   }
 
   assert {

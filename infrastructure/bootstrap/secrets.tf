@@ -38,6 +38,17 @@ resource "aws_ssm_parameter" "api_key" {
   value_wo_version = 1
 }
 
+resource "aws_ssm_parameter" "refunder_key" {
+  for_each = var.environments
+
+  name             = "/evergreen/${each.key}/stripe/refunder-key"
+  description      = "Restricted key that only the refunder gives money back with. Approved refunds wait until backend/scripts/save_stripe_key.py saves the real one."
+  type             = "SecureString"
+  key_id           = aws_kms_alias.data[local.groups[each.key]].name
+  value_wo         = "not saved yet"
+  value_wo_version = 1
+}
+
 ephemeral "random_password" "visitor_secret" {
   for_each = var.environments
 

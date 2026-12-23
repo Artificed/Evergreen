@@ -38,7 +38,7 @@ filter event_id = "evt_..."
 | `OutOfTimeError` | The events before this one took too long |
 | `MissingEventError` | The event is in the queue but not in the table |
 
-When there is nothing about the event, the processor didn't start. Search its log group for `NotASandboxKeyError`, which means that this environment has no Stripe key yet or a live one. [Setup](../setup.md#3-stripe) explains how to save it.
+When there is nothing about the event, the processor didn't start. Search its log group for `KeyNotSavedYetError`, which means that this environment has no Stripe key yet, and for `NotASandboxKeyError`, which means that it has a live one. [Setup](../setup.md#3-stripe) explains how to save it.
 
 The same error for many customers points to a bad release or a problem at Stripe or AWS. An error for one customer points to something in that customer's data.
 

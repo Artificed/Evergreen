@@ -4,7 +4,7 @@ The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe
 
 **[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. All payments are tests, and the card 4242 4242 4242 4242 works.
 
-It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An operator can look at every customer, see which events are stuck and why, and send them back.
+It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An AI assistant answers questions about the bill and can ask for a refund, which only a person can approve. An operator can look at every customer, see which events are stuck and why, and send them back.
 
 ## From a change to production
 
@@ -52,12 +52,13 @@ Stripe sandbox
   -> processor         asks Stripe for the latest subscription and works out the access
        -> DynamoDB     saves the subscription, access, timeline and a message together
   -> publisher         gets the message from the table's stream
-       -> EventBridge  passes it on to the three functions below
+       -> EventBridge  passes it on to the four functions below
        -> dead-letter queue after an hour of failed tries -> alert
   -> notifier          writes the emails about payments, trials and endings
   -> watcher           starts the workflow of a late payment and ends its waits
   -> collector         pays a late invoice as soon as there is a new card
-       -> one queue for whatever these three can't handle -> alert
+  -> refunder          sends the money of an approved refund back
+       -> one queue for whatever these four can't handle -> alert
 ```
 
 The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. Only sandbox events are accepted.
@@ -76,6 +77,29 @@ The workflow stops early when the payment succeeds or the subscription ends.
 
 Every unpaid invoice has its own workflow in Step Functions. The days are the customer's own, so in the demo they go by when the test clock moves. Every email is written once, also when a message arrives twice or a function crashes halfway.
 
+## What happens to a question
+
+```text
+"Why was I charged twice?"
+  -> api               saves the question and sets the money for the answer aside,
+                       $0.20 a day for everybody together
+       -> SQS FIFO     a queue of its own, so a slow answer never holds back the billing
+  -> assistant         Bedrock looks for a prompt attack in the question
+       -> Bedrock      gpt-oss-120b gets the question and the facts of this one account
+       -> Python       compares every amount, date and invoice number with the facts
+            -> one more try when something is wrong
+            -> "ask a person" when it's still wrong, or when Bedrock is down
+
+"Please give me my last payment back."
+  -> assistant         asks for the refund, if the invoice and the amount fit the rules
+  -> a person          approves or rejects it on the operator page, next to the same facts
+  -> refunder          the only function with a key that can give money back
+```
+
+- The assistant has two tools, and neither has a field for a customer. The customer ID comes from the login token, so a question can't open another account.
+- Everything that the assistant can do goes through rules in Python. It can show the price of another plan and ask for a refund, and nothing else.
+- Test questions and attacks check the real model [on every pull request that can change an answer](docs/adr/0063-pull-requests-ask-the-test-questions.md).
+
 ## Who gets access
 
 | Subscription | Access |
@@ -91,38 +115,45 @@ A customer who moves to a smaller plan keeps every project, and the ones above t
 ## What the API does
 
 ```text
-POST /v1/demo/session           starts a demo account that lasts 24 hours and logs in
-POST /v1/session/refresh        a new access token for the same session
-GET  /v1/me                     the plan, what is in it and what happens next
-GET  /v1/access/{feature}       whether the customer can use a feature right now
-POST /v1/checkout               a page at Stripe to subscribe on
-POST /v1/subscription/preview   what a plan change costs today
-POST /v1/subscription/change    changes the plan for exactly that price
-POST /v1/subscription/cancel    cancels at the end of the period
-POST /v1/subscription/resume    undoes the cancellation
-POST /v1/portal                 a page at Stripe to change the card on
-GET  /v1/invoices               the invoices, newest first
-GET  /v1/timeline               what each event changed, newest first
-GET  /v1/inbox                  the emails, newest first
-POST /v1/demo/time              skips a day, a week or the time until the next payment
-POST /v1/demo/fail-payment      makes the next payment fail
-POST /v1/demo/resend            sends the last event 10 more times
-POST /v1/demo/shuffle           sends the events of the last month again in a random order
-POST /v1/demo/crash             stops the processor in the middle of the next event
+POST /v1/demo/session                      starts a demo account that lasts 24 hours and logs in
+POST /v1/session/refresh                   a new access token for the same session
+GET  /v1/me                                the plan, what is in it and what happens next
+GET  /v1/access/{feature}                  whether the customer can use a feature right now
+POST /v1/checkout                          a page at Stripe to subscribe on
+POST /v1/subscription/preview              what a plan change costs today
+POST /v1/subscription/change               changes the plan for exactly that price
+POST /v1/subscription/cancel               cancels at the end of the period
+POST /v1/subscription/resume               undoes the cancellation
+POST /v1/portal                            a page at Stripe to change the card on
+GET  /v1/invoices                          the invoices, newest first
+GET  /v1/timeline                          what each event changed, newest first
+GET  /v1/inbox                             the emails, newest first
+GET  /v1/assistant/questions               the questions to the assistant with their answers, newest first
+POST /v1/assistant/questions               asks the assistant something
+POST /v1/assistant/questions/{id}/person   sends a question to a person
+POST /v1/demo/refunds/{invoice}/decision   approves the refund of the own demo account
+POST /v1/demo/time                         skips a day, a week or the time until the next payment
+POST /v1/demo/fail-payment                 makes the next payment fail
+POST /v1/demo/resend                       sends the last event 10 more times
+POST /v1/demo/shuffle                      sends the events of the last month again in a random order
+POST /v1/demo/crash                        stops the processor in the middle of the next event
 ```
 
-The operator page has its own routes. A visitor can use the first four, but only sees their own demo account there.
+The operator page has its own routes. A visitor can use the first five, but only sees their own demo account there.
 
 ```text
-GET    /v1/admin/customers                 the customers, newest first, or the one with an ID
-GET    /v1/admin/customers/{id}            what a customer has, and which workflows run for them
-GET    /v1/admin/customers/{id}/timeline   what each event of a customer changed, newest first
-GET    /v1/admin/dead-letters              the events that failed three times, and why
-POST   /v1/admin/dead-letters/redrive      sends them back to the queue
-POST   /v1/session/operator/start          the address of the login page for operators
-POST   /v1/session/operator                an access token for the code from that page
-POST   /v1/session/operator/refresh        a new access token for the same login
-DELETE /v1/session/operator                logs the operator out
+GET    /v1/admin/customers                                    the customers, newest first, or the one with an ID
+GET    /v1/admin/customers/{id}                               what a customer has, and which workflows run for them
+GET    /v1/admin/customers/{id}/timeline                      what each event of a customer changed, newest first
+GET    /v1/admin/dead-letters                                 the events that failed three times, and why
+GET    /v1/admin/requests                                     the refunds and questions that wait for a person
+POST   /v1/admin/customers/{id}/refunds/{invoice}/decision    approves or rejects a refund
+POST   /v1/admin/customers/{id}/questions/{question}/answer   answers a question as a person
+POST   /v1/admin/dead-letters/redrive                         sends them back to the queue
+POST   /v1/session/operator/start                             the address of the login page for operators
+POST   /v1/session/operator                                   an access token for the code from that page
+POST   /v1/session/operator/refresh                           a new access token for the same login
+DELETE /v1/session/operator                                   logs the operator out
 ```
 
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
@@ -142,22 +173,23 @@ Docker is the only thing to install.
 | `docker compose run --rm page-checks` | Does the same for the page, and builds it |
 | `docker compose run --rm page-browser` | Clicks through the page with the engines of Chrome, Safari and Firefox, on a computer's and a phone's screen |
 | `docker compose run --rm api-types` | Updates the page's types after a change in the API |
+| `docker compose run --rm evals` | Asks the assistant all test questions with the real model at Bedrock, which costs about 4 cents, and shows what it got wrong |
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
 | `docker compose run --rm build` | Builds the Lambda packages and the page into `dist/` |
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
-| `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor or the API of an environment |
+| `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor, the API or the refunder of an environment |
 | `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, and disconnects it with `--remove` |
 | `docker compose run --rm create-operator` | Makes a login for the operator page of an environment |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
-| `docker compose run --rm try-again` | Tries emails and steps of late payments again that failed |
+| `docker compose run --rm try-again` | Tries emails, refunds and steps of late payments again that failed |
 
-[Setup](docs/setup.md) explains the commands for Stripe and for operators, and the last two are in the runbooks about [messages](docs/runbooks/unpublished-messages.md) and [failures](docs/runbooks/failures.md).
+[Setup](docs/setup.md) explains the commands for Stripe, for operators and for the test questions, and the last two are in the runbooks about [messages](docs/runbooks/unpublished-messages.md) and [failures](docs/runbooks/failures.md).
 
 ## Folders
 
 | Folder | What is in it |
 | --- | --- |
-| `backend` | The billing rules, the functions, their tests and the scripts |
+| `backend` | The billing rules, the functions, their tests, the scripts and the test questions for the assistant |
 | `frontend` | The page, its tests, its types from the API and the functions that run in CloudFront |
 | `infrastructure/bootstrap` | What the pipeline can't create itself: the state bucket, the roles, the keys, the secrets, the alerts and the budget |
 | `infrastructure/modules` | The Terraform modules that every environment shares |
@@ -166,6 +198,7 @@ Docker is the only thing to install.
 | `docs/adr` | The design decisions, with their downsides |
 | `docs/data-model.md` | What the app asks the table, and the keys that answer it |
 | `docs/errors.md` | What each error of the API means |
+| `docs/evals.md` | How good the answers of the assistant are, and which ones were wrong |
 | `docs/runbooks` | What to do when an alert goes off or a secret has leaked |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
@@ -182,8 +215,8 @@ Docker is the only thing to install.
 | Random orders tested by the property tests, and how many failed | 10,000 subscriptions and 10,000 late payments tested and 0 failed, on 22 December 2026 with `docker compose run --rm histories` |
 | Recovery time and data loss, for both drills | not measured yet |
 | Time to roll back a broken deploy | not measured yet |
-| AI eval score, and attacks blocked | not measured yet |
-| Average cost and time of one AI answer | not measured yet |
+| AI eval score, and attacks blocked | 506 of 510 normal questions right and 144 of 144 attacks blocked, on 24 December 2026, with every wrong answer in [the report](docs/evals.md) |
+| Average cost and time of one AI answer | $0.0005 and 1.2 seconds, from 86 answers on AWS on 24 December 2026 |
 | Monthly AWS cost while idle, from the real bill | not measured yet |
 
 ## Decisions
@@ -243,3 +276,11 @@ Docker is the only thing to install.
 53. [Operators log in on Cognito's page with a second factor](docs/adr/0053-operators-log-in-on-cognitos-page.md)
 54. [Production has its own AWS account](docs/adr/0054-production-has-its-own-aws-account.md)
 55. [Every environment shares one Stripe sandbox](docs/adr/0055-every-environment-shares-one-stripe-sandbox.md)
+56. [Questions have a queue of their own](docs/adr/0056-questions-have-a-queue-of-their-own.md)
+57. [The assistant gets every fact at once and has two tools](docs/adr/0057-the-assistant-gets-every-fact-at-once.md)
+58. [gpt-oss-120b answers the questions](docs/adr/0058-gpt-oss-120b-answers-the-questions.md)
+59. [Every answer is checked against the facts](docs/adr/0059-every-answer-is-checked-against-the-facts.md)
+60. [A person decides about every refund](docs/adr/0060-a-person-decides-about-every-refund.md)
+61. [The money for an answer is set aside first](docs/adr/0061-the-money-for-an-answer-is-set-aside-first.md)
+62. [The attack check of AWS is only a first filter](docs/adr/0062-the-attack-check-is-only-a-first-filter.md)
+63. [Pull requests ask the test questions](docs/adr/0063-pull-requests-ask-the-test-questions.md)

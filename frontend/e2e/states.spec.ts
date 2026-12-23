@@ -1,15 +1,19 @@
 import { describeAccount } from "../src/account/describe-account";
 import {
+  forPerson,
   isLate,
   isReadOnly,
   makeExperiment,
   makeFailedEvent,
   makeMe,
+  makeQuestion,
+  makeRequest,
   makeWorkflow,
   onPro,
   onTrial,
   RENEWS,
   summaryOf,
+  wantsRefund,
 } from "../src/testing/fixtures";
 import {
   lateEmails,
@@ -26,15 +30,12 @@ import {
 } from "../src/testing/story";
 import { expect, expectAccessible, expectNoSidewaysScroll, mainHeading, test } from "./test";
 
+const PAID = { me: onPro(), entries: paidEntries, invoices: paidInvoices, emails: paidEmails };
+
 const STATES = {
   "a new account": { me: makeMe() },
   "a trial": { me: onTrial(), entries: trialEntries, invoices: trialInvoices },
-  "a paid plan": {
-    me: onPro(),
-    entries: paidEntries,
-    invoices: paidInvoices,
-    emails: paidEmails,
-  },
+  "a paid plan": PAID,
   "a plan with seats": { me: onPro({ plan: "team", seats: 10 }), entries: paidEntries },
   "a cancelled plan": { me: onPro({ ends_at: RENEWS, next_payment_at: null }) },
   "a payment that will fail": { me: onPro({ next_payment_fails: true }), entries: paidEntries },
@@ -65,6 +66,16 @@ const STATES = {
     entries: readOnlyEntries,
     invoices: lateInvoices,
     emails: readOnlyEmails,
+  },
+  "a question on its way": {
+    ...PAID,
+    questions: [makeQuestion({ state: "waiting", answer: null })],
+  },
+  "an answer with a refund": { ...PAID, questions: [wantsRefund(), makeQuestion()] },
+  "a question for a person": { ...PAID, questions: [forPerson()] },
+  "an account without questions left": {
+    ...PAID,
+    questions: Array.from({ length: 20 }, (_, index) => makeQuestion({ id: `question-${index}` })),
   },
 };
 
@@ -108,6 +119,22 @@ const OPERATOR_PAGES = [
     address: "/operator?search=cus_nobody",
     title: "Nothing is stuck",
     state: {},
+    isOperator: true,
+  },
+  {
+    name: "a visitor's own refund",
+    address: "/operator",
+    title: "The operator page",
+    state: { me: onPro(), requests: [makeRequest(), makeRequest(forPerson())] },
+  },
+  {
+    name: "a list with requests",
+    address: "/operator",
+    title: "Nothing is stuck",
+    state: {
+      me: onPro(),
+      requests: [makeRequest(), makeRequest(forPerson(), { customer_id: "7c21aa90" })],
+    },
     isOperator: true,
   },
   {
@@ -170,6 +197,25 @@ test("the price of a change fits the screen and is accessible", async ({ api, pa
   await page.goto("/account/plan");
   await page.getByRole("button", { name: "Change to Team" }).click();
   await expect(page.getByRole("heading", { name: "You pay $53.23 today" })).toBeFocused();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+});
+
+test("an answer with a price fits the smallest phone and is accessible", async ({ api, page }) => {
+  const suggestion = { plan: "team", seats: 10 } as const;
+  const questions = [
+    makeQuestion({ id: "question-3", text: "W".repeat(500), suggestion }),
+    makeQuestion({ id: "question-2", answer: "Invoice EVG-0002 was paid." }),
+    forPerson({ person: { sent_at: RENEWS, answer: "Yes.\nDone.", answered_at: RENEWS } }),
+  ];
+  Object.assign(api, { ...PAID, questions });
+  api.give("POST /v1/subscription/preview", PREVIEW);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "You pay $53.23 today" })).toBeVisible();
+  await page.getByText("One earlier question").click();
+  await expect(page.getByRole("link", { name: "EVG-0002" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A person answered" })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 });

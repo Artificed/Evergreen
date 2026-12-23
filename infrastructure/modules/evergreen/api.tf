@@ -13,9 +13,10 @@ locals {
 data "aws_iam_policy_document" "api" {
   dynamic "statement" {
     for_each = {
-      ReadCustomers                = { actions = ["dynamodb:BatchGetItem", "dynamodb:Query"], rows = ["CUSTOMER#*"] }
+      ReadCustomers                = { actions = ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:Query"], rows = ["CUSTOMER#*"] }
       FindCustomersByTheirStripeId = { actions = ["dynamodb:GetItem"], rows = ["STRIPE#*"] }
       CountDemoAccounts            = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#DEMO#*"] }
+      SetMoneyAsideForAnswers      = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#ASSISTANT#*"] }
       KeepPlanChanges              = { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], rows = ["CHANGE#*"] }
     }
 
@@ -80,27 +81,34 @@ data "aws_iam_policy_document" "api" {
     resources = ["${replace(local.late_payments_arn, ":stateMachine:", ":execution:")}:*"]
   }
 
-  statement {
-    sid       = "SaveCustomersOnlyInOneTransaction"
-    actions   = ["dynamodb:PutItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAnyValue:StringEquals"
-      variable = "dynamodb:EnclosingOperation"
-      values   = ["TransactWriteItems"]
+  dynamic "statement" {
+    for_each = {
+      SaveCustomersOnlyInOneTransaction   = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*", "STRIPE#*"] }
+      ChangeQuestionsOnlyInOneTransaction = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
     }
 
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CUSTOMER#*", "STRIPE#*"]
-    }
+    content {
+      sid       = statement.key
+      actions   = [statement.value.action]
+      resources = [module.table.arn]
 
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
+      condition {
+        test     = "ForAnyValue:StringEquals"
+        variable = "dynamodb:EnclosingOperation"
+        values   = ["TransactWriteItems"]
+      }
+
+      condition {
+        test     = "ForAllValues:StringLike"
+        variable = "dynamodb:LeadingKeys"
+        values   = statement.value.rows
+      }
+
+      condition {
+        test     = "Null"
+        variable = "dynamodb:LeadingKeys"
+        values   = ["false"]
+      }
     }
   }
 
@@ -129,9 +137,9 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid       = "SendEventsAgain"
+    sid       = "SendEventsAgainAndQuestions"
     actions   = ["sqs:SendMessage"]
-    resources = [module.events.arn]
+    resources = [module.events.arn, module.questions.arn]
   }
 
   statement {
@@ -147,7 +155,7 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid       = "EncryptQueuedEvents"
+    sid       = "EncryptQueuedMessages"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -226,6 +234,7 @@ module "api" {
     ORIGIN_SECRET_HASHES     = join(",", module.site.origin_secret_hashes)
     PAGE_URL                 = "${module.site.url}/account"
     POWERTOOLS_SERVICE_NAME  = "api"
+    QUESTIONS_URL            = module.questions.url
     QUEUE_URL                = module.events.url
     RELEASE                  = var.release
     STRIPE_KEY_PARAMETER     = local.api_key

@@ -42,4 +42,19 @@ export const OWN_STEPS: Readonly<Record<string, Story>> = {
   },
   "late_payment.paid": stopped("the payment arrived"),
   "late_payment.ended": stopped("the plan ended"),
+  "refund.requested": {
+    ...QUIET,
+    title: "The assistant asked a person for a refund",
+    decision: "Wait until a person approves or rejects it",
+  },
+  "refund.approved": {
+    ...QUIET,
+    title: "A person approved the refund",
+    decision: "Send the money back through Stripe",
+  },
+  "refund.rejected": {
+    ...QUIET,
+    title: "A person rejected the refund",
+    decision: "Keep the payment",
+  },
 };

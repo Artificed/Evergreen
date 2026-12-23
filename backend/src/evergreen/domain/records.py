@@ -8,9 +8,11 @@ from typing import Any
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import ClockMove, FailingCard, State
 from evergreen.domain.experiments import Experiment, ExperimentKind
-from evergreen.domain.invoices import Invoice, LateInvoice, Line
+from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plan_changes import Choice, Preview, Price
 from evergreen.domain.plans import PLANS, Feature
+from evergreen.domain.questions import Question, QuestionState
+from evergreen.domain.refunds import Refund, RefundState
 from evergreen.domain.subscriptions import Status, Subscription
 
 type Record = dict[str, Any]
@@ -167,7 +169,81 @@ def invoice_record(invoice: Invoice) -> Record:
         "amount_paid": invoice.amount_paid,
         "paid_at": to_text(invoice.paid_at),
         "lines": line_records(invoice.lines),
+        **({"refunded": invoice.refunded} if invoice.refunded else {}),
     }
+
+
+def read_lines(records: Iterable[Record]) -> tuple[Line, ...]:
+    return tuple(Line(line["description"], int(line["amount"])) for line in records)
+
+
+def read_invoice(record: Record) -> Invoice:
+    return Invoice(
+        id=record["id"],
+        number=record["number"],
+        subscription_id=None,
+        status=InvoiceStatus(record["status"]),
+        unpaid=record["status"] == InvoiceStatus.OPEN,
+        finalized_at=datetime.fromisoformat(record["finalized_at"]),
+        reason=record["reason"],
+        currency=record["currency"],
+        total=int(record["total"]),
+        amount_due=int(record["amount_due"]),
+        amount_paid=int(record["amount_paid"]),
+        refunded=int(record.get("refunded", 0)),
+        paid_at=to_moment(record.get("paid_at")),
+        lines=read_lines(record["lines"]),
+        page_url=record.get("page_url"),
+        pdf_url=record.get("pdf_url"),
+    )
+
+
+def refund_record(refund: Refund) -> Record:
+    return {
+        "invoice_id": refund.invoice_id,
+        "number": refund.number,
+        "amount": refund.amount,
+        "currency": refund.currency,
+        "asked_at": refund.asked_at.isoformat(),
+        "question_id": refund.question_id,
+        "refund_state": refund.state.value,
+        "decided_at": to_text(refund.decided_at),
+        "note": refund.note,
+    }
+
+
+def read_refund(record: Record) -> Refund:
+    return Refund(
+        invoice_id=record["invoice_id"],
+        number=record["number"],
+        amount=int(record["amount"]),
+        currency=record["currency"],
+        asked_at=datetime.fromisoformat(record["asked_at"]),
+        question_id=record["question_id"],
+        state=RefundState(record["refund_state"]),
+        decided_at=to_moment(record["decided_at"]),
+        note=record["note"],
+    )
+
+
+def question_record(question: Question) -> Record:
+    return {
+        "id": question.id,
+        "question": question.text,
+        "asked_at": question.asked_at.isoformat(),
+        "question_state": question.state.value,
+        "answer": question.answer,
+    }
+
+
+def read_question(record: Record) -> Question:
+    return Question(
+        id=record["id"],
+        text=record["question"],
+        asked_at=datetime.fromisoformat(record["asked_at"]),
+        state=QuestionState(record["question_state"]),
+        answer=record["answer"],
+    )
 
 
 def preview_record(preview: Preview) -> Record:
@@ -199,7 +275,7 @@ def read_preview(record: Record) -> Preview:
             currency=record["currency"],
             due_today=int(record["due_today"]),
             credit=int(record["credit"]),
-            lines=tuple(Line(line["description"], int(line["amount"])) for line in record["lines"]),
+            lines=read_lines(record["lines"]),
         ),
         subscription_id=record["subscription_id"],
         item_id=record["item_id"],

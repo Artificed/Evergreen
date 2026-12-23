@@ -1,0 +1,48 @@
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
+
+from evergreen.adapters.table_rows import Row, expiry, key, to_row
+from evergreen.domain.demo import day_of
+from evergreen.domain.questions import DAILY_BUDGET, MOST_FOR_ONE_ANSWER
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb import DynamoDBClient
+
+KEEP_COUNTS = timedelta(days=32)
+
+
+def budget_key(moment: datetime) -> Row:
+    return key(f"LIMIT#ASSISTANT#{day_of(moment)}", "EVERYONE")
+
+
+class ModelBudget:
+    def __init__(self, client: DynamoDBClient, table: str) -> None:
+        self._client = client
+        self._table = table
+
+    def hold(self, asked_at: datetime) -> bool:
+        try:
+            self._client.update_item(
+                TableName=self._table,
+                Key=budget_key(asked_at),
+                UpdateExpression="ADD used :most SET expires_at = :expires_at",
+                ConditionExpression="attribute_not_exists(used) OR used <= :left",
+                ExpressionAttributeValues=to_row(
+                    {
+                        ":most": MOST_FOR_ONE_ANSWER,
+                        ":left": DAILY_BUDGET - MOST_FOR_ONE_ANSWER,
+                        ":expires_at": expiry(asked_at + KEEP_COUNTS)["expires_at"],
+                    }
+                ),
+            )
+        except self._client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True
+
+    def settle(self, asked_at: datetime, spent: int) -> None:
+        self._client.update_item(
+            TableName=self._table,
+            Key=budget_key(asked_at),
+            UpdateExpression="ADD used :difference",
+            ExpressionAttributeValues=to_row({":difference": spent - MOST_FOR_ONE_ANSWER}),
+        )

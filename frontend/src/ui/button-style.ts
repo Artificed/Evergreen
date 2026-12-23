@@ -1,10 +1,11 @@
 const SHAPE =
-  "inline-flex cursor-pointer select-none items-center justify-center rounded-button border border-ink text-center font-semibold leading-tight no-underline transition-colors aria-disabled:cursor-default aria-disabled:border-rule aria-disabled:text-soft";
+  "inline-flex cursor-pointer select-none items-center justify-center rounded-button border text-center leading-tight no-underline transition-colors aria-disabled:cursor-default aria-disabled:border-rule aria-disabled:text-soft";
 
 const LOOKS = {
   solid:
-    "bg-ink text-paper hover:border-pressed hover:bg-pressed aria-disabled:border-rule aria-disabled:bg-rule",
-  plain: "bg-paper text-ink hover:bg-wash aria-disabled:bg-paper",
+    "border-ink bg-ink font-semibold text-paper hover:border-pressed hover:bg-pressed aria-disabled:border-rule aria-disabled:bg-rule",
+  plain: "border-ink bg-paper font-semibold text-ink hover:bg-wash aria-disabled:bg-paper",
+  quiet: "border-rule bg-paper text-ink hover:border-ink aria-disabled:bg-paper",
 } as const;
 
 const SIZES = {

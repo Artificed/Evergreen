@@ -18,11 +18,17 @@ NOT_EXPIRED = "attribute_not_exists(expires_at) OR expires_at > :now"
 class List(StrEnum):
     CUSTOMERS = "CUSTOMERS"
     FAILED_EVENTS = "FAILED_EVENTS"
+    REQUESTS = "REQUESTS"
 
 
-TABLE_KEYS: dict[List, Callable[[str], Row]] = {
-    List.CUSTOMERS: lambda customer_id: key(f"CUSTOMER#{customer_id}", "NOW#PROFILE"),
-    List.FAILED_EVENTS: lambda event_id: key(f"EVENT#{event_id}", "EVENT"),
+def question_key(customer_id: str, question_id: str) -> Row:
+    return key(f"CUSTOMER#{customer_id}", f"QUESTION#{question_id}")
+
+
+TABLE_KEYS: dict[List, Callable[[list[str]], Row]] = {
+    List.CUSTOMERS: lambda order: key(f"CUSTOMER#{order[-1]}", "NOW#PROFILE"),
+    List.FAILED_EVENTS: lambda order: key(f"EVENT#{order[-1]}", "EVENT"),
+    List.REQUESTS: lambda order: question_key(*order[-2:]),
 }
 
 
@@ -51,6 +57,10 @@ class Lists:
     ) -> Page[Record]:
         return self._failed(now, limit, after, f"{customer_id}#")
 
+    def requests(self, now: datetime, limit: int, after: str | None = None) -> Page[Row]:
+        page = self._newest(List.REQUESTS, now, limit, after)
+        return Page([key(row["pk"], row["sk"]) for row in page.items], page.next_position)
+
     def _failed(
         self, now: datetime, limit: int, after: str | None, start: str | None = None
     ) -> Page[Record]:
@@ -74,7 +84,7 @@ class Lists:
             "ScanIndexForward": False,
         }
         if after:
-            row_key = TABLE_KEYS[which](after.rpartition("#")[2])
+            row_key = TABLE_KEYS[which](after.split("#"))
             query["ExclusiveStartKey"] = row_key | to_row(listed(which, (start or "") + after))
         return read_page(
             self._client, query, limit, lambda row: row["listed_by"].removeprefix(start or "")

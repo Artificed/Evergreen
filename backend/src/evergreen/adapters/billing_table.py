@@ -75,13 +75,15 @@ class BillingTable:
         return put
 
     def _update(self, row: RowUpdate) -> UpdateTypeDef:
-        return {
+        update: UpdateTypeDef = {
             "TableName": self._table,
             "Key": row.key,
             "UpdateExpression": row.changes,
             "ConditionExpression": row.only_if,
-            "ExpressionAttributeValues": to_row(row.values),
         }
+        if row.values:
+            update["ExpressionAttributeValues"] = to_row(row.values)
+        return update
 
     def _item(self, row: NewRow | RowUpdate) -> TransactWriteItemTypeDef:
         if isinstance(row, RowUpdate):
@@ -166,8 +168,8 @@ class BillingTable:
             first.append(handled_part(change.part, change.saved_at, news=news))
         self._write(*first, *change_rows(change), *invoice_rows(change), *fixed_card_rows(change))
 
-    def save_own(self, change: Change[OwnEvent]) -> None:
-        self._write(done_row(change), *change_rows(change), *email_rows(change))
+    def save_own(self, change: Change[OwnEvent], *more: NewRow | RowUpdate) -> None:
+        self._write(done_row(change), *change_rows(change), *email_rows(change), *more)
 
     def count_part(self, part: Part, now: datetime) -> None:
         with suppress(AlreadyDoneError):

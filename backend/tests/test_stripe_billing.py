@@ -78,6 +78,7 @@ def invoice(
         "total": 1000,
         "amount_due": 1000,
         "amount_paid": 1000 if status == "paid" else 0,
+        "post_payment_credit_notes_amount": 0,
         "lines": {
             "object": "list",
             "has_more": False,
@@ -244,7 +245,7 @@ def test_every_invoice_that_is_final_is_read() -> None:
     server = FakeStripe(
         invoices=[
             invoice(4, "draft"),
-            invoice(3, "paid"),
+            invoice(3, "paid") | {"post_payment_credit_notes_amount": 400},
             invoice(2, "open"),
             invoice(1, "void"),
         ]
@@ -253,6 +254,7 @@ def test_every_invoice_that_is_final_is_read() -> None:
     paid, newest, voided = latest(server).invoices
 
     assert (paid.id, paid.status, paid.paid_at) == ("in_3", InvoiceStatus.PAID, at(NOW))
+    assert (paid.refunded, newest.refunded) == (400, 0)
 
     assert newest == Invoice(
         id="in_2",

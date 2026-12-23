@@ -2,7 +2,7 @@ import os
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Response
+from fastapi import APIRouter, Cookie, Path, Response
 
 from evergreen.adapters.cognito_users import SessionOverError
 from evergreen.api.auth import PUBLIC
@@ -11,6 +11,8 @@ from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
 from evergreen.api.models import (
     AccessToken,
+    AssistantQuestion,
+    AssistantQuestions,
     CancelResult,
     ChangePreview,
     ChangeRequest,
@@ -27,18 +29,24 @@ from evergreen.api.models import (
     Me,
     PlanRequest,
     Portal,
+    QuestionRequest,
+    RefundDecision,
+    RefundRequest,
     TimelinePage,
     TimeRequest,
     TimeResult,
     feature_access,
 )
 from evergreen.api.once import Once
+from evergreen.api.questions import Shown
 from evergreen.api.services import Account, Repeatable, Services, Used, Visitor
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.experiments import ExperimentKind
 from evergreen.domain.plans import Feature
 
 v1 = APIRouter(prefix="/v1")
+
+SavedId = Annotated[str, Path(max_length=255)]
 
 
 @v1.get("/hello", openapi_extra=PUBLIC)
@@ -106,6 +114,18 @@ def shuffle(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
 @v1.post("/demo/crash")
 def crash(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
     return start_experiment(ExperimentKind.CRASH, customer, used, once)
+
+
+@v1.post("/demo/refunds/{invoice_id}/decision")
+def decide_own_refund(
+    invoice_id: SavedId, wanted: RefundDecision, customer: Account, used: Used, once: Repeatable
+) -> RefundRequest:
+    def decide() -> RefundRequest:
+        approved = wanted.approved
+        return RefundRequest.of(used.questions.decide(customer, invoice_id, approved=approved))
+
+    owner = f"{customer.id} {invoice_id}"
+    return once.run("decide-own-refund", owner, decide, RefundRequest, wanted)
 
 
 @v1.post("/session/refresh", openapi_extra=PUBLIC)
@@ -201,3 +221,28 @@ def resume_subscription(customer: Account, used: Used, once: Repeatable) -> Canc
         return CancelResult.of(used.subscriptions.set_to_cancel(customer, cancel=False))
 
     return once.run("resume-subscription", customer.id, resume, CancelResult)
+
+
+def as_answer(found: Shown) -> AssistantQuestion:
+    return AssistantQuestion.of(found.row, found.state, found.refund)
+
+
+@v1.get("/assistant/questions")
+def assistant_questions(customer: Account, used: Used) -> AssistantQuestions:
+    found, left = used.questions.every(customer)
+    return AssistantQuestions(items=list(map(as_answer, found)), left=left)
+
+
+@v1.post("/assistant/questions", status_code=HTTPStatus.ACCEPTED)
+def ask_the_assistant(
+    wanted: QuestionRequest, customer: Account, used: Used, once: Repeatable
+) -> AssistantQuestion:
+    def ask() -> AssistantQuestion:
+        return as_answer(used.questions.ask(customer, wanted.text))
+
+    return once.run("ask-the-assistant", customer.id, ask, AssistantQuestion, wanted)
+
+
+@v1.post("/assistant/questions/{question_id}/person")
+def ask_a_person(question_id: SavedId, customer: Account, used: Used) -> AssistantQuestion:
+    return as_answer(used.questions.send_to_a_person(customer, question_id))

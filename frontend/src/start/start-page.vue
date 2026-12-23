@@ -24,6 +24,10 @@ const STEPS = [
     title: "3. Make it go wrong",
     text: "Let a payment fail and see the reminders, the seven days to fix it, and what happens after them.",
   },
+  {
+    title: "4. Ask about your bill",
+    text: "An AI assistant answers from your own invoices. It can ask for a refund, but only a person can approve one.",
+  },
 ];
 
 const { data: isSignedIn } = useQuery(demoQuery);
@@ -58,7 +62,7 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
     />
     <section class="pt-[clamp(2.75rem,5vw,4.25rem)]">
       <h2 class="text-section">What to do in the demo</h2>
-      <ol class="mt-6.5 grid gap-x-14 gap-y-9 md:grid-cols-3">
+      <ol class="mt-6.5 grid gap-x-14 gap-y-9 md:grid-cols-2">
         <li v-for="{ text, title } in STEPS" :key="title" class="border-t border-ink pt-4">
           <h3 class="text-lead">{{ title }}</h3>
           <p class="mt-1.5">{{ text }}</p>

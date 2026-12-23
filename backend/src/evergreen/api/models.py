@@ -1,9 +1,9 @@
 from dataclasses import asdict
 from datetime import datetime
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import Customer, access_now
@@ -13,13 +13,19 @@ from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.late_payments import Step
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
-from evergreen.domain.plans import FREE, PLANS, Feature
-from evergreen.domain.records import Record
+from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, Feature
+from evergreen.domain.questions import (
+    LONGEST_NOTE,
+    LONGEST_PERSON_ANSWER,
+    LONGEST_QUESTION,
+    QuestionState,
+    visible,
+)
+from evergreen.domain.records import Record, read_refund
+from evergreen.domain.refunds import Refund, RefundState
 from evergreen.domain.subscriptions import Status, Subscription
 from evergreen.domain.time_travel import Skip
 from evergreen.domain.workflows import RunStatus, Workflow
-
-MOST_SEATS = 500
 
 type PlanName = Literal["free", "pro", "team"]
 type PaidPlanName = Literal["pro", "team"]
@@ -174,6 +180,7 @@ class ChangedInvoice(Answer):
     total: int
     amount_due: int
     amount_paid: int
+    refunded: int = Field(default=0, description="How much of it was given back, in cents")
     paid_at: datetime | None = None
     lines: list[InvoiceLine]
 
@@ -369,6 +376,118 @@ class CancelResult(Answer):
     @classmethod
     def of(cls, subscription: Subscription) -> Self:
         return cls(ends_at=subscription.cancel_at)
+
+
+def written(text: str) -> str:
+    if not (shown := visible(text)):
+        raise ValueError("It needs some text.")
+    return shown
+
+
+class QuestionRequest(Request):
+    text: Annotated[str, Field(max_length=LONGEST_QUESTION), AfterValidator(written)]
+
+
+class RefundDecision(Request):
+    approved: bool
+
+
+class OperatorDecision(RefundDecision):
+    note: Annotated[str, Field(max_length=LONGEST_NOTE), AfterValidator(written)] | None = Field(
+        default=None, description="Why, for the customer and for the assistant"
+    )
+
+
+class PersonAnswer(Request):
+    text: Annotated[str, Field(max_length=LONGEST_PERSON_ANSWER), AfterValidator(written)]
+
+
+class SuggestedChange(Answer):
+    plan: PaidPlanName
+    seats: int
+
+
+class RefundRequest(Answer):
+    invoice_id: str
+    number: str | None
+    amount: int
+    currency: str
+    state: RefundState
+    asked_at: datetime = Field(description="The time of the customer when they asked")
+    decided_at: datetime | None = Field(description="The time of the customer at the decision")
+    note: str | None = Field(description="What the operator wrote about the decision")
+
+    @classmethod
+    def of(cls, refund: Refund) -> Self:
+        return cls.read(asdict(refund))
+
+
+class SentToPerson(Answer):
+    sent_at: datetime
+    answer: str | None
+    answered_at: datetime | None
+
+    @classmethod
+    def of(cls, row: Record) -> Self:
+        return cls.read(
+            {
+                "sent_at": row["sent_at"],
+                "answer": row.get("person_answer"),
+                "answered_at": row.get("person_answered_at"),
+            }
+        )
+
+
+class AssistantQuestion(Answer):
+    id: str
+    text: str
+    asked_at: datetime
+    state: QuestionState
+    answer: str | None
+    suggestion: SuggestedChange | None = Field(description="A change that the customer could make")
+    refund: RefundRequest | None = Field(description="The refund that the answer asked for")
+    person: SentToPerson | None = Field(description="Set after the question went to a person")
+
+    @classmethod
+    def of(cls, row: Record, state: QuestionState, refund: Refund | None) -> Self:
+        return cls.model_validate(
+            {
+                "id": row["id"],
+                "text": row["question"],
+                "asked_at": row["asked_at"],
+                "state": state,
+                "answer": row["answer"],
+                "suggestion": row.get("suggestion"),
+                "refund": refund and RefundRequest.of(refund),
+                "person": SentToPerson.of(row) if "sent_at" in row else None,
+            }
+        )
+
+
+class AssistantQuestions(Answer):
+    items: list[AssistantQuestion]
+    left: int = Field(description="How many questions this account can still ask")
+
+
+class WaitingRequest(Answer):
+    customer_id: str
+    question: AssistantQuestion
+    facts: str | None = Field(description="What the assistant knew about the account")
+
+    @classmethod
+    def of(cls, row: Record) -> Self:
+        refund = read_refund(row["refund"]) if row.get("refund") else None
+        state = QuestionState(row["question_state"])
+        return cls(
+            customer_id=row["customer_id"],
+            question=AssistantQuestion.of(row, state, refund),
+            facts=row.get("facts"),
+        )
+
+
+class RequestPage(Answer):
+    items: list[WaitingRequest]
+    next_cursor: str | None
 
 
 class CustomerSummary(Answer):

@@ -19,10 +19,13 @@ Everything about billing is in one DynamoDB table for each environment, like `ev
 | Which late payments of this customer are waiting for their next day? | Late payment workflow | Phase 5 |
 | Is a demo customer's next payment meant to fail, and is the test clock still moving? | Demo controls, customer page | Phase 5 |
 | Which experiment did a demo customer start, and how far is it? | Processor, customer page | Phase 6 |
-| What are a customer's messages with the assistant, newest first? | Customer page, assistant | Phase 7 |
+| What did a customer ask the assistant, newest first? | Customer page, assistant | Phase 7 |
+| May this customer ask another question now? | Customer page | Phase 7 |
+| Was this refund already asked for, and what was decided? | Assistant, customer page, refunder | Phase 7 |
+| How much money did the assistant use today? | Customer page, assistant | Phase 7 |
 | Which customers are there, newest first? | Operator page | Phase 6 |
 | Which events failed three times, for everybody or for one customer? | Operator page | Phase 6 |
-| Which refund requests are waiting? | Operator page | Phase 7 |
+| Which refunds and questions wait for a person? | Operator page | Phase 7 |
 
 ## Keys
 
@@ -37,17 +40,21 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 | Invoices | `CUSTOMER#<our customer ID>` | `INVOICE#<time it was finalized>#<Stripe invoice ID>` | Built |
 | Inbox | `CUSTOMER#<our customer ID>` | `INBOX#<time>#<event ID>` | Built |
 | Something that Evergreen did itself, like sending a reminder | `CUSTOMER#<our customer ID>` | `DONE#<event ID>` | Built |
-| Messages of the assistant | `CUSTOMER#<our customer ID>` | `MESSAGE#<time>#<ID>` | Planned |
+| Question to the assistant | `CUSTOMER#<our customer ID>` | `QUESTION#<question ID>` | Built |
+| How many questions a customer has asked, and whether one is waiting | `CUSTOMER#<our customer ID>` | `NOW#ASSISTANT` | Built |
+| Refund that somebody asked for | `CUSTOMER#<our customer ID>` | `REFUND#<Stripe invoice ID>` | Built |
 | Late payment that waits for its next day | `WAIT#<our customer ID>` | `<Stripe invoice ID>` | Built |
 | Preview of a plan change | `CHANGE#<our customer ID>` | `PREVIEW#<preview ID>` | Built |
 | The change that is running | `CHANGE#<our customer ID>` | `LOCK` | Built |
 | Demo accounts of a day | `LIMIT#DEMO#<day>` | `EVERYONE`, `VISITOR#<code for the address>` | Built |
+| Money that the assistant used on a day | `LIMIT#ASSISTANT#<day>` | `EVERYONE` | Built |
 | Lookup by a Stripe ID | `STRIPE#<customer or clock ID>` | `STRIPE` | Built |
 | Message for the event bus | `OUTBOX#<day>` | `<time>#<event ID>` | Built |
 
 - An event ID is either from Stripe, like `evt_1`, or from Evergreen, like `late_payment_reminder_in_1`.
 - One query for everything that starts with `NOW#` answers the access check.
-- The time is at the start of a sort key, so a query that reads backwards gives the newest rows first.
+- The time is at the start of a sort key, so a query that reads backwards gives the newest rows first. The ID of a question starts with the time too, because it's a UUID of version 7.
+- An invoice can only have one row with a refund, so nobody can ask for the same money twice.
 - The lookup is a row and not an index, because an index is updated a moment later than the table. A customer's first event could arrive in that moment.
 - Previews and the lock have a key of their own, so the API may write them without a permission for the rows of a customer. It may only write those in the transaction that adds a new customer.
 - The late payment workflow always asks about one customer, so the waits of a customer are stored together and need no index.
@@ -60,7 +67,7 @@ The index `lists` has the rows that are on a list, sorted so that one query read
 | --- | --- | --- | --- |
 | Customers | `NOW#PROFILE` | `CUSTOMERS` | `<time it was created>#<our customer ID>` |
 | Failed events | `EVENT` | `FAILED_EVENTS` | `<our customer ID>#<time of the last try>#<event ID>` |
-| Refund requests that are waiting | Planned | | |
+| Refunds and questions that wait for a person | `QUESTION#...` | `REQUESTS` | `<time it was asked>#<our customer ID>#<question ID>` |
 
 - The index only copies the values in [`listed-values.json`](../infrastructure/modules/evergreen/listed-values.json), and never the body of an event.
 - The failed events of a customer are together, so a visitor's list is one query that starts with their own ID.
@@ -99,6 +106,9 @@ DynamoDB deletes expired rows some time after `expires_at`, so code that lists r
 | `INVOICE#...` | The number, status, amounts and lines of one invoice, and the links to its page and PDF at Stripe |
 | `INBOX#...` | The kind, subject and text of an email, and the time on the customer's clock when it was due |
 | `DONE#...` | When Evergreen saved this step |
+| `QUESTION#...` | [One question](#a-question) with its answer |
+| `NOW#ASSISTANT` | How many questions the customer has asked, and until when the last one can still get an answer |
+| `REFUND#...` | The amount, the number of the invoice, the question it came from, the day and the note of the decision, and in `refund_state` whether it's `waiting`, `approved`, `rejected` or `refunded` |
 
 The access changes when the 7 days of grace are over, and no event arrives at that moment. Code that needs the access reads `NOW#SUBSCRIPTION` and calls `access_now` in `domain/customers.py`.
 
@@ -135,6 +145,21 @@ When the wait is over, the step and the token are removed.
 | --- | --- | --- |
 | `PREVIEW#...` | The new plan and seats, the price from Stripe with its lines, the time it was calculated for, and a fingerprint of the subscription | 15 minutes |
 | `LOCK` | A random name of the request that has it | Until that request ends, or 1 minute after a crash |
+
+## A question
+
+| Field | What it holds |
+| --- | --- |
+| `question`, `asked_at` | What the customer wrote, and when |
+| `question_state` | `waiting`, `answered`, `blocked` by the attack check, `failed`, or `no_budget` when the money of the day was used up |
+| `answer`, `suggestion` | What the customer sees: the answer, and the plan and seats that it shows a price for |
+| `facts` | Everything the assistant knew about the account when it answered. An operator sees the same text next to a request |
+| `tools`, `rejected`, `error` | The tools that were used, what was wrong with a first try, and why there is no answer |
+| `model`, `prompt_version` | What answered it |
+| `calls`, `input_tokens`, `output_tokens`, `micro_dollars`, `milliseconds` | What the answer took. A micro dollar is a millionth of a dollar |
+| `sent_at`, `person_answer`, `person_answered_at` | When the customer sent it to a person, what that person wrote, and when |
+
+A question is saved together with `NOW#ASSISTANT`, which refuses the 21st question and a second one that comes before the first has its answer. An answer that asks for a refund is saved together with the `REFUND#` row and an entry for the timeline.
 
 ## Saved answers
 

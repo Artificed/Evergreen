@@ -14,6 +14,7 @@ from evergreen.api.errors import Problem
 from evergreen.api.experiments import Experiments
 from evergreen.api.log import logger
 from evergreen.api.once import Answers, Once
+from evergreen.api.questions import Questions
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.api.views import Customers, DeadLetters, Lists
 from evergreen.domain.customers import Customer
@@ -56,6 +57,7 @@ class Services:
     controls: DemoControls
     experiments: Experiments
     subscriptions: Subscriptions
+    questions: Questions
     store: Store
     lists: Lists
     waits: Waits

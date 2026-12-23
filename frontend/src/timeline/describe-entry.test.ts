@@ -37,6 +37,7 @@ const unpaid = makeState(
 );
 const paid = (cents: number) => ({ invoices: [makeInvoice({ amount_paid: cents, total: cents })] });
 const open = { invoices: [makeInvoice({ status: "open", amount_paid: 0 })] };
+const refunded = { invoices: [makeInvoice({ refunded: 400 })] };
 
 describe("what an event means", () => {
   it.each([
@@ -84,6 +85,15 @@ describe("what an event means", () => {
       {},
       "Pro ended, because it wasn't paid",
       "Pro ended",
+    ],
+    ["a refund", pro, pro, refunded, "$4.00 went back to the card", "Refunded $4.00"],
+    [
+      "a refund after the end",
+      unpaid,
+      unpaid,
+      refunded,
+      "$4.00 went back to the card",
+      "Refunded $4.00",
     ],
   ])("knows %s", (_, before, after, changes, title, label) => {
     const entry = makeEntry("customer.subscription.updated", before, after, changes);

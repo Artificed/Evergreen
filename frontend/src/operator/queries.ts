@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions, useQueryClient } from "@tanstack/vu
 import { useRouter } from "vue-router";
 import {
   admin,
+  api,
   finishLogin,
   logOut,
   read,
@@ -26,10 +27,12 @@ export type CustomerDetails = Schema<"CustomerDetails">;
 export type Workflow = Schema<"WorkflowState">;
 export type FailedEvent = Schema<"FailedEvent">;
 export type FailedEventPage = Schema<"FailedEventPage">;
+export type WaitingRequest = Schema<"WaitingRequest">;
 export type Queue = Schema<"DeadLetters">;
 
 export const LONGEST_WAIT = 240_000;
 const FAILED_EVENTS = ["failed-events"];
+const REQUESTS = ["requests"];
 
 const pages = {
   initialPageParam: null as string | null,
@@ -60,6 +63,14 @@ export const failedEventsQuery = infiniteQueryOptions({
     wereJustSentBack(state.data?.pages[0]?.queue, Date.now()) ? OFTEN : SOMETIMES,
 });
 
+export const requestsQuery = infiniteQueryOptions({
+  ...pages,
+  queryKey: REQUESTS,
+  queryFn: ({ pageParam: cursor }) =>
+    read(admin.GET("/v1/admin/requests", { params: { query: { cursor } } })),
+  refetchInterval: SOMETIMES,
+});
+
 export const customerQuery = (id: string) =>
   queryOptions({
     queryKey: ["customer", id],
@@ -88,6 +99,46 @@ export const useSendBack = () =>
   useAction<void, Schema<"Redrive">>(
     ({ key }) => read(admin.POST("/v1/admin/dead-letters/redrive", repeatable(key))),
     FAILED_EVENTS,
+  );
+
+type Decision = { customer_id: string; invoice_id: string; approved: boolean; note: string };
+
+export const useDecideRefund = () =>
+  useAction<Decision, Schema<"RefundRequest">>(
+    ({ input: { approved, note, ...path }, key }) =>
+      read(
+        admin.POST("/v1/admin/customers/{customer_id}/refunds/{invoice_id}/decision", {
+          params: { path, ...repeatable(key).params },
+          body: { approved, note: note || null },
+        }),
+      ),
+    REQUESTS,
+  );
+
+export const useDecideOwnRefund = () =>
+  useAction<Decision, Schema<"RefundRequest">>(
+    ({ input: { approved, invoice_id }, key }) =>
+      read(
+        api.POST("/v1/demo/refunds/{invoice_id}/decision", {
+          params: { path: { invoice_id }, ...repeatable(key).params },
+          body: { approved },
+        }),
+      ),
+    REQUESTS,
+  );
+
+type PersonAnswer = { customer_id: string; question_id: string; text: string };
+
+export const useAnswerQuestion = () =>
+  useAction<PersonAnswer, Schema<"AssistantQuestion">>(
+    ({ input: { text, ...path }, key }) =>
+      read(
+        admin.POST("/v1/admin/customers/{customer_id}/questions/{question_id}/answer", {
+          params: { path, ...repeatable(key).params },
+          body: { text },
+        }),
+      ),
+    REQUESTS,
   );
 
 export const useLogin = () => useAction<void, Schema<"NextPage">>(startLogin);

@@ -10,6 +10,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   statement {
     sid = "TheseOnlyAcceptAllResources"
     actions = [
+      "bedrock:InvokeGuardrailChecks",
       "dynamodb:ListStreams",
       "logs:CreateLogDelivery",
       "logs:DeleteLogDelivery",
@@ -58,6 +59,12 @@ data "aws_iam_policy_document" "environment_boundary" {
       "sqs:StartMessageMoveTask",
     ]
     resources = ["arn:aws:sqs:${local.regional}:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid       = "AskTheModel"
+    actions   = ["bedrock:InvokeModel"]
+    resources = [local.assistant_model_arn]
   }
 
   statement {

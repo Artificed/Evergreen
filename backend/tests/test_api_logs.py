@@ -4,14 +4,16 @@ from typing import Any
 
 import boto3
 import pytest
-from api_tools import KEY, VISITOR, Answer, Api, claims_in
+from api_tools import KEY, VISITOR, Answer, Api, claims_in, claims_of
 from fake_stripe import FakeStripe, RefusedError, fail_with
 from operations import OPERATIONS
 from saved_customers import DAY, NOW, make_subscription, save
+from saved_questions import ask_for_a_refund
 from simulated_stripe import make_invoice
 from stripe_payloads import PERSONAL
 from tables import TABLE
 
+from evergreen.api.auth import Role
 from evergreen.api.cookies import GUEST_SESSION, LOGIN, OPERATOR_SESSION
 from evergreen.api.errors import DOCS
 from evergreen.api.log import logger
@@ -64,7 +66,7 @@ class Guest:
         operation = OPERATIONS[name]
         answer = self.api.call(
             operation.method,
-            operation.path(self.id),
+            operation.path(customer_id=self.id),
             body=operation.body,
             claims=self.claims if operation.roles else None,
             headers={"authorization": f"Bearer {self.token}", "user-agent": AGENT},
@@ -154,6 +156,24 @@ def test_no_personal_data_token_or_link_reaches_the_logs(
 
     assert not any(leaks.values()), leaks
     assert routes == {operation.route for operation in OPERATIONS.values()}
+
+
+def test_what_people_write_to_each_other_never_reaches_the_logs(
+    guest: Guest, written: Written
+) -> None:
+    customer, private = guest.api.table.account(guest.id, NOW), " ".join(PERSONAL)
+    assert customer
+    ask_for_a_refund(customer, NOW)
+    refund = f"/v1/admin/customers/{guest.id}/refunds/in_1/decision"
+
+    note = {"approved": False, "note": private}
+    decided = guest.api.call("POST", refund, body=note, claims=claims_of("ada", Role.OPERATOR))
+    question = {"text": private}
+    asked = guest.api.call("POST", "/v1/assistant/questions", body=question, claims=guest.claims)
+
+    assert (decided.body["note"], asked.body["text"]) == (private, private)
+    text = written.read()
+    assert not {each for each in PERSONAL if each in text}
 
 
 def test_what_a_visitor_types_never_reaches_the_logs(guest: Guest, written: Written) -> None:

@@ -3,6 +3,7 @@ import { useAccount } from "@/account/account-context";
 import EmailInbox from "@/account/email-inbox.vue";
 import FeatureList from "@/account/feature-list.vue";
 import InvoiceList from "@/account/invoice-list.vue";
+import AskAssistant from "@/assistant/ask-assistant.vue";
 import BreakIt from "@/experiments/break-it.vue";
 import PlanList from "@/plans/plan-list.vue";
 import EventLedger from "@/timeline/event-ledger.vue";
@@ -20,6 +21,7 @@ const account = useAccount();
         <h2 class="text-section">Pick a plan</h2>
         <PlanList :me="account.me" class="mt-4" @news="account.waitFor" />
       </section>
+      <AskAssistant />
       <section>
         <h2 class="text-section">What happened</h2>
         <LoadedSection v-slot="{ data: happenings }" :query="account.timeline" height="mt-4 h-40">

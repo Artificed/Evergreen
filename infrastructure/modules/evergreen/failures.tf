@@ -58,7 +58,7 @@ resource "aws_cloudwatch_metric_alarm" "failures" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = local.failures
-  alarm_description   = "An email, a payment with a new card or a step of a late payment failed for good. Runbook: ${local.runbooks}/failures.md"
+  alarm_description   = "An email, a payment with a new card, a refund or a step of a late payment failed for good. Runbook: ${local.runbooks}/failures.md"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   statistic           = "Maximum"

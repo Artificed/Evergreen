@@ -2,13 +2,15 @@
 import { computed, onMounted, useTemplateRef } from "vue";
 import { type ChangePreview, useChangePlan } from "@/api/queries";
 import { formatMoney } from "@/lib/format";
+import { moveTo } from "@/lib/move-to";
 import { nameWithSeats } from "@/plans/plans";
 import ActionButton from "@/ui/action-button.vue";
 import { buttonStyle } from "@/ui/button-style";
 import ErrorText from "@/ui/error-text.vue";
 
-const { preview } = defineProps<{ preview: ChangePreview }>();
-const emit = defineEmits<{ back: []; news: [text: string] }>();
+const { preview, takesFocus } = defineProps<{ preview: ChangePreview; takesFocus: boolean }>();
+const emit = defineEmits<{ news: [text: string] }>();
+defineSlots<{ default: (state: { hasFailed: boolean }) => unknown }>();
 
 const heading = useTemplateRef<HTMLHeadingElement>("heading");
 const change = useChangePlan();
@@ -17,6 +19,13 @@ const name = computed(() => nameWithSeats(preview.plan, preview.seats));
 const money = (cents: number) => formatMoney(cents, preview.currency);
 
 const isPaid = computed(() => preview.due_today > 0);
+const isDone = computed(() => change.data?.status === "done");
+const waiting = computed(() => {
+  if (isDone.value) {
+    return "Waiting for Stripe…";
+  }
+  return isPaid.value ? "Paying…" : "Changing…";
+});
 
 const pay = () =>
   change.start(preview, ({ status }) => {
@@ -25,14 +34,18 @@ const pay = () =>
     }
   });
 
-onMounted(() => heading.value?.focus());
+onMounted(() => {
+  if (takesFocus) {
+    moveTo(heading.value);
+  }
+});
 </script>
 
 <template>
-  <section class="mt-5 rounded-panel bg-wash p-5 sm:p-6">
-    <h3 ref="heading" class="text-lead" tabindex="-1">
+  <section class="rounded-panel bg-wash p-5 sm:p-6">
+    <h4 ref="heading" class="scroll-mt-9 text-lead" tabindex="-1">
       {{ isPaid ? `You pay ${money(preview.due_today)} today` : "You pay nothing today" }}
-    </h3>
+    </h4>
     <p class="mt-1">
       <template v-if="preview.credit > 0">
         {{ money(preview.credit) }} is left over and lowers your next payments.
@@ -72,14 +85,10 @@ onMounted(() => heading.value?.focus());
       </a>
     </template>
     <div v-else class="mt-6 flex flex-wrap gap-3">
-      <ActionButton
-        :busy="change.isPending"
-        :waiting="isPaid ? 'Paying…' : 'Changing…'"
-        @click="pay"
-      >
+      <ActionButton :busy="change.isPending || isDone" :waiting="waiting" @click="pay">
         {{ isPaid ? `Pay ${money(preview.due_today)} and change` : `Change to ${name}` }}
       </ActionButton>
-      <ActionButton look="plain" @click="emit('back')">Go back</ActionButton>
+      <slot :has-failed="change.error !== null" />
     </div>
     <ErrorText :error="change.error" />
   </section>

@@ -63,6 +63,7 @@ class FakeStripe(HTTPClient):
     customers: dict[str, Row] = field(default_factory=dict)
     cards: dict[str, Row] = field(default_factory=dict)
     invoices: dict[str, Row] = field(default_factory=dict)
+    credit_notes: dict[str, Row] = field(default_factory=dict)
     sessions: dict[str, Row] = field(default_factory=dict)
     subscriptions: dict[str, Row] = field(default_factory=dict)
     answers: dict[str, tuple[Row, Row]] = field(default_factory=dict)
@@ -156,6 +157,19 @@ class FakeStripe(HTTPClient):
         if method == "get":
             return listed(self.of_customer(self.subscriptions, fields["customer"]))
         return self.update(path[0], fields)
+
+    def answer_credit_notes(self, method: str, _path: list[str], fields: dict[str, str]) -> Row:
+        invoice = fields["invoice"]
+        made = [note for note in self.credit_notes.values() if note["invoice"] == invoice]
+        if method == "get":
+            return listed(made)
+        given_back = sum(int(note["refund_amount"]) for note in made)
+        paid = self.invoices[invoice]["amount_paid"]
+        if fields["amount"] != fields["refund_amount"] or given_back + int(fields["amount"]) > paid:
+            raise RefusedError(400, type="invalid_request_error")
+        note = self.add(self.credit_notes, "cn", "credit_note", fields)
+        note["metadata"] = {"question_id": fields["metadata[question_id]"]}
+        return note
 
     def answer_invoices(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
         match [method, *path]:

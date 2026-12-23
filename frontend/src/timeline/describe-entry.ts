@@ -129,6 +129,16 @@ function charged(before: Subscription | null, after: Subscription, paid: Invoice
   };
 }
 
+function returned(invoice: Invoice): Story {
+  const price = amount(invoice, invoice.refunded);
+  return {
+    tone: "quiet",
+    title: `${price} went back to the card`,
+    label: `Refunded ${price}`,
+    decision: "Note it on the invoice and leave the plan as it is",
+  };
+}
+
 const names = (features: readonly Feature[]) =>
   formatList(features.map((feature) => FEATURE_NAMES[feature]));
 
@@ -160,8 +170,12 @@ function tell({ event, before, after, invoices }: TimelineEntry): Story | null {
   const [old, now] = [before.subscription, after.subscription];
   const paid = invoices.find(({ status, amount_paid }) => status === "paid" && amount_paid > 0);
   const open = invoices.find(({ status }) => status === "open");
+  const refunded = invoices.find((invoice) => invoice.refunded > 0);
+  if (isLive(old) && !isLive(now)) {
+    return ended(old, now);
+  }
   if (!isLive(now)) {
-    return isLive(old) ? ended(old, now) : null;
+    return refunded ? returned(refunded) : null;
   }
   if (!isLive(old)) {
     return started(now, paid);
@@ -194,6 +208,9 @@ function tell({ event, before, after, invoices }: TimelineEntry): Story | null {
   }
   if (now.cancel_at !== old.cancel_at) {
     return cancelled(now);
+  }
+  if (refunded) {
+    return returned(refunded);
   }
   if (paid) {
     return charged(old, now, paid);

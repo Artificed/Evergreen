@@ -1,6 +1,7 @@
 import type { Schema } from "@/api/client";
 import type { Experiment, ExperimentKind, Invoice, Me, TimelineEntry } from "@/api/queries";
-import type { CustomerSummary, FailedEvent, Workflow } from "@/operator/queries";
+import type { Question, Refund } from "@/assistant/queries";
+import type { CustomerSummary, FailedEvent, WaitingRequest, Workflow } from "@/operator/queries";
 import { FEATURES, planOf } from "@/plans/plans";
 
 type State = Schema<"CustomerState">;
@@ -129,6 +130,7 @@ export function makeInvoice(changes: Partial<Invoice> = {}): Invoice {
     total: 1000,
     amount_due: 1000,
     amount_paid: 1000,
+    refunded: 0,
     lines: [{ description: "1 × Pro (at $10.00 / month)", amount: 1000 }],
     page_url: "https://invoice.stripe.com/i/test",
     pdf_url: "https://pay.stripe.com/invoice/test/pdf",
@@ -217,5 +219,58 @@ export const makeWorkflow = (changes: Partial<Workflow> = {}): Workflow => ({
   ended_at: null,
   next_step: "read_only",
   due_at: GRACE_ENDS,
+  ...changes,
+});
+
+export const makeQuestion = (changes: Partial<Question> = {}): Question => ({
+  id: "question-1",
+  text: "What happens if I cancel today?",
+  asked_at: new Date(Date.now() - 300_000).toISOString(),
+  state: "answered",
+  answer: "Everything keeps working until 29 January 2027. After that the account moves to Free.",
+  suggestion: null,
+  refund: null,
+  person: null,
+  ...changes,
+});
+
+export const forPerson = (changes: Partial<Question> = {}): Question =>
+  makeQuestion({
+    text: "Can you send the invoice to my company?",
+    answer:
+      "Evergreen's records don't show that. Use the \"Ask a person\" button under this answer.",
+    person: { sent_at: TODAY, answer: null, answered_at: null },
+    ...changes,
+  });
+
+export const makeRefund = (changes: Partial<Refund> = {}): Refund => ({
+  invoice_id: "in_2",
+  number: "EVG-0002",
+  amount: 1000,
+  currency: "usd",
+  state: "waiting",
+  asked_at: TRIAL_ENDS,
+  decided_at: null,
+  note: null,
+  ...changes,
+});
+
+export const wantsRefund = (changes: Partial<Refund> = {}, id = "question-2"): Question =>
+  makeQuestion({
+    id,
+    text: "Please give me my last payment back.",
+    answer:
+      "A refund of $10.00 for invoice EVG-0002 is requested. A person at Evergreen decides about it.",
+    refund: makeRefund(changes),
+  });
+
+export const makeRequest = (
+  question: Question = wantsRefund(),
+  changes: Partial<WaitingRequest> = {},
+): WaitingRequest => ({
+  customer_id: "cus-1",
+  question,
+  facts:
+    "Today is 29 December 2026.\n\nThe plan is Pro. It costs $10.00 a month.\nThe last payment was $10.00 on 29 December 2026, for invoice EVG-0002.",
   ...changes,
 });

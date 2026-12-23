@@ -1,0 +1,79 @@
+name: Evals
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  find-changes:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      assistant: ${{ steps.files.outputs.assistant }}
+    steps:
+      - id: files
+        name: Look for changes that can change an answer
+        run: |
+          changed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[].filename')
+          assistant=no
+          if grep -E "$THAT_MATTER" <<< "$changed"; then
+            assistant=yes
+          fi
+          echo "assistant=$assistant" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          THAT_MATTER: ^backend/(evals|src/evergreen/(assistant|domain))/|/adapters/bedrock\.py$|/evergreen/assistant\.tf$|/workflows/evals\.yml$
+
+  evals:
+    needs: find-changes
+    if: ${{ !cancelled() && needs.find-changes.result != 'skipped' && needs.find-changes.outputs.assistant != 'no' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: backend/pyproject.toml
+
+      - run: uv sync --locked
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::${{ secrets.NONPRODUCTION_ACCOUNT_ID }}:role/evergreen-evals
+          allowed-account-ids: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
+          mask-aws-account-id: true
+
+      - name: Ask the assistant all test questions
+        run: uv run --no-sync python evals/run.py --out "$RUNNER_TEMP/evals.json" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          PYTHONPATH: src
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evals
+          path: ${{ runner.temp }}/evals.json
+          retention-days: 30

@@ -169,6 +169,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       for policy in data.aws_iam_policy_document.environment_boundary : toset(flatten([
         for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
         ])) == toset([
+        "bedrock:InvokeGuardrailChecks",
         "dynamodb:ListStreams",
         "logs:CreateLogDelivery",
         "logs:DeleteLogDelivery",
@@ -409,6 +410,53 @@ run "an_account_without_production_has_one_key" {
   }
 }
 
+run "a_pull_request_can_only_ask_the_model_of_the_assistant" {
+  command = apply
+
+  assert {
+    condition = toset([
+      for condition in data.aws_iam_policy_document.evals_trust.statement[0].condition :
+      "${condition.test} ${condition.variable} ${one(condition.values)}"
+      ]) == toset([
+      "StringEquals token.actions.githubusercontent.com:aud sts.amazonaws.com",
+      "StringEquals token.actions.githubusercontent.com:sub repo:owner@7/evergreen@42:pull_request",
+    ])
+    error_message = "Only pull requests of this repository can ask the test questions."
+  }
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.evals.statement : one(statement.actions) => one(statement.resources)
+      } == {
+      "bedrock:InvokeModel" = "arn:aws:bedrock:us-east-1::foundation-model/openai.gpt-oss-120b-1:0"
+    }
+    error_message = "Another model could cost a lot more."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in data.aws_iam_policy_document.environment_boundary : flatten([
+        for statement in policy.statement : tolist(statement.resources) if contains(statement.actions, "bedrock:InvokeModel")
+      ]) == [local.assistant_model_arn]
+    ])
+    error_message = "No function can ask another model either."
+  }
+}
+
+run "an_account_without_previews_has_no_role_for_pull_requests" {
+  command   = apply
+  state_key = "without_previews"
+
+  variables {
+    environments = ["production"]
+  }
+
+  assert {
+    condition     = length(aws_iam_role.evals) == 0
+    error_message = "Nothing in a pull request can reach the account of production."
+  }
+}
+
 run "only_previews_can_delete_a_table_or_the_users" {
   command = apply
 
@@ -485,7 +533,21 @@ run "every_environment_has_a_place_for_its_stripe_keys" {
   }
 
   assert {
-    condition     = alltrue([for key in concat(values(aws_ssm_parameter.processor_key), values(aws_ssm_parameter.api_key)) : key.value_wo_version == 1])
+    condition = {
+      for environment, key in aws_ssm_parameter.refunder_key : environment => [key.name, key.type, key.key_id]
+      } == {
+      preview    = ["/evergreen/preview/stripe/refunder-key", "SecureString", "alias/evergreen-nonproduction"]
+      staging    = ["/evergreen/staging/stripe/refunder-key", "SecureString", "alias/evergreen-nonproduction"]
+      production = ["/evergreen/production/stripe/refunder-key", "SecureString", "alias/evergreen-production"]
+    }
+    error_message = "Only one function can give money back, so its key can't be shared either."
+  }
+
+  assert {
+    condition = alltrue([
+      for key in concat(values(aws_ssm_parameter.processor_key), values(aws_ssm_parameter.api_key), values(aws_ssm_parameter.refunder_key)) :
+      key.value_wo_version == 1
+    ])
     error_message = "A new version would write over the key that the script saved."
   }
 }

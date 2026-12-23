@@ -94,9 +94,37 @@ Status 409. The preview is older than 15 minutes, or it doesn't exist.
 
 Status 409. The subscription changed after the preview was made, or the customer's test clock moved. The price could be different now, so it needs a new preview.
 
+## question-answered
+
+Status 409. The question doesn't wait for a person. Somebody answered it already, or the customer never sent it to a person. `GET /v1/admin/requests` lists what still waits.
+
+## question-limit
+
+Status 429. A demo account can ask the assistant 20 questions, and this one has used them all. `POST /v1/demo/session` starts a new account.
+
+## question-not-found
+
+Status 404. The customer has no question with this ID. `GET /v1/assistant/questions` lists all of them.
+
+## question-waiting
+
+Status 409. The last question still waits for its answer, which takes a few seconds and never more than a minute. Only one question at a time gets answered, and a question can go to a person after that.
+
 ## redrive-running
 
 Status 409. The failed events are already on their way back to the queue, and AWS only moves them once at a time. `GET /v1/admin/dead-letters` shows how far it is under `last_move`.
+
+## refund-decided
+
+Status 409. Somebody already approved or rejected this refund, and a decision can't be changed.
+
+## refund-not-found
+
+Status 404. The customer didn't ask for a refund of this invoice. `GET /v1/admin/requests` lists the refunds that wait for a decision.
+
+## refund-too-much
+
+Status 409. After the request, the customer moved to a smaller plan and got a part of this payment as credit. Approving it would give that part back twice, so the request can only be rejected.
 
 ## request-in-progress
 
