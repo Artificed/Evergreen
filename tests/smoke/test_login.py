@@ -28,3 +28,12 @@ def test_operators_reach_the_login_page() -> None:
 
     assert (answer.status, urlsplit(login_page).path) == (302, "/login")
     assert ask(login_page).status == 200
+
+
+def test_operators_come_back_from_the_logout_page() -> None:
+    end = f"{PAGE}/v1/session/operator"
+    wait_for(lambda: ask(end, "DELETE").status == 200)
+
+    answer = ask(ask(end, "DELETE").json["url"])
+
+    assert (answer.status, answer.headers["location"]) == (302, f"{PAGE}/operator")
