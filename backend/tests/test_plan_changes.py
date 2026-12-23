@@ -321,10 +321,16 @@ def test_many_changes_at_once_charge_the_customer_once(shop: Shop) -> None:
     assert len(shop.updates) == 1
 
 
-@pytest.mark.parametrize("path", ["/v1/checkout", "/v1/subscription/cancel", CHANGE])
+@pytest.mark.parametrize(
+    "path", ["/v1/checkout", "/v1/subscription/cancel", CHANGE, "/v1/demo/time"]
+)
 def test_only_one_action_of_a_customer_runs_at_a_time(shop: Shop, path: str) -> None:
     shop.stripe.subscribe("cus_1")
-    body = {"/v1/checkout": {"plan": "pro"}, CHANGE: {"preview_id": shop.preview()}}.get(path)
+    body = {
+        "/v1/checkout": {"plan": "pro"},
+        CHANGE: {"preview_id": shop.preview()},
+        "/v1/demo/time": {"skip": "day"},
+    }.get(path)
     changes = shop.api.module.app.state.services.subscriptions.changes
 
     with changes.one_at_a_time("demo-1", datetime.now(UTC)):

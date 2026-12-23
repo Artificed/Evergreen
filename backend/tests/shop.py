@@ -20,6 +20,7 @@ class Shop:
             "id": "clock_1",
             "object": "test_helpers.test_clock",
             "frozen_time": int(now.timestamp()),
+            "status": "ready",
         }
         stripe.customers["cus_1"] = {"id": "cus_1", "test_clock": "clock_1"}
         customer = Customer("demo-1", "cus_1", "clock_1", expires_at=now + timedelta(hours=24))

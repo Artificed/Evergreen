@@ -14,13 +14,16 @@ from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.demo_limits import DemoLimits
+from evergreen.adapters.demo_table import DemoTable
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
+from evergreen.adapters.stripe_clocks import StripeClocks
 from evergreen.adapters.stripe_customers import StripeDemoCustomers
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.adapters.stripe_pages import StripePages
 from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
 from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
+from evergreen.api.demo_controls import DemoControls
 from evergreen.api.log import logger
 from evergreen.api.once import Answers
 from evergreen.api.services import Services
@@ -50,6 +53,7 @@ def connect_services() -> Services:
     dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
     table = os.environ["TABLE_NAME"]
     store = BillingTable(dynamodb, table)
+    billing, changes = StripeSubscriptions(stripe_client), ChangeTable(dynamodb, table)
     users = CognitoUsers(
         boto3.client("cognito-idp", config=FAIL_FAST),
         os.environ["USER_POOL_ID"],
@@ -63,10 +67,17 @@ def connect_services() -> Services:
             users=users,
             clock=now,
         ),
+        controls=DemoControls(
+            clocks=StripeClocks(stripe_client),
+            billing=billing,
+            changes=changes,
+            store=DemoTable(dynamodb, table),
+            clock=now,
+        ),
         subscriptions=Subscriptions(
             pages=StripePages(stripe_client, os.environ["PAGE_URL"]),
-            billing=StripeSubscriptions(stripe_client),
-            changes=ChangeTable(dynamodb, table),
+            billing=billing,
+            changes=changes,
             clock=now,
         ),
         store=store,

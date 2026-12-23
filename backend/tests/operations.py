@@ -6,6 +6,7 @@ from evergreen.api.app import app
 
 PUBLIC = {"hello", "start_demo", "refresh_session"}
 BODIES: dict[str, dict[str, Any]] = {
+    "skip_time": {"skip": "day"},
     "start_checkout": {"plan": "team"},
     "preview_change": {"plan": "team"},
     "change_plan": {"preview_id": str(uuid4())},

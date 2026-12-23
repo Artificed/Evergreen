@@ -28,7 +28,11 @@ Status 503. Stripe didn't answer, it was still busy with the same customer, or t
 
 ## change-in-progress
 
-Status 409. A checkout, a plan change or a cancellation of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
+Status 409. A checkout, a plan change, a cancellation or one of the demo controls of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
+
+## clock-moving
+
+Status 409. The customer's test clock is still moving, which takes a few seconds and up to two minutes for a long jump. `GET /v1/me` has the target in `moving_to` until the clock has arrived, and then the same request works.
 
 ## demo-limit
 
@@ -48,11 +52,11 @@ Status 401. The request has no access token.
 
 ## no-subscription
 
-Status 409. The customer has no subscription that can be changed or cancelled. `POST /v1/checkout` starts one.
+Status 409. The customer has no subscription that can be changed, cancelled or renewed. `POST /v1/checkout` starts one.
 
 ## not-allowed
 
-Status 403. The account is logged in, but its role can't use this route.
+Status 403. The account is logged in, but its role can't use this route. The demo controls also need a customer with a test clock.
 
 ## not-found
 

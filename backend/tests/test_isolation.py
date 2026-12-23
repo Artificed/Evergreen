@@ -70,6 +70,11 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
     ],
     "timeline": lambda other: [{}, {"query": f"cursor={other.cursor(other.invoice_ids[0])}"}],
     "inbox": lambda other: [{}, {"query": f"cursor={other.cursor(other.invoice_ids[0])}"}],
+    "skip_time": lambda other: [
+        {"body": {"skip": "day"}},
+        {"body": {"skip": "renewal"}, "headers": {"idempotency-key": other.key}},
+        {"body": {"skip": "week", "customer_id": other.id}},
+    ],
     "start_checkout": lambda other: [
         {"body": {"plan": "team"}},
         {"body": {"plan": "team"}, "headers": {"idempotency-key": other.key}},
@@ -120,7 +125,7 @@ def pretend_to_be(other: Someone, attempt: dict[str, Any]) -> dict[str, Any]:
 
 def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
     customer = replace(make_customer(number), id=f"demo-saved-{number}")
-    clock = {"id": customer.clock_id, "frozen_time": int(NOW.timestamp())}
+    clock = {"id": customer.clock_id, "frozen_time": int(NOW.timestamp()), "status": "ready"}
     stripe.clocks[str(customer.clock_id)] = {**clock, "object": "test_helpers.test_clock"}
     stripe.customers[customer.stripe_id] = {
         "id": customer.stripe_id,

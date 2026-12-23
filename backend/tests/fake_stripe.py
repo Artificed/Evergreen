@@ -188,7 +188,16 @@ class FakeStripe(HTTPClient):
         if method == "delete":
             del self.clocks[clock[0]]
             return {"id": clock[0], "object": "test_helpers.test_clock", "deleted": True}
-        return self.clocks[clock[0]]
+        row = self.clocks[clock[0]]
+        if clock[1:] == ["advance"]:
+            if row["status"] == "advancing":
+                raise RefusedError(429, type="invalid_request_error")
+            row |= {"status": "advancing", "moves_to": int(fields["frozen_time"])}
+        return row
+
+    def arrive(self, clock_id: str) -> None:
+        clock = self.clocks[clock_id]
+        clock |= {"status": "ready", "frozen_time": clock.pop("moves_to")}
 
     def answer_checkout(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
         session = path[1:]

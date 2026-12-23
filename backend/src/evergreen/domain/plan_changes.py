@@ -16,6 +16,8 @@ ENDED = frozenset({Status.CANCELED, Status.INCOMPLETE_EXPIRED})
 class Refusal(StrEnum):
     ALREADY_SUBSCRIBED = "already-subscribed"
     CHANGE_IN_PROGRESS = "change-in-progress"
+    CLOCK_MOVING = "clock-moving"
+    NOT_ALLOWED = "not-allowed"
     NO_SUBSCRIPTION = "no-subscription"
     PAYMENT_OVERDUE = "payment-overdue"
     PREVIEW_GONE = "preview-gone"

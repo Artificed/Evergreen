@@ -24,6 +24,8 @@ from evergreen.api.models import (
     PlanRequest,
     Portal,
     TimelinePage,
+    TimeRequest,
+    TimeResult,
     feature_access,
 )
 from evergreen.api.services import Account, Repeatable, Used, Visitor
@@ -76,6 +78,14 @@ def start_demo(response: Response, visitor: Visitor, used: Used, once: Repeatabl
         customer_id=demo.customer_id,
         expires_at=demo.expires_at,
     )
+
+
+@v1.post("/demo/time")
+def skip_time(wanted: TimeRequest, customer: Account, used: Used, once: Repeatable) -> TimeResult:
+    def skip() -> TimeResult:
+        return TimeResult(moving_to=used.controls.skip(customer, wanted.skip))
+
+    return once.run("skip-time", customer.id, skip, TimeResult, wanted)
 
 
 @v1.post("/session/refresh", openapi_extra=PUBLIC)

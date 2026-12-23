@@ -11,6 +11,7 @@ from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
 from evergreen.domain.plans import FREE, PLANS, Feature
 from evergreen.domain.subscriptions import Status, Subscription
+from evergreen.domain.time_travel import Skip
 
 MOST_SEATS = 500
 
@@ -72,8 +73,9 @@ class Me(Answer):
     ends_at: datetime | None = Field(description="When a cancelled subscription ends")
     read_only_at: datetime | None = Field(description="When a late payment makes it read only")
     now: datetime = Field(description="The time of the customer, which a test clock can move")
+    moving_to: datetime | None = Field(description="Where the test clock moves to right now")
     expires_at: datetime | None = Field(description="When the demo account ends")
-    version: int = Field(description="Goes up by one with every event of the customer")
+    version: int = Field(description="Goes up by one with every entry in the timeline")
 
     @classmethod
     def of(cls, customer: Customer, now: datetime) -> Self:
@@ -97,7 +99,8 @@ class Me(Answer):
                 else None,
                 "ends_at": paid and paid.cancel_at,
                 "read_only_at": access.valid_until if late else None,
-                "now": customer.state.clock or now,
+                "now": customer.state.time(now),
+                "moving_to": customer.moving_to(now),
                 "expires_at": customer.expires_at,
                 "version": customer.version,
             }
@@ -211,6 +214,14 @@ class SentEmail(Answer):
 class InboxPage(Answer):
     items: list[SentEmail]
     next_cursor: str | None
+
+
+class TimeRequest(Request):
+    skip: Skip
+
+
+class TimeResult(Answer):
+    moving_to: datetime = Field(description="Where the test clock moves to")
 
 
 class PlanRequest(Request):
