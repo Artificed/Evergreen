@@ -42,6 +42,8 @@ ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
         ("cancelled", "- 14 January 2027: The plan was set to end on 28 January 2027"),
         ("late", "The payment of $60.00 for invoice CEDAR5TW-0003 failed on 10 January 2027"),
         ("late", "Everything works until 17 January 2027. After that the account is read only"),
+        ("late", "If it's never paid, the plan ends and the account moves to Free."),
+        ("read_only", "If it's never paid, the plan ends and the account moves to Free."),
         ("late", '- Pay, also with another card: the button "Fix your card" on the account page.'),
         ("late", '- Change or cancel Team: press "Fix your card" first.'),
         ("late", "- 10 January 2027: A payment failed"),

@@ -128,6 +128,7 @@ def about_late_payment(account: Account, subscription: Subscription) -> Iterator
         yield "That's over as soon as the payment arrives."
     else:
         yield f"Everything works until {ends}. After that the account is read only until it's paid."
+    yield f"If it's never paid, the plan ends and the account moves to {FREE.name}."
 
 
 def about_plan(account: Account) -> Iterator[str]:

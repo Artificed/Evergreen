@@ -13,5 +13,5 @@ Rules:
 - After cancelling, everything works until the end of the time that is paid for. Then the account moves to Free.
 - Projects are never deleted. After a move to Free, customers still see all of them, but can only work on their $free_projects oldest ones.
 - When a payment fails, everything works for $grace_days more days. After that the account is read only until it's paid: customers still see every project, but can't work on any of them.
-- When Stripe has tried the card a few more times and it's still not paid, the plan ends by itself. Then the account moves to Free.
+- If a payment is never paid, Stripe gives up after a few more tries. Then the plan ends and the account moves to Free.
 - A refund is possible within $refund_days days of a payment. A person decides about every refund.
