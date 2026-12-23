@@ -20,3 +20,5 @@ resource_type_default_usage:
   aws_lambda_function:
     monthly_requests: 100000
     request_duration_ms: 100
+  aws_sfn_state_machine:
+    monthly_transitions: 1000
