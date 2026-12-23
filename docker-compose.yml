@@ -7,6 +7,17 @@ x-backend: &backend
   volumes:
     - .:/evergreen
 
+x-page: &page
+  image: evergreen-page
+  build:
+    context: frontend
+    target: page
+  working_dir: /evergreen/frontend
+  volumes:
+    - .:/evergreen
+    - /evergreen/frontend/node_modules
+    - /evergreen/frontend/api-types/node_modules
+
 services:
   api:
     <<: *backend
@@ -17,6 +28,33 @@ services:
       RELEASE: local
     ports:
       - "127.0.0.1:8000:8000"
+
+  page:
+    <<: *page
+    command: npm run dev
+    environment:
+      API_URL: ${API_URL:-http://api:8000}
+    ports:
+      - "127.0.0.1:5173:5173"
+
+  page-checks:
+    <<: *page
+    profiles: [tools]
+    command: sh -c "npm run check && npm test && npm run build"
+
+  page-browser:
+    <<: *page
+    profiles: [tools]
+    image: evergreen-page-browser
+    build:
+      context: frontend
+      target: browser
+    command: npm run test:browser
+
+  api-types:
+    <<: *page
+    profiles: [tools]
+    command: npm run api-types
 
   checks:
     <<: *backend
