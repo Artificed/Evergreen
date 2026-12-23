@@ -32,6 +32,7 @@ locals {
     functions = [
       "lambda:GetFunction",
       "lambda:GetFunctionCodeSigningConfig",
+      "lambda:GetFunctionEventInvokeConfig",
       "lambda:GetPolicy",
       "lambda:ListTags",
       "lambda:ListVersionsByFunction",
@@ -46,6 +47,11 @@ locals {
       "iam:ListAttachedRolePolicies",
       "iam:ListInstanceProfilesForRole",
       "iam:ListRolePolicies",
+    ]
+    rules = [
+      "events:DescribeRule",
+      "events:ListTagsForResource",
+      "events:ListTargetsByRule",
     ]
     schedules = [
       "scheduler:GetSchedule",
@@ -64,6 +70,11 @@ locals {
       "cognito-idp:GetGroup",
       "cognito-idp:GetUserPoolMfaConfig",
       "cognito-idp:ListTagsForResource",
+    ]
+    workflows = [
+      "states:DescribeStateMachine",
+      "states:ListStateMachineVersions",
+      "states:ListTagsForResource",
     ]
   }
 }
@@ -96,6 +107,8 @@ data "aws_iam_policy_document" "deploy" {
       "lambda:AddPermission",
       "lambda:CreateFunction",
       "lambda:DeleteFunction",
+      "lambda:DeleteFunctionEventInvokeConfig",
+      "lambda:PutFunctionEventInvokeConfig",
       "lambda:RemovePermission",
       "lambda:TagResource",
       "lambda:UntagResource",
@@ -196,14 +209,14 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "GiveRolesToFunctionsAndSchedules"
+    sid       = "GiveRolesOnlyToTheseServices"
     actions   = ["iam:PassRole"]
     resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}"]
 
     condition {
       test     = "StringEquals"
       variable = "iam:PassedToService"
-      values   = ["lambda.amazonaws.com", "scheduler.amazonaws.com"]
+      values   = ["lambda.amazonaws.com", "scheduler.amazonaws.com", "states.amazonaws.com"]
     }
   }
 
@@ -221,6 +234,7 @@ data "aws_iam_policy_document" "deploy" {
     resources = [
       "arn:aws:logs:${local.regional}:log-group:/aws/lambda/${local.name_patterns[each.key]}",
       "arn:aws:logs:${local.regional}:log-group:/aws/vendedlogs/apigateway/${local.name_patterns[each.key]}",
+      "arn:aws:logs:${local.regional}:log-group:/aws/vendedlogs/states/${local.name_patterns[each.key]}",
     ]
   }
 
@@ -499,6 +513,42 @@ data "aws_iam_policy_document" "drift" {
     sid       = "ReadEventBuses"
     actions   = local.read_actions.event_buses
     resources = ["arn:aws:events:${local.regional}:event-bus/evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadRules"
+    actions   = local.read_actions.rules
+    resources = ["arn:aws:events:${local.regional}:rule/evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadWorkflows"
+    actions   = local.read_actions.workflows
+    resources = ["arn:aws:states:${local.regional}:stateMachine:evergreen-*"]
+  }
+
+  statement {
+    sid       = "CheckingAWorkflowOnlyAcceptsAllResources"
+    actions   = ["states:ValidateStateMachineDefinition"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "DecryptWorkflows"
+    actions   = ["kms:Decrypt"]
+    resources = ["arn:aws:kms:${local.regional}:key/*"]
+
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "kms:ResourceAliases"
+      values   = values(local.key_aliases)
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "kms:EncryptionContext:aws:states:stateMachineArn"
+      values   = ["arn:aws:states:${local.regional}:stateMachine:evergreen-*"]
+    }
   }
 
   statement {

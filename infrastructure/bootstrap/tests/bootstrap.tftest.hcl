@@ -5,6 +5,12 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_iam_policy" {
+    defaults = {
+      arn = "arn:aws:iam::123456789012:policy/mock"
+    }
+  }
+
   mock_resource "aws_kms_key" {
     defaults = {
       arn    = "arn:aws:kms:us-east-1:123456789012:key/mock"
@@ -96,10 +102,11 @@ run "an_environment_can_only_reach_its_own_resources" {
       for environment in ["preview", "production", "staging"] : [
         for statement in concat(
           data.aws_iam_policy_document.deploy[environment].statement,
+          data.aws_iam_policy_document.deploy_workflows[environment].statement,
           data.aws_iam_policy_document.environment_boundary[environment].statement,
         ) : "${environment} ${statement.sid}"
         if anytrue([
-          for action in statement.actions : can(regex("^(cloudwatch|cognito-idp|dynamodb|events|iam|lambda|scheduler|sqs|ssm):", action))
+          for action in statement.actions : can(regex("^(cloudwatch|cognito-idp|dynamodb|events|iam|lambda|scheduler|sqs|ssm|states):", action))
           ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
@@ -114,14 +121,17 @@ run "an_environment_can_only_reach_its_own_resources" {
       "preview ReadTriggerTags",
       "preview FindingDeletedTriggersOnlyAcceptsAllResources",
       "preview ReadUserPoolsWithRandomIds",
+      "preview CheckingAWorkflowOnlyAcceptsAllResources",
       "preview TheseOnlyAcceptAllResources",
       "production ReadTriggerTags",
       "production FindingDeletedTriggersOnlyAcceptsAllResources",
       "production ReadUserPoolsWithRandomIds",
+      "production CheckingAWorkflowOnlyAcceptsAllResources",
       "production TheseOnlyAcceptAllResources",
       "staging ReadTriggerTags",
       "staging FindingDeletedTriggersOnlyAcceptsAllResources",
       "staging ReadUserPoolsWithRandomIds",
+      "staging CheckingAWorkflowOnlyAcceptsAllResources",
       "staging TheseOnlyAcceptAllResources",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
@@ -263,12 +273,12 @@ run "the_drift_check_can_only_read" {
   command = apply
 
   assert {
-    condition = alltrue(flatten([
+    condition = flatten([
       for statement in data.aws_iam_policy_document.drift.statement : [
-        for action in statement.actions : can(regex(":(Describe|GET|Get|List)", action))
+        for action in statement.actions : action if !can(regex(":(Describe|GET|Get|List)", action))
       ]
-    ]))
-    error_message = "The nightly check can't change anything."
+    ]) == ["states:ValidateStateMachineDefinition", "kms:Decrypt"]
+    error_message = "The nightly check can't change anything, but AWS only shows a workflow to someone who can decrypt it."
   }
 }
 
@@ -280,6 +290,7 @@ run "the_key_is_found_by_the_alias_of_the_environment" {
       for environment in var.environments : environment => join(" ", distinct(flatten([
         for statement in concat(
           data.aws_iam_policy_document.deploy[environment].statement,
+          data.aws_iam_policy_document.deploy_workflows[environment].statement,
           data.aws_iam_policy_document.environment_boundary[environment].statement,
           ) : [
           for condition in statement.condition : tolist(condition.values) if condition.variable == "kms:ResourceAliases"
@@ -295,7 +306,7 @@ run "the_key_is_found_by_the_alias_of_the_environment" {
 
   assert {
     condition = alltrue(flatten([
-      for policies in [data.aws_iam_policy_document.deploy, data.aws_iam_policy_document.environment_boundary] : [
+      for policies in [data.aws_iam_policy_document.deploy, data.aws_iam_policy_document.deploy_workflows, data.aws_iam_policy_document.environment_boundary] : [
         for policy in policies : [
           for statement in policy.statement :
           contains(statement.condition[*].variable, "kms:ResourceAliases")
@@ -487,7 +498,7 @@ run "a_preview_can_only_delete_preview_state" {
   }
 }
 
-run "roles_only_go_to_functions_and_schedules" {
+run "roles_only_go_to_functions_schedules_and_workflows" {
   command = apply
 
   assert {
@@ -497,8 +508,62 @@ run "roles_only_go_to_functions_and_schedules" {
           for condition in statement.condition : "${condition.test} ${condition.variable} ${join(" ", sort(condition.values))}"
         ] if contains(statement.actions, "iam:PassRole")
       ]
-    ])) == tolist(["StringEquals iam:PassedToService lambda.amazonaws.com scheduler.amazonaws.com"])
+    ])) == tolist(["StringEquals iam:PassedToService lambda.amazonaws.com scheduler.amazonaws.com states.amazonaws.com"])
     error_message = "A role can't be given to any other service."
+  }
+}
+
+run "a_rule_can_only_reach_its_own_environment" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy_workflows : environment => flatten([
+        for statement in policy.statement : [
+          for condition in statement.condition : concat(["${condition.test} ${condition.variable}"], sort(condition.values))
+        ] if contains(statement.actions, "events:PutTargets")
+      ])
+      } == {
+      for environment, prefix in { preview = "evergreen-pr-*", staging = "evergreen-staging-*", production = "evergreen-production-*" } : environment => [
+        "ForAllValues:ArnLike events:TargetArn",
+        "arn:aws:lambda:us-east-1:123456789012:function:${prefix}",
+        "arn:aws:sqs:us-east-1:123456789012:${prefix}",
+      ]
+    }
+    error_message = "A rule can only send events to functions and queues of its own environment."
+  }
+}
+
+run "only_previews_can_stop_workflows" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy_workflows : environment => flatten([
+        for statement in policy.statement : sort(statement.resources) if contains(statement.actions, "states:StopExecution")
+      ]) if anytrue([for statement in policy.statement : contains(statement.actions, "states:StopExecution")])
+      } == {
+      preview = [
+        "arn:aws:states:us-east-1:123456789012:execution:evergreen-pr-*:*",
+        "arn:aws:states:us-east-1:123456789012:stateMachine:evergreen-pr-*",
+      ]
+    }
+    error_message = "The pipeline can't be allowed to stop the workflow of a real customer."
+  }
+}
+
+run "every_deploy_role_can_manage_its_workflows" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, attachment in aws_iam_role_policy_attachment.deploy_workflows : environment => attachment.role
+      } == {
+      preview    = "evergreen-deploy-preview"
+      staging    = "evergreen-deploy-staging"
+      production = "evergreen-deploy-production"
+    }
+    error_message = "Every deploy role needs the policy for the workflows."
   }
 }
 
@@ -528,7 +593,7 @@ run "policies_are_known_before_they_are_applied" {
 
   assert {
     condition = alltrue([
-      for policy in concat(values(aws_iam_role_policy.deploy), values(aws_iam_policy.environment_boundary), [aws_iam_role_policy.drift]) : policy.policy != ""
+      for policy in concat(values(aws_iam_role_policy.deploy), values(aws_iam_policy.deploy_workflows), values(aws_iam_policy.environment_boundary), [aws_iam_role_policy.drift]) : policy.policy != ""
     ])
     error_message = "A plan has to show every policy in full, so their ARNs can't come from new resources."
   }
