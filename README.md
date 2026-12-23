@@ -2,7 +2,7 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
-It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets.
+It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one.
 
 ## From a change to production
 
@@ -44,6 +44,7 @@ Stripe sandbox
   -> webhook           checks the signature on the raw body, a wrong one gets a 400
        -> DynamoDB     stores the event once and counts repeats
        -> SQS FIFO     one event at a time for each customer
+            -> tries a failed event again after 10 seconds, then after 3 minutes
             -> dead-letter queue after 3 failed tries -> alert
   -> processor         asks Stripe for the latest subscription and works out the access
        -> DynamoDB     saves the subscription, access, timeline and a message together
@@ -102,6 +103,9 @@ GET  /v1/timeline               what each event changed, newest first
 GET  /v1/inbox                  the emails, newest first
 POST /v1/demo/time              skips a day, a week or the time until the next payment
 POST /v1/demo/fail-payment      makes the next payment fail
+POST /v1/demo/resend            sends the last event 10 more times
+POST /v1/demo/shuffle           sends the events of the last month again in a random order
+POST /v1/demo/crash             stops the processor in the middle of the next event
 ```
 
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
@@ -212,3 +216,4 @@ Docker is the only thing to install.
 44. [The page asks again instead of waiting for a message](docs/adr/0044-the-page-asks-again-instead-of-waiting.md)
 45. [Every price is in dollars](docs/adr/0045-every-price-is-in-dollars.md)
 46. [A failed event is tried again after ten seconds](docs/adr/0046-a-failed-event-is-tried-again-after-ten-seconds.md)
+47. [Experiments use the real queue](docs/adr/0047-experiments-use-the-real-queue.md)
