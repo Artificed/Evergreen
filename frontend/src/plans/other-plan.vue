@@ -44,8 +44,11 @@ function goBack() {
     <ChangePanel
       v-if="preview.data"
       :preview="preview.data"
-      @back="goBack"
+      class="mt-5"
+      takes-focus
       @news="emit('news', $event)"
-    />
+    >
+      <ActionButton look="plain" @click="goBack">Go back</ActionButton>
+    </ChangePanel>
   </PlanRow>
 </template>

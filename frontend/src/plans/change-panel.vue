@@ -8,8 +8,9 @@ import ActionButton from "@/ui/action-button.vue";
 import { buttonStyle } from "@/ui/button-style";
 import ErrorText from "@/ui/error-text.vue";
 
-const { preview } = defineProps<{ preview: ChangePreview }>();
-const emit = defineEmits<{ back: []; news: [text: string] }>();
+const { preview, takesFocus } = defineProps<{ preview: ChangePreview; takesFocus: boolean }>();
+const emit = defineEmits<{ news: [text: string] }>();
+defineSlots<{ default: (state: { hasFailed: boolean }) => unknown }>();
 
 const heading = useTemplateRef<HTMLHeadingElement>("heading");
 const change = useChangePlan();
@@ -33,11 +34,15 @@ const pay = () =>
     }
   });
 
-onMounted(() => moveTo(heading.value));
+onMounted(() => {
+  if (takesFocus) {
+    moveTo(heading.value);
+  }
+});
 </script>
 
 <template>
-  <section class="mt-5 rounded-panel bg-wash p-5 sm:p-6">
+  <section class="rounded-panel bg-wash p-5 sm:p-6">
     <h3 ref="heading" class="scroll-mt-9 text-lead" tabindex="-1">
       {{ isPaid ? `You pay ${money(preview.due_today)} today` : "You pay nothing today" }}
     </h3>
@@ -83,7 +88,7 @@ onMounted(() => moveTo(heading.value));
       <ActionButton :busy="change.isPending || isDone" :waiting="waiting" @click="pay">
         {{ isPaid ? `Pay ${money(preview.due_today)} and change` : `Change to ${name}` }}
       </ActionButton>
-      <ActionButton look="plain" @click="emit('back')">Go back</ActionButton>
+      <slot :has-failed="change.error !== null" />
     </div>
     <ErrorText :error="change.error" />
   </section>
