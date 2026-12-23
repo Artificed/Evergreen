@@ -18,6 +18,13 @@ const name = computed(() => nameWithSeats(preview.plan, preview.seats));
 const money = (cents: number) => formatMoney(cents, preview.currency);
 
 const isPaid = computed(() => preview.due_today > 0);
+const isDone = computed(() => change.data?.status === "done");
+const waiting = computed(() => {
+  if (isDone.value) {
+    return "Waiting for Stripe…";
+  }
+  return isPaid.value ? "Paying…" : "Changing…";
+});
 
 const pay = () =>
   change.start(preview, ({ status }) => {
@@ -73,11 +80,7 @@ onMounted(() => moveTo(heading.value));
       </a>
     </template>
     <div v-else class="mt-6 flex flex-wrap gap-3">
-      <ActionButton
-        :busy="change.isPending"
-        :waiting="isPaid ? 'Paying…' : 'Changing…'"
-        @click="pay"
-      >
+      <ActionButton :busy="change.isPending || isDone" :waiting="waiting" @click="pay">
         {{ isPaid ? `Pay ${money(preview.due_today)} and change` : `Change to ${name}` }}
       </ActionButton>
       <ActionButton look="plain" @click="emit('back')">Go back</ActionButton>
