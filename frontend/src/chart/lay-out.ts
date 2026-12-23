@@ -151,19 +151,21 @@ export function layOutChart(days: Days, view: View): Chart {
   const flag = clamp(today, FLAG.width / 2, width - FLAG.width / 2);
   const notes = placeNotes(stretches, xOf, today, widthOf);
   const drawn = [...boxesAround(stretches, xOf), ...notes];
-  const labels: Box[] = [];
+  const taken: Box[] = [];
 
   const placeMark = (mark: Mark): PlacedMark => {
     const at = xOf(mark.day);
     const line = topOf(stretchOn(mark.day, stretches)?.level ?? "free");
     const width = widthOf(mark.label, mark.tone === "bad");
-    const place = (...taken: Box[][]) => placeLabel(at, line, width, sight, taken);
-    const label = place(labels, drawn) ?? place(labels) ?? null;
+    const place = (...boxes: Box[][]) => placeLabel(at, line, width, sight, boxes);
+    const label = place(taken, drawn) ?? place(taken) ?? null;
     if (label) {
-      labels.push(label);
+      taken.push(label, { left: at, right: at, top: label.bottom, bottom: line });
     }
     return { mark, at, line, label };
   };
+
+  const shown = marks.filter((mark) => mark.planned || mark.day <= day + NOW);
 
   return {
     width,
@@ -173,6 +175,6 @@ export function layOutChart(days: Days, view: View): Chart {
     lines: drawLines(stretches, xOf),
     notes,
     ticks: placeTicks(days, dayWidth, xOf, flag),
-    marks: marks.filter((mark) => mark.planned || mark.day <= day + NOW).map(placeMark),
+    marks: shown.toReversed().map(placeMark).toReversed(),
   };
 }

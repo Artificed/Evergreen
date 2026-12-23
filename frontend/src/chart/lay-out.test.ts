@@ -45,11 +45,26 @@ const rowsOf = ({ marks }: ReturnType<typeof layOut>) =>
   marks.map(({ label, line }) => label && (line - 8 - label.bottom) / 24);
 
 describe("the labels", () => {
-  it("sit right above the line and move up when they would touch", () => {
+  it("sit right above the line, and the older ones move up when they would touch", () => {
     const far = layOut([FREE, PRO], [mark(0, "Trial started"), mark(9, "Paid")]);
     expect(rowsOf(far)).toEqual([0, 0]);
     const close = layOut([FREE, PRO], [mark(0, "Trial started"), mark(3, "Paid"), mark(4, "Kept")]);
-    expect(rowsOf(close)).toEqual([0, 1, 2]);
+    expect(rowsOf(close)).toEqual([2, 1, 0]);
+  });
+
+  it("are never crossed by the line that leads to another one", () => {
+    const { marks } = layOut(
+      [FREE, PRO],
+      [mark(0, "Trial started"), mark(4, "Trial ends soon"), mark(7, "Paid late")],
+    );
+    const crossed = marks.flatMap(({ at, label, line }) =>
+      marks.filter(({ label: other }) => {
+        const isBetween = other && label && other.top < line && other.top > label.top;
+        return isBetween && other.left < at && at < other.right;
+      }),
+    );
+    expect(marks.every(({ label }) => label)).toBe(true);
+    expect(crossed).toEqual([]);
   });
 
   it("don't cross the line of another plan", () => {
@@ -59,7 +74,7 @@ describe("the labels", () => {
     );
     const [trial, team] = chart.marks;
     expect(trial?.label?.bottom).toBeLessThan(topOf("team"));
-    expect(rowsOf(chart)[1]).toBe(1);
+    expect(rowsOf(chart)).toEqual([3, 0]);
     expect(team?.label?.left).toBe((team?.at ?? 0) - 4);
   });
 
@@ -86,12 +101,12 @@ describe("the labels", () => {
     expect(seen?.label?.left).toBe((seen?.at ?? 0) - 4);
   });
 
-  it("lose their words when there's no room at all, but not their dot", () => {
+  it("lose their words when there's no room at all, the oldest first, but not their dot", () => {
     const crowd = Array.from({ length: 8 }, (_, day) => mark(day, "Changed to Team"));
     const { marks } = layOut([stretch(-40, 120, "team", null)], crowd);
     expect(marks.map(({ label }) => label !== null)).toEqual([
-      true,
-      true,
+      false,
+      false,
       false,
       false,
       false,
