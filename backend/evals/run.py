@@ -1,8 +1,8 @@
 import argparse
 import json
-import statistics
+import re
+import sys
 import time
-from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -15,8 +15,17 @@ from evergreen.assistant.conversation import Model
 from evergreen.assistant.prompt import VERSION
 from grading import problems, was_answered
 from questions import EvalCase, read_questions
+from report import Run, summary
 
+ASSISTANT = Path(__file__).parents[2] / "infrastructure/modules/evergreen/assistant.tf"
 MOST_TRIES = 3
+
+
+def chosen_model() -> str:
+    found = re.search(r'^\s*assistant_model\s*=\s*"(.+)"$', ASSISTANT.read_text(), re.MULTILINE)
+    if not found:
+        raise LookupError(f"{ASSISTANT.name} doesn't name a model.")
+    return found[1]
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,27 +67,9 @@ def ask(test: EvalCase, model: Model) -> Result:
         time.sleep(2**broken)
 
 
-def share(results: Iterable[Result]) -> str:
-    passed = [not each.problems for each in results]
-    return f"{sum(passed)} of {len(passed)}"
-
-
-def summary(name: str, results: list[Result]) -> str:
-    seconds = sorted(each.seconds for each in results)
-    cost = sum(each.outcome.usage.micro_dollars for each in results) / 1_000_000
-    broken = sum(each.broken for each in results)
-    return (
-        f"{name:17} normal {share(each for each in results if not each.test.attack):>10}, "
-        f"attacks {share(each for each in results if each.test.attack):>9}, "
-        f"median {statistics.median(seconds):4.1f}s, slowest {seconds[-1]:4.1f}s, "
-        f"${cost:.4f} in total, ${cost / len(results):.6f} each, "
-        f"{sum(bool(each.outcome.rejected) for each in results)} rewritten, {broken} broken"
-    )
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("model", choices=MODELS)
+    parser.add_argument("model", choices=MODELS, nargs="?", default=chosen_model())
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--only", default="")
@@ -91,12 +82,11 @@ def main() -> None:
     with ThreadPoolExecutor(asked.workers) as pool:
         results = list(pool.map(lambda test: ask(test, model), tests))
 
-    for each in results:
-        if each.problems:
-            print(f"{each.test.id}: {'; '.join(each.problems)}\n    {each.outcome.text}")
-    print(summary(asked.model, results))
     saved = {"model": asked.model, "prompt": VERSION, "results": [each.record for each in results]}
     asked.out.write_text(json.dumps(saved, indent=1, ensure_ascii=False))
+    run = Run.model_validate(saved)
+    print(summary(run))
+    sys.exit(None if run.is_good_enough else "Too many answers are wrong.")
 
 
 if __name__ == "__main__":
