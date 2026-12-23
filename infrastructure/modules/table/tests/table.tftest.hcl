@@ -5,6 +5,8 @@ variables {
   name       = "evergreen-test-app"
   key_arn    = "arn:aws:kms:us-east-1:123456789012:key/mock"
   protected  = true
+  sort_key   = true
+  stream     = true
 }
 
 run "the_table_is_protected_and_can_be_restored" {
@@ -35,6 +37,25 @@ run "every_change_goes_to_the_stream" {
   assert {
     condition     = aws_dynamodb_table.this.stream_enabled && aws_dynamodb_table.this.stream_view_type == "NEW_IMAGE"
     error_message = "The publisher needs each row as it was saved."
+  }
+}
+
+run "a_table_can_do_without_a_sort_key_and_a_stream" {
+  command = apply
+
+  variables {
+    sort_key = false
+    stream   = false
+  }
+
+  assert {
+    condition     = toset(aws_dynamodb_table.this.attribute[*].name) == toset(["pk"]) && aws_dynamodb_table.this.range_key == null
+    error_message = "Powertools finds an answer by one key."
+  }
+
+  assert {
+    condition     = !aws_dynamodb_table.this.stream_enabled
+    error_message = "Nobody reads these changes."
   }
 }
 

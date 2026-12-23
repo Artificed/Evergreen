@@ -34,6 +34,8 @@ module "table" {
   name       = "${local.name}-app"
   key_arn    = data.aws_kms_key.data.arn
   protected  = !local.is_preview
+  sort_key   = true
+  stream     = true
 }
 
 module "events" {

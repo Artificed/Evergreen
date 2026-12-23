@@ -17,3 +17,13 @@ variable "protected" {
   description = "Keeps the table from being deleted, and lets it be restored to any second of the last 35 days."
   type        = bool
 }
+
+variable "sort_key" {
+  description = "Whether a row is found by pk and sk together, or by pk alone."
+  type        = bool
+}
+
+variable "stream" {
+  description = "Whether every saved row also goes to a stream."
+  type        = bool
+}
