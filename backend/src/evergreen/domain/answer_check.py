@@ -20,11 +20,12 @@ ABOUT_THEM = re.compile(r"\b(?:the|this) customer\b(?! before)", re.IGNORECASE)
 ENGLISH = frozenset(
     (
         *("a", "about", "after", "all", "an", "and", "any", "are", "as", "at", "be", "because"),
-        *("been", "before", "but", "by", "can", "can't", "do", "don't", "for", "from", "has"),
-        *("have", "how", "i", "if", "in", "is", "it", "it's", "its", "more", "no", "not", "of"),
-        *("on", "only", "or", "so", "than", "that", "the", "then", "there", "they", "this", "to"),
-        *("under", "until", "was", "what", "when", "which", "will", "with", "you", "you're"),
-        *("your", "yours"),
+        *("been", "before", "both", "but", "by", "can", "can't", "do", "don't", "each", "for"),
+        *("from", "has", "have", "hence", "how", "i", "if", "in", "is", "it", "it's", "its"),
+        *("more", "no", "not", "of", "on", "only", "or", "other", "please", "so", "than", "that"),
+        *("the", "then", "there", "therefore", "these", "they", "this", "those", "three", "to"),
+        *("two", "under", "until", "was", "were", "what", "when", "where", "which", "while"),
+        *("will", "with", "you", "you're", "your", "yours"),
     )
 )
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")

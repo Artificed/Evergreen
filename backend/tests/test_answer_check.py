@@ -41,6 +41,7 @@ def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: b
         ("pro", "No refund was requested, because at most $10.00 can be given back."),
         ("pro", "Evergreen's records don't show that a refund has been approved."),
         ("pro", "I can't confirm that your plan was cancelled."),
+        ("upgraded", "Therefore two separate payments appear in January."),
         ("trial", "Your trial ends on 16 January 2027, in 4 days."),
         ("trial", "Nothing was charged yet. The first $10.00 are due on 16 January 2027."),
         ("cancelled", "Your plan was cancelled and works until 28 January 2027."),
