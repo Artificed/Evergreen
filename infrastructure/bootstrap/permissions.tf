@@ -1,5 +1,6 @@
 locals {
-  regional = "us-east-1:${var.account_id}"
+  regional   = "us-east-1:${var.account_id}"
+  user_pools = "arn:aws:cognito-idp:${local.regional}:userpool/*"
 
   name_patterns = {
     preview    = "evergreen-pr-*"
@@ -46,11 +47,23 @@ locals {
       "iam:ListInstanceProfilesForRole",
       "iam:ListRolePolicies",
     ]
+    schedules = [
+      "scheduler:GetSchedule",
+      "scheduler:GetScheduleGroup",
+      "scheduler:ListTagsForResource",
+    ]
     tables = [
       "dynamodb:DescribeContinuousBackups",
       "dynamodb:DescribeTable",
       "dynamodb:DescribeTimeToLive",
       "dynamodb:ListTagsOfResource",
+    ]
+    user_pools = [
+      "cognito-idp:DescribeUserPool",
+      "cognito-idp:DescribeUserPoolClient",
+      "cognito-idp:GetGroup",
+      "cognito-idp:GetUserPoolMfaConfig",
+      "cognito-idp:ListTagsForResource",
     ]
   }
 }
@@ -183,14 +196,14 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "GiveRolesToFunctions"
+    sid       = "GiveRolesToFunctionsAndSchedules"
     actions   = ["iam:PassRole"]
     resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}"]
 
     condition {
       test     = "StringEquals"
       variable = "iam:PassedToService"
-      values   = ["lambda.amazonaws.com"]
+      values   = ["lambda.amazonaws.com", "scheduler.amazonaws.com"]
     }
   }
 
@@ -246,6 +259,77 @@ data "aws_iam_policy_document" "deploy" {
       "events:UpdateEventBus",
     ])
     resources = ["arn:aws:events:${local.regional}:event-bus/${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid = "ManageSchedules"
+    actions = concat(local.read_actions.schedules, [
+      "scheduler:CreateSchedule",
+      "scheduler:CreateScheduleGroup",
+      "scheduler:DeleteSchedule",
+      "scheduler:DeleteScheduleGroup",
+      "scheduler:TagResource",
+      "scheduler:UntagResource",
+      "scheduler:UpdateSchedule",
+    ])
+    resources = [
+      "arn:aws:scheduler:${local.regional}:schedule-group/${local.name_patterns[each.key]}",
+      "arn:aws:scheduler:${local.regional}:schedule/${local.name_patterns[each.key]}/${local.name_patterns[each.key]}",
+    ]
+  }
+
+  statement {
+    sid       = "CreatingUserPoolsOnlyAcceptsAllResources"
+    actions   = ["cognito-idp:CreateUserPool"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/Environment"
+      values   = [local.environment_tags[each.key]]
+    }
+  }
+
+  statement {
+    sid = "UserPoolsHaveRandomIdsSoTheTagDecides"
+    actions = concat(each.key == "preview" ? ["cognito-idp:DeleteUserPool"] : [], [
+      "cognito-idp:CreateGroup",
+      "cognito-idp:CreateUserPoolClient",
+      "cognito-idp:DeleteGroup",
+      "cognito-idp:DeleteUserPoolClient",
+      "cognito-idp:UpdateGroup",
+      "cognito-idp:UpdateUserPool",
+      "cognito-idp:UpdateUserPoolClient",
+    ])
+    resources = [local.user_pools]
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:ResourceTag/Environment"
+      values   = [local.environment_tags[each.key]]
+    }
+  }
+
+  statement {
+    sid       = "TagUserPools"
+    actions   = ["cognito-idp:TagResource", "cognito-idp:UntagResource"]
+    resources = [local.user_pools]
+
+    dynamic "condition" {
+      for_each = toset(["aws:RequestTag/Environment", "aws:ResourceTag/Environment"])
+
+      content {
+        test     = "StringLikeIfExists"
+        variable = condition.key
+        values   = [local.environment_tags[each.key]]
+      }
+    }
+  }
+
+  statement {
+    sid       = "ReadUserPools"
+    actions   = local.read_actions.user_pools
+    resources = [local.user_pools]
   }
 
   statement {
@@ -415,6 +499,18 @@ data "aws_iam_policy_document" "drift" {
     sid       = "ReadEventBuses"
     actions   = local.read_actions.event_buses
     resources = ["arn:aws:events:${local.regional}:event-bus/evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadSchedules"
+    actions   = local.read_actions.schedules
+    resources = ["arn:aws:scheduler:${local.regional}:schedule-group/evergreen-*", "arn:aws:scheduler:${local.regional}:schedule/evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadUserPools"
+    actions   = local.read_actions.user_pools
+    resources = [local.user_pools]
   }
 
   statement {

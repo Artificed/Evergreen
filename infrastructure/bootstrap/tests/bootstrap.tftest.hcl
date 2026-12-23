@@ -99,7 +99,7 @@ run "an_environment_can_only_reach_its_own_resources" {
           data.aws_iam_policy_document.environment_boundary[environment].statement,
         ) : "${environment} ${statement.sid}"
         if anytrue([
-          for action in statement.actions : can(regex("^(cloudwatch|dynamodb|events|iam|lambda|sqs|ssm):", action))
+          for action in statement.actions : can(regex("^(cloudwatch|cognito-idp|dynamodb|events|iam|lambda|scheduler|sqs|ssm):", action))
           ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
@@ -113,12 +113,15 @@ run "an_environment_can_only_reach_its_own_resources" {
       ]) == [
       "preview ReadTriggerTags",
       "preview FindingDeletedTriggersOnlyAcceptsAllResources",
+      "preview ReadUserPools",
       "preview TheseOnlyAcceptAllResources",
       "production ReadTriggerTags",
       "production FindingDeletedTriggersOnlyAcceptsAllResources",
+      "production ReadUserPools",
       "production TheseOnlyAcceptAllResources",
       "staging ReadTriggerTags",
       "staging FindingDeletedTriggersOnlyAcceptsAllResources",
+      "staging ReadUserPools",
       "staging TheseOnlyAcceptAllResources",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
@@ -164,6 +167,44 @@ run "a_deleted_trigger_can_still_be_looked_up" {
       ])
     ])
     error_message = "AWS only looks for a deleted trigger in all resources, and a preview can't be removed without it."
+  }
+}
+
+run "the_tag_says_whose_a_user_pool_is" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment in var.environments : environment => distinct(flatten([
+        for statement in concat(
+          data.aws_iam_policy_document.deploy[environment].statement,
+          data.aws_iam_policy_document.environment_boundary[environment].statement,
+          ) : [
+          for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
+        ] if anytrue([for action in statement.actions : startswith(action, "cognito-idp:")])
+      ]))
+      } == {
+      for environment, tag in { preview = "pr-*", staging = "staging", production = "production" } : environment => tolist([
+        "StringLike aws:RequestTag/Environment ${tag}",
+        "StringLike aws:ResourceTag/Environment ${tag}",
+        "StringLikeIfExists aws:RequestTag/Environment ${tag}",
+        "StringLikeIfExists aws:ResourceTag/Environment ${tag}",
+      ])
+    }
+    error_message = "The ID of a user pool is random, so only its tag can keep the environments apart."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for policies in [data.aws_iam_policy_document.deploy, data.aws_iam_policy_document.environment_boundary] : [
+        for policy in policies : [
+          for statement in policy.statement :
+          contains([for condition in statement.condition : condition.test], "StringLike")
+          if anytrue([for action in statement.actions : can(regex("^cognito-idp:(Admin|Create|Delete|ListUsers|Update)", action))])
+        ]
+      ]
+    ]))
+    error_message = "Without a condition, every user pool of the account could be changed."
   }
 }
 
@@ -238,15 +279,20 @@ run "an_account_without_production_has_one_key" {
   }
 }
 
-run "only_previews_can_delete_a_table" {
+run "only_previews_can_delete_a_table_or_the_users" {
   command = apply
 
   assert {
-    condition = [
-      for environment, policy in data.aws_iam_policy_document.deploy : environment
-      if anytrue([for statement in policy.statement : contains(statement.actions, "dynamodb:DeleteTable")])
-    ] == ["preview"]
-    error_message = "The pipeline can't be allowed to delete the table of staging or production."
+    condition = {
+      for action in ["dynamodb:DeleteTable", "cognito-idp:DeleteUserPool"] : action => [
+        for environment, policy in data.aws_iam_policy_document.deploy : environment
+        if anytrue([for statement in policy.statement : contains(statement.actions, action)])
+      ]
+      } == {
+      "dynamodb:DeleteTable"       = ["preview"]
+      "cognito-idp:DeleteUserPool" = ["preview"]
+    }
+    error_message = "The pipeline can't be allowed to delete the data of staging or production."
   }
 }
 
@@ -387,6 +433,21 @@ run "a_preview_can_only_delete_preview_state" {
       production = ["arn:aws:s3:::evergreen-terraform-state-123456789012-us-east-1-an/production/*.tflock"]
     }
     error_message = "Staging and production state can't be deletable by the pipeline."
+  }
+}
+
+run "roles_only_go_to_functions_and_schedules" {
+  command = apply
+
+  assert {
+    condition = distinct(flatten([
+      for policy in data.aws_iam_policy_document.deploy : [
+        for statement in policy.statement : [
+          for condition in statement.condition : "${condition.test} ${condition.variable} ${join(" ", sort(condition.values))}"
+        ] if contains(statement.actions, "iam:PassRole")
+      ]
+    ])) == tolist(["StringEquals iam:PassedToService lambda.amazonaws.com scheduler.amazonaws.com"])
+    error_message = "A role can't be given to any other service."
   }
 }
 
