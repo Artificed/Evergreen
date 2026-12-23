@@ -1,5 +1,5 @@
 import secrets
-from collections.abc import Iterator
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -65,17 +65,23 @@ class CognitoUsers:
             raise SessionOverError from error
         return read_tokens(answer["AuthenticationResult"])
 
-    def guests_before(self, moment: datetime) -> Iterator[str]:
+
+class OldGuests:
+    def __init__(self, client: CognitoIdentityProviderClient, pool_id: str) -> None:
+        self._client = client
+        self._pool_id = pool_id
+
+    def before(self, moment: datetime) -> list[str]:
         pages = self._client.get_paginator("list_users").paginate(
             UserPoolId=self._pool_id, Filter=f'username ^= "{DEMO_PREFIX}"'
         )
-        for page in pages:
-            for user in page["Users"]:
-                if user["UserCreateDate"] < moment:
-                    yield user["Username"]
+        return [
+            user["Username"]
+            for page in pages
+            for user in page["Users"]
+            if user["UserCreateDate"] < moment
+        ]
 
     def delete(self, customer_id: str) -> None:
-        try:
+        with suppress(self._client.exceptions.UserNotFoundException):
             self._client.admin_delete_user(UserPoolId=self._pool_id, Username=customer_id)
-        except self._client.exceptions.UserNotFoundException:
-            return
