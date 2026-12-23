@@ -168,6 +168,35 @@ describe("the marks", () => {
     const { marks } = daysOf(isLate({ now: TODAY }), entries);
     expect(marks).toMatchObject([{ label: "Not paid", more: 2, tone: "bad" }]);
   });
+
+  it("shows how a failed payment turned out when that happened the same day", () => {
+    const [pro, late] = [
+      makeState(makeSubscription()),
+      makeState(makeSubscription({ status: "past_due" }), { banner: "payment_failed" }),
+    ];
+    const cancelled = makeState(makeSubscription({ cancel_at: RENEWS }));
+    const failed = makeEntry("invoice.payment_failed", pro, late);
+    const arrived = makeEntry("invoice.paid", late, pro);
+    const later = makeEntry("customer.subscription.updated", pro, cancelled);
+    const paid = { label: "Paid late", tone: "good" };
+    expect(daysOf(onPro(), [arrived, failed]).marks[0]).toMatchObject({ ...paid, more: 1 });
+    expect(daysOf(onPro(), [later, arrived, failed]).marks[0]).toMatchObject({ ...paid, more: 2 });
+    const tomorrow = onPro({ now: "2026-12-23T14:50:20Z" });
+    expect(daysOf(tomorrow, [arrived, failed]).marks[0]).toMatchObject(paid);
+  });
+
+  it("forgets a declined card when the change worked on the same day", () => {
+    const pro = makeState(makeSubscription());
+    const team = makeState(makeSubscription({ plan: "team", seats: 5 }));
+    const declined = makeEntry("invoice.payment_failed", pro, pro);
+    const changed = makeEntry("customer.subscription.updated", pro, team);
+    const me = onPro({ plan: "team", seats: 5 });
+    expect(daysOf(me, [declined]).marks[0]).toMatchObject({ label: "Card declined", tone: "bad" });
+    expect(daysOf(me, [changed, declined]).marks[0]).toMatchObject({
+      label: "Changed to Team",
+      tone: "good",
+    });
+  });
 });
 
 describe("the days in words", () => {
