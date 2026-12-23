@@ -22,8 +22,9 @@ from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.lists import Lists
-from evergreen.adapters.question_table import QuestionTable
+from evergreen.adapters.question_table import MOST_ENTRIES, QuestionTable
 from evergreen.domain.changes import AlreadyDoneError, OldVersionError
+from evergreen.domain.facts import about_entry
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import MOST_QUESTIONS, Question, QuestionState
@@ -147,6 +148,18 @@ def test_the_facts_come_from_the_table(table: QuestionTable) -> None:
         "invoice.paid",
     ]
     assert account.refunds == (refund_for(asked),)
+
+
+def test_repeats_do_not_hide_what_happened(table: QuestionTable) -> None:
+    subscription = make_subscription()
+    for _ in range(MOST_ENTRIES + 2):
+        save(Table(), subscription)
+
+    account = table.about(CUSTOMER, NOW)
+
+    assert len(table.newest(CUSTOMER.id, "TIMELINE", 100).items) == MOST_ENTRIES + 2
+    [entry] = account.entries
+    assert about_entry(entry) == "The plan changed from Free to Pro"
 
 
 def test_a_refund_is_saved_together_with_the_answer(table: QuestionTable) -> None:

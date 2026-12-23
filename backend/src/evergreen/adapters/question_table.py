@@ -3,6 +3,7 @@ from collections.abc import Iterable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime
+from itertools import islice
 from typing import TYPE_CHECKING
 
 from evergreen.adapters.batches import read_batch
@@ -26,7 +27,7 @@ from evergreen.adapters.question_rows import (
 )
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
-from evergreen.domain.facts import Account
+from evergreen.domain.facts import Account, about_entry
 from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import EARLIER_QUESTIONS, MOST_QUESTIONS, Question
 from evergreen.domain.records import (
@@ -97,13 +98,22 @@ class QuestionTable(BillingTable):
         row = self._get(f"CUSTOMER#{customer_id}", f"{REFUND}#{invoice_id}")
         return read_refund(row) if row else None
 
+    def _news(self, customer_id: str) -> Iterator[Record]:
+        position = None
+        while True:
+            page = self.newest(customer_id, "TIMELINE", MOST_ENTRIES, position)
+            yield from filter(about_entry, page.items)
+            position = page.next_position
+            if position is None:
+                return
+
     def about(self, customer: Customer, now: datetime) -> Account:
         invoices = self.newest(customer.id, "INVOICE", MOST_INVOICES).items
         return Account(
             customer=customer,
             time=customer.state.time(now),
             invoices=tuple(map(read_invoice, invoices)),
-            entries=tuple(self.newest(customer.id, "TIMELINE", MOST_ENTRIES).items),
+            entries=tuple(islice(self._news(customer.id), MOST_ENTRIES)),
             refunds=tuple(self.refunds(customer.id)),
         )
 
