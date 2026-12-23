@@ -55,6 +55,28 @@ data "aws_iam_policy_document" "key" {
       values   = local.alarm_arns[each.key]
     }
   }
+
+  statement {
+    sid       = "RulesCanFillEncryptedQueues"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+    resources = ["*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid       = "LogsOfWorkflowsCanBeDelivered"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["delivery.logs.amazonaws.com"]
+    }
+  }
 }
 
 resource "aws_kms_key" "data" {

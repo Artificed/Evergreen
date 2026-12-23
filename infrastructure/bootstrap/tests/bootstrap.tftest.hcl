@@ -602,6 +602,23 @@ run "every_deploy_role_can_manage_its_workflows" {
   }
 }
 
+run "only_these_services_can_use_the_keys" {
+  command = apply
+
+  assert {
+    condition = alltrue([
+      for policy in data.aws_iam_policy_document.key : {
+        for statement in policy.statement : one(one(statement.principals).identifiers) => sort(statement.actions) if one(statement.principals).type == "Service"
+        } == {
+        "cloudwatch.amazonaws.com"    = tolist(["kms:Decrypt", "kms:GenerateDataKey", "kms:GenerateDataKeyWithoutPlaintext"])
+        "events.amazonaws.com"        = tolist(["kms:Decrypt", "kms:GenerateDataKey"])
+        "delivery.logs.amazonaws.com" = tolist(["kms:Decrypt"])
+      }
+    ])
+    error_message = "Alarms, event rules and the logs of a workflow need the key, and nothing else does."
+  }
+}
+
 run "a_role_can_not_change_the_api_of_another_environment" {
   command = apply
 
