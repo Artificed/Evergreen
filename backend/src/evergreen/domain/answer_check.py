@@ -142,4 +142,4 @@ def mistakes(answer: str, known: Known) -> list[str]:
         found.append("Write a whole sentence for the customer.")
     if len(answer) > LONGEST_ANSWER:
         found.append("The answer is too long. Use at most five sentences.")
-    return found
+    return list(dict.fromkeys(found))

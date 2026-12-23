@@ -118,6 +118,11 @@ def test_nothing_is_claimed_that_did_not_happen(answer: str, claim: str) -> None
     assert f'Don\'t write "{claim}"' in wrong(answer)
 
 
+def test_a_mistake_is_named_once() -> None:
+    answer = "A refund is possible; a request for that amount has been sent."
+    assert wrong(answer).count("because that didn't happen") == 1
+
+
 def test_money_that_is_on_its_way_has_not_arrived_yet() -> None:
     paid_back = ACCOUNTS["refund_refunded"]
     [refund] = paid_back.refunds
