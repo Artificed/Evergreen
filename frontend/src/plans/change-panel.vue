@@ -43,9 +43,9 @@ onMounted(() => {
 
 <template>
   <section class="rounded-panel bg-wash p-5 sm:p-6">
-    <h3 ref="heading" class="scroll-mt-9 text-lead" tabindex="-1">
+    <h4 ref="heading" class="scroll-mt-9 text-lead" tabindex="-1">
       {{ isPaid ? `You pay ${money(preview.due_today)} today` : "You pay nothing today" }}
-    </h3>
+    </h4>
     <p class="mt-1">
       <template v-if="preview.credit > 0">
         {{ money(preview.credit) }} is left over and lowers your next payments.
