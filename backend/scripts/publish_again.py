@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import boto3
 
-from evergreen.adapters.billing_table import outbox_key
+from evergreen.adapters.change_rows import outbox_key
 from evergreen.adapters.table_rows import key, sortable, to_row
 
 if TYPE_CHECKING:
