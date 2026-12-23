@@ -108,6 +108,18 @@ def test_a_new_request_may_be_told_but_not_its_approval() -> None:
 
 
 @pytest.mark.parametrize(
+    ("number", "instead"),
+    [
+        ("OAKR9P2-0004", "OAKTR9P2-0004"),
+        ("OAKTR9P2-0009", "that invoice"),
+        ("BIRCH2KD-0003", "that invoice"),
+    ],
+)
+def test_a_typo_in_an_invoice_number_is_corrected(number: str, instead: str) -> None:
+    assert f'or write "{instead}"' in wrong(f"That was invoice {number}.")
+
+
+@pytest.mark.parametrize(
     ("answer", "why"),
     [
         ("You get 50% off for a year.", "percentages"),

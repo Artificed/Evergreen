@@ -1,7 +1,8 @@
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, timedelta
+from difflib import get_close_matches
 
 from evergreen.domain.claims import SENTENCE_END, wrong_claims
 from evergreen.domain.facts import Account
@@ -12,6 +13,7 @@ DAYS_IN = {"day": 1, "week": 7}
 ALWAYS_TRUE: Count = (1, "month")
 SHORTEST_ANSWER = 3
 SHORT_SENTENCE = 5
+ONLY_A_TYPO = 0.8
 ENGLISH = frozenset(
     (
         *("a", "about", "after", "all", "an", "and", "any", "are", "as", "at", "be", "because"),
@@ -87,16 +89,23 @@ def unknown_names(answer: str, known: Known) -> Iterator[str]:
     yield from (each for each in QUOTED.findall(answer) if each.strip(" .,").lower() not in facts)
 
 
+def meant(number: str, invoices: Iterable[str]) -> str:
+    _, _, last = number.rpartition("-")
+    same_end = [each for each in invoices if each.endswith(f"-{last}")]
+    return next(iter(get_close_matches(number, same_end, 1, ONLY_A_TYPO)), "that invoice")
+
+
 def unknown_parts(answer: str, known: Known) -> Iterator[tuple[str, str]]:
     used, facts = read_numbers(answer), read_numbers(known.text)
     parts = {
         "that amount": [used.amounts[each] for each in used.amounts if each not in facts.amounts],
         "that date": unknown_days(answer, used, facts, known.today),
-        "that invoice": sorted(used.invoices - facts.invoices),
         "that number": unknown_counts(used, facts, known),
         "the button": unknown_names(answer, known),
     }
     yield from ((part, instead) for instead, found in parts.items() for part in found)
+    for number in sorted(used.invoices - facts.invoices):
+        yield number, meant(number, facts.invoices)
 
 
 def is_english(sentence: str) -> bool:
