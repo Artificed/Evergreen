@@ -871,7 +871,7 @@ export interface components {
              * @description When a cancelled subscription ends
              */
             ends_at: string | null;
-            /** @description What happened to the last experiment, until ten minutes after its start */
+            /** @description The last experiment, for ten minutes or until the clock moves on */
             experiment: components["schemas"]["ExperimentState"] | null;
             /**
              * Expires At

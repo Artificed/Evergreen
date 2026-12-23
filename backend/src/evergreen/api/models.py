@@ -112,7 +112,7 @@ class Me(Answer):
     moving_to: datetime | None = Field(description="Where the test clock moves to right now")
     next_payment_fails: bool = Field(description="Whether POST /v1/demo/fail-payment still counts")
     experiment: ExperimentState | None = Field(
-        description="What happened to the last experiment, until ten minutes after its start"
+        description="The last experiment, for ten minutes or until the clock moves on"
     )
     expires_at: datetime | None = Field(description="When the demo account ends")
     version: int = Field(description="Goes up by one with every entry in the timeline")
@@ -123,7 +123,7 @@ class Me(Answer):
         paid = customer.state.subscription if access.plan is not FREE else None
         renews = paid and paid.status is not Status.PAST_DUE and not paid.cancel_at
         late = access.banner is Banner.PAYMENT_FAILED
-        last = customer.experiment
+        last = customer.shown_experiment(now)
         return cls.model_validate(
             {
                 "id": customer.id,
@@ -143,7 +143,7 @@ class Me(Answer):
                 "now": customer.state.time(now),
                 "moving_to": customer.moving_to(now),
                 "next_payment_fails": customer.next_payment_fails,
-                "experiment": ExperimentState.of(last) if last and last.is_recent(now) else None,
+                "experiment": ExperimentState.of(last) if last else None,
                 "expires_at": customer.expires_at,
                 "version": customer.version,
             }

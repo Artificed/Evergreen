@@ -22,6 +22,7 @@ from evergreen.domain.invoices import InvoiceStatus
 RESEND = "/v1/demo/resend"
 SHUFFLE = "/v1/demo/shuffle"
 CRASH = "/v1/demo/crash"
+TIME = "/v1/demo/time"
 ALL = [RESEND, SHUFFLE, CRASH]
 
 
@@ -181,6 +182,26 @@ def test_an_experiment_is_over_after_ten_minutes(
     assert busy_shop.post(SHUFFLE).status == 200
 
 
+def test_a_result_is_gone_once_the_clock_moves_on(busy_shop: Shop) -> None:
+    busy_shop.post(RESEND)
+    finish(busy_shop)
+    assert shown(busy_shop)["handled"] == 10
+
+    busy_shop.post(TIME, {"skip": "day"})
+
+    assert shown(busy_shop) is None
+
+
+def test_an_experiment_that_ends_while_the_clock_moves_is_still_shown(shop: Shop) -> None:
+    shop.post(CRASH)
+    shop.post(TIME, {"skip": "day"})
+    assert shown(shop)["handled"] == 0
+
+    finish(shop)
+
+    assert shown(shop)["handled"] == 1
+
+
 @pytest.mark.parametrize("path", ALL)
 def test_only_one_experiment_runs_at_a_time(busy_shop: Shop, path: str) -> None:
     busy_shop.post(RESEND)
@@ -212,7 +233,7 @@ def test_an_account_can_only_start_so_many_experiments(busy_shop: Shop, path: st
 
 @pytest.mark.parametrize("path", ALL)
 def test_no_experiment_starts_while_the_clock_moves(busy_shop: Shop, path: str) -> None:
-    busy_shop.post("/v1/demo/time", {"skip": "day"})
+    busy_shop.post(TIME, {"skip": "day"})
 
     assert refused(busy_shop.post(path)) == (409, "clock-moving")
 
