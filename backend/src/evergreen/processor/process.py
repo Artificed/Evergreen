@@ -8,7 +8,7 @@ from typing import Protocol
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, StoredEvent
 from evergreen.domain.customers import Customer, ExpiredCustomerError, Latest, next_state
 
-TRIES = 3
+TRIES = 5
 
 
 class Outcome(StrEnum):
