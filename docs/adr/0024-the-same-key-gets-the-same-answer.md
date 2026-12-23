@@ -14,7 +14,7 @@ A customer can click twice, and a browser can send a request again when the answ
 
 ## Choice
 
-Every POST that changes something accepts an `Idempotency-Key`. Powertools saves the first answer for 24 hours, and the same key gets it again. A key only counts for one route and one customer, or for one network address when somebody starts a demo. With another body it gets a 422, and while the first request is still running it gets a 409. A request that failed isn't saved, so it can be sent again.
+Every POST that must not happen twice accepts an `Idempotency-Key`. The preview, the portal and the refresh of a session don't, because sending them again changes nothing more. Powertools saves the first answer for 24 hours, and the same key gets it again. A key only counts for one route and one customer, or for one network address when somebody starts a demo. With another body it gets a 422, and while the first request is still running it gets a 409. A request that failed isn't saved, so it can be sent again.
 
 No token is saved there. When the request for a demo account is repeated, the same account gets new tokens.
 
