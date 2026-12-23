@@ -9,6 +9,7 @@ from botocore.stub import Stubber
 from moto import mock_aws
 
 from evergreen.adapters.step_functions import LatePayments, WaitingSteps
+from evergreen.domain.workflows import RunStatus
 
 if TYPE_CHECKING:
     from mypy_boto3_stepfunctions import SFNClient
@@ -46,6 +47,32 @@ def test_an_invoice_only_ever_gets_one_workflow(client: SFNClient, workflow: str
     assert not late_payments.start("customer-1", "in_2")
     assert late_payments.start("customer-1", "in_3")
     assert len(client.list_executions(stateMachineArn=workflow)["executions"]) == 2
+
+
+def test_a_workflow_is_found_by_its_invoice(client: SFNClient, workflow: str) -> None:
+    asked: list[dict[str, str]] = []
+    client.meta.events.register(
+        "provide-client-params.stepfunctions.DescribeExecution",
+        lambda params, **_: asked.append(params),
+    )
+    late_payments = LatePayments(client, workflow)
+    late_payments.start("customer-1", "in_2")
+
+    running = late_payments.find("in_2")
+    client.stop_execution(executionArn=asked[0]["executionArn"])
+    stopped = late_payments.find("in_2")
+
+    assert running
+    assert (running.invoice_id, running.status, running.ended_at) == (
+        "in_2",
+        RunStatus.RUNNING,
+        None,
+    )
+    assert stopped
+    assert (stopped.status, stopped.started_at) == (RunStatus.ABORTED, running.started_at)
+    assert stopped.ended_at
+    assert late_payments.find("in_3") is None
+    assert {each["includedData"] for each in asked} == {"METADATA_ONLY"}
 
 
 @pytest.mark.parametrize("closed", ["TaskDoesNotExist", "TaskTimedOut"])

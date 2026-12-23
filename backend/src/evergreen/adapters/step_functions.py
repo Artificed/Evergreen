@@ -1,6 +1,8 @@
 import json
 from typing import TYPE_CHECKING
 
+from evergreen.domain.workflows import Run, RunStatus
+
 if TYPE_CHECKING:
     from mypy_boto3_stepfunctions import SFNClient
 
@@ -20,6 +22,21 @@ class LatePayments:
         except self._client.exceptions.ExecutionAlreadyExists:
             return False
         return True
+
+    def find(self, invoice_id: str) -> Run | None:
+        runs = self._arn.replace(":stateMachine:", ":execution:")
+        try:
+            found = self._client.describe_execution(
+                executionArn=f"{runs}:{invoice_id}", includedData="METADATA_ONLY"
+            )
+        except self._client.exceptions.ExecutionDoesNotExist:
+            return None
+        return Run(
+            invoice_id=invoice_id,
+            status=RunStatus(found["status"].lower()),
+            started_at=found["startDate"],
+            ended_at=found.get("stopDate"),
+        )
 
 
 class WaitingSteps:
