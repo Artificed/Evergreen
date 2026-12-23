@@ -231,6 +231,13 @@ def test_an_environment_has_to_be_deployed_first() -> None:
         connect_stripe.address_of(gateway_with(["evergreen-pr-12-http"]), "pr-1")
 
 
+def test_an_address_is_never_a_guess() -> None:
+    gateway = gateway_with(["evergreen-production-http"], ["evergreen-production-http"])
+
+    with pytest.raises(SystemExit, match="2 APIs are called evergreen-production-http"):
+        connect_stripe.address_of(gateway, "production")
+
+
 def test_all_previews_share_one_secret() -> None:
     assert [
         connect_stripe.kind_of(name) for name in ("pr-1", "pr-12", "staging", "production")

@@ -53,11 +53,13 @@ def kind_of(environment: str) -> str:
 
 def address_of(gateway: ApiGatewayV2Client, environment: str) -> str:
     name = f"evergreen-{environment}-http"
-    for page in gateway.get_paginator("get_apis").paginate():
-        for api in page["Items"]:
-            if api["Name"] == name:
-                return api["ApiEndpoint"]
-    raise SystemExit(f"{name} doesn't exist here. Deploy {environment} first.")
+    pages = gateway.get_paginator("get_apis").paginate()
+    found = [api["ApiEndpoint"] for page in pages for api in page["Items"] if api["Name"] == name]
+    if not found:
+        raise SystemExit(f"{name} doesn't exist here. Deploy {environment} first.")
+    if len(found) > 1:
+        raise SystemExit(f"{len(found)} APIs are called {name}. Only the real one can stay.")
+    return found[0]
 
 
 def main() -> None:
