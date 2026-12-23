@@ -101,7 +101,11 @@ Docker is the only thing to install.
 | Command | What it does |
 | --- | --- |
 | `docker compose up api` | Shows the API's docs on http://127.0.0.1:8000/docs. Without AWS only `/v1/hello` works |
+| `docker compose up page` | Shows the page on http://localhost:5173. `API_URL=https://abc123.execute-api.us-east-1.amazonaws.com` in front of it connects the page to a deployed environment |
 | `docker compose run --rm checks` | Runs the linter, the type checker and the tests |
+| `docker compose run --rm page-checks` | Does the same for the page, and builds it |
+| `docker compose run --rm page-browser` | Clicks through the page in a real browser, with a computer's and a phone's screen |
+| `docker compose run --rm api-types` | Updates the page's types after a change in the API |
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
 | `docker compose run --rm build` | Builds the Lambda packages into `dist/` |
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
@@ -117,6 +121,7 @@ Docker is the only thing to install.
 | Folder | What is in it |
 | --- | --- |
 | `backend` | The billing rules, the functions, their tests and the scripts |
+| `frontend` | The page, its tests and its types from the API |
 | `infrastructure/bootstrap` | What the pipeline can't create itself: the state bucket, the roles, the keys, the secrets, the alerts and the budget |
 | `infrastructure/modules` | The Terraform modules that every environment shares |
 | `infrastructure/environments` | Preview, staging and production |
