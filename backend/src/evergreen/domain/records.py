@@ -1,4 +1,5 @@
 import json
+from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
 from typing import Any
@@ -10,6 +11,12 @@ from evergreen.domain.plans import PLANS, Feature
 from evergreen.domain.subscriptions import Status, Subscription
 
 type Record = dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class Page:
+    items: list[Record]
+    next_position: str | None = None
 
 
 def to_text(moment: datetime | None) -> str | None:

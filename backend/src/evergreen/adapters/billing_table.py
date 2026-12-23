@@ -4,9 +4,9 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
-from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
+from evergreen.adapters.table_rows import expiry, from_row, is_expired, key, sortable, to_row
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
@@ -17,6 +17,7 @@ from evergreen.domain.changes import (
 from evergreen.domain.customers import Customer, ExpiredCustomerError, State
 from evergreen.domain.plans import Feature
 from evergreen.domain.records import (
+    Page,
     Record,
     access_record,
     invoice_record,
@@ -29,48 +30,21 @@ from evergreen.domain.records import (
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
-    from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef, TransactWriteItemTypeDef
+    from mypy_boto3_dynamodb.type_defs import TransactWriteItemTypeDef
 
-    type Row = dict[str, AttributeValueTypeDef]
+    from evergreen.adapters.table_rows import Row
 
 KEEP_MESSAGES = timedelta(days=30)
 KEEP_EXPIRED_IDS = timedelta(days=3)
 NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
-
-to_attribute = TypeSerializer().serialize
-from_attribute = TypeDeserializer().deserialize
 
 
 class MissingEventError(Exception):
     pass
 
 
-def to_row(record: Record) -> Row:
-    return {name: to_attribute(value) for name, value in record.items()}
-
-
-def from_row(row: Any) -> Record:  # noqa: ANN401
-    return {name: from_attribute(value) for name, value in row.items()}
-
-
-def key(partition: str, sort: str) -> Row:
-    return {"pk": {"S": partition}, "sk": {"S": sort}}
-
-
-def sortable(moment: datetime) -> str:
-    return moment.astimezone(UTC).isoformat(timespec="microseconds")
-
-
 def outbox_key(moment: datetime, event_id: str) -> Row:
     return key(f"OUTBOX#{moment.astimezone(UTC).date()}", f"{sortable(moment)}#{event_id}")
-
-
-def expiry(moment: datetime | None) -> Record:
-    return {"expires_at": int(moment.timestamp())} if moment else {}
-
-
-def is_expired(record: Record, now: datetime) -> bool:
-    return "expires_at" in record and record["expires_at"] <= now.timestamp()
 
 
 def cancellation_codes(error: ClientError) -> list[str]:
@@ -180,6 +154,22 @@ class BillingTable:
                 access=read_access(rows["NOW#ACCESS"]),
             ),
         )
+
+    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page:
+        partition, prefix = f"CUSTOMER#{customer_id}", f"{kind}#"
+        start: Any = {"ExclusiveStartKey": key(partition, prefix + after)} if after else {}
+        found = self._client.query(
+            TableName=self._table,
+            KeyConditionExpression="pk = :pk AND begins_with(sk, :prefix)",
+            ExpressionAttributeValues=to_row({":pk": partition, ":prefix": prefix}),
+            ScanIndexForward=False,
+            Limit=limit + 1,
+            ConsistentRead=True,
+            **start,
+        )
+        rows = [from_row(row) for row in found["Items"][:limit]]
+        more = len(found["Items"]) > limit or "LastEvaluatedKey" in found
+        return Page(rows, rows[-1]["sk"].removeprefix(prefix) if more else None)
 
     def save(self, change: Change) -> None:
         customer, after = change.customer, change.after

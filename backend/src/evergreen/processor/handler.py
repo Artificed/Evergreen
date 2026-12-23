@@ -29,7 +29,6 @@ class OutOfTimeError(Exception):
 logger = Logger()
 batch = BatchProcessor(event_type=EventType.SQS)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
-
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"])
 stripe_client()
 store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])

@@ -212,6 +212,25 @@ def test_only_the_invoices_that_changed_are_written_again(table: Table) -> None:
     }
 
 
+def test_the_newest_invoices_come_first_and_in_pages(table: Table) -> None:
+    invoices = tuple(make_invoice(n, NOW + timedelta(days=n)) for n in (5, 4, 3, 2, 1))
+    table.save(change(latest_invoices=invoices))
+
+    first = table.newest("customer-1", "INVOICE", limit=2)
+    second = table.newest("customer-1", "INVOICE", limit=2, after=first.next_position)
+    third = table.newest("customer-1", "INVOICE", limit=2, after=second.next_position)
+
+    assert [[row["id"] for row in page.items] for page in (first, second, third)] == [
+        ["in_5", "in_4"],
+        ["in_3", "in_2"],
+        ["in_1"],
+    ]
+    assert first.next_position == "2026-12-26T10:30:00.123456+00:00#in_4"
+    assert third.next_position is None
+    assert table.newest("customer-1", "INVOICE", limit=5).next_position is None
+    assert table.newest("customer-2", "INVOICE", limit=5).items == []
+
+
 def test_the_links_of_an_invoice_stay_out_of_the_timeline_and_the_message(table: Table) -> None:
     table.save(change(latest_invoices=(make_invoice(1, NOW),)))
 
