@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException
 
+from evergreen.api.admin import admin
 from evergreen.api.errors import OPENAPI
 from evergreen.api.failures import Failures, respond
 from evergreen.api.routes import v1
@@ -26,3 +27,4 @@ app = FastAPI(
 )
 app.add_middleware(Failures)
 app.include_router(v1)
+app.include_router(admin)

@@ -8,8 +8,9 @@ from typing import Any
 import pytest
 from api_tools import Api, claims_of, new_key
 from fake_stripe import FakeStripe
-from operations import OPERATIONS, PUBLIC
+from operations import OPERATIONS, OPERATORS_ONLY, PUBLIC, Audience
 from saved_customers import DAY, NOW, make_customer, make_subscription, save, send_receipt
+from shop import refused
 from simulated_stripe import make_invoice
 from tables import read_rows
 
@@ -19,6 +20,10 @@ from evergreen.domain.customers import Customer
 from evergreen.domain.invoices import InvoiceStatus
 
 OTHER_ADDRESS = "198.51.100.7"
+
+
+def as_cursor(position: str) -> str:
+    return urlsafe_b64encode(position.encode()).decode().rstrip("=")
 
 
 @dataclass(frozen=True)
@@ -49,10 +54,13 @@ class Someone:
     def everything(self) -> set[str]:
         return self.addresses | {*self.invoice_ids, self.preview_id}
 
+    @property
+    def ids(self) -> list[str]:
+        return [self.id, self.customer.stripe_id, str(self.customer.clock_id)]
+
     def cursor(self, invoice_id: str) -> str:
         [row] = [row for row in read_rows() if row.get("id") == invoice_id and "page_url" in row]
-        position = row["sk"].removeprefix("INVOICE#")
-        return urlsafe_b64encode(position.encode()).decode().rstrip("=")
+        return as_cursor(row["sk"].removeprefix("INVOICE#"))
 
 
 type Tries = list[dict[str, Any]]
@@ -112,6 +120,16 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {},
         {"headers": {"idempotency-key": other.key}},
         {"body": {"subscription_id": other.subscription_id}},
+    ],
+    "admin_customers": lambda other: [
+        {},
+        {"query": f"cursor={as_cursor(f'{NOW.isoformat()}#{other.id}')}&limit=100"},
+        *({"query": f"search={each}"} for each in other.ids),
+    ],
+    "admin_customer": lambda other: [{}, *({"customer_id": each} for each in other.ids)],
+    "admin_timeline": lambda other: [
+        {"query": f"cursor={other.cursor(other.invoice_ids[0])}"},
+        *({"customer_id": each} for each in other.ids),
     ],
 }
 
@@ -199,17 +217,19 @@ def test_a_customer_never_sees_or_changes_another_customer(
     me, other = sign_up(api, stripe, 1), sign_up(api, stripe, 2)
     before = belongings(stripe, other)
     stripe.asked.clear()
-    asked_the_table: list[str] = []
-    api.module.app.state.services.store._client.meta.events.register(  # noqa: SLF001
-        "provide-client-params.dynamodb",
-        lambda params, **_: asked_the_table.append(json.dumps(params, default=str)),
-    )
+    asked_aws: list[str] = []
+    services = api.module.app.state.services
+    for each in (services.store, services.late_payments):
+        each._client.meta.events.register(  # noqa: SLF001
+            "provide-client-params",
+            lambda params, **_: asked_aws.append(json.dumps(params, default=str)),
+        )
 
     operation = OPERATIONS[name]
     answers = [
         api.call(
             operation.method,
-            operation.path,
+            operation.path(attempt.pop("customer_id", me.id)),
             claims=claims_of(me.id),
             address=OTHER_ADDRESS,
             **pretend_to_be(other, attempt),
@@ -219,11 +239,13 @@ def test_a_customer_never_sees_or_changes_another_customer(
 
     shown = str(answers)
     assert not {each for each in other.everything if each in shown}
-    reached = str([*asked_the_table, *stripe.asked])
+    reached = str([*asked_aws, *stripe.asked])
     assert not {each for each in other.addresses if each in reached}
     assert belongings(stripe, other) == before
-    if not operation.public:
-        assert any(f"CUSTOMER#{me.id}" in asked for asked in asked_the_table)
+    if operation.audience in {Audience.GUESTS, Audience.BOTH}:
+        assert any(f"CUSTOMER#{me.id}" in asked for asked in asked_aws)
+    if operation.audience is Audience.OPERATORS:
+        assert asked_aws == []
 
 
 def test_the_preview_of_another_customer_does_not_exist(api: Api, stripe: FakeStripe) -> None:
@@ -246,29 +268,49 @@ def test_a_customer_sees_its_own_data(api: Api, stripe: FakeStripe) -> None:
     assert [email["id"] for email in emails] == [f"email_payment_received_{me.invoice_ids[0]}"]
 
 
-@pytest.mark.parametrize(
-    ("claims", "expected"),
-    [
-        (None, (401, "login-needed")),
-        (claims_of("demo-1") | {"token_use": "id"}, (401, "login-needed")),
-        (claims_of("demo-1", Role.OPERATOR), (403, "not-allowed")),
-        (claims_of("demo-1", ""), (403, "not-allowed")),
-        (claims_of("demo-1"), (410, "account-gone")),
-    ],
-    ids=["no token", "id token", "operator", "no role", "expired account"],
+LOGIN_NEEDED, NOT_ALLOWED, GONE = (
+    (401, "login-needed"),
+    (403, "not-allowed"),
+    (410, "account-gone"),
 )
-def test_every_other_route_needs_a_guest_with_an_account(
-    api: Api, stripe: FakeStripe, claims: dict[str, str] | None, expected: tuple[int, str]
+
+
+@pytest.mark.parametrize(
+    ("claims", "refusals"),
+    [
+        (None, [LOGIN_NEEDED] * 3),
+        (claims_of("demo-1") | {"token_use": "id"}, [LOGIN_NEEDED] * 3),
+        (claims_of("demo-1", ""), [NOT_ALLOWED] * 3),
+        (claims_of("demo-1", "Operator"), [NOT_ALLOWED] * 3),
+        (claims_of("demo-1"), [GONE, GONE, NOT_ALLOWED]),
+        (claims_of("demo-1", Role.OPERATOR), [NOT_ALLOWED, None, None]),
+    ],
+    ids=["no token", "id token", "no role", "unknown role", "expired account", "operator"],
+)
+def test_every_other_route_checks_who_is_asking(
+    api: Api,
+    stripe: FakeStripe,
+    claims: dict[str, str] | None,
+    refusals: list[tuple[int, str] | None],
 ) -> None:
     expired = make_customer(1, expires_at=datetime.now(UTC).replace(microsecond=0))
     api.table.register(expired, NOW)
+    audiences = (Audience.GUESTS, Audience.BOTH, Audience.OPERATORS)
+    expected = dict(zip(audiences, refusals, strict=True))
 
-    answers = {}
     for name in OPERATIONS.keys() - PUBLIC:
         operation = OPERATIONS[name]
-        answer = api.call(operation.method, operation.path, claims=claims, body=operation.body)
-        answers[name] = (answer.status, answer.body["type"].removeprefix(f"{DOCS}#"))
+        answer = api.call(operation.method, operation.path(), claims=claims, body=operation.body)
+        refusal = expected[operation.audience]
+        if refusal:
+            assert (name, *refused(answer)) == (name, *refusal)
+        else:
+            assert answer.status in {200, 202, 404}, name
 
-    assert answers == dict.fromkeys(answers, expected)
-    assert len(answers) == len(OPERATIONS) - len(PUBLIC)
     assert stripe.asked == []
+
+
+def test_only_these_routes_need_an_operator() -> None:
+    audience = {name: operation.audience for name, operation in OPERATIONS.items()}
+
+    assert {name for name in audience if audience[name] is Audience.OPERATORS} == OPERATORS_ONLY

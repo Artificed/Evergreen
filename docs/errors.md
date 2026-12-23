@@ -34,6 +34,10 @@ Status 409. A checkout, a plan change, a cancellation or one of the demo control
 
 Status 409. The customer's test clock is still moving, which takes a few seconds and up to two minutes for a long jump. `GET /v1/me` has the target in `moving_to` until the clock has arrived, and then the same request works.
 
+## customer-not-found
+
+Status 404. There is no customer with this ID, or this account may not see it. A demo account also ends after 24 hours. `GET /v1/admin/customers` lists all customers that the account may see.
+
 ## demo-limit
 
 Status 429. There can be 50 new demo accounts a day for everyone, and 3 a day from the same address. The day ends at midnight UTC.

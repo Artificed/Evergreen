@@ -69,6 +69,11 @@ KINDS = {
         "The test clock is still moving",
         "GET /v1/me shows moving_to until the clock has arrived. Try again after that.",
     ),
+    "customer-not-found": Kind(
+        HTTPStatus.NOT_FOUND,
+        "There is no customer with this ID",
+        "GET /v1/admin/customers shows all customers that this account may see.",
+    ),
     "demo-limit": Kind(
         HTTPStatus.TOO_MANY_REQUESTS,
         "There are no demo accounts left today",

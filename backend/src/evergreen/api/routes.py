@@ -2,10 +2,10 @@ import os
 from http import HTTPStatus
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Cookie, Query, Response
+from fastapi import APIRouter, Cookie, Response
 
 from evergreen.adapters.cognito_users import SessionOverError, Tokens
-from evergreen.api.cursors import to_cursor, to_position
+from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
 from evergreen.api.models import (
     AccessToken,
@@ -41,9 +41,6 @@ REFRESH_COOKIE = "__Secure-evergreen-session"
 PUBLIC: dict[str, Any] = {"security": []}
 
 v1 = APIRouter(prefix="/v1")
-
-Limit = Annotated[int, Query(ge=1, le=100)]
-Cursor = Annotated[str | None, Query(max_length=400)]
 
 
 def keep_session(response: Response, tokens: Tokens) -> None:

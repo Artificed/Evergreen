@@ -10,10 +10,12 @@ from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.emails import EmailKind
 from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import InvoiceStatus
+from evergreen.domain.late_payments import Step
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
 from evergreen.domain.plans import FREE, PLANS, Feature
 from evergreen.domain.subscriptions import Status, Subscription
 from evergreen.domain.time_travel import Skip
+from evergreen.domain.workflows import RunStatus, Workflow
 
 MOST_SEATS = 500
 
@@ -352,3 +354,73 @@ class CancelResult(Answer):
     @classmethod
     def of(cls, subscription: Subscription) -> Self:
         return cls(ends_at=subscription.cancel_at)
+
+
+class CustomerSummary(Answer):
+    id: str
+    stripe_id: str
+    clock_id: str | None
+    created_at: datetime
+    expires_at: datetime | None = Field(description="When the demo account ends")
+    plan: PlanName
+    status: Status | None
+    read_only: bool
+    banner: Banner | None
+
+    @classmethod
+    def of(cls, customer: Customer, now: datetime) -> Self:
+        access, subscription = access_now(customer.state, now), customer.state.subscription
+        return cls.model_validate(
+            {
+                "id": customer.id,
+                "stripe_id": customer.stripe_id,
+                "clock_id": customer.clock_id,
+                "created_at": customer.created_at,
+                "expires_at": customer.expires_at,
+                "plan": access.plan.id,
+                "status": subscription and subscription.status,
+                "read_only": access.read_only,
+                "banner": access.banner,
+            }
+        )
+
+
+class CustomerPage(Answer):
+    items: list[CustomerSummary]
+    next_cursor: str | None
+
+
+class WorkflowState(Answer):
+    invoice_id: str
+    status: RunStatus
+    started_at: datetime
+    ended_at: datetime | None
+    next_step: Step | None = Field(description="What the workflow does next")
+    due_at: datetime | None = Field(description="When it does that, in the time of the customer")
+
+    @classmethod
+    def of(cls, workflow: Workflow) -> Self:
+        steps = {"next_step": workflow.next_step, "due_at": workflow.due_at}
+        return cls.read(asdict(workflow.run) | steps)
+
+
+class CustomerDetails(Answer):
+    stripe_id: str
+    clock_id: str | None
+    created_at: datetime
+    account: Me
+    workflows: list[WorkflowState] = Field(
+        description="The workflows that wait for a late payment, and the one of the unpaid invoice"
+    )
+
+    @classmethod
+    def of(cls, customer: Customer, workflows: list[Workflow], now: datetime) -> Self:
+        return cls.model_validate(
+            {
+                "stripe_id": customer.stripe_id,
+                "clock_id": customer.clock_id,
+                "created_at": customer.created_at,
+                "account": Me.of(customer, now),
+                "workflows": [WorkflowState.of(workflow) for workflow in workflows],
+            }
+        )

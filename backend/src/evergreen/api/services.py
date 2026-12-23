@@ -14,13 +14,15 @@ from evergreen.api.experiments import Experiments
 from evergreen.api.log import logger
 from evergreen.api.once import Answers, Once
 from evergreen.api.subscriptions import Subscriptions
+from evergreen.api.views import Customers, Lists
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import day_of, visitor
+from evergreen.domain.late_payments import Step
 from evergreen.domain.records import Page, Record
+from evergreen.domain.workflows import Run
 
 
-class Store(Protocol):
-    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
+class Store(Customers, Protocol):
     def newest(
         self, customer_id: str, kind: str, limit: int, after: str | None = None
     ) -> Page[Record]: ...
@@ -31,6 +33,14 @@ class Users(Protocol):
     def refresh(self, token: str) -> Tokens: ...
 
 
+class Waits(Protocol):
+    def steps(self, customer_id: str) -> dict[str, Step]: ...
+
+
+class Runs(Protocol):
+    def find(self, invoice_id: str) -> Run | None: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Services:
     accounts: DemoAccounts
@@ -38,6 +48,9 @@ class Services:
     experiments: Experiments
     subscriptions: Subscriptions
     store: Store
+    lists: Lists
+    waits: Waits
+    late_payments: Runs
     users: Users
     answers: Answers
     visitor_secret: Callable[[], str]

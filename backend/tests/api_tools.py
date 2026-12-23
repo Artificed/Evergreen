@@ -81,6 +81,16 @@ def create_events_queue() -> dict[str, str]:
     }
 
 
+def create_late_payments() -> str:
+    definition = {"StartAt": "Done", "States": {"Done": {"Type": "Succeed"}}}
+    created = boto3.client("stepfunctions").create_state_machine(
+        name="evergreen-test-late-payments",
+        definition=json.dumps(definition),
+        roleArn="arn:aws:iam::123456789012:role/evergreen-test-late-payments",
+    )
+    return created["stateMachineArn"]
+
+
 def hash_of(secret: str) -> str:
     return sha256(secret.encode()).hexdigest()
 
@@ -96,6 +106,7 @@ def environment_of_the_api() -> dict[str, str]:
         "STRIPE_KEY_PARAMETER": STRIPE_KEY,
         "VISITOR_SECRET_PARAMETER": VISITOR_SECRET,
         "PAGE_URL": "https://evergreen.example.com",
+        "LATE_PAYMENTS_ARN": create_late_payments(),
         "ORIGIN_SECRET_HASHES": ",".join(hash_of(secret) for secret in SITE_SECRETS),
         **create_events_queue(),
         **create_users(),

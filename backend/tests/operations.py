@@ -1,16 +1,25 @@
 from dataclasses import dataclass
+from enum import Enum, auto
 from typing import Any
 from uuid import uuid4
 
 from evergreen.api.app import app
 
 PUBLIC = {"hello", "start_demo", "refresh_session"}
+OPERATORS_ONLY: set[str] = set()
 BODIES: dict[str, dict[str, Any]] = {
     "skip_time": {"skip": "day"},
     "start_checkout": {"plan": "team"},
     "preview_change": {"plan": "team"},
     "change_plan": {"preview_id": str(uuid4())},
 }
+
+
+class Audience(Enum):
+    ANYBODY = auto()
+    GUESTS = auto()
+    OPERATORS = auto()
+    BOTH = auto()
 
 
 @dataclass(frozen=True)
@@ -21,8 +30,15 @@ class Operation:
     public: bool
 
     @property
-    def path(self) -> str:
-        path = self.route.replace("{feature}", "export")
+    def audience(self) -> Audience:
+        if self.public:
+            return Audience.ANYBODY
+        if self.name in OPERATORS_ONLY:
+            return Audience.OPERATORS
+        return Audience.BOTH if self.route.startswith("/v1/admin/") else Audience.GUESTS
+
+    def path(self, customer_id: str = "demo-1") -> str:
+        path = self.route.replace("{feature}", "export").replace("{customer_id}", customer_id)
         assert "{" not in path, f"{self.name} needs an example of its path in tests/operations.py"
         return path
 

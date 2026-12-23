@@ -15,7 +15,9 @@ from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.demo_limits import DemoLimits
 from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.lists import Lists
 from evergreen.adapters.sqs import SqsEventQueue
+from evergreen.adapters.step_functions import LatePayments
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_cards import StripeCards
 from evergreen.adapters.stripe_clocks import StripeClocks
@@ -23,6 +25,7 @@ from evergreen.adapters.stripe_customers import StripeDemoCustomers
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.adapters.stripe_pages import StripePages
 from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
+from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
@@ -94,6 +97,11 @@ def connect_services() -> Services:
             clock=now,
         ),
         store=store,
+        lists=Lists(dynamodb, table),
+        waits=WaitTable(dynamodb, table),
+        late_payments=LatePayments(
+            boto3.client("stepfunctions", config=FAIL_FAST), os.environ["LATE_PAYMENTS_ARN"]
+        ),
         users=users,
         answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
         visitor_secret=visitor_secret,
