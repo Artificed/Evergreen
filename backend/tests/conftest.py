@@ -6,6 +6,7 @@ from api_tools import Api, environment_of_the_api
 from fake_stripe import FakeStripe
 from hypothesis import settings
 from moto import mock_aws
+from shop import Shop
 
 from evergreen.adapters import stripe_key
 
@@ -57,3 +58,8 @@ def api(
             monkeypatch.setattr(handler, "stream", api.output)
         yield api
     stripe_key.client_for.cache_clear()
+
+
+@pytest.fixture
+def shop(api: Api, stripe: FakeStripe) -> Shop:
+    return Shop(api, stripe)
