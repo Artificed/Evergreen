@@ -18,7 +18,7 @@ A pull request that changes the prompt, the tools, the model, the billing rules 
 
 The page shows visitors some examples to click on. A test makes sure that every one of them is a test question too.
 
-GitHub logs in to AWS with a role that may only ask this one model. A run costs about 3 cents and is over in less than a minute.
+GitHub logs in to AWS with a role that may only ask this one model. A run costs about 4 cents and is over in less than a minute.
 
 ## Downside
 

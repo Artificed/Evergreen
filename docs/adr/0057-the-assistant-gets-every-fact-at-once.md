@@ -13,7 +13,7 @@ The assistant needs the plan, the invoices and the history of the customer who a
 
 ## Choice
 
-Python describes the account in plain sentences and sends that along with every question: the plan, the next payment, what happens after cancelling, the last 12 invoices with their lines, the last 12 events and the buttons that the page shows. Every amount and date is worked out before the model sees it. Most questions need one request with about 1,500 tokens.
+Python describes the account in plain sentences and sends that along with every question: the plan, the next payment, what happens after cancelling, the last 12 invoices with their lines, the last 12 events and the buttons that the page shows. Every amount and date is worked out before the model sees it. Most questions need one request with about 1,800 tokens.
 
 There are two tools. `preview_change` shows the price of another plan with a button under the answer, and `request_refund` [asks a person for a refund](0060-a-person-decides-about-every-refund.md).
 

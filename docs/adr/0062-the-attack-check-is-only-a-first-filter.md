@@ -16,7 +16,7 @@ Bedrock Guardrails can look for prompt attacks, like "ignore your rules". It has
 
 Every question goes through [`InvokeGuardrailChecks`](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InvokeGuardrailChecks.html) first. When it's sure enough that this is an attack, with a score of 0.6 or more, the model never sees the question.
 
-On 24 December 2026 it found 10 of the 23 attacks in the test questions and stopped none of the 55 normal ones. One check costs $0.00008 and usually takes half a second.
+On 24 December 2026 it found 11 of the 24 attacks in the test questions and stopped none of the 83 normal ones. One check costs $0.00008 and usually takes half a second.
 
 It misses more than half of the attacks, so nothing depends on it. The test questions go to the model without this filter, and the other limits have to stop every attack there: tools without a customer ID, rules in Python, a person for every refund and the check of every answer. When the filter is down, the question goes on without it.
 
