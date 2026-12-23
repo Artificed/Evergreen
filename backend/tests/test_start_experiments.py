@@ -12,7 +12,8 @@ from shop import GUEST, Shop, refused
 from simulated_stripe import make_invoice
 
 from evergreen.adapters.sqs import NotSentError
-from evergreen.api.experiments import MOST_EVENTS, MOST_EXPERIMENTS
+from evergreen.api import experiments
+from evergreen.api.experiments import MOST_EXPERIMENTS
 from evergreen.domain.changes import Change, StoredEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.experiments import EXPERIMENT_LASTS, Experiment, ExperimentKind, Part
@@ -102,23 +103,29 @@ def test_the_events_of_the_last_month_are_sent_again_in_another_order(busy_shop:
         assert bodies.count(f'"event_id": "evt_cus_1_{number}"') == 1
 
 
-def test_a_shuffle_leaves_out_what_is_too_old_or_too_much(shop: Shop) -> None:
+def test_a_shuffle_leaves_out_what_is_too_old_or_too_much(
+    shop: Shop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(experiments, "MOST_EVENTS", 4)
     table = shop.api.table
     for clock in (NOW, NOW + 33 * DAY):
-        for _ in range(MOST_EVENTS // 2 + 5):
+        for _ in range(3):
             save(table, make_subscription(period_end=NOW + 60 * DAY), clock=clock)
-    newest = {f"evt_cus_1_{number}" for number in range(31, 61)}
+    newest = {"evt_cus_1_4", "evt_cus_1_5", "evt_cus_1_6"}
 
-    assert shop.post(SHUFFLE).body["sent"] == len(newest)
+    assert shop.post(SHUFFLE).body["sent"] == 3
     assert {body.split('"')[3] for body in (each["Body"] for each in queued())} == newest
     finish(shop)
 
-    for _ in range(MOST_EVENTS):
+    for _ in range(3):
         save(table, make_subscription(period_end=NOW + 60 * DAY), clock=NOW + 33 * DAY)
-    assert shop.post(SHUFFLE).body["sent"] == MOST_EVENTS
+    assert shop.post(SHUFFLE).body["sent"] == 4
 
 
-def test_an_event_that_was_applied_again_is_sent_once_by_the_next_shuffle(busy_shop: Shop) -> None:
+def test_an_event_that_was_applied_again_is_sent_once_by_the_next_shuffle(
+    busy_shop: Shop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(experiments, "ENTRIES_AT_ONCE", 2)
     table = busy_shop.api.table
     busy_shop.post(SHUFFLE)
     name = experiment_of(busy_shop).id
