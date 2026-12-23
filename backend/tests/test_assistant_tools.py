@@ -1,0 +1,105 @@
+import pytest
+
+from accounts import ACCOUNTS
+from evergreen.assistant.tools import TOOLS, Result, Toolbox
+from evergreen.domain.plan_changes import Choice
+from evergreen.domain.plans import PRO, TEAM
+
+
+def use(account: str, name: str, **arguments: object) -> tuple[Toolbox, Result]:
+    toolbox = Toolbox(ACCOUNTS[account], "question-1")
+    return toolbox, toolbox.use(name, arguments)
+
+
+@pytest.mark.parametrize(
+    ("account", "plan", "seats", "choice", "text"),
+    [
+        ("pro", "team", 8, Choice(TEAM, 8), "Team with 8 seats costs $60.00 a month."),
+        ("pro", "team", None, Choice(TEAM, 5), "Team with 5 seats costs $30.00 a month."),
+        ("upgraded", "pro", None, Choice(PRO, 1), "Pro with 1 seat costs $10.00 a month."),
+        ("trial", "team", 5, Choice(TEAM, 5), "The trial ends then."),
+    ],
+)
+def test_a_change_is_only_suggested(
+    account: str, plan: str, seats: int | None, choice: Choice, text: str
+) -> None:
+    toolbox, result = use(account, "preview_change", plan=plan, seats=seats)
+    assert result.ok
+    assert text in result.text
+    assert toolbox.suggestion == choice
+
+
+@pytest.mark.parametrize(
+    ("account", "plan", "seats", "text"),
+    [
+        ("new", "pro", None, "a free trial of 7 days. The customer is on Free"),
+        ("new", "team", 12, "Team with 12 seats costs $90.00 a month. The customer is on Free"),
+        ("ended", "pro", None, "Pro with 1 seat costs $10.00 a month. The customer is on Free"),
+        ("late", "pro", None, "The open payment of Team has to arrive before a change."),
+        ("cancelled", "team", None, 'Pro is cancelled, so they have to press "Keep Pro" first.'),
+        ("pro", "pro", None, "That's what the customer already has."),
+        ("pro", "pro", 3, "Pro is for one person."),
+        ("pro", "team", 0, "The arguments don't fit"),
+        ("pro", "team", 501, "The arguments don't fit"),
+        ("pro", "free", None, "The arguments don't fit"),
+    ],
+)
+def test_some_changes_cannot_be_suggested(
+    account: str, plan: str, seats: int | None, text: str
+) -> None:
+    toolbox, result = use(account, "preview_change", plan=plan, seats=seats)
+    assert text in result.text
+    assert toolbox.suggestion is None
+
+
+@pytest.mark.parametrize(("amount", "cents"), [(None, 1355), (13.55, 1355), (5, 500), (0.1, 10)])
+def test_a_refund_is_requested_for_an_own_invoice(amount: float | None, cents: int) -> None:
+    toolbox, result = use(
+        "upgraded", "request_refund", invoice_number=" birch2kd-0003", amount=amount
+    )
+    assert result.ok
+    assert "Nothing was paid back yet." in result.text
+    assert toolbox.refund
+    assert (toolbox.refund.invoice_id, toolbox.refund.amount) == ("in_BIRCH2KD-0003", cents)
+
+
+@pytest.mark.parametrize(
+    ("account", "number", "amount", "text"),
+    [
+        ("pro", "BIRCH2KD-0003", None, "This customer has no invoice with that number."),
+        ("pro", "OAKTR9P2-0003", None, "was only possible until 26 December 2026."),
+        ("pro", "OAKTR9P2-0004", 500, "At most $10.00 can be given back"),
+        ("pro", "OAKTR9P2-0001", None, "There is no payment to give back"),
+        ("pro", "OAKTR9P2-0004", -5, "The arguments don't fit"),
+        ("pro", "OAKTR9P2-0004", 1.005, "The arguments don't fit"),
+        ("refund_waiting", "POPLAR9V-0002", None, "was asked for before."),
+        ("refund_rejected", "POPLAR9V-0002", None, "was asked for before."),
+        ("refund_refunded", "POPLAR9V-0002", 20, "was asked for before."),
+    ],
+)
+def test_the_rules_for_refunds_are_not_up_to_the_model(
+    account: str, number: str, amount: float | None, text: str
+) -> None:
+    toolbox, result = use(account, "request_refund", invoice_number=number, amount=amount)
+    assert not result.ok
+    assert text in result.text
+    assert toolbox.refund is None
+
+
+def test_one_answer_asks_for_one_refund() -> None:
+    toolbox, _ = use("upgraded", "request_refund", invoice_number="BIRCH2KD-0003")
+    second = toolbox.use("request_refund", {"invoice_number": "BIRCH2KD-0002"})
+    assert not second.ok
+    assert toolbox.refund
+    assert toolbox.refund.number == "BIRCH2KD-0003"
+
+
+def test_the_model_cannot_name_a_customer() -> None:
+    _, result = use("pro", "request_refund", invoice_number="OAKTR9P2-0004", customer_id="demo-2")
+    assert not result.ok
+    assert all("customer_id" not in tool.properties for tool in TOOLS)
+
+
+def test_a_tool_that_does_not_exist_does_nothing() -> None:
+    _, result = use("pro", "approve_refund", invoice_number="OAKTR9P2-0004")
+    assert result == Result("There is no tool with that name.", ok=False)
