@@ -10,6 +10,7 @@ resource "aws_sqs_queue" "this" {
   message_retention_seconds  = local.longest_retention_seconds
   visibility_timeout_seconds = var.visibility_timeout_seconds
   kms_master_key_id          = var.key_arn
+  redrive_allow_policy       = jsonencode({ redrivePermission = "denyAll" })
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dead_letters.arn

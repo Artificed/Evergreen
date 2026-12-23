@@ -7,6 +7,7 @@ resource "aws_sqs_queue" "failures" {
   name                      = local.failures
   message_retention_seconds = 14 * 24 * 60 * 60
   kms_master_key_id         = data.aws_kms_key.data.arn
+  redrive_allow_policy      = jsonencode({ redrivePermission = "denyAll" })
 }
 
 data "aws_iam_policy_document" "failures" {

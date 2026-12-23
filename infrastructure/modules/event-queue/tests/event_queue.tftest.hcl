@@ -38,6 +38,11 @@ run "an_event_moves_to_the_dead_letter_queue_after_3_tries" {
     condition     = jsondecode(aws_sqs_queue_redrive_allow_policy.dead_letters.redrive_allow_policy).sourceQueueArns == [aws_sqs_queue.this.arn]
     error_message = "No other queue can use this dead-letter queue."
   }
+
+  assert {
+    condition     = jsondecode(aws_sqs_queue.this.redrive_allow_policy) == { redrivePermission = "denyAll" }
+    error_message = "By default, every queue of the account can put its failed messages into the queue."
+  }
 }
 
 run "customers_do_not_wait_for_each_other" {

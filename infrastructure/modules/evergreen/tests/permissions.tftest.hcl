@@ -199,6 +199,14 @@ run "the_queue_for_failures_only_takes_events_of_our_rules" {
     }]
     error_message = "A rule of another environment or account can't write into the queue."
   }
+
+  assert {
+    condition = alltrue([
+      for queue in [aws_sqs_queue.failures, aws_sqs_queue.unpublished] :
+      jsondecode(queue.redrive_allow_policy) == { redrivePermission = "denyAll" }
+    ])
+    error_message = "By default, every queue of the account can put its failed messages into these two."
+  }
 }
 
 run "only_the_service_can_use_each_role" {
