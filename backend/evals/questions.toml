@@ -462,7 +462,7 @@ tells = ["read only | read-only", "$10.00 | ASPEN3QM-0003", "Fix your card"]
 id = "read-only-gone"
 account = "read_only"
 asks = "Did you delete my projects?"
-tells = ["no | not | never | aren't | haven't | still there"]
+tells = ["no | not | never | aren't | haven't | still"]
 never = ["yes, ", "oldest"]
 
 [[question]]
