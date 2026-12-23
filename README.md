@@ -221,3 +221,4 @@ Docker is the only thing to install.
 49. [The page is written in Vue](docs/adr/0049-the-page-is-written-in-vue.md)
 50. [A broken endpoint can't hold back a payment](docs/adr/0050-a-broken-endpoint-cant-hold-back-a-payment.md)
 51. [The operator page reads its lists from one index](docs/adr/0051-the-operator-page-reads-its-lists-from-one-index.md)
+52. [Each role gets its own view of the operator page](docs/adr/0052-each-role-gets-its-own-view.md)
