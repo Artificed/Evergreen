@@ -1,5 +1,6 @@
 import importlib
 import json
+import os
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -10,12 +11,14 @@ from typing import Any
 import boto3
 import pytest
 import stripe
+from botocore.exceptions import EndpointConnectionError
 from lambda_tools import context, from_queue, load, remove, take
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from stripe_payloads import PERSONAL
 from tables import TABLE, Table, create_table, read_rows
 
+from evergreen.adapters import sqs
 from evergreen.adapters.billing_table import MissingEventError
 from evergreen.adapters.stripe_api import NotASandboxKeyError
 from evergreen.adapters.stripe_errors import StripeFailedError
@@ -27,26 +30,25 @@ KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/processor-key"
 
 
+def create_queue(name: str, **attributes: str) -> str:
+    attributes |= {"FifoQueue": "true", "VisibilityTimeout": "0"}
+    created = boto3.client("sqs").create_queue(
+        QueueName=f"evergreen-test-{name}.fifo",
+        Attributes=attributes,  # type: ignore[arg-type]
+    )
+    return created["QueueUrl"]
+
+
 class Processor:
-    def __init__(self, module: ModuleType, output: StringIO) -> None:
+    def __init__(self, module: ModuleType, output: StringIO, dead: str) -> None:
         self.module = module
         self.output = output
         self.table = Table()
         self.stripe = subscribed()
         self.table.register(Customer("customer-1", CUSTOMER, CLOCK), self.stripe.clock())
         self.sqs = boto3.client("sqs")
-        self.dead = self._create_queue("dead")
-        arn = self.sqs.get_queue_attributes(QueueUrl=self.dead, AttributeNames=["QueueArn"])
-        redrive = {"maxReceiveCount": 3, "deadLetterTargetArn": arn["Attributes"]["QueueArn"]}
-        self.queue = self._create_queue("events", RedrivePolicy=json.dumps(redrive))
-
-    def _create_queue(self, name: str, **attributes: str) -> str:
-        attributes |= {"FifoQueue": "true", "VisibilityTimeout": "0"}
-        created = self.sqs.create_queue(
-            QueueName=f"evergreen-test-{name}.fifo",
-            Attributes=attributes,  # type: ignore[arg-type]
-        )
-        return created["QueueUrl"]
+        self.dead = dead
+        self.queue = os.environ["QUEUE_URL"]
 
     def send(self, *events: StoredEvent, times: int = 1) -> None:
         self.table.receive(events)
@@ -61,13 +63,15 @@ class Processor:
 
     def run(self, seconds_left: int = 30) -> int:
         rounds = 0
-        while messages := take(self.queue):
-            rounds += 1
-            answer = self.module.handler(from_queue(messages), context(seconds_left))
-            failed = {item["itemIdentifier"] for item in answer["batchItemFailures"]}
-            for message in messages:
-                if message["MessageId"] not in failed:
-                    remove(self.queue, message)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(sqs, "FIRST_RETRY_SECONDS", 0)
+            while messages := take(self.queue):
+                rounds += 1
+                answer = self.module.handler(from_queue(messages), context(seconds_left))
+                failed = {item["itemIdentifier"] for item in answer["batchItemFailures"]}
+                for message in messages:
+                    if message["MessageId"] not in failed:
+                        remove(self.queue, message)
         return rounds
 
     def send_back(self) -> int:
@@ -98,25 +102,27 @@ def save_key(key: str) -> None:
 
 
 @pytest.fixture
-def environment_variables(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def dead(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     monkeypatch.setenv("TABLE_NAME", TABLE)
     monkeypatch.setenv("STRIPE_KEY_PARAMETER", KEY_NAME)
     with mock_aws():
         create_table()
         save_key(KEY)
-        yield
+        dead = create_queue("dead")
+        arn = boto3.client("sqs").get_queue_attributes(QueueUrl=dead, AttributeNames=["QueueArn"])
+        redrive = {"maxReceiveCount": 3, "deadLetterTargetArn": arn["Attributes"]["QueueArn"]}
+        queue = create_queue("events", RedrivePolicy=json.dumps(redrive))
+        monkeypatch.setenv("QUEUE_URL", queue)
+        yield dead
 
 
 @pytest.fixture
-def processor(
-    environment_variables: None,  # noqa: ARG001
-    monkeypatch: pytest.MonkeyPatch,
-) -> Processor:
+def processor(dead: str, monkeypatch: pytest.MonkeyPatch) -> Processor:
     module = load("processor")
     output = StringIO()
     for handler in module.logger.handlers:
         monkeypatch.setattr(handler, "stream", output)
-    processor = Processor(module, output)
+    processor = Processor(module, output, dead)
     monkeypatch.setattr(module, "billing", processor.stripe)
     monkeypatch.setattr(module, "now", processor.stripe.clock)
     return processor
@@ -222,7 +228,7 @@ def test_only_the_event_that_failed_goes_back_to_the_queue(
             "MessageId": event.id,
             "ReceiptHandle": event.id,
             "Body": json.dumps({"event_id": event.id, "type": event.type}),
-            "Attributes": {"MessageGroupId": CUSTOMER},
+            "Attributes": {"MessageGroupId": CUSTOMER, "ApproximateReceiveCount": "1"},
         }
         for event in events
     )
@@ -234,6 +240,43 @@ def test_only_the_event_that_failed_goes_back_to_the_queue(
     assert processor.customer.state.access.plan is PRO
 
 
+def test_only_the_first_retry_comes_after_ten_seconds(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits: list[int] = []
+    processor.module.queue._client.meta.events.register(  # noqa: SLF001
+        "provide-client-params.sqs.ChangeMessageVisibility",
+        lambda params, **_: waits.append(params["VisibilityTimeout"]),
+    )
+    monkeypatch.setattr(processor.module, "billing", Down())
+    processor.send(processor.stripe.events[0])
+    [message] = take(processor.queue)
+
+    for tries in ("1", "2", "3"):
+        message["Attributes"]["ApproximateReceiveCount"] = tries
+        processor.module.handler(from_queue([message]), context())
+
+    assert waits == [10]
+    assert take(processor.queue) == []
+
+
+def test_a_failed_event_comes_back_even_when_its_wait_stays_long(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(**_: object) -> None:
+        raise EndpointConnectionError(endpoint_url="https://sqs.us-east-1.amazonaws.com")
+
+    monkeypatch.setattr(processor.module.queue._client, "change_message_visibility", refuse)  # noqa: SLF001
+    monkeypatch.setattr(processor.module, "billing", Down())
+    processor.send(processor.stripe.events[0])
+
+    [message] = take(processor.queue)
+    answer = processor.module.handler(from_queue([message]), context())
+
+    assert answer == {"batchItemFailures": [{"itemIdentifier": message["MessageId"]}]}
+    assert [line["level"] for line in processor.log] == ["ERROR", "WARNING"]
+
+
 def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processor) -> None:
     processor.send(processor.stripe.events[0])
 
@@ -243,7 +286,7 @@ def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processo
     assert {line["exception_name"] for line in processor.log} == {"OutOfTimeError"}
 
 
-@pytest.mark.usefixtures("environment_variables")
+@pytest.mark.usefixtures("dead")
 @pytest.mark.parametrize("key", ["rk_live_1", "sk_live_1", "a placeholder"])
 def test_it_refuses_to_start_without_a_sandbox_key(key: str) -> None:
     save_key(key)
@@ -253,7 +296,7 @@ def test_it_refuses_to_start_without_a_sandbox_key(key: str) -> None:
     assert key not in str(error.value)
 
 
-@pytest.mark.usefixtures("environment_variables")
+@pytest.mark.usefixtures("dead")
 def test_a_new_key_is_used_when_the_old_one_is_five_minutes_old() -> None:
     module = load("processor")
     first = module.stripe_client()

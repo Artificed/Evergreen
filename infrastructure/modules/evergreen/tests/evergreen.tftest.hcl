@@ -418,6 +418,7 @@ run "the_processor_can_only_use_exact_resources" {
       "dynamodb:Query",
       "dynamodb:UpdateItem",
       "kms:Decrypt",
+      "sqs:ChangeMessageVisibility",
       "sqs:DeleteMessage",
       "sqs:GetQueueAttributes",
       "sqs:ReceiveMessage",

@@ -76,7 +76,7 @@ data "aws_iam_policy_document" "processor" {
 
   statement {
     sid       = "TakeEventsFromTheQueue"
-    actions   = ["sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage"]
+    actions   = ["sqs:ChangeMessageVisibility", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage"]
     resources = [module.events.arn]
   }
 
@@ -133,6 +133,7 @@ module "processor" {
 
   environment_variables = {
     POWERTOOLS_SERVICE_NAME = "processor"
+    QUEUE_URL               = module.events.url
     STRIPE_KEY_PARAMETER    = local.processor_key
     TABLE_NAME              = module.table.name
   }

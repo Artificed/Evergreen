@@ -12,9 +12,11 @@ from aws_lambda_powertools.utilities.batch import (
 from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from botocore.exceptions import BotoCoreError, ClientError
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
+from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.processor.process import Billing, Result, Store, process
@@ -33,6 +35,7 @@ stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"])
 stripe_client()
 store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
 billing: Billing = StripeBilling(stripe_client)
+queue = SqsEventQueue(boto3.client("sqs", config=FAIL_FAST), os.environ["QUEUE_URL"])
 
 
 def now() -> datetime:
@@ -57,14 +60,24 @@ def facts(result: Result) -> dict[str, Any]:
     }
 
 
+def try_again_soon(record: SQSRecord) -> None:
+    try:
+        queue.try_again_soon(record.receipt_handle)
+    except BotoCoreError, ClientError:
+        logger.warning("Could not shorten the wait until the next try", exc_info=True)
+
+
 def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
-    message = record.json_body
-    with logger.append_context_keys(event_id=message["event_id"], event_type=message["type"]):
+    message, tries = record.json_body, int(record.attributes.approximate_receive_count)
+    facts_of_the_event = {"event_id": message["event_id"], "event_type": message["type"]}
+    with logger.append_context_keys(**facts_of_the_event, tries=tries):
         try:
             check_time(lambda_context)
             result = process(message["event_id"], store, billing, now)
         except Exception:
             logger.exception("Could not apply an event")
+            if tries == 1:
+                try_again_soon(record)
             raise
         logger.info("Handled an event", extra=facts(result))
 
