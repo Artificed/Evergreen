@@ -61,6 +61,8 @@ const EXPLANATIONS: Record<string, string> = {
   "preview-gone": "This price is too old. Check it again before you change the plan.",
   "preview-outdated":
     "Something changed since this price was made. Check it again before you change the plan.",
+  "question-limit": "This demo account has used all of its 20 questions.",
+  "question-waiting": "The assistant is still working on your last question.",
   "redrive-running": "Events are already on their way back. Try again when they've arrived.",
   "request-in-progress": "This is still running. Give it a few seconds.",
   "same-plan": "You already have this plan with this many seats.",

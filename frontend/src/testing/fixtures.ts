@@ -1,5 +1,6 @@
 import type { Schema } from "@/api/client";
 import type { Experiment, ExperimentKind, Invoice, Me, TimelineEntry } from "@/api/queries";
+import type { Question } from "@/assistant/queries";
 import type { CustomerSummary, FailedEvent, Workflow } from "@/operator/queries";
 import { FEATURES, planOf } from "@/plans/plans";
 
@@ -218,5 +219,17 @@ export const makeWorkflow = (changes: Partial<Workflow> = {}): Workflow => ({
   ended_at: null,
   next_step: "read_only",
   due_at: GRACE_ENDS,
+  ...changes,
+});
+
+export const makeQuestion = (changes: Partial<Question> = {}): Question => ({
+  id: "question-1",
+  text: "What happens if I cancel today?",
+  asked_at: new Date(Date.now() - 300_000).toISOString(),
+  state: "answered",
+  answer: "Everything keeps working until 29 January 2027. After that the account moves to Free.",
+  suggestion: null,
+  refund: null,
+  person: null,
   ...changes,
 });

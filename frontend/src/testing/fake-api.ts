@@ -1,4 +1,5 @@
 import type { Invoice, Me, SentEmail, TimelineEntry } from "@/api/queries";
+import type { Question } from "@/assistant/queries";
 import type { CustomerSummary, FailedEvent, Queue, Workflow } from "@/operator/queries";
 import { CLOCK_ID, makeMe, STRIPE_ID, summaryOf, TOMORROW } from "@/testing/fixtures";
 
@@ -6,6 +7,7 @@ type Tools = "answer" | "forget" | "give" | "hold" | "refuse" | "sent" | "wait";
 type State = Partial<Omit<FakeApi, Tools>>;
 type Answer = { status: number; body: unknown; changes?: State };
 
+const MOST_QUESTIONS = 20;
 const DEMO = "demo-token";
 const OPERATOR = "operator-token";
 const PUBLIC = /^\/v1\/(session|demo\/session)/;
@@ -29,6 +31,7 @@ export class FakeApi {
   failed: FailedEvent[] = [];
   queue: Queue = { waiting: 0, last_move: null };
   workflows: Workflow[] = [];
+  questions: Question[] = [];
   signedIn = true;
   isOperator = false;
   readonly sent: { request: string; body: unknown }[] = [];
@@ -116,6 +119,10 @@ export class FakeApi {
         const { created_at } = summaryOf(this.me);
         const { me: account, workflows } = this;
         return { status: 200, body: { ...ids, account, created_at, workflows } };
+      }
+      case "GET /v1/assistant/questions": {
+        const { questions: items } = this;
+        return { status: 200, body: { items, left: MOST_QUESTIONS - items.length } };
       }
       case "GET /v1/admin/dead-letters":
         return page(this.failed, { queue: byOperator ? this.queue : null });
