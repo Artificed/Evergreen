@@ -108,6 +108,14 @@ describe("requests on the operator page", () => {
     expect(sentTo(api, ANSWER)).toEqual([{ request: ANSWER, body: { text: "Yes, it's sent." } }]);
   });
 
+  it("say when the assistant had no answer", async () => {
+    const answered = makeRequest(forPerson({ answer: "It costs $10.00." }));
+    const failed = makeRequest(forPerson({ id: "question-2", state: "failed", answer: null }));
+    openPage("/operator", { isOperator: true, requests: [answered, failed] });
+    expect(await screen.findByText("The assistant couldn't answer this.")).toBeVisible();
+    expect(screen.getAllByText("The assistant answered:")).toHaveLength(1);
+  });
+
   it("don't let visitors answer a question", async () => {
     openPage("/operator", { me: onPro(), requests: [makeRequest(forPerson(), { facts: null })] });
     expect(await screen.findByText(/^Only an operator can answer it/)).toBeVisible();

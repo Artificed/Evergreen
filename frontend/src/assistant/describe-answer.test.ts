@@ -4,6 +4,7 @@ import {
   describeRefund,
   linkInvoices,
   nameRefund,
+  whyNoAnswer,
 } from "@/assistant/describe-answer";
 import { makeInvoice, makeQuestion, makeRefund, TRIAL_ENDS } from "@/testing/fixtures";
 
@@ -54,6 +55,16 @@ describe("an answer", () => {
     ],
   ])("%s", (_, question, text) => {
     expect(describeAnswer(question)).toBe(text);
+  });
+});
+
+describe("a question without an answer", () => {
+  it.each([
+    ["failed", "The assistant couldn't answer this."],
+    ["blocked", "The assistant didn't answer, because this looked like an attack."],
+    ["no_budget", "The assistant didn't answer, because its budget for the day was used up."],
+  ] as const)("tells an operator why (%s)", (state, text) => {
+    expect(whyNoAnswer(makeQuestion({ state, answer: null }))).toBe(text);
   });
 });
 

@@ -24,6 +24,17 @@ export function describeAnswer({ answer, state }: Question): string {
   return answer ?? "The assistant couldn't answer this. Try it again in a moment, or ask a person.";
 }
 
+export function whyNoAnswer({ state }: Question): string {
+  switch (state) {
+    case "blocked":
+      return "The assistant didn't answer, because this looked like an attack.";
+    case "no_budget":
+      return "The assistant didn't answer, because its budget for the day was used up.";
+    default:
+      return "The assistant couldn't answer this.";
+  }
+}
+
 export function nameRefund({ amount, currency, number }: Refund): string {
   const money = formatMoney(amount, currency);
   return number ? `Refund of ${money} for invoice ${number}` : `Refund of ${money}`;

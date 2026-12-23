@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
-import { describeAnswer } from "@/assistant/describe-answer";
+import { whyNoAnswer } from "@/assistant/describe-answer";
 import { formatAgo } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import DecideRefund from "@/operator/decide-refund.vue";
@@ -30,8 +30,11 @@ const refund = computed(() => question.value.refund);
     <div class="wrap-anywhere">
       <h3 class="text-entry whitespace-pre-line">{{ question.text }}</h3>
       <p class="mt-1.5 max-w-[38em] whitespace-pre-line">
-        <span class="text-soft">The assistant answered:</span>
-        {{ describeAnswer(question) }}
+        <template v-if="question.answer">
+          <span class="text-soft">The assistant answered:</span>
+          {{ question.answer }}
+        </template>
+        <template v-else>{{ whyNoAnswer(question) }}</template>
       </p>
       <details v-if="request.facts" class="mt-3">
         <summary class="w-fit cursor-pointer text-small text-soft hover:text-ink">
