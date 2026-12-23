@@ -4,7 +4,7 @@ These steps are done once. After that, every change goes through the pipeline.
 
 ## 1. AWS
 
-The pipeline can't create the things it needs to log in, so `infrastructure/bootstrap` is applied by hand. It creates the state bucket, one deploy role for each environment, the read-only drift role, the encryption keys, a place for each Stripe secret, the alerts and a budget. Each key costs $1 a month, and there is one for production and one for everything else.
+The pipeline can't create the things it needs to log in, so `infrastructure/bootstrap` is applied by hand. It creates the state bucket, one deploy role for each environment, the read-only drift role, the encryption keys, a place for each secret, the alerts and a budget. Each key costs $1 a month, and there is one for production and one for everything else.
 
 Save the values in `infrastructure/bootstrap/account.tfvars`. Git ignores that file.
 
@@ -74,7 +74,7 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 
 ## 3. Stripe
 
-Every environment needs its own Stripe sandbox. Without one it still runs, but it answers every webhook with a 400.
+Every environment needs its own Stripe sandbox. Without one it still runs, but it answers every webhook with a 400 and nobody can start a demo account.
 
 Create the sandbox in the Stripe Dashboard and open its [retry settings](https://dashboard.stripe.com/revenue_recovery/retries). When all retries for a payment fail, the subscription should be canceled.
 
@@ -82,22 +82,24 @@ Each script below asks for a key of that sandbox without showing it, and refuses
 
 | Script | Permissions of the key |
 | --- | --- |
-| `create-catalog` | Write for Products, Prices and the features of Entitlements (`product_write`, `plan_write`, `feature_write`) |
-| `save-stripe-key` | Read for Subscriptions, Entitlements, Invoices, Test Clocks, and Charges and Refunds (`subscription_read`, `entitlement_read`, `invoice_read`, `billing_clock_read`, `charge_read`) |
+| `create-catalog` | Write for Products, Prices, Customer Portal and the features of Entitlements (`product_write`, `plan_write`, `customer_portal_write`, `feature_write`) |
+| `save-stripe-key` for the processor | Read for Subscriptions, Entitlements, Invoices, Test Clocks, and Charges and Refunds (`subscription_read`, `entitlement_read`, `invoice_read`, `billing_clock_read`, `charge_read`) |
+| `save-stripe-key` for the API | Write for Checkout Sessions, Customer Portal, Customers, Invoices, Payment Methods, Subscriptions and Test Clocks, and Read for Prices (`checkout_session_write`, `customer_portal_write`, `customer_write`, `invoice_write`, `payment_method_write`, `subscription_write`, `billing_clock_write`, `plan_read`) |
 | `connect-stripe` | Write for Webhook Endpoints (`webhook_write`) |
 
-Run them in this order. The last two also need AWS.
+Run them in this order. All of them except the first also need AWS.
 
 ```sh
 docker compose run --rm create-catalog
 
 eval "$(aws configure export-credentials --format env)"
-docker compose run --rm save-stripe-key staging
+docker compose run --rm save-stripe-key staging processor
+docker compose run --rm save-stripe-key staging api
 docker compose run --rm connect-stripe staging https://abc123.execute-api.us-east-1.amazonaws.com
 ```
 
-- `create-catalog` creates the products, prices and features from `backend/src/evergreen/domain/plans.py`. When it runs again, it only changes what is different.
-- `save-stripe-key` saves the key that the processor uses to ask Stripe for the latest subscription. It tries all five permissions and says which one is missing, and it doesn't accept a key that can do everything. Until there is a key, the processor doesn't start and events end up in the dead-letter queue after 3 tries.
+- `create-catalog` creates the products, prices and features from `backend/src/evergreen/domain/plans.py`, and the settings of the customer portal. When it runs again, it only changes what is different.
+- `save-stripe-key` tries every permission in the table and says which one is missing, and it doesn't accept a key that can do everything. The processor asks Stripe for the latest subscription with its key. Until that is saved, it doesn't start and events end up in the dead-letter queue after 3 tries. The API and the nightly cleanup share the other key. Until that is saved, the routes that need Stripe answer with a 503. A function that already runs can keep using an older key for up to 5 minutes.
 - `connect-stripe` needs the address of the environment, which GitHub shows on the environment's deployment. It creates the webhook endpoint with the events and the API version from the code, saves the signing secret in SSM, and removes the endpoint that the environment had before. Run it again after the events or the API version have changed.
 
-For a preview, use `preview` and the address of that preview. All previews share one key and one signing secret, so only the one that was connected last accepts webhooks.
+For a preview, use `preview` and the address of that preview. All previews share their keys and one signing secret, so only the one that was connected last accepts webhooks.
