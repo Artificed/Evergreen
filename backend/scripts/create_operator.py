@@ -1,5 +1,6 @@
 import argparse
 import re
+import sys
 from contextlib import suppress
 from dataclasses import dataclass
 from getpass import getpass
@@ -56,7 +57,7 @@ def show_key(key: str, environment: str, name: str) -> None:
     )
     for line in picture.getvalue().splitlines():
         print(f"{WHITE_ON_BLACK}{line}{PLAIN}")
-    print(f"Scan this with an authenticator app, or type the key into it: {key}")
+    print("Scan this with an authenticator app.")
 
 
 def choose_password(cognito: CognitoIdentityProviderClient, user: User) -> str:
@@ -149,6 +150,8 @@ def main() -> None:
         "--replace", action="store_true", help="delete the login with this name first"
     )
     chosen = parser.parse_args()
+    if not sys.stdout.isatty():
+        raise SystemExit("Run this in a terminal, because it shows a secret QR code.")
 
     cognito = boto3.client("cognito-idp")
     login = find_login(cognito, chosen.environment)

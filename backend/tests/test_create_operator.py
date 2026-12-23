@@ -80,6 +80,7 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> 
         monkeypatch.setattr(create_operator, "getpass", typed(passwords))
         monkeypatch.setattr("builtins.input", typed(codes))
         monkeypatch.setattr(sys, "argv", ["create_operator.py", *words])
+        monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
         create_operator.main()
         return capsys.readouterr().out
 
@@ -170,6 +171,17 @@ def test_nobody_is_left_behind_without_both_factors(
     assert (cognito.users, cognito.operators) == ([], [])
 
 
+def test_a_secret_never_goes_into_a_file(
+    cognito: Cognito, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["create_operator.py", "staging", "ada"])
+
+    with pytest.raises(SystemExit, match="in a terminal"):
+        create_operator.main()
+
+    assert (cognito.calls, capsys.readouterr().out) == ([], "")
+
+
 def test_a_second_login_with_the_same_name_has_to_be_wanted(cognito: Cognito, run: Run) -> None:
     run("staging", "ada")
 
@@ -221,8 +233,9 @@ def test_the_app_knows_which_environment_a_code_is_for(
 
     create_operator.show_key("JBSWY3DP", "staging", "ada")
 
-    *picture, explanation = capsys.readouterr().out.splitlines()
+    said = capsys.readouterr().out
+    *picture, _ = said.splitlines()
     issuer = "Evergreen%20staging"
     assert addresses == [f"otpauth://totp/{issuer}:ada?secret=JBSWY3DP&issuer={issuer}"]
     assert all(line.startswith("\x1b[97;40m") and line.endswith("\x1b[0m") for line in picture)
-    assert explanation.endswith("JBSWY3DP")
+    assert "JBSWY3DP" not in said
