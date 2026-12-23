@@ -379,6 +379,11 @@ def test_a_wrong_amount_comes_with_advice() -> None:
     assert "never calculate an amount" in wrong("You paid $70.00 too much.", question=asked)
 
 
+def test_the_seats_from_the_lines_of_an_invoice_are_known() -> None:
+    assert not wrong("The $60.00 on 8 January 2027 were for a 10-seat Team plan.", "credit")
+    assert wrong("The $60.00 on 8 January 2027 were for a 15-seat Team plan.", "credit")
+
+
 def test_the_seats_and_projects_from_the_question_may_be_repeated() -> None:
     assert not wrong("Yes, 12 seats are possible on Team.", question="We need 12 seats.")
     assert not wrong("You keep all 40 projects.", question="Do I lose my 40 projects?")
