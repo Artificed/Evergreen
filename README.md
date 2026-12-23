@@ -72,7 +72,7 @@ GET  /v1/timeline               what each event changed, newest first
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
 - Every POST that changes something accepts an `Idempotency-Key`, so a request that is sent twice only counts once.
 - Only one plan change of a customer runs at a time, and the invoice always has the price from the preview.
-- [Every error](docs/errors.md) has the format of RFC 9457 and an ID to search for in the logs.
+- [Errors](docs/errors.md) have the format of RFC 9457 and an ID to search for in the logs.
 
 ## Run it locally
 
