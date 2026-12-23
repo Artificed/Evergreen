@@ -31,6 +31,7 @@ from evergreen.domain.refunds import RefundState
 from evergreen.own_events import Outcome
 
 REFUND = ("request_refund", {"invoice_number": "EVER-0001"})
+REQUESTED = "I've requested the refund of $10.00. A person decides about it."
 DAY = timedelta(days=1)
 
 
@@ -145,7 +146,7 @@ def test_a_suggested_change_is_saved_for_the_page(assistant: Assistant) -> None:
 
 def test_a_refund_only_becomes_a_request(assistant: Assistant) -> None:
     question = assistant.ask("I want my money back.")
-    model = FakeModel(uses(REFUND), says("I've requested the refund. A person decides about it."))
+    model = FakeModel(uses(REFUND), says(REQUESTED))
 
     row = assistant.handle(question, model)
 
@@ -212,7 +213,7 @@ def test_a_question_that_a_person_got_costs_nothing(assistant: Assistant) -> Non
 
 @pytest.mark.parametrize(
     ("replies", "calls"),
-    [([says("You're on Pro.")], 1), ([uses(REFUND), says("I've requested the refund.")], 2)],
+    [([says("You're on Pro.")], 1), ([uses(REFUND), says(REQUESTED)], 2)],
 )
 def test_an_answer_that_comes_after_a_person_was_asked_is_dropped(
     assistant: Assistant, replies: list[Reply], calls: int
@@ -237,7 +238,7 @@ def test_two_questions_never_ask_for_the_same_refund(assistant: Assistant) -> No
         assert request_refund(customer, other) is Outcome.SAVED
 
     assistant.meanwhile(ask_too)
-    row = assistant.handle(question, FakeModel(uses(REFUND), says("I've requested the refund.")))
+    row = assistant.handle(question, FakeModel(uses(REFUND), says(REQUESTED)))
 
     assert (row["question_state"], row["answer"]) == ("failed", None)
     assert assistant.spent == 2 * 210 + ATTACK_CHECK_COSTS

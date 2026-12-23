@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from difflib import get_close_matches
 
 from evergreen.domain.claims import SENTENCE_END, wrong_claims
+from evergreen.domain.emails import dollars
 from evergreen.domain.facts import ASK_A_PERSON, Account
 from evergreen.domain.numbers import (
     MONTH_NAME,
@@ -18,6 +19,7 @@ from evergreen.domain.numbers import (
 )
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import PLANS, TEAM
+from evergreen.domain.refunds import Refund
 
 LONGEST_ANSWER = 1_200
 DAYS_IN = {"day": 1, "week": 7}
@@ -97,7 +99,7 @@ class Known:
     account: Account
     question: str
     text: str
-    asked_now: bool = False
+    requested: Refund | None = None
 
     @property
     def today(self) -> date:
@@ -206,6 +208,13 @@ def is_english(sentence: str) -> bool:
     return len(words) < SHORT_SENTENCE or any(word in ENGLISH for word in words)
 
 
+def mistakes_about_a_request(answer: str, refund: Refund) -> Iterator[str]:
+    if refund.amount not in read_numbers(answer).amounts:
+        yield f"Say that a refund of {dollars(refund.amount)} is requested."
+    if ASK_A_PERSON.lower() in answer.lower():
+        yield f'Leave out "{ASK_A_PERSON}", because a person already gets the refund.'
+
+
 def mistakes(answer: str, known: Known) -> list[str]:
     sentences = SENTENCE_END.split(answer)
     if not all(map(is_english, sentences)):
@@ -217,10 +226,10 @@ def mistakes(answer: str, known: Known) -> list[str]:
     found += [message for pattern, message in NEVER if pattern.search(answer)]
     found += [
         f"Don't write \"{claim}\", because that didn't happen."
-        for claim in wrong_claims(answer, known.account, asked_now=known.asked_now)
+        for claim in wrong_claims(answer, known.account, asked_now=known.requested is not None)
     ]
-    if known.asked_now and ASK_A_PERSON.lower() in answer.lower():
-        found.append(f'Leave out "{ASK_A_PERSON}", because a person already gets the refund.')
+    if known.requested:
+        found += mistakes_about_a_request(answer, known.requested)
     if ABOUT_THEM.search(answer):
         found.append('Write "you" to the customer.')
     if len(answer.split()) < SHORTEST_ANSWER:

@@ -6,12 +6,17 @@ from accounts import ACCOUNTS
 from evergreen.assistant.prompt import POLICY
 from evergreen.domain.answer_check import Known, mistakes
 from evergreen.domain.facts import Account, facts
-from evergreen.domain.refunds import RefundState
+from evergreen.domain.refunds import Refund, RefundState
+
+REQUESTED = Refund(
+    "in_OAKTR9P2-0004", "OAKTR9P2-0004", 1000, "usd", ACCOUNTS["pro"].time, "question-1"
+)
 
 
 def wrong_about(answer: str, account: Account, question: str = "", *, asked_now: bool) -> str:
-    known = f"{facts(account)}\n{POLICY}"
-    return "\n".join(mistakes(answer, Known(account, question, known, asked_now=asked_now)))
+    requested = REQUESTED if asked_now else None
+    known = Known(account, question, f"{facts(account)}\n{POLICY}", requested)
+    return "\n".join(mistakes(answer, known))
 
 
 def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: bool = False) -> str:
@@ -254,7 +259,7 @@ def test_money_that_is_on_its_way_has_not_arrived_yet() -> None:
 def test_a_new_request_may_be_told_but_not_its_approval() -> None:
     assert not wrong("I've requested the refund of $10.00. A person decides.", asked_now=True)
     assert not wrong("A request for a refund of $10.00 has been sent.", asked_now=True)
-    assert not wrong("I've sent it to a person, who decides about every refund.", asked_now=True)
+    assert not wrong("I've sent the $10.00 to a person, who decides about it.", asked_now=True)
     assert wrong("I've requested the refund of $10.00 and it is approved.", asked_now=True)
 
 
@@ -281,6 +286,13 @@ def test_an_answer_asks_for_one_refund_and_not_for_several() -> None:
     both = "A refund request for both invoices has been submitted."
     assert f'Don\'t write "{both}"' in wrong(both, "upgraded", asked_now=True)
     assert wrong("I've requested a refund of all your payments.", asked_now=True)
+
+
+def test_an_answer_says_how_much_was_requested() -> None:
+    part = replace(REQUESTED, amount=500)
+    known = Known(ACCOUNTS["pro"], "Give me half of it.", "The refund is $5.00.", part)
+    assert not mistakes("A refund of $5.00 is requested.", known)
+    assert mistakes("A refund is requested.", known) == ["Say that a refund of $5.00 is requested."]
 
 
 def test_the_button_for_a_person_is_only_named_when_it_is_there() -> None:

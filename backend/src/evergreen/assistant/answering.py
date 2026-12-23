@@ -96,8 +96,7 @@ class Conversation:
             return [CUT_OFF]
         told = [result.text for _, result in self.toolbox.used]
         known = "\n".join([self.facts, POLICY, *told])
-        asked_now = self.toolbox.refund is not None
-        return mistakes(text, Known(self.account, self.question, known, asked_now=asked_now))
+        return mistakes(text, Known(self.account, self.question, known, self.toolbox.refund))
 
     def end(self, text: str | None, error: str | None = None) -> Outcome:
         refund = self.toolbox.refund
