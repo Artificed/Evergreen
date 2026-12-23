@@ -67,11 +67,18 @@ def create_users() -> dict[str, str]:
     }
 
 
-def create_events_queue() -> str:
-    created = boto3.client("sqs").create_queue(
-        QueueName="evergreen-test-events.fifo", Attributes={"FifoQueue": "true"}
+def create_events_queue() -> dict[str, str]:
+    sqs = boto3.client("sqs")
+    dead, queue = (
+        sqs.create_queue(QueueName=f"evergreen-test-{name}.fifo", Attributes={"FifoQueue": "true"})
+        for name in ("dead", "events")
     )
-    return created["QueueUrl"]
+    arn = sqs.get_queue_attributes(QueueUrl=dead["QueueUrl"], AttributeNames=["QueueArn"])
+    return {
+        "QUEUE_URL": queue["QueueUrl"],
+        "DEAD_LETTERS_URL": dead["QueueUrl"],
+        "DEAD_LETTERS_ARN": arn["Attributes"]["QueueArn"],
+    }
 
 
 def hash_of(secret: str) -> str:
@@ -89,8 +96,8 @@ def environment_of_the_api() -> dict[str, str]:
         "STRIPE_KEY_PARAMETER": STRIPE_KEY,
         "VISITOR_SECRET_PARAMETER": VISITOR_SECRET,
         "PAGE_URL": "https://evergreen.example.com",
-        "QUEUE_URL": create_events_queue(),
         "ORIGIN_SECRET_HASHES": ",".join(hash_of(secret) for secret in SITE_SECRETS),
+        **create_events_queue(),
         **create_users(),
     }
 
