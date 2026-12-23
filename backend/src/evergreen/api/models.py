@@ -15,11 +15,13 @@ from evergreen.domain.late_payments import Step
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
 from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, Feature
 from evergreen.domain.questions import (
+    LONGEST_NOTE,
+    LONGEST_PERSON_ANSWER,
     LONGEST_QUESTION,
     QuestionState,
     visible,
 )
-from evergreen.domain.records import Record
+from evergreen.domain.records import Record, read_refund
 from evergreen.domain.refunds import Refund, RefundState
 from evergreen.domain.subscriptions import Status, Subscription
 from evergreen.domain.time_travel import Skip
@@ -386,6 +388,20 @@ class QuestionRequest(Request):
     text: Annotated[str, Field(max_length=LONGEST_QUESTION), AfterValidator(written)]
 
 
+class RefundDecision(Request):
+    approved: bool
+
+
+class OperatorDecision(RefundDecision):
+    note: Annotated[str, Field(max_length=LONGEST_NOTE), AfterValidator(written)] | None = Field(
+        default=None, description="Why, for the customer and for the assistant"
+    )
+
+
+class PersonAnswer(Request):
+    text: Annotated[str, Field(max_length=LONGEST_PERSON_ANSWER), AfterValidator(written)]
+
+
 class SuggestedChange(Answer):
     plan: PaidPlanName
     seats: int
@@ -451,6 +467,27 @@ class AssistantQuestion(Answer):
 class AssistantQuestions(Answer):
     items: list[AssistantQuestion]
     left: int = Field(description="How many questions this account can still ask")
+
+
+class WaitingRequest(Answer):
+    customer_id: str
+    question: AssistantQuestion
+    facts: str | None = Field(description="What the assistant knew about the account")
+
+    @classmethod
+    def of(cls, row: Record) -> Self:
+        refund = read_refund(row["refund"]) if row.get("refund") else None
+        state = QuestionState(row["question_state"])
+        return cls(
+            customer_id=row["customer_id"],
+            question=AssistantQuestion.of(row, state, refund),
+            facts=row.get("facts"),
+        )
+
+
+class RequestPage(Answer):
+    items: list[WaitingRequest]
+    next_cursor: str | None
 
 
 class CustomerSummary(Answer):

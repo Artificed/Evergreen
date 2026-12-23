@@ -4,11 +4,14 @@ from datetime import datetime
 from typing import Protocol
 from uuid import uuid7
 
+from evergreen.domain.changes import OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import Question, QuestionState
 from evergreen.domain.records import Record, read_question
-from evergreen.domain.refunds import Refund
+from evergreen.domain.refunds import Refund, RefundState
+from evergreen.own_events import Outcome, save_own_event
+from evergreen.own_events import Store as OwnEvents
 
 
 class Store(Protocol):
@@ -17,8 +20,13 @@ class Store(Protocol):
     def question(self, customer_id: str, question_id: str) -> Record | None: ...
     def questions(self, customer_id: str) -> list[Record]: ...
     def questions_left(self, customer_id: str) -> int: ...
+    def refund(self, customer_id: str, invoice_id: str) -> Refund | None: ...
     def refunds(self, customer_id: str) -> list[Refund]: ...
+    def with_decision(self, customer: Customer, refund: Refund) -> OwnEvents: ...
     def send_to_a_person(self, customer: Customer, question: Question, now: datetime) -> None: ...
+    def answer_as_a_person(
+        self, customer: Customer, question_id: str, text: str, now: datetime
+    ) -> None: ...
 
 
 class Budget(Protocol):
@@ -78,3 +86,29 @@ class Questions:
             return found
         self.store.send_to_a_person(customer, read_question(found.row), self.clock())
         return self.one(customer, question_id)
+
+    def answer(self, customer: Customer, question_id: str, text: str) -> Shown:
+        self.one(customer, question_id)
+        self.store.answer_as_a_person(customer, question_id, text, self.clock())
+        return self.one(customer, question_id)
+
+    def decide(
+        self, customer: Customer, invoice_id: str, *, approved: bool, note: str | None = None
+    ) -> Refund:
+        refund = self.store.refund(customer.id, invoice_id)
+        if refund is None:
+            raise RefusedError(Refusal.REFUND_NOT_FOUND)
+        if refund.state is not RefundState.WAITING:
+            raise RefusedError(Refusal.REFUND_DECIDED)
+        time = customer.state.time(self.clock())
+        state = RefundState.APPROVED if approved else RefundState.REJECTED
+        decided = replace(refund, state=state, decided_at=time, note=note)
+        event = OwnEvent(f"refund.{state}", invoice_id, time)
+        try:
+            together = self.store.with_decision(customer, decided)
+            saved = save_own_event(customer.id, lambda *_: event, together, self.clock)
+        except OldVersionError as error:
+            raise RefusedError(Refusal.REFUND_DECIDED) from error
+        if saved.outcome is not Outcome.SAVED:
+            raise RefusedError(Refusal.REFUND_DECIDED)
+        return decided

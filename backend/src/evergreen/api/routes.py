@@ -30,6 +30,8 @@ from evergreen.api.models import (
     PlanRequest,
     Portal,
     QuestionRequest,
+    RefundDecision,
+    RefundRequest,
     TimelinePage,
     TimeRequest,
     TimeResult,
@@ -112,6 +114,18 @@ def shuffle(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
 @v1.post("/demo/crash")
 def crash(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
     return start_experiment(ExperimentKind.CRASH, customer, used, once)
+
+
+@v1.post("/demo/refunds/{invoice_id}/decision")
+def decide_own_refund(
+    invoice_id: SavedId, wanted: RefundDecision, customer: Account, used: Used, once: Repeatable
+) -> RefundRequest:
+    def decide() -> RefundRequest:
+        approved = wanted.approved
+        return RefundRequest.of(used.questions.decide(customer, invoice_id, approved=approved))
+
+    owner = f"{customer.id} {invoice_id}"
+    return once.run("decide-own-refund", owner, decide, RefundRequest, wanted)
 
 
 @v1.post("/session/refresh", openapi_extra=PUBLIC)

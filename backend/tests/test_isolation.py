@@ -34,8 +34,14 @@ PUBLIC = {
     "refresh_login",
     "end_login",
 }
-VISITORS_TOO = {"admin_customers", "admin_customer", "admin_timeline", "dead_letters"}
-OPERATORS_ONLY = {"redrive"}
+VISITORS_TOO = {
+    "admin_customers",
+    "admin_customer",
+    "admin_timeline",
+    "admin_requests",
+    "dead_letters",
+}
+OPERATORS_ONLY = {"redrive", "decide_refund", "answer_question"}
 
 
 def as_cursor(position: str) -> str:
@@ -85,6 +91,11 @@ class Someone:
     def failed_position(self) -> str:
         [row] = [row for row in read_rows() if row["pk"] == f"EVENT#{self.failed_event_id}"]
         return str(row["listed_by"])
+
+    @property
+    def request_positions(self) -> list[str]:
+        requests = [row for row in read_rows() if row.get("listed_in") == "REQUESTS"]
+        return [str(row["listed_by"]) for row in requests if row["id"] in self.question_ids]
 
 
 type Tries = list[dict[str, Any]]
@@ -174,6 +185,35 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {"body": {"text": "When do I pay?", "customer_id": other.id}},
     ],
     "ask_a_person": lambda other: [{"ids": {"question_id": each}} for each in other.question_ids],
+    "decide_own_refund": lambda other: [
+        {"ids": {"invoice_id": other.invoice_ids[0]}, "body": {"approved": True}},
+        {
+            "ids": {"invoice_id": other.invoice_ids[0]},
+            "body": {"approved": True},
+            "headers": {"idempotency-key": other.key},
+        },
+        {
+            "ids": {"invoice_id": other.invoice_ids[0]},
+            "body": {"approved": True, "customer_id": other.id},
+        },
+    ],
+    "admin_requests": lambda other: [
+        {},
+        *({"query": f"cursor={as_cursor(each)}"} for each in other.request_positions),
+    ],
+    "decide_refund": lambda other: [
+        {
+            "ids": {"customer_id": other.id, "invoice_id": other.invoice_ids[0]},
+            "body": {"approved": approved},
+        }
+        for approved in (True, False)
+    ],
+    "answer_question": lambda other: [
+        {
+            "ids": {"customer_id": other.id, "question_id": other.question_ids[1]},
+            "body": {"text": "It's fixed."},
+        }
+    ],
 }
 
 

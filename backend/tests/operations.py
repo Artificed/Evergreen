@@ -11,11 +11,15 @@ BODIES: dict[str, dict[str, Any]] = {
     "change_plan": {"preview_id": str(uuid4())},
     "finish_login": {"code": "a-code", "state": "a-state"},
     "ask_the_assistant": {"text": "When do I pay?"},
+    "decide_own_refund": {"approved": True},
+    "decide_refund": {"approved": True},
+    "answer_question": {"text": "It's fixed."},
 }
 IDS = {
     "feature": "export",
     "customer_id": "demo-1",
     "question_id": "question-1",
+    "invoice_id": "invoice-1",
 }
 
 
