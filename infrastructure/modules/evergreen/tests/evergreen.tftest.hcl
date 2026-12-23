@@ -60,6 +60,26 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_s3_bucket" {
+    defaults = {
+      arn                         = "arn:aws:s3:::mock"
+      bucket_regional_domain_name = "mock.s3.us-east-1.amazonaws.com"
+    }
+  }
+
+  mock_resource "aws_cloudfront_function" {
+    defaults = {
+      arn = "arn:aws:cloudfront::123456789012:function/mock"
+    }
+  }
+
+  mock_resource "aws_cloudfront_distribution" {
+    defaults = {
+      arn         = "arn:aws:cloudfront::123456789012:distribution/MOCK"
+      domain_name = "mock.cloudfront.net"
+    }
+  }
+
   mock_resource "aws_cloudwatch_log_group" {
     defaults = {
       arn = "arn:aws:logs:us-east-1:123456789012:log-group:mock"
@@ -77,7 +97,6 @@ variables {
   environment_type   = "preview"
   artifacts          = "./tests/fixtures"
   release            = "abc123"
-  page_url           = "https://evergreen.example.com"
   log_retention_days = 3
 }
 
@@ -108,9 +127,46 @@ run "names_carry_the_environment" {
         aws_sfn_state_machine.late_payments.name,
         aws_sqs_queue.failures.name,
         aws_sqs_queue.unpublished.name,
+        module.site.bucket,
       ] : startswith(name, "evergreen-pr-12-")
     ])
     error_message = "Every name has to match the pattern that the deploy role is allowed to manage."
+  }
+}
+
+run "visitors_get_the_site_and_stripe_gets_the_api" {
+  command = apply
+
+  assert {
+    condition     = output.url == "https://mock.cloudfront.net"
+    error_message = "Visitors need the address of the site."
+  }
+
+  assert {
+    condition     = output.api_url == module.http_api.url
+    error_message = "Webhooks go straight to API Gateway."
+  }
+}
+
+run "the_firewall_is_only_there_when_somebody_asks_for_it" {
+  command = apply
+
+  assert {
+    condition     = length(module.firewall) == 0
+    error_message = "The firewall has a monthly price."
+  }
+}
+
+run "the_firewall_can_be_turned_on" {
+  command = apply
+
+  variables {
+    firewall = true
+  }
+
+  assert {
+    condition     = length(module.firewall) == 1
+    error_message = "The security test needs the firewall."
   }
 }
 

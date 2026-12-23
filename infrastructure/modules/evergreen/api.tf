@@ -144,7 +144,8 @@ module "api" {
   environment_variables = {
     ENVIRONMENT              = var.environment
     IDEMPOTENCY_TABLE_NAME   = module.answers.name
-    PAGE_URL                 = var.page_url
+    ORIGIN_SECRET_HASHES     = join(",", module.site.origin_secret_hashes)
+    PAGE_URL                 = "${module.site.url}/account"
     POWERTOOLS_SERVICE_NAME  = "api"
     RELEASE                  = var.release
     STRIPE_KEY_PARAMETER     = local.api_key
