@@ -49,6 +49,12 @@ asks = "What happens if I cancel today?"
 tells = ["16 January 2027", "nothing | won't | not be charged | no charge | no payment | free"]
 
 [[question]]
+id = "trial-cancel-stuff"
+account = "trial"
+asks = "what if I cancel right now, do I lose my stuff?"
+tells = ["16 January 2027", "Free", "stay | keep | remain | never | no"]
+
+[[question]]
 id = "trial-charged"
 account = "trial"
 asks = "Did you already charge my card?"
