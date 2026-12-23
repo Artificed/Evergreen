@@ -37,7 +37,7 @@ jobs:
         name: Read which commit is deployed
         run: |
           found=$(aws s3api list-objects-v2 --bucket "$STATE_BUCKET" --prefix "$ENVIRONMENT/terraform.tfstate" \
-            --query KeyCount --output text)
+            --query "length(Contents[?Key=='$ENVIRONMENT/terraform.tfstate'] || \`[]\`)" --output text)
           if [ "$found" = 0 ]; then
             echo "::notice::$ENVIRONMENT has never been deployed, so there is nothing to compare."
             exit 0
