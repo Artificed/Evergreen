@@ -38,7 +38,7 @@ from evergreen.domain.subscriptions import Status, Subscription
 
 NOW = datetime(2026, 12, 22, 10, 30, 0, 123456, tzinfo=UTC)
 DAY = timedelta(days=1)
-CUSTOMER = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
+CUSTOMER = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1", created_at=NOW)
 EVENT = StoredEvent(
     "evt_1",
     "customer.subscription.updated",
@@ -284,7 +284,7 @@ def test_every_row_of_a_demo_customer_expires_with_the_customer(table: Table) ->
     assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}
     saved = table.customer("cus_2", NOW)
     assert saved
-    assert saved == replace(demo, version=1, state=state(), invoices=saved.invoices)
+    assert saved == replace(demo, created_at=NOW, version=1, state=state(), invoices=saved.invoices)
     assert table.account("customer-2", expires - timedelta(seconds=1)) == saved
     assert table.account("customer-2", expires) is None
 

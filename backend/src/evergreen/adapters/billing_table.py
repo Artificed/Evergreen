@@ -1,11 +1,11 @@
 import math
 from contextlib import suppress
-from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
 from botocore.exceptions import ClientError
 
+from evergreen.adapters.batches import read_batch
 from evergreen.adapters.change_rows import (
     IS_NEW,
     NewRow,
@@ -17,18 +17,12 @@ from evergreen.adapters.change_rows import (
     fixed_card_rows,
     invoice_rows,
 )
-from evergreen.adapters.experiment_rows import EXPERIMENT, crashed, handled_part
-from evergreen.adapters.lists import List, listed
+from evergreen.adapters.customer_rows import CUSTOMER_ROWS, read_customer
+from evergreen.adapters.experiment_rows import crashed, handled_part
+from evergreen.adapters.lists import List, id_in, listed
 from evergreen.adapters.pages import read_page
 from evergreen.adapters.stored_events import read_stored_event
-from evergreen.adapters.table_rows import (
-    expiry,
-    from_row,
-    is_expired,
-    key,
-    sortable,
-    to_row,
-)
+from evergreen.adapters.table_rows import expiry, from_row, key, sortable, to_row
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
@@ -36,19 +30,9 @@ from evergreen.domain.changes import (
     OwnEvent,
     StoredEvent,
 )
-from evergreen.domain.customers import Customer, ExpiredCustomerError, State
+from evergreen.domain.customers import Customer, ExpiredCustomerError
 from evergreen.domain.experiments import Part
-from evergreen.domain.plans import Feature
-from evergreen.domain.records import (
-    Page,
-    Record,
-    read_access,
-    read_experiment,
-    read_failing_card,
-    read_move,
-    read_subscription,
-    to_moment,
-)
+from evergreen.domain.records import Page, Record
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
@@ -148,34 +132,15 @@ class BillingTable:
             ConsistentRead=True,
         )
         rows = {row["sk"]: row for row in map(from_row, found["Items"])}
-        profile = rows.get("NOW#PROFILE")
-        if profile is None or is_expired(profile, now):
-            return None
-        customer = Customer(
-            id=customer_id,
-            stripe_id=profile["stripe_id"],
-            clock_id=profile["clock_id"],
-            expires_at=datetime.fromtimestamp(int(profile["expires_at"]), UTC)
-            if "expires_at" in profile
-            else None,
-            failing_card=read_failing_card(rows.get("NOW#CARD")),
-            move=read_move(rows.get("NOW#MOVE")),
-            experiment=read_experiment(rows.get(EXPERIMENT)),
-        )
-        if "NOW#SUBSCRIPTION" not in rows:
-            return customer
-        saved = rows["NOW#SUBSCRIPTION"]
-        return replace(
-            customer,
-            version=int(saved["version"]),
-            invoices=saved.get("invoices", {}),
-            state=State(
-                subscription=saved["subscription"] and read_subscription(saved["subscription"]),
-                entitled=frozenset(map(Feature, saved["entitled"])),
-                clock=to_moment(saved["clock"]),
-                access=read_access(rows["NOW#ACCESS"]),
-            ),
-        )
+        return read_customer(customer_id, rows, now)
+
+    def accounts(self, customer_ids: list[str], now: datetime) -> list[Customer]:
+        keys = [key(f"CUSTOMER#{each}", sort) for each in customer_ids for sort in CUSTOMER_ROWS]
+        rows: dict[str, dict[str, Record]] = {each: {} for each in customer_ids}
+        for row in read_batch(self._client, self._table, keys):
+            rows[id_in(row)][row["sk"]] = row
+        found = (read_customer(each, rows[each], now) for each in customer_ids)
+        return [customer for customer in found if customer]
 
     def newest(
         self, customer_id: str, kind: str, limit: int, after: str | None = None
