@@ -202,7 +202,15 @@ def test_other_things_customers_should_not_read(answer: str, why: str) -> None:
     assert why in wrong(answer)
 
 
-def test_the_seats_from_the_question_may_be_repeated() -> None:
+def test_a_wrong_amount_comes_with_advice() -> None:
+    asked = "I want my $60 back."
+    assert 'Leave it out or write "that amount"' in wrong("You can't get $60 back.", question=asked)
+    assert "never calculate an amount" in wrong("You paid $70.00 too much.", question=asked)
+
+
+def test_the_seats_and_projects_from_the_question_may_be_repeated() -> None:
     assert not wrong("Yes, 12 seats are possible on Team.", question="We need 12 seats.")
+    assert not wrong("You keep all 40 projects.", question="Do I lose my 40 projects?")
     assert wrong("Yes, 12 seats are possible on Team.")
+    assert wrong("You keep all 40 projects.")
     assert wrong("Yes, you have 90 days for that.", question="Do I have 90 days?")

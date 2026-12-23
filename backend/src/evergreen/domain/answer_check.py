@@ -14,6 +14,8 @@ ALWAYS_TRUE: Count = (1, "month")
 SHORTEST_ANSWER = 3
 SHORT_SENTENCE = 5
 ONLY_A_TYPO = 0.8
+CUSTOMERS_OWN = frozenset({"project", "seat"})
+NEVER_CALCULATE = "Leave the whole sentence out, and never calculate an amount."
 ABOUT_THEM = re.compile(r"\b(?:the|this) customer\b(?! before)", re.IGNORECASE)
 ENGLISH = frozenset(
     (
@@ -82,10 +84,10 @@ def unknown_days(answer: str, used: Numbers, facts: Numbers, today: date) -> Ite
             yield word
 
 
-def unknown_counts(used: Numbers, facts: Numbers, known: Known) -> Iterator[str]:
-    asked = {count for count in read_numbers(known.question).counts if count[1] == "seat"}
+def unknown_counts(used: Numbers, facts: Numbers, asked: Numbers, today: date) -> Iterator[str]:
+    may_be_repeated = {count for count in asked.counts if count[1] in CUSTOMERS_OWN}
     for count, text in used.counts.items():
-        if count not in asked and not is_known(count, facts, known.today):
+        if count not in may_be_repeated and not is_known(count, facts, today):
             yield text
 
 
@@ -100,17 +102,23 @@ def meant(number: str, invoices: Iterable[str]) -> str:
     return next(iter(get_close_matches(number, same_end, 1, ONLY_A_TYPO)), "that invoice")
 
 
+def advice(instead: str) -> str:
+    return f'Leave it out or write "{instead}".'
+
+
 def unknown_parts(answer: str, known: Known) -> Iterator[tuple[str, str]]:
-    used, facts = read_numbers(answer), read_numbers(known.text)
-    parts = {
-        "that amount": [used.amounts[each] for each in used.amounts if each not in facts.amounts],
-        "that date": unknown_days(answer, used, facts, known.today),
-        "that number": unknown_counts(used, facts, known),
-        "the button": unknown_names(answer, known),
-    }
-    yield from ((part, instead) for instead, found in parts.items() for part in found)
+    used, facts, asked = map(read_numbers, (answer, known.text, known.question))
+    for cents, amount in used.amounts.items():
+        if cents not in facts.amounts:
+            yield amount, advice("that amount") if cents in asked.amounts else NEVER_CALCULATE
+    for text in unknown_days(answer, used, facts, known.today):
+        yield text, advice("that date")
+    for text in unknown_counts(used, facts, asked, known.today):
+        yield text, advice("that number")
+    for text in unknown_names(answer, known):
+        yield text, advice("the button")
     for number in sorted(used.invoices - facts.invoices):
-        yield number, meant(number, facts.invoices)
+        yield number, advice(meant(number, facts.invoices))
 
 
 def is_english(sentence: str) -> bool:
@@ -125,8 +133,8 @@ def mistakes(answer: str, known: Known) -> list[str]:
     if not all(map(is_english, sentences)):
         return ["Write only in English."]
     found = [
-        f'"{part}" isn\'t in the facts. Leave it out or write "{instead}".'
-        for part, instead in unknown_parts(answer, known)
+        f'"{part}" isn\'t in the facts. {what_to_do}'
+        for part, what_to_do in unknown_parts(answer, known)
     ]
     found += [message for pattern, message in NEVER if pattern.search(answer)]
     found += [
