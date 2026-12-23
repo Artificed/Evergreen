@@ -238,3 +238,4 @@ Docker is the only thing to install.
 51. [The operator page reads its lists from one index](docs/adr/0051-the-operator-page-reads-its-lists-from-one-index.md)
 52. [Each role gets its own view of the operator page](docs/adr/0052-each-role-gets-its-own-view.md)
 53. [Operators log in on Cognito's page with a second factor](docs/adr/0053-operators-log-in-on-cognitos-page.md)
+54. [Production has its own AWS account](docs/adr/0054-production-has-its-own-aws-account.md)
