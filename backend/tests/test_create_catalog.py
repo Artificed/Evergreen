@@ -36,6 +36,14 @@ class FakeStripe(HTTPClient):
         self.prices: dict[str, dict[str, Any]] = {}
         self.links: dict[str, dict[str, Any]] = {}
         self.cards: dict[str, dict[str, Any]] = {}
+        self.default_cards = add(
+            self.cards,
+            "payment_method_configuration",
+            name="Default",
+            active=True,
+            is_default=True,
+            link={"available": True, "display_preference": {"preference": "on", "value": "on"}},
+        )
         self.portals: dict[str, dict[str, Any]] = {}
         self.writes = 0
         self.stop_after: int | None = None
@@ -63,8 +71,8 @@ class FakeStripe(HTTPClient):
                 answer = self.answer_products(method, product, fields)
             case ["prices", *price]:
                 answer = self.answer_prices(method, price, fields)
-            case ["payment_method_configurations"]:
-                answer = self.answer_cards(method, fields)
+            case ["payment_method_configurations", *cards]:
+                answer = self.answer_cards(method, cards, fields)
             case ["billing_portal", "configurations", *portal]:
                 answer = self.answer_portals(method, portal, fields)
         return json.dumps(answer), 200, {}
@@ -125,10 +133,18 @@ class FakeStripe(HTTPClient):
         feature = self.features[fields["entitlement_feature"]]
         return add(self.links, "prodft", product=product, entitlement_feature=feature)
 
-    def answer_cards(self, method: str, fields: dict[str, str]) -> dict[str, Any]:
+    def answer_cards(self, method: str, cards: list[str], fields: dict[str, str]) -> dict[str, Any]:
         if method == "get":
             return listed(self.cards.values())
-        return add(self.cards, "payment_method_configuration", active=True, **fields)
+        if cards:
+            wanted = fields["link[display_preference][preference]"]
+            self.cards[cards[0]]["link"]["display_preference"] = {
+                "preference": wanted,
+                "value": wanted,
+            }
+            return self.cards[cards[0]]
+        kind = "payment_method_configuration"
+        return add(self.cards, kind, active=True, is_default=False, **fields)
 
     def answer_portals(
         self, method: str, portal: list[str], fields: dict[str, str]
@@ -207,7 +223,7 @@ def test_a_second_run_changes_nothing(
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("writes", range(14))
+@pytest.mark.parametrize("writes", range(15))
 def test_a_run_that_stopped_anywhere_is_finished_by_the_next_one(
     server: FakeStripe, stripe: StripeClient, writes: int
 ) -> None:
@@ -218,7 +234,7 @@ def test_a_run_that_stopped_anywhere_is_finished_by_the_next_one(
 
     create_catalog.create_catalog(stripe)
 
-    assert server.writes == 14
+    assert server.writes == 15
     assert len(server.portals) == 1
     assert len(server.prices) == len(PAID_PLANS)
     assert server.features_of("evergreen_pro") == PRO.features
@@ -282,7 +298,6 @@ def test_the_portal_only_changes_cards_and_shows_invoices(
 def test_the_portal_only_accepts_cards(
     server: FakeStripe, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    add(server.cards, "payment_method_configuration", name="Default", active=True)
     create_catalog.create_catalog(stripe)
     [portal] = server.portals.values()
     _, cards = server.cards.values()
@@ -299,6 +314,21 @@ def test_the_portal_only_accepts_cards(
     assert portal["features"]["payment_method_update"] == only_cards
     assert capsys.readouterr().out == "Updated the customer portal.\n"
     assert len(server.cards) == 2
+
+
+def test_nobody_is_asked_for_a_phone_number(
+    server: FakeStripe, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    link = server.default_cards["link"]
+    create_catalog.create_catalog(stripe)
+    assert link["display_preference"]["preference"] == "off"
+    link["display_preference"] = {"preference": "none", "value": "on"}
+    capsys.readouterr()
+
+    create_catalog.create_catalog(stripe)
+
+    assert link["display_preference"]["preference"] == "off"
+    assert capsys.readouterr().out == "Turned off Link in the default settings.\n"
 
 
 def test_a_portal_that_someone_changed_is_set_back(

@@ -110,6 +110,14 @@ def save_cards(stripe: StripeClient) -> str:
     return cards.id
 
 
+def turn_off_link(stripe: StripeClient) -> None:
+    configurations = stripe.v1.payment_method_configurations
+    for found in configurations.list({"limit": 100}).auto_paging_iter():
+        if found.is_default and found.link and found.link.display_preference.value == "on":
+            configurations.update(found.id, {"link": {"display_preference": {"preference": "off"}}})
+            print("Turned off Link in the default settings.")
+
+
 def save_portal(stripe: StripeClient, cards: str) -> None:
     portals = stripe.v1.billing_portal.configurations
     features: Any = {name: {"enabled": enabled} for name, enabled in PORTAL_PARTS.items()}
@@ -132,6 +140,7 @@ def create_catalog(stripe: StripeClient) -> None:
         save_price(stripe, plan)
         link_features(stripe, plan, features)
     save_portal(stripe, save_cards(stripe))
+    turn_off_link(stripe)
 
 
 def main() -> None:

@@ -90,7 +90,7 @@ docker compose run --rm save-stripe-key staging api
 docker compose run --rm connect-stripe staging
 ```
 
-- `create-catalog` creates the products, prices and features from `backend/src/evergreen/domain/plans.py`, and the settings of the customer portal. When it runs again, it only changes what is different.
+- `create-catalog` creates the products, prices and features from `backend/src/evergreen/domain/plans.py`, and the settings of the customer portal. It also turns off Link in the sandbox's default settings, because the portal would ask for a phone number otherwise. When it runs again, it only changes what is different.
 - `save-stripe-key` tries every permission in the table and says which one is missing, and it doesn't accept a key that can do everything. The processor asks Stripe for the latest subscription with its key. Until that is saved, it doesn't start and events end up in the dead-letter queue after 3 tries. The API and the nightly cleanup share the other key. Until that is saved, the routes that need Stripe answer with a 503. A function that already runs can keep using an older key for up to 5 minutes.
 - `connect-stripe` finds the API of the environment in AWS. It creates the webhook endpoint with the events and the API version from the code, saves the signing secret in SSM, and removes the endpoint that the environment had before. Run it again after the events or the API version have changed.
 
