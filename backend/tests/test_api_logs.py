@@ -12,9 +12,9 @@ from simulated_stripe import make_invoice
 from stripe_payloads import PERSONAL
 from tables import TABLE
 
+from evergreen.api.cookies import GUEST_SESSION
 from evergreen.api.errors import DOCS
 from evergreen.api.log import logger
-from evergreen.api.routes import REFRESH_COOKIE
 
 EMAIL, NAME, PHONE = PERSONAL
 AGENT = "Jenny's phone"
@@ -164,7 +164,7 @@ def test_what_a_visitor_types_never_reaches_the_logs(guest: Guest, written: Writ
             claims=guest.claims,
             headers={"idempotency-key": EMAIL, "x-name": NAME},
             query=f"cursor={EMAIL}&limit={NAME}",
-            cookies=[f"{REFRESH_COOKIE}={EMAIL}"],
+            cookies=[f"{GUEST_SESSION.name}={EMAIL}"],
         )
     guest.api.call("GET", f"/v1/{EMAIL}", claims=guest.claims)
 

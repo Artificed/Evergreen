@@ -1,10 +1,12 @@
 import os
 from http import HTTPStatus
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Response
 
-from evergreen.adapters.cognito_users import SessionOverError, Tokens
+from evergreen.adapters.cognito_users import SessionOverError
+from evergreen.api.auth import PUBLIC
+from evergreen.api.cookies import GUEST_SESSION
 from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
 from evergreen.api.models import (
@@ -33,26 +35,10 @@ from evergreen.api.models import (
 from evergreen.api.once import Once
 from evergreen.api.services import Account, Repeatable, Services, Used, Visitor
 from evergreen.domain.customers import Customer, access_now
-from evergreen.domain.demo import DEMO_LASTS
 from evergreen.domain.experiments import ExperimentKind
 from evergreen.domain.plans import Feature
 
-REFRESH_COOKIE = "__Secure-evergreen-session"
-PUBLIC: dict[str, Any] = {"security": []}
-
 v1 = APIRouter(prefix="/v1")
-
-
-def keep_session(response: Response, tokens: Tokens) -> None:
-    response.set_cookie(
-        REFRESH_COOKIE,
-        tokens.refresh,
-        max_age=int(DEMO_LASTS.total_seconds()),
-        path="/v1/session",
-        secure=True,
-        httponly=True,
-        samesite="strict",
-    )
 
 
 @v1.get("/hello", openapi_extra=PUBLIC)
@@ -72,7 +58,7 @@ def start_demo(response: Response, visitor: Visitor, used: Used, once: Repeatabl
 
     demo = once.run("start-demo", visitor, create, DemoAccount)
     tokens = used.users.sign_in(demo.customer_id)
-    keep_session(response, tokens)
+    GUEST_SESSION.keep(response, tokens.refresh)
     return DemoSession(
         access_token=tokens.access,
         expires_in=tokens.expires_in,
@@ -126,7 +112,7 @@ def crash(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
 def refresh_session(
     response: Response,
     used: Used,
-    token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE, pattern=r"^[\w.=-]+$")] = None,
+    token: Annotated[str | None, Cookie(alias=GUEST_SESSION.name, pattern=r"^[\w.=-]+$")] = None,
 ) -> AccessToken:
     if token is None:
         raise Problem("session-over")
@@ -134,7 +120,7 @@ def refresh_session(
         tokens = used.users.refresh(token)
     except SessionOverError:
         raise Problem("session-over") from None
-    keep_session(response, tokens)
+    GUEST_SESSION.keep(response, tokens.refresh)
     return AccessToken(access_token=tokens.access, expires_in=tokens.expires_in)
 
 

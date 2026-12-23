@@ -7,6 +7,8 @@ from fastapi.security import HTTPBearer
 
 from evergreen.api.errors import Problem
 
+PUBLIC: dict[str, Any] = {"security": []}
+
 
 class Role(StrEnum):
     GUEST = "guest"
