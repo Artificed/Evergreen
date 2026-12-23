@@ -190,6 +190,7 @@ def test_invoices_come_in_pages_with_the_newest_first(api: Api) -> None:
         "total": 1000,
         "amount_due": 1000,
         "amount_paid": 1000,
+        "refunded": 0,
         "paid_at": shown(NOW + DAY),
         "lines": [{"description": "Pro (at $10.00 / month)", "amount": 1000}],
         "page_url": "https://invoice.stripe.com/i/in_1",

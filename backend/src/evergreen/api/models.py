@@ -172,6 +172,7 @@ class ChangedInvoice(Answer):
     total: int
     amount_due: int
     amount_paid: int
+    refunded: int = Field(default=0, description="How much of it was given back, in cents")
     paid_at: datetime | None = None
     lines: list[InvoiceLine]
 
