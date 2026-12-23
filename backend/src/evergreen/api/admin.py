@@ -1,8 +1,9 @@
+from http import HTTPStatus
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 
-from evergreen.api.auth import Caller, Role, caller
+from evergreen.api.auth import Caller, Role, caller, only
 from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
 from evergreen.api.log import logger
@@ -10,22 +11,27 @@ from evergreen.api.models import (
     CustomerDetails,
     CustomerPage,
     CustomerSummary,
+    FailedEventPage,
+    Redrive,
     TimelinePage,
 )
-from evergreen.api.services import Used, account
+from evergreen.api.services import Repeatable, Used, account
 from evergreen.api.views import Everybody, OnlyMe, View
 from evergreen.domain.customers import Customer
+from evergreen.domain.dead_letters import AlreadyMovingError
 from evergreen.domain.workflows import workflows_of
 
 admin = APIRouter(prefix="/v1/admin")
+
+Operator = Annotated[Caller, Depends(only(Role.OPERATOR))]
 
 
 def view(who: Annotated[Caller, Depends(caller)], used: Used) -> View:
     if Role.OPERATOR in who.groups:
         logger.append_keys(operator=who.id)
-        return Everybody(used.store, used.lists, used.clock())
+        return Everybody(used.store, used.lists, used.dead_letters, used.clock())
     if Role.GUEST in who.groups:
-        return OnlyMe(account(who, used))
+        return OnlyMe(account(who, used), used.lists, used.clock())
     raise Problem("not-allowed")
 
 
@@ -83,3 +89,25 @@ def admin_timeline(
     customer = find_customer(customer_id, shown)
     page = used.store.newest(customer.id, "TIMELINE", limit, to_position(cursor))
     return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+
+
+@admin.get("/dead-letters")
+def dead_letters(shown: Shown, limit: Limit = 20, cursor: Cursor = None) -> FailedEventPage:
+    page = shown.failed_events(limit, to_position(cursor))
+    return FailedEventPage.of(page.items, to_cursor(page.next_position), shown.queue())
+
+
+@admin.post("/dead-letters/redrive", status_code=HTTPStatus.ACCEPTED)
+def redrive(who: Operator, used: Used, once: Repeatable) -> Redrive:
+    logger.append_keys(operator=who.id)
+
+    def send_back() -> Redrive:
+        waiting = used.dead_letters.waiting()
+        try:
+            used.dead_letters.send_back()
+        except AlreadyMovingError:
+            raise Problem("redrive-running") from None
+        logger.info("Sent the failed events back", extra={"events": waiting})
+        return Redrive(events=waiting)
+
+    return once.run("redrive", who.id, send_back, Redrive)

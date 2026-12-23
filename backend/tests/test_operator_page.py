@@ -3,14 +3,18 @@ from typing import Any
 
 import boto3
 import pytest
-from api_tools import Answer, Api, claims_of
+from api_tools import Answer, Api, claims_of, new_key
+from lambda_tools import take
 from saved_customers import DAY, NOW, make_customer, make_subscription, save
 from shop import refused
 from tables import TABLE
 
+from evergreen.adapters.failed_events import FailedEvents
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.auth import Role
+from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
+from evergreen.domain.events import Failure
 from evergreen.domain.invoices import LateInvoice
 from evergreen.domain.late_payments import Step, Wait
 from evergreen.domain.plans import TEAM
@@ -18,6 +22,8 @@ from evergreen.domain.subscriptions import Status
 
 OPERATOR = claims_of("paul", Role.OPERATOR)
 CUSTOMERS = "/v1/admin/customers"
+DEAD_LETTERS = "/v1/admin/dead-letters"
+REDRIVE = f"{DEAD_LETTERS}/redrive"
 LATE = make_subscription(
     status=Status.PAST_DUE, plan=TEAM, seats=5, late_invoice=LateInvoice("in_2", NOW)
 )
@@ -37,6 +43,19 @@ def sign_up(api: Api, *numbers: int, **more: Any) -> list[Customer]:  # noqa: AN
 def ids(answer: Answer) -> list[str]:
     assert answer.status == 200, answer.body
     return [item["id"] for item in answer.body["items"]]
+
+
+def fail(api: Api, event_id: str, group: str, minute: int = 0) -> None:
+    api.table.receive([StoredEvent(event_id, "invoice.paid", group, NOW, NOW, "in_1")])
+    at = NOW + timedelta(minutes=minute)
+    note = Failure(event_id, group, "StripeFailedError", 3, at)
+    FailedEvents(boto3.client("dynamodb"), TABLE).note(note)
+    boto3.client("sqs").send_message(
+        QueueUrl=api.dead,
+        MessageBody=event_id,
+        MessageGroupId=group,
+        MessageDeduplicationId=event_id,
+    )
 
 
 def start_workflow(api: Api, invoice_id: str) -> str:
@@ -199,6 +218,86 @@ def test_a_visitor_only_sees_its_own_account(api: Api) -> None:
     assert look(api, f"{CUSTOMERS}/demo-2/timeline", visitor).status == 200
     for path in ("demo-1", "demo-1/timeline", "demo-9", "cus_2"):
         assert refused(look(api, f"{CUSTOMERS}/{path}", visitor)) == (404, "customer-not-found")
+
+
+def test_an_operator_sees_why_events_failed(api: Api) -> None:
+    sign_up(api, 1, 2)
+    fail(api, "evt_1", "cus_1")
+    fail(api, "evt_2", "cus_2", minute=1)
+    fail(api, "evt_3", "clock_1", minute=2)
+    fail(api, "evt_4", "cus_9", minute=3)
+
+    first = look(api, DEAD_LETTERS, query="limit=3")
+    second = look(api, DEAD_LETTERS, query=f"limit=3&cursor={first.body['next_cursor']}")
+
+    assert [ids(first), ids(second)] == [["evt_2", "evt_3", "evt_1"], ["evt_4"]]
+    assert [each["customer_id"] for each in first.body["items"]] == ["demo-2", "demo-1", "demo-1"]
+    assert second.body["items"] == [
+        {
+            "id": "evt_4",
+            "type": "invoice.paid",
+            "customer_id": None,
+            "received_at": NOW.isoformat().replace("+00:00", "Z"),
+            "failed_at": (NOW + timedelta(minutes=3)).isoformat().replace("+00:00", "Z"),
+            "failed_with": "StripeFailedError",
+            "tries": 3,
+        }
+    ]
+    assert second.body["queue"] == {"waiting": 4, "last_move": None}
+
+
+def test_a_visitor_only_sees_its_own_failed_events(api: Api) -> None:
+    sign_up(api, 1, 2)
+    for minute, group in enumerate(("cus_1", "clock_1", "cus_2", "cus_9", "cus_1")):
+        fail(api, f"evt_{minute}", group, minute)
+    visitor = claims_of("demo-1")
+
+    first = look(api, DEAD_LETTERS, visitor, "limit=2")
+    second = look(api, DEAD_LETTERS, visitor, f"limit=2&cursor={first.body['next_cursor']}")
+
+    assert [ids(first), ids(second)] == [["evt_4", "evt_1"], ["evt_0"]]
+    assert first.body["queue"] is None
+
+
+def test_an_operator_sends_the_failed_events_back(api: Api) -> None:
+    fail(api, "evt_1", "cus_1")
+    fail(api, "evt_2", "cus_2")
+
+    answer = api.call("POST", REDRIVE, claims=OPERATOR)
+
+    assert (answer.status, answer.body) == (202, {"events": 2})
+    [line] = [line for line in api.log if line["message"] == "Sent the failed events back"]
+    assert (line["operator"], line["events"]) == ("paul", 2)
+    assert look(api, DEAD_LETTERS).body["queue"]["last_move"]["status"] == "running"
+
+    api.moves.arrive()
+
+    queue = look(api, DEAD_LETTERS).body["queue"]
+    assert (queue["waiting"], queue["last_move"]["status"]) == (0, "completed")
+    assert queue["last_move"]["moved"] == 2
+    assert {each["Body"] for each in take(api.queue)} == {"evt_1", "evt_2"}
+
+
+def test_the_failed_events_are_only_sent_back_once_at_a_time(api: Api) -> None:
+    key = {"idempotency-key": new_key()}
+    first, again = (
+        api.call("POST", REDRIVE, claims=OPERATOR, headers=headers) for headers in (key, key)
+    )
+    other = api.call("POST", REDRIVE, claims=OPERATOR)
+
+    assert (first.status, first.body) == (again.status, again.body) == (202, {"events": 0})
+    assert refused(other) == (409, "redrive-running")
+    assert len(api.moves.tasks) == 1
+
+
+def test_a_visitor_cannot_send_events_back(api: Api) -> None:
+    sign_up(api, 1)
+    fail(api, "evt_1", "cus_1")
+
+    answer = api.call("POST", REDRIVE, claims=claims_of("demo-1"))
+
+    assert refused(answer) == (403, "not-allowed")
+    assert api.moves.tasks == []
 
 
 def test_the_log_says_which_operator_looked_at_whom(api: Api) -> None:

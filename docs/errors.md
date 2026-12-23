@@ -90,6 +90,10 @@ Status 409. The preview is older than 15 minutes, or it doesn't exist.
 
 Status 409. The subscription changed after the preview was made, or the customer's test clock moved. The price could be different now, so it needs a new preview.
 
+## redrive-running
+
+Status 409. The failed events are already on their way back to the queue, and AWS only moves them once at a time. `GET /v1/admin/dead-letters` shows how far it is under `last_move`.
+
 ## request-in-progress
 
 Status 409. The first request with this `Idempotency-Key` is still running. Sending it again a moment later gives the same answer as the first one.

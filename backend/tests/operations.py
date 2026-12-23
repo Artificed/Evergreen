@@ -6,7 +6,7 @@ from uuid import uuid4
 from evergreen.api.app import app
 
 PUBLIC = {"hello", "start_demo", "refresh_session"}
-OPERATORS_ONLY: set[str] = set()
+OPERATORS_ONLY = {"redrive"}
 BODIES: dict[str, dict[str, Any]] = {
     "skip_time": {"skip": "day"},
     "start_checkout": {"plan": "team"},

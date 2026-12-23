@@ -14,7 +14,7 @@ from evergreen.api.experiments import Experiments
 from evergreen.api.log import logger
 from evergreen.api.once import Answers, Once
 from evergreen.api.subscriptions import Subscriptions
-from evergreen.api.views import Customers, Lists
+from evergreen.api.views import Customers, DeadLetters, Lists
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import day_of, visitor
 from evergreen.domain.late_payments import Step
@@ -51,6 +51,7 @@ class Services:
     lists: Lists
     waits: Waits
     late_payments: Runs
+    dead_letters: DeadLetters
     users: Users
     answers: Answers
     visitor_secret: Callable[[], str]

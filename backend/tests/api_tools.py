@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 from base64 import b64encode, urlsafe_b64decode
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -10,9 +11,11 @@ from typing import Any
 from uuid import uuid4
 
 import boto3
+import pytest
 from boto3.dynamodb.types import TypeDeserializer
 from fake_stripe import FakeStripe
 from lambda_tools import context, load
+from move_tasks import MoveTasks
 from tables import TABLE, Table, create_table
 
 ANSWERS = "evergreen-test-idempotency"
@@ -182,8 +185,10 @@ class Call:
 
 
 class Api:
-    def __init__(self, stripe: FakeStripe) -> None:
+    def __init__(self, stripe: FakeStripe, patch: pytest.MonkeyPatch) -> None:
         self.stripe = stripe
+        self.dead, self.queue = os.environ["DEAD_LETTERS_URL"], os.environ["QUEUE_URL"]
+        self.moves = MoveTasks(patch, self.dead, self.queue)
         self.output = StringIO()
         self.module: ModuleType = load("api")
         self.table = Table()

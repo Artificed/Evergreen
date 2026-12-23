@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
+import boto3
 import pytest
 from api_tools import Api, claims_of, new_key
 from fake_stripe import FakeStripe
@@ -12,11 +13,14 @@ from operations import OPERATIONS, OPERATORS_ONLY, PUBLIC, Audience
 from saved_customers import DAY, NOW, make_customer, make_subscription, save, send_receipt
 from shop import refused
 from simulated_stripe import make_invoice
-from tables import read_rows
+from tables import TABLE, read_rows
 
+from evergreen.adapters.failed_events import FailedEvents
 from evergreen.api.auth import Role
 from evergreen.api.errors import DOCS
+from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
+from evergreen.domain.events import Failure
 from evergreen.domain.invoices import InvoiceStatus
 
 OTHER_ADDRESS = "198.51.100.7"
@@ -34,6 +38,7 @@ class Someone:
     preview_id: str
     checkout: str
     key: str
+    failed_event_id: str
 
     @property
     def id(self) -> str:
@@ -52,7 +57,7 @@ class Someone:
 
     @property
     def everything(self) -> set[str]:
-        return self.addresses | {*self.invoice_ids, self.preview_id}
+        return self.addresses | {*self.invoice_ids, self.preview_id, self.failed_event_id}
 
     @property
     def ids(self) -> list[str]:
@@ -61,6 +66,11 @@ class Someone:
     def cursor(self, invoice_id: str) -> str:
         [row] = [row for row in read_rows() if row.get("id") == invoice_id and "page_url" in row]
         return as_cursor(row["sk"].removeprefix("INVOICE#"))
+
+    @property
+    def failed_position(self) -> str:
+        [row] = [row for row in read_rows() if row["pk"] == f"EVENT#{self.failed_event_id}"]
+        return str(row["listed_by"])
 
 
 type Tries = list[dict[str, Any]]
@@ -131,6 +141,15 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {"query": f"cursor={other.cursor(other.invoice_ids[0])}"},
         *({"customer_id": each} for each in other.ids),
     ],
+    "dead_letters": lambda other: [
+        {},
+        {"query": f"cursor={as_cursor(other.failed_position.removeprefix(f'{other.id}#'))}"},
+    ],
+    "redrive": lambda other: [
+        {},
+        {"headers": {"idempotency-key": other.key}},
+        {"body": {"customer_id": other.id}},
+    ],
 }
 
 
@@ -180,6 +199,10 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
         "POST", "/v1/checkout", body={"plan": "team"}, claims=claims, headers=headers
     )
     subscription["status"] = "active"
+    event_id = f"evt_failed_{number}"
+    api.table.receive([StoredEvent(event_id, "invoice.paid", customer.stripe_id, NOW, NOW, "in_1")])
+    failure = Failure(event_id, customer.stripe_id, "StripeFailedError", 3, NOW)
+    FailedEvents(boto3.client("dynamodb"), TABLE).note(failure)
     return Someone(
         customer=customer,
         subscription_id=subscription["id"],
@@ -187,6 +210,7 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
         preview_id=preview.body["id"],
         checkout=checkout.body["url"],
         key=headers["idempotency-key"],
+        failed_event_id=event_id,
     )
 
 
@@ -219,7 +243,7 @@ def test_a_customer_never_sees_or_changes_another_customer(
     stripe.asked.clear()
     asked_aws: list[str] = []
     services = api.module.app.state.services
-    for each in (services.store, services.late_payments):
+    for each in (services.store, services.late_payments, services.dead_letters):
         each._client.meta.events.register(  # noqa: SLF001
             "provide-client-params",
             lambda params, **_: asked_aws.append(json.dumps(params, default=str)),
@@ -266,6 +290,20 @@ def test_a_customer_sees_its_own_data(api: Api, stripe: FakeStripe) -> None:
 
     assert [invoice["id"] for invoice in invoices] == list(me.invoice_ids)
     assert [email["id"] for email in emails] == [f"email_payment_received_{me.invoice_ids[0]}"]
+
+
+def test_the_cursor_of_an_operator_shows_a_visitor_nothing_new(
+    api: Api, stripe: FakeStripe
+) -> None:
+    me, other = sign_up(api, stripe, 1), sign_up(api, stripe, 2)
+
+    for position in (other.failed_position, me.failed_position):
+        cursor = f"cursor={as_cursor(position)}"
+        page = api.call("GET", "/v1/admin/dead-letters", claims=claims_of(me.id), query=cursor)
+        assert other.failed_event_id not in str(page)
+
+    page = api.call("GET", "/v1/admin/dead-letters", claims=claims_of(me.id))
+    assert [event["id"] for event in page.body["items"]] == [me.failed_event_id]
 
 
 LOGIN_NEEDED, NOT_ALLOWED, GONE = (

@@ -7,12 +7,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import Customer, access_now
+from evergreen.domain.dead_letters import MoveStatus, QueueState
 from evergreen.domain.emails import EmailKind
 from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.late_payments import Step
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
 from evergreen.domain.plans import FREE, PLANS, Feature
+from evergreen.domain.records import Record
 from evergreen.domain.subscriptions import Status, Subscription
 from evergreen.domain.time_travel import Skip
 from evergreen.domain.workflows import RunStatus, Workflow
@@ -424,3 +426,40 @@ class CustomerDetails(Answer):
                 "workflows": [WorkflowState.of(workflow) for workflow in workflows],
             }
         )
+
+
+class FailedEvent(Answer):
+    id: str
+    type: str
+    customer_id: str | None = Field(description="Our ID of the customer, or null if we have none")
+    received_at: datetime
+    failed_at: datetime
+    failed_with: str = Field(description="The name of the error that the last try ended with")
+    tries: int
+
+
+class MoveState(Answer):
+    status: MoveStatus
+    started_at: datetime
+    moved: int = Field(description="About how many events it has sent back")
+
+
+class DeadLetters(Answer):
+    waiting: int = Field(description="About how many events are in the dead-letter queue")
+    last_move: MoveState | None = Field(description="The last time that events were sent back")
+
+
+class FailedEventPage(Answer):
+    items: list[FailedEvent]
+    next_cursor: str | None
+    queue: DeadLetters | None = Field(description="Only for operators")
+
+    @classmethod
+    def of(cls, rows: list[Record], next_cursor: str | None, queue: QueueState | None) -> Self:
+        return cls.read(
+            {"items": rows, "next_cursor": next_cursor, "queue": queue and asdict(queue)}
+        )
+
+
+class Redrive(Answer):
+    events: int = Field(description="About how many events are on their way back")

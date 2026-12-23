@@ -13,6 +13,7 @@ from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
+from evergreen.adapters.dead_letters import DeadLetterQueue
 from evergreen.adapters.demo_limits import DemoLimits
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.adapters.lists import Lists
@@ -58,6 +59,7 @@ def now() -> datetime:
 
 def connect_services() -> Services:
     dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
+    sqs = boto3.client("sqs", config=FAIL_FAST)
     table = os.environ["TABLE_NAME"]
     store, demo = BillingTable(dynamodb, table), DemoTable(dynamodb, table)
     billing, changes = StripeSubscriptions(stripe_client), ChangeTable(dynamodb, table)
@@ -86,7 +88,7 @@ def connect_services() -> Services:
         experiments=Experiments(
             timeline=store,
             store=demo,
-            queue=SqsEventQueue(boto3.client("sqs", config=FAIL_FAST), os.environ["QUEUE_URL"]),
+            queue=SqsEventQueue(sqs, os.environ["QUEUE_URL"]),
             marks=customers,
             clock=now,
         ),
@@ -101,6 +103,9 @@ def connect_services() -> Services:
         waits=WaitTable(dynamodb, table),
         late_payments=LatePayments(
             boto3.client("stepfunctions", config=FAIL_FAST), os.environ["LATE_PAYMENTS_ARN"]
+        ),
+        dead_letters=DeadLetterQueue(
+            sqs, os.environ["DEAD_LETTERS_URL"], os.environ["DEAD_LETTERS_ARN"]
         ),
         users=users,
         answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),

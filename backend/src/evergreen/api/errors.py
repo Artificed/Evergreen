@@ -139,6 +139,11 @@ KINDS = {
         "The subscription changed after the preview",
         "The price could be different now. Ask for a new preview.",
     ),
+    "redrive-running": Kind(
+        HTTPStatus.CONFLICT,
+        "The failed events are already on their way back",
+        "GET /v1/admin/dead-letters shows how far that is. Try again when it's finished.",
+    ),
     "request-in-progress": Kind(
         HTTPStatus.CONFLICT,
         "The first request with this Idempotency-Key is still running",

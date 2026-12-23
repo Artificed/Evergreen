@@ -53,7 +53,7 @@ def api(
     with mock_aws():
         for name, value in environment_of_the_api().items():
             monkeypatch.setenv(name, value)
-        api = Api(stripe)
+        api = Api(stripe, monkeypatch)
         for handler in api.module.logger.handlers:
             monkeypatch.setattr(handler, "stream", api.output)
         yield api
