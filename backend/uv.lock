@@ -164,6 +164,9 @@ dynamodb = [
 events = [
     { name = "mypy-boto3-events" },
 ]
+lambda = [
+    { name = "mypy-boto3-lambda" },
+]
 scheduler = [
     { name = "mypy-boto3-scheduler" },
 ]
@@ -464,7 +467,7 @@ api = [
     { name = "mangum" },
 ]
 dev = [
-    { name = "boto3-stubs", extra = ["cognito-idp", "dynamodb", "events", "scheduler", "sqs", "ssm", "stepfunctions"] },
+    { name = "boto3-stubs", extra = ["cognito-idp", "dynamodb", "events", "lambda", "scheduler", "sqs", "ssm", "stepfunctions"] },
     { name = "hypothesis" },
     { name = "jsonata-python" },
     { name = "moto", extra = ["cognitoidp", "dynamodb", "events", "ssm", "stepfunctions"] },
@@ -488,7 +491,7 @@ api = [
     { name = "mangum", specifier = ">=0.22.0" },
 ]
 dev = [
-    { name = "boto3-stubs", extras = ["cognito-idp", "dynamodb", "events", "scheduler", "sqs", "ssm", "stepfunctions"], specifier = ">=1.44.23" },
+    { name = "boto3-stubs", extras = ["cognito-idp", "dynamodb", "events", "lambda", "scheduler", "sqs", "ssm", "stepfunctions"], specifier = ">=1.44.23" },
     { name = "hypothesis", specifier = ">=6.174.1" },
     { name = "jsonata-python", specifier = ">=0.7.2" },
     { name = "moto", extras = ["cognitoidp", "dynamodb", "events", "scheduler", "sqs", "ssm", "stepfunctions"], specifier = ">=5.2.7" },
@@ -833,6 +836,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/ad/34/9ce98330b1f715851cbb84b12b0705d807768ac288fc9825a8ef75ab9057/mypy_boto3_events-1.44.0.tar.gz", hash = "sha256:9ee825f78086eb3556c99ff0415ce5bf7a23e40463abb802bf21211274a738de", size = 34005, upload-time = "2026-11-10T21:52:41.579Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a1/17/2e9090fcb4ab06d4608013bda4edebdc2234a244d730c5fd97a9bba08e4a/mypy_boto3_events-1.44.0-py3-none-any.whl", hash = "sha256:a22fe91786beccb6324d8b962589ea42669f9106b02d59d13b292d469067438b", size = 37769, upload-time = "2026-11-10T21:52:38.09Z" },
+]
+
+[[package]]
+name = "mypy-boto3-lambda"
+version = "1.44.22"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/92/0f/a67dcc2516b6573a477f9a95eab28e7b4dd545164315e2d05585b7b9c3b4/mypy_boto3_lambda-1.44.22.tar.gz", hash = "sha256:ac7600179df0504c116c4ad5c919be5a1b27c98f8094e1ca8178b63326d04794", size = 55726, upload-time = "2026-12-10T08:04:43.66Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4e/ed/2d87555f34e6159b7ffcfa4c564662138f90bd64c910dbd15d0ab7730b4a/mypy_boto3_lambda-1.44.22-py3-none-any.whl", hash = "sha256:4373ccfc649065ab3af490b3157eb2f97d52daa8383c4c224b9721dd35faedef", size = 64585, upload-time = "2026-12-10T08:04:40.281Z" },
 ]
 
 [[package]]
