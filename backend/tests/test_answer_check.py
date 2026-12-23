@@ -6,7 +6,7 @@ from accounts import ACCOUNTS
 from evergreen.assistant.prompt import POLICY
 from evergreen.domain.answer_check import Known, mistakes
 from evergreen.domain.facts import Account, facts
-from evergreen.domain.refunds import Refund, RefundState
+from evergreen.domain.refunds import Refund
 
 REQUESTED = Refund(
     "in_OAKTR9P2-0004", "OAKTR9P2-0004", 1000, "usd", ACCOUNTS["pro"].time, "question-1"
@@ -247,21 +247,16 @@ def test_a_mistake_is_named_once() -> None:
 
 
 def test_money_that_is_on_its_way_has_not_arrived_yet() -> None:
-    paid_back = ACCOUNTS["refund_refunded"]
-    [refund] = paid_back.refunds
-    on_its_way = replace(
-        paid_back,
-        refunds=(replace(refund, state=RefundState.APPROVED),),
-        invoices=tuple(replace(each, refunded=0) for each in paid_back.invoices),
+    def said(answer: str) -> str:
+        return wrong(answer, "refund_approved")
+
+    assert not said("Your refund was approved, and the $10.00 will be sent back to your card.")
+    assert not said("The money is being sent back to your card.")
+    assert "because the refund is approved, but the money is still on its way." in said(
+        "Your payment of $10.00 was refunded."
     )
-
-    def is_shown(answer: str) -> bool:
-        return not wrong_about(answer, on_its_way, asked_now=False)
-
-    assert is_shown("Your refund was approved, and the $10.00 will be sent back to your card.")
-    assert is_shown("The money is being sent back to your card.")
-    assert not is_shown("Your payment of $10.00 was refunded.")
-    assert not is_shown("The money has been sent back to your card.")
+    assert "the money is still on its way" in said("The money has been sent back to your card.")
+    assert "because that didn't happen." in said("Your plan was cancelled.")
 
 
 def test_a_new_request_may_be_told_but_not_its_approval() -> None:
@@ -315,6 +310,25 @@ def test_an_answer_says_how_much_was_requested() -> None:
     assert mistakes("A refund is requested.", known) == ["Say that a refund of $5.00 is requested."]
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "A refund of $10.00 for invoice OAKTR9P2-0004 can be requested.",
+        "You can still request a refund of $10.00.",
+        "You can ask for a refund of $10.00 for that payment.",
+    ],
+)
+def test_a_request_that_was_made_is_not_only_possible(answer: str) -> None:
+    advice = "Say that the refund is requested now, not that it can be."
+    assert advice in wrong(answer, asked_now=True)
+    assert advice not in wrong(answer)
+
+
+def test_another_refund_may_be_impossible_after_a_request() -> None:
+    answer = "The refund of $10.00 is requested. A refund for December can't be requested anymore."
+    assert not wrong(answer, asked_now=True)
+
+
 def test_the_button_for_a_person_is_only_named_when_it_is_there() -> None:
     answer = 'Use the "Ask a person" button if you need more help.'
     assert not wrong(answer)
@@ -363,6 +377,11 @@ def test_a_wrong_amount_comes_with_advice() -> None:
     asked = "I want my $60 back."
     assert 'Leave it out or write "that amount"' in wrong("You can't get $60 back.", question=asked)
     assert "never calculate an amount" in wrong("You paid $70.00 too much.", question=asked)
+
+
+def test_the_seats_from_the_lines_of_an_invoice_are_known() -> None:
+    assert not wrong("The $60.00 on 8 January 2027 were for a 10-seat Team plan.", "credit")
+    assert wrong("The $60.00 on 8 January 2027 were for a 15-seat Team plan.", "credit")
 
 
 def test_the_seats_and_projects_from_the_question_may_be_repeated() -> None:

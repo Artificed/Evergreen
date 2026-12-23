@@ -1,6 +1,7 @@
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
+from math import ceil
 from operator import itemgetter
 
 from evergreen.domain.access import Access, Banner, grace_ends
@@ -112,21 +113,49 @@ def about_free(subscription: Subscription | None) -> Iterator[str]:
 def about_next_payment(account: Account, subscription: Subscription) -> Iterator[str]:
     monthly = Choice(subscription.plan, subscription.seats).monthly_cents
     ends, credit = day(subscription.period_end), account.credit
+    due, left = max(monthly - credit, 0), max(credit - monthly, 0)
     trial = subscription.status is Status.TRIALING
     if trial:
         yield f"It's in the free trial until {ends}, so nothing was paid for it yet."
-        yield f"The first payment of {dollars(monthly)} is on {ends}."
+        yield f"The first payment of {dollars(due)} is on {ends}."
     elif credit > 0:
-        due, left = max(monthly - credit, 0), max(credit - monthly, 0)
         yield f"It's paid until {ends}."
-        yield f"A credit of {dollars(credit)} is left from an earlier change."
-        yield f"With that credit, the next payment on {ends} is {dollars(due)}."
+        yield f"With the credit of {dollars(credit)}, the next payment on {ends} is {dollars(due)}."
         yield f"After that payment, {dollars(left)} of the credit is left."
+        yield from about_the_last_of_it(credit, monthly, subscription)
     else:
         yield f"It's paid until {ends}. The next payment of {dollars(monthly)} is on {ends}."
-    yield f"If nothing changes, 12 months cost {dollars(12 * monthly)}."
+    yield from about_a_year(credit, 12 * monthly)
     yield f"If the customer cancels today, nothing {'' if trial else 'more '}is charged."
     yield f"Everything still works until {ends} then, and after that the account is on {FREE.name}."
+
+
+def about_the_last_of_it(credit: int, monthly: int, subscription: Subscription) -> Iterator[str]:
+    payments = ceil(credit / monthly)
+    if payments > 1:
+        last = day(subscription.renewal(payments - 1))
+        price = dollars(payments * monthly - credit)
+        yield (
+            f"The credit is used up with the payment on {last}. "
+            f"That one is {price}, and every payment before it is $0.00."
+        )
+
+
+def about_a_year(credit: int, year: int) -> Iterator[str]:
+    yield f"If nothing changes, 12 months cost {dollars(year)}."
+    if credit > 0:
+        covered = min(credit, year)
+        charged = dollars(year - covered)
+        yield f"The credit pays {dollars(covered)} of that, so {charged} is charged."
+
+
+def about_the_credit_left(account: Account) -> Iterator[str]:
+    if account.credit > 0:
+        yield (
+            f"A credit of {dollars(account.credit)} is left from an earlier change. "
+            "It's never paid out."
+        )
+        yield "After cancelling, it stays on the account and pays for a new plan there."
 
 
 def about_late_payment(account: Account, subscription: Subscription) -> Iterator[str]:
@@ -169,7 +198,7 @@ def about_plan(account: Account) -> Iterator[str]:
 def about_decision(refund: Refund) -> str:
     when = f" on {day(refund.decided_at)}" if refund.decided_at else ""
     if refund.state is RefundState.WAITING:
-        return "A person still has to decide about it."
+        return "A person still has to decide about it, and there's no fixed time for that."
     if refund.state is RefundState.REJECTED:
         why = f"They wrote: {refund.note}" if refund.note else "They didn't write why."
         return f"A person rejected it{when}. {why}"
@@ -257,12 +286,23 @@ def about_buttons(account: Account) -> Iterator[str]:
     yield f'- Ask a person at Evergreen: the button "{ASK_A_PERSON}" under this answer.'
 
 
+def about_the_sum(invoice: Invoice) -> Iterator[str]:
+    price = sum(max(line.amount, 0) for line in invoice.lines)
+    before = -sum(min(line.amount, 0) for line in invoice.lines)
+    if invoice.reason == "subscription_update" and invoice.total > 0 and before:
+        yield (
+            f"  - So it's {dollars(price)} for the rest of the month at the new price, "
+            f"minus {dollars(before)} that was already paid for it."
+        )
+
+
 def about_invoices(account: Account) -> Iterator[str]:
     for invoice in account.invoices[:MOST_INVOICES]:
         reason = REASONS.get(invoice.reason, "something else")
         title = f"Invoice {invoice.number} from {day(invoice.finalized_at)} for {reason}"
         yield f"- {title}: {about_payment(account, invoice)}"
         yield from (f"  - {line.description}: {signed(line.amount)}" for line in invoice.lines)
+        yield from about_the_sum(invoice)
         if refund := about_refund(account, invoice):
             yield f"  - {refund}"
     if not account.invoices:
@@ -308,6 +348,7 @@ def facts(account: Account) -> str:
             f"Today is {day(account.time)}. The ID of this account is {account.customer.id}.",
             "",
             *about_plan(account),
+            *about_the_credit_left(account),
             *about_payments(account),
             "",
             "What the customer can do now:",

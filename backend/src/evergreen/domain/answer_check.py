@@ -46,6 +46,12 @@ ENGLISH = frozenset(
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 QUOTED = re.compile(r'"([^"\n]{2,80})"')
 BUTTON = re.compile(r"\b(?:[Tt]he|[Aa]) '?([A-Z]\w*(?: (?!the\b)\w+){0,4})'? button\b")
+SAME_SENTENCE = r"(?:[^.;]|\.\d)*"
+ONLY_POSSIBLE = re.compile(
+    rf"\brefund\b{SAME_SENTENCE}\bcan(?: still| also| now)? be requested\b|"
+    rf"\byou can(?: still| also| now)? (?:request|ask for)\b{SAME_SENTENCE}\brefund\b",
+    re.IGNORECASE,
+)
 PERIOD = re.compile(
     r"(?<!the )(?<!your )(?<!each )(?<!every )\b(next|last) (week|month|year)\b", re.IGNORECASE
 )
@@ -213,6 +219,8 @@ def is_english(sentence: str) -> bool:
 def mistakes_about_a_request(answer: str, refund: Refund) -> Iterator[str]:
     if refund.amount not in read_numbers(answer).amounts:
         yield f"Say that a refund of {dollars(refund.amount)} is requested."
+    if ONLY_POSSIBLE.search(answer):
+        yield "Say that the refund is requested now, not that it can be."
     if ASK_A_PERSON.lower() in answer.lower():
         yield f'Leave out "{ASK_A_PERSON}", because a person already gets the refund.'
 
@@ -227,8 +235,8 @@ def mistakes(answer: str, known: Known) -> list[str]:
     ]
     found += [message for pattern, message in NEVER if pattern.search(answer)]
     found += [
-        f"Don't write \"{claim}\", because that didn't happen."
-        for claim in wrong_claims(answer, known.account, asked_now=known.requested is not None)
+        f'Don\'t write "{claim}", because {why}.'
+        for claim, why in wrong_claims(answer, known.account, asked_now=known.requested is not None)
     ]
     if known.requested:
         found += mistakes_about_a_request(answer, known.requested)

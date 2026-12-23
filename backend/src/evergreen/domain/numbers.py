@@ -72,8 +72,13 @@ INVOICE_NUMBER = re.compile(
     r"\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4,12}(?:-[A-Z0-9]{1,8})?-\d+\b|"
     r"\b(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{6,16}(?:-\d+)?\b"
 )
+TIMES = "\u00d7"
 SAME_UNIT = dict.fromkeys(
-    ("person", "people", "user", "member", "colleague", "teammate"), "seat"
+    (
+        *("person", "people", "user", "member", "colleague", "teammate"),
+        *(f"{TIMES} pro", f"{TIMES} team"),
+    ),
+    "seat",
 ) | {"charge": "payment"}
 UNIT = "|".join(
     (

@@ -127,6 +127,12 @@ PRO_LATE = replace(
 TEAM_TRIED = plan(TEAM, "2027-01-08", "2027-02-08", seats=5)
 TEAM_BEFORE = plan(TEAM, "2027-01-08", "2027-02-08", seats=10)
 PRO_WITH_CREDIT = plan(PRO, "2027-01-08", "2027-02-08")
+PRO_AFTER_CREDIT = replace(
+    PRO_WITH_CREDIT,
+    status=Status.CANCELED,
+    ended_at=on("2027-02-08"),
+    cancel_reason="cancellation_requested",
+)
 PRO_UNPAID = replace(
     plan(PRO, "2026-12-04", "2027-01-04"),
     status=Status.PAST_DUE,
@@ -329,7 +335,13 @@ ACCOUNTS = {
             ],
             refund("POPLAR9V-0002", "2027-01-10", which),
         )
-        for which in (RefundState.WAITING, RefundState.REJECTED, RefundState.REFUNDED)
+        for which in RefundState
     },
 }
 ACCOUNTS["downgraded"] = replace(ACCOUNTS["credit"], time=on("2027-01-21"))
+ACCOUNTS["credit_after_pro"] = replace(
+    ACCOUNTS["credit"],
+    customer=Customer("demo-41", "cus_1", state=State(PRO_AFTER_CREDIT)),
+    time=on("2027-02-15"),
+    entries=(changed("2027-02-08", PRO_WITH_CREDIT, PRO_AFTER_CREDIT), *ACCOUNTS["credit"].entries),
+)
