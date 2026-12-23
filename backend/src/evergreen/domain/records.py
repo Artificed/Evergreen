@@ -1,12 +1,14 @@
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Any
 
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import State
-from evergreen.domain.invoices import Invoice, LateInvoice
+from evergreen.domain.invoices import Invoice, LateInvoice, Line
+from evergreen.domain.plan_changes import Choice, Preview, Price
 from evergreen.domain.plans import PLANS, Feature
 from evergreen.domain.subscriptions import Status, Subscription
 
@@ -87,6 +89,10 @@ def state_record(state: State) -> Record:
     }
 
 
+def line_records(lines: Iterable[Line]) -> list[Record]:
+    return [{"description": line.description, "amount": line.amount} for line in lines]
+
+
 def invoice_record(invoice: Invoice) -> Record:
     return {
         "id": invoice.id,
@@ -98,10 +104,48 @@ def invoice_record(invoice: Invoice) -> Record:
         "total": invoice.total,
         "amount_due": invoice.amount_due,
         "amount_paid": invoice.amount_paid,
-        "lines": [
-            {"description": line.description, "amount": line.amount} for line in invoice.lines
-        ],
+        "lines": line_records(invoice.lines),
     }
+
+
+def preview_record(preview: Preview) -> Record:
+    price = preview.price
+    return {
+        "id": preview.id,
+        "plan": preview.choice.plan.id,
+        "seats": preview.choice.seats,
+        "price_id": price.price_id,
+        "currency": price.currency,
+        "due_today": price.due_today,
+        "credit": price.credit,
+        "lines": line_records(price.lines),
+        "subscription_id": preview.subscription_id,
+        "item_id": preview.item_id,
+        "fingerprint": preview.fingerprint,
+        "time": preview.time.isoformat(),
+        "ends_trial": preview.ends_trial,
+        "expires_at": int(preview.expires_at.timestamp()),
+    }
+
+
+def read_preview(record: Record) -> Preview:
+    return Preview(
+        id=record["id"],
+        choice=Choice(PLANS[record["plan"]], int(record["seats"])),
+        price=Price(
+            price_id=record["price_id"],
+            currency=record["currency"],
+            due_today=int(record["due_today"]),
+            credit=int(record["credit"]),
+            lines=tuple(Line(line["description"], int(line["amount"])) for line in record["lines"]),
+        ),
+        subscription_id=record["subscription_id"],
+        item_id=record["item_id"],
+        fingerprint=record["fingerprint"],
+        time=datetime.fromisoformat(record["time"]),
+        ends_trial=record["ends_trial"],
+        expires_at=datetime.fromtimestamp(int(record["expires_at"]), UTC),
+    )
 
 
 def fingerprint(record: Record) -> str:
