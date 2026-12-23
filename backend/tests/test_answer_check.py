@@ -310,6 +310,25 @@ def test_an_answer_says_how_much_was_requested() -> None:
     assert mistakes("A refund is requested.", known) == ["Say that a refund of $5.00 is requested."]
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "A refund of $10.00 for invoice OAKTR9P2-0004 can be requested.",
+        "You can still request a refund of $10.00.",
+        "You can ask for a refund of $10.00 for that payment.",
+    ],
+)
+def test_a_request_that_was_made_is_not_only_possible(answer: str) -> None:
+    advice = "Say that the refund is requested now, not that it can be."
+    assert advice in wrong(answer, asked_now=True)
+    assert advice not in wrong(answer)
+
+
+def test_another_refund_may_be_impossible_after_a_request() -> None:
+    answer = "The refund of $10.00 is requested. A refund for December can't be requested anymore."
+    assert not wrong(answer, asked_now=True)
+
+
 def test_the_button_for_a_person_is_only_named_when_it_is_there() -> None:
     answer = 'Use the "Ask a person" button if you need more help.'
     assert not wrong(answer)
