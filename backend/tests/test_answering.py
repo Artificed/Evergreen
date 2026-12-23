@@ -118,8 +118,9 @@ def test_no_suggestion_is_shown_without_an_answer() -> None:
 
 
 def test_a_model_that_is_down_gives_no_answer() -> None:
-    outcome = ask(FakeModel(ModelError("ReadTimeoutError")))
-    assert (outcome.text, outcome.error, outcome.usage) == (None, "ReadTimeoutError", Usage())
+    outcome = ask(FakeModel(ModelError("ReadTimeoutError", 1_500)))
+    assert (outcome.text, outcome.error) == (None, "ReadTimeoutError")
+    assert outcome.usage == Usage(micro_dollars=1_500)
 
 
 def test_a_model_that_never_answers_is_stopped() -> None:

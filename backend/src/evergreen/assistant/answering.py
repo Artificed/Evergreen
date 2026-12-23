@@ -150,6 +150,7 @@ def answer(
         try:
             reply = model.reply(SYSTEM, talk.messages, TOOLS)
         except ModelError as error:
+            talk.usage += Usage(micro_dollars=error.micro_dollars)
             return talk.end(None, error.reason)
         talk.usage += reply.usage
         talk.messages.append(reply.message)

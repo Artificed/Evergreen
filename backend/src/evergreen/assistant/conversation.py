@@ -8,9 +8,10 @@ type Message = dict[str, Any]
 
 
 class ModelError(Exception):
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, micro_dollars: int = 0) -> None:
         super().__init__(reason)
         self.reason = reason
+        self.micro_dollars = micro_dollars
 
 
 @dataclass(frozen=True, slots=True)

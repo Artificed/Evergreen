@@ -4,12 +4,13 @@ from typing import TYPE_CHECKING, Any, cast
 
 import boto3
 import pytest
-from botocore.exceptions import ClientError, ReadTimeoutError
+from botocore.exceptions import ClientError, ConnectTimeoutError, ReadTimeoutError
 from botocore.stub import ANY, Stubber
 
 from evergreen.adapters.bedrock import (
     LONGEST_REPLY,
     MODELS,
+    MOST_TRIES,
     PATIENT,
     BedrockModel,
     ModelSettings,
@@ -27,8 +28,11 @@ SETTINGS = ModelSettings("example.model-v1:0", 0.15, 0.60, {"temperature": 0.0},
 ASKED = [customer_says("When do I pay?")]
 
 
-def response(*content: dict[str, Any], stopped: str = "end_turn") -> dict[str, Any]:
+def response(
+    *content: dict[str, Any], stopped: str = "end_turn", retries: int = 0
+) -> dict[str, Any]:
     return {
+        "ResponseMetadata": {"HTTPStatusCode": 200, "RetryAttempts": retries},
         "output": {"message": {"role": "assistant", "content": list(content)}},
         "stopReason": stopped,
         "usage": {"inputTokens": 1_001, "outputTokens": 100, "totalTokens": 1_101},
@@ -88,24 +92,45 @@ class BrokenClient:
         return self._answer
 
 
+def broken(answer: dict[str, Any] | Exception) -> BedrockModel:
+    return BedrockModel(cast("BedrockRuntimeClient", BrokenClient(answer)), SETTINGS)
+
+
 @pytest.mark.parametrize(
-    ("answer", "reason"),
+    ("answer", "reason", "cost"),
     [
         (
             ClientError({"Error": {"Code": "ThrottlingException"}}, "Converse"),
             "ThrottlingException",
+            0,
         ),
-        (ReadTimeoutError(endpoint_url="https://bedrock.example"), "ReadTimeoutError"),
-        (response(stopped="malformed_model_output") | {"output": {}}, "malformed_model_output"),
+        (ConnectTimeoutError(endpoint_url="https://bedrock.example"), "ConnectTimeoutError", 0),
+        (
+            response(stopped="malformed_model_output") | {"output": {}},
+            "malformed_model_output",
+            211,
+        ),
     ],
 )
-def test_a_model_that_breaks_down_names_the_reason(
-    answer: dict[str, Any] | Exception, reason: str
+def test_a_model_that_breaks_down_names_the_reason_and_the_cost(
+    answer: dict[str, Any] | Exception, reason: str, cost: int
 ) -> None:
-    model = BedrockModel(cast("BedrockRuntimeClient", BrokenClient(answer)), SETTINGS)
     with pytest.raises(ModelError) as failed:
-        model.reply("Be kind.", ASKED, TOOLS)
-    assert failed.value.reason == reason
+        broken(answer).reply("Be kind.", ASKED, TOOLS)
+    assert (failed.value.reason, failed.value.micro_dollars) == (reason, cost)
+
+
+def test_a_try_without_an_answer_counts_as_the_most_it_can_cost() -> None:
+    second_try = broken(response({"text": "Hello."}, retries=1))
+    no_answer = second_try.reply("Be kind.", ASKED, TOOLS).usage.micro_dollars - 211
+    longest_reply = SETTINGS.micro_dollars(0, LONGEST_REPLY)
+    assert longest_reply < no_answer < 1.5 * longest_reply
+
+    with pytest.raises(ModelError, match="ReadTimeoutError") as failed:
+        broken(ReadTimeoutError(endpoint_url="https://bedrock.example")).reply(
+            "Be kind.", ASKED, TOOLS
+        )
+    assert failed.value.micro_dollars == MOST_TRIES * no_answer
 
 
 def test_the_functions_and_the_test_questions_may_use_the_model_that_they_ask() -> None:

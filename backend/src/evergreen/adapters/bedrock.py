@@ -1,10 +1,16 @@
+import json
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import (
+    BotoCoreError,
+    ClientError,
+    ConnectionClosedError,
+    ReadTimeoutError,
+)
 
 from evergreen.assistant.conversation import Message, ModelError, Reply, ToolCall, Usage
 from evergreen.assistant.tools import Tool
@@ -14,10 +20,12 @@ if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime.type_defs import ConverseResponseTypeDef
 
 LONGEST_REPLY = 1_000
+SHORTEST_TOKEN = 3
+MOST_TRIES = 2
 PATIENT = Config(
     connect_timeout=2,
     read_timeout=12,
-    retries={"mode": "standard", "total_max_attempts": 2},
+    retries={"mode": "standard", "total_max_attempts": MOST_TRIES},
 )
 
 
@@ -76,18 +84,24 @@ class BedrockModel:
             "inferenceConfig": {"maxTokens": LONGEST_REPLY, **self._settings.settings},
             "additionalModelRequestFields": self._settings.own_settings,
         }
+        longest = len(json.dumps(request)) // SHORTEST_TOKEN
+        no_answer = self._settings.micro_dollars(longest, LONGEST_REPLY)
         try:
-            return self._read(self._client.converse(**request))
+            return self._read(self._client.converse(**request), no_answer)
         except ClientError as error:
             raise ModelError(error.response["Error"]["Code"]) from error
+        except (ConnectionClosedError, ReadTimeoutError) as error:
+            raise ModelError(type(error).__name__, MOST_TRIES * no_answer) from error
         except BotoCoreError as error:
             raise ModelError(type(error).__name__) from error
 
-    def _read(self, response: ConverseResponseTypeDef) -> Reply:
+    def _read(self, response: ConverseResponseTypeDef, no_answer: int) -> Reply:
         message, tokens = response["output"].get("message"), response["usage"]
-        if message is None:
-            raise ModelError(response["stopReason"])
         read, written = tokens["inputTokens"], tokens["outputTokens"]
+        tried_before = response["ResponseMetadata"]["RetryAttempts"]
+        cost = self._settings.micro_dollars(read, written) + tried_before * no_answer
+        if message is None:
+            raise ModelError(response["stopReason"], cost)
         content = message["content"]
         return Reply(
             message=cast("Message", message),
@@ -97,6 +111,6 @@ class BedrockModel:
                 for block in content
                 if (call := block.get("toolUse"))
             ),
-            usage=Usage(1, read, written, self._settings.micro_dollars(read, written)),
+            usage=Usage(1, read, written, cost),
             complete=response["stopReason"] != "max_tokens",
         )
