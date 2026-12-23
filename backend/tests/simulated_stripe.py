@@ -3,6 +3,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from evergreen.adapters.stripe_payments import Payment
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.events import HANDLED_EVENTS
@@ -250,6 +251,24 @@ class SimulatedStripe:
         )
         self.send("invoice.paid")
         self.set(each, status=Status.ACTIVE)
+
+    def late_invoices(self, subscription_id: str) -> list[str]:
+        return [
+            invoice.id
+            for each in self.subscriptions
+            if each.now.id == subscription_id and each.now.status is Status.PAST_DUE
+            for invoice in reversed(each.invoices)
+            if invoice.unpaid
+        ]
+
+    def pay_invoice(self, invoice_id: str, _event_id: str) -> Payment:
+        each = self.last
+        if each is None or invoice_id not in self.late_invoices(each.now.id):
+            return Payment.NOT_OPEN
+        if not self.card_works:
+            return Payment.DECLINED
+        self.pay()
+        return Payment.PAID
 
     def resume(self) -> None:
         each = self.last

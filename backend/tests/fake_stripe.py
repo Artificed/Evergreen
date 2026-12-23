@@ -1,6 +1,6 @@
 import json
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from threading import Lock
 from typing import Any
@@ -47,6 +47,10 @@ def listed(rows: Iterable[Row]) -> Row:
     return {"object": "list", "url": "/v1/list", "has_more": False, "data": list(rows)}
 
 
+def pairs(row: Row) -> Iterator[tuple[str, str]]:
+    return ((name, value) for name, value in row.items() if isinstance(value, str))
+
+
 def monthly(plan: Plan, quantity: int) -> int:
     return plan.monthly_cents * -(-quantity // plan.seats_per_price)
 
@@ -57,6 +61,7 @@ class FakeStripe(HTTPClient):
     asked: list[Asked] = field(default_factory=list)
     clocks: dict[str, Row] = field(default_factory=dict)
     customers: dict[str, Row] = field(default_factory=dict)
+    invoices: dict[str, Row] = field(default_factory=dict)
     sessions: dict[str, Row] = field(default_factory=dict)
     subscriptions: dict[str, Row] = field(default_factory=dict)
     answers: dict[str, tuple[Row, Row]] = field(default_factory=dict)
@@ -142,8 +147,24 @@ class FakeStripe(HTTPClient):
             return listed(self.of_customer(self.subscriptions, fields["customer"]))
         return self.update(path[0], fields)
 
-    def answer_invoices(self, method: str, _path: list[str], fields: dict[str, str]) -> Row:
-        return listed([]) if method == "get" else self.preview(fields)
+    def answer_invoices(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
+        match [method, *path]:
+            case ["get"]:
+                wanted = fields.items() - {("limit", "100")}
+                found = [row for row in self.invoices.values() if wanted <= {*pairs(row)}]
+                return listed(reversed(found))
+            case ["get", invoice_id]:
+                return self.invoices[invoice_id]
+            case ["post", "create_preview"]:
+                return self.preview(fields)
+            case ["post", invoice_id, "pay"]:
+                invoice = self.invoices[invoice_id]
+                if invoice["status"] != "open":
+                    raise RefusedError(400, type="invalid_request_error")
+                if not self.card_works:
+                    raise RefusedError(402, type="card_error", code="card_declined")
+                invoice["status"] = "paid"
+        return self.invoices[path[0]]
 
     def add(self, rows: dict[str, Row], prefix: str, kind: str, fields: Row) -> Row:
         row_id = f"{prefix}_{len(rows) + 1}"
