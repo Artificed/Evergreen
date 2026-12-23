@@ -110,20 +110,23 @@ function placeNotes(stretches: readonly Stretch[], xOf: XOf, today: number, widt
   });
 }
 
-function placeTicks({ first, last }: Days, dayWidth: number, xOf: XOf, flag: number): Tick[] {
+type Sight = { edge: number; from: number; to: number };
+
+function placeTicks(days: Days, dayWidth: number, xOf: XOf, flag: number, sight: Sight): Tick[] {
+  const { first, last } = days;
   const every = 7 * Math.max(1, Math.ceil(TICK_ROOM / (7 * dayWidth)));
-  const days = Array.from({ length: last - first + 1 }, (_, index) => first + index);
-  return days
+  return Array.from({ length: last - first + 1 }, (_, index) => first + index)
     .filter((day) => (day + 3) % every === 0)
     .map((day) => {
       const at = xOf(day);
+      const ends = at + TICK_TEXT;
       const isNearFlag = Math.abs(at + TICK_TEXT / 2 - flag) < (FLAG.width + TICK_TEXT) / 2 + 5;
-      const fits = at + TICK_TEXT <= xOf(last + 1);
-      return { at, text: fits && !isNearFlag ? formatShortDay(toDate(day)) : null };
+      const isFading = at < sight.from && ends > sight.edge;
+      const isCut = (at < sight.to && ends > sight.to) || ends > xOf(last + 1);
+      const isSeen = !isNearFlag && !isFading && !isCut;
+      return { at, text: isSeen ? formatShortDay(toDate(day)) : null };
     });
 }
-
-type Sight = { from: number; to: number };
 
 function placeLabel(at: number, line: number, width: number, sight: Sight, taken: Box[][]) {
   const ends = at - 4 + width;
@@ -147,7 +150,7 @@ export function layOutChart(days: Days, view: View): Chart {
   const width = xOf(last + 1);
   const today = Math.round(xOf(day + NOW));
   const left = share === null ? 0 : today - Math.round(room * share);
-  const sight = { from: share === null ? 0 : left + FADE, to: left + room };
+  const sight = { edge: left, from: share === null ? 0 : left + FADE, to: left + room };
   const flag = clamp(today, FLAG.width / 2, width - FLAG.width / 2);
   const notes = placeNotes(stretches, xOf, today, widthOf);
   const drawn = [...boxesAround(stretches, xOf), ...notes];
@@ -174,7 +177,7 @@ export function layOutChart(days: Days, view: View): Chart {
     flag: { at: flag, text: formatShortDay(toDate(Math.floor(day))) },
     lines: drawLines(stretches, xOf),
     notes,
-    ticks: placeTicks(days, dayWidth, xOf, flag),
+    ticks: placeTicks(days, dayWidth, xOf, flag, sight),
     marks: shown.toReversed().map(placeMark).toReversed(),
   };
 }

@@ -118,7 +118,7 @@ const emails: [string, SentEmail["kind"], string, string][] = [
   [
     "email.payment_received",
     "payment_received",
-    "Thanks for your payment",
+    "Thanks for your payment of $10.00",
     "We got your payment of $10.00. Invoice EVG-0002 is on your account page.",
   ],
   [

@@ -34,7 +34,7 @@ function describeShuffle({ changed, handled, sent }: Experiment): string {
 
 function describeCrash({ crashed_at, handled_at }: Experiment): string {
   if (!crashed_at) {
-    return "Waiting for the next event from Stripe.";
+    return "An event from Stripe is on its way. The server stops when it arrives.";
   }
   const stopped = "The server stopped in the middle of an event, before anything was saved.";
   if (!handled_at) {

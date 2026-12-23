@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeAccount } from "@/account/describe-account";
+import { describeAccount, describePlanPage } from "@/account/describe-account";
 import { isLate, isReadOnly, makeMe, onPro, onTrial, RENEWS, TRIAL_ENDS } from "@/testing/fixtures";
 
 describe("the sentence about the account", () => {
@@ -44,5 +44,27 @@ describe("the sentence about the account", () => {
     expect(describeAccount(isLate()).text).toBe(
       "You keep everything in Pro until Friday, 5 February. If your card isn't fixed by then, you can still see everything but not change it.",
     );
+  });
+});
+
+describe("the sentence above the plans", () => {
+  it.each([
+    [
+      "the plan and its price",
+      onPro(),
+      "You're on Pro. It costs $10.00 a month. The next payment is on Friday, 29 January.",
+    ],
+    [
+      "that a late payment comes first",
+      isLate(),
+      "Your payment failed. Fix your card first. After the payment you can change your plan.",
+    ],
+    [
+      "that a cancelled plan has to stay first",
+      onPro({ ends_at: RENEWS }),
+      "Your Pro plan ends on 29 January. Keep it first, then you can change it.",
+    ],
+  ])("says %s", (_, me, text) => {
+    expect(describePlanPage(me)).toEqual({ tone: "good", title: "Change plan", text });
   });
 });

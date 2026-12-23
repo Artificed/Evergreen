@@ -21,7 +21,13 @@ const { news, waitFor } = useNews(() => me);
 const timeline = useLastLoaded(useQuery(() => ({ ...timelineQuery(me.version), select: inOrder })));
 
 const days = computed(() => layOutDays(me, timeline.data ?? []));
+const isOverview = computed(() => route.name === "account");
 const needsCard = computed(() => me.banner !== null || me.next_payment_fails);
+const whereTheCardGoes = computed(() =>
+  me.banner
+    ? "Stripe asks for your new card on its own page."
+    : "Changed your mind? Stripe asks for a working card on its own page.",
+);
 
 provide(ACCOUNT, {
   get me() {
@@ -35,16 +41,18 @@ provide(ACCOUNT, {
 <template>
   <main class="page-width pb-24">
     <AccountSummary :me="me" :news="news" @news="waitFor" />
-    <StepChart
-      :days="days"
-      :label="`Your days. Today is ${formatLongDay(me.now)}`"
-      :linked="route.name === 'account'"
-      :moving-to="me.moving_to ? toDay(me.moving_to) : null"
-    />
-    <TimeMachine v-if="me.plan !== 'free'" :me="me" />
-    <TestCard v-if="needsCard" class="mt-9">
-      Stripe asks for your new card on its own page.
+    <template v-if="isOverview">
+      <StepChart
+        :days="days"
+        :label="`Your days. Today is ${formatLongDay(me.now)}`"
+        :moving-to="me.moving_to ? toDay(me.moving_to) : null"
+        linked
+      />
+      <TimeMachine v-if="me.plan !== 'free'" :me="me" />
+    </template>
+    <TestCard v-if="needsCard" :class="isOverview ? 'mt-9' : 'mt-2 mb-7'">
+      {{ whereTheCardGoes }}
     </TestCard>
-    <div class="pt-[clamp(2.75rem,5vw,4.25rem)]"><RouterView /></div>
+    <RouterView />
   </main>
 </template>

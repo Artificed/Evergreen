@@ -73,7 +73,7 @@ test("crashes the server without a mouse and keeps the place", async ({ api, pag
   await expect(button).toBeVisible();
   await tabTo(page, button);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "Waiting for the next" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "is on its way" })).toBeVisible();
   api.me = crash({
     crashed_at: "2026-12-23T09:00:00Z",
     event_type: "customer.updated",

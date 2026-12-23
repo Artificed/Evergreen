@@ -68,6 +68,7 @@ test("changes the plan for the price that was shown", async ({ api, page }) => {
 
   await page.goto("/account");
   await page.getByRole("link", { name: "Change plan" }).click();
+  await expect(page.getByRole("heading", { name: /^Free/ })).toBeInViewport();
   await page.getByRole("button", { name: "More seats" }).click();
   await page.getByRole("button", { name: "Change to Team" }).click();
   await page.getByRole("button", { name: "Pay $53.23 and change" }).click();

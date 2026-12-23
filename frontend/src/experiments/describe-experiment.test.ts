@@ -42,7 +42,9 @@ describe("a crash", () => {
 
   it("waits for an event", () => {
     const waiting = makeExperiment("crash", { event_type: null, sent: 1 });
-    expect(describeExperiment(waiting)).toBe("Waiting for the next event from Stripe.");
+    expect(describeExperiment(waiting)).toBe(
+      "An event from Stripe is on its way. The server stops when it arrives.",
+    );
   });
 
   it.each([

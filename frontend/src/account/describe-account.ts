@@ -60,3 +60,15 @@ export function describeAccount(me: Me): Summary {
   const state = stateOf(me);
   return { tone: TONES[state.kind], ...tell(me, state) };
 }
+
+function whatComesFirst(me: Me, text: string): string {
+  if (me.banner) {
+    return "Fix your card first. After the payment you can change your plan.";
+  }
+  return me.ends_at ? "Keep it first, then you can change it." : text;
+}
+
+export function describePlanPage(me: Me): Summary {
+  const { text, title } = describeAccount(me);
+  return { tone: "good", title: "Change plan", text: `${title}. ${whatComesFirst(me, text)}` };
+}

@@ -12,7 +12,9 @@ const account = useAccount();
 </script>
 
 <template>
-  <div class="grid gap-x-15 gap-y-14 xl:grid-cols-[minmax(0,1fr)_19rem]">
+  <div
+    class="grid gap-x-15 gap-y-14 pt-[clamp(2.75rem,5vw,4.25rem)] xl:grid-cols-[minmax(0,1fr)_19rem]"
+  >
     <div class="grid min-w-0 content-start gap-14">
       <section v-if="account.me.plan === 'free'">
         <h2 class="text-section">Pick a plan</h2>
