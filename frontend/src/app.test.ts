@@ -110,6 +110,18 @@ describe("the account", () => {
     expect(screen.queryByRole("link", { name: "Change plan" })).not.toBeInTheDocument();
   });
 
+  it("says which payments went back to the card", async () => {
+    openPage("/account", {
+      me: onPro(),
+      invoices: [
+        makeInvoice({ id: "in_2", refunded: 1000 }),
+        makeInvoice({ id: "in_1", refunded: 400 }),
+      ],
+    });
+    expect(await screen.findByRole("cell", { name: "Refunded" })).toBeVisible();
+    expect(screen.getByRole("cell", { name: "Partly refunded" })).toBeVisible();
+  });
+
   it("says that nobody charges the unpaid invoice of a plan that has ended", async () => {
     openPage("/account", {
       me: makeMe({ status: "canceled", version: 20 }),

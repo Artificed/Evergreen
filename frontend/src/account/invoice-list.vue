@@ -16,6 +16,13 @@ const STATUS: Record<Invoice["status"], string> = {
   void: "Cancelled",
 };
 
+function describeStatus({ amount_paid, refunded, status }: Invoice): string {
+  if (refunded > 0) {
+    return refunded < amount_paid ? "Partly refunded" : "Refunded";
+  }
+  return STATUS[status];
+}
+
 const invoices = useLastLoaded(useQuery(() => invoicesQuery(me.version)));
 const hasLeftovers = computed(
   () =>
@@ -31,29 +38,27 @@ const hasLeftovers = computed(
         Your invoices, newest first
       </caption>
       <tbody>
-        <tr
-          v-for="{ currency, finalized_at, id, page_url, status, total } in data"
-          :key="id"
-          class="border-t border-rule"
-        >
+        <tr v-for="invoice in data" :key="invoice.id" class="border-t border-rule">
           <th class="py-2.5 text-left font-normal" scope="row">
             <a
-              v-if="page_url"
-              :aria-label="`Invoice of ${formatDay(finalized_at)} on Stripe's page`"
-              :href="page_url"
+              v-if="invoice.page_url"
+              :aria-label="`Invoice of ${formatDay(invoice.finalized_at)} on Stripe's page`"
+              :href="invoice.page_url"
               rel="noreferrer"
               target="_blank"
             >
-              {{ formatDay(finalized_at) }}
+              {{ formatDay(invoice.finalized_at) }}
             </a>
-            <template v-else>{{ formatDay(finalized_at) }}</template>
+            <template v-else>{{ formatDay(invoice.finalized_at) }}</template>
           </th>
-          <td class="py-2.5 text-right whitespace-nowrap">{{ formatMoney(total, currency) }}</td>
+          <td class="py-2.5 text-right whitespace-nowrap">
+            {{ formatMoney(invoice.total, invoice.currency) }}
+          </td>
           <td
-            :class="{ 'text-alarm': status === 'open' && me.banner }"
+            :class="{ 'text-alarm': invoice.status === 'open' && me.banner }"
             class="w-22 py-2.5 text-right"
           >
-            {{ STATUS[status] }}
+            {{ describeStatus(invoice) }}
           </td>
         </tr>
       </tbody>
