@@ -47,8 +47,14 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "UseQueues"
-    actions   = ["sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:SendMessage"]
+    sid = "UseQueues"
+    actions = [
+      "sqs:ChangeMessageVisibility",
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+      "sqs:SendMessage",
+    ]
     resources = ["arn:aws:sqs:${local.regional}:${local.name_patterns[each.key]}"]
   }
 
