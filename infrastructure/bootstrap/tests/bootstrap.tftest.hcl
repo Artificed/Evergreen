@@ -141,9 +141,24 @@ run "an_environment_can_only_reach_its_own_resources" {
     condition = alltrue([
       for policy in data.aws_iam_policy_document.environment_boundary : toset(flatten([
         for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
-      ])) == toset(["dynamodb:ListStreams", "xray:PutTelemetryRecords", "xray:PutTraceSegments"])
+        ])) == toset([
+        "dynamodb:ListStreams",
+        "logs:CreateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:DescribeLogGroups",
+        "logs:DescribeResourcePolicies",
+        "logs:GetLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:PutResourcePolicy",
+        "logs:UpdateLogDelivery",
+        "states:SendTaskSuccess",
+        "xray:GetSamplingRules",
+        "xray:GetSamplingTargets",
+        "xray:PutTelemetryRecords",
+        "xray:PutTraceSegments",
+      ])
     ])
-    error_message = "A function can only use all resources where AWS accepts nothing else."
+    error_message = "A role can only use all resources where AWS accepts nothing else."
   }
 }
 
@@ -218,20 +233,40 @@ run "the_tag_says_whose_a_user_pool_is" {
   }
 }
 
-run "a_schedule_can_only_start_the_cleanup" {
+run "no_role_can_start_the_api_or_the_webhook" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.environment_boundary : environment => sort(flatten([
+        for statement in policy.statement : tolist(statement.resources) if contains(statement.actions, "lambda:InvokeFunction")
+      ]))
+      } == {
+      for environment, prefix in { preview = "evergreen-pr-*", staging = "evergreen-staging-*", production = "evergreen-production-*" } : environment => tolist([
+        for name in ["cleanup", "reminder", "timer", "watcher"] : "arn:aws:lambda:us-east-1:123456789012:function:${prefix}${name}"
+      ])
+    }
+    error_message = "Only the schedules and the workflow start functions, and these are the ones they start."
+  }
+}
+
+run "a_function_can_only_give_its_role_to_a_schedule" {
   command = apply
 
   assert {
     condition = {
       for environment, policy in data.aws_iam_policy_document.environment_boundary : environment => flatten([
-        for statement in policy.statement : tolist(statement.resources) if contains(statement.actions, "lambda:InvokeFunction")
+        for statement in policy.statement : concat(tolist(statement.resources), flatten([
+          for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
+        ])) if contains(statement.actions, "iam:PassRole")
       ])
       } == {
-      preview    = ["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-*cleanup"]
-      staging    = ["arn:aws:lambda:us-east-1:123456789012:function:evergreen-staging-*cleanup"]
-      production = ["arn:aws:lambda:us-east-1:123456789012:function:evergreen-production-*cleanup"]
+      for environment, prefix in { preview = "evergreen-pr-*", staging = "evergreen-staging-*", production = "evergreen-production-*" } : environment => [
+        "arn:aws:iam::123456789012:role/${prefix}wake-ups",
+        "StringEquals iam:PassedToService scheduler.amazonaws.com",
+      ]
     }
-    error_message = "No role can start any other function."
+    error_message = "The timer only needs the one role that starts the watcher later."
   }
 }
 
