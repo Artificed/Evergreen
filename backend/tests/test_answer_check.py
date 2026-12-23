@@ -219,6 +219,7 @@ def test_a_condition_does_not_hide_a_wrong_claim(account: str, answer: str, clai
         ("pro", "You'll get the $10.00 back if a person approves it."),
         ("pro", "Every refund is approved by a person."),
         ("pro", "A refund is possible for the January invoice, which was paid."),
+        ("pro", "A refund can only be given for a payment that was made."),
         ("upgraded", "You changed from Pro to Team on 13 January 2027, so you're on Team now."),
         ("late", "If it's never paid, the Team plan ends and you are on Free."),
         ("late", "The account stays read only then. Later the plan ends."),

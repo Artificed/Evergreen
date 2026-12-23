@@ -88,7 +88,8 @@ IF_IT_ENDED = pattern(
 )
 A_REQUEST = pattern(r"\brequest (?:for|of|to)\b.*\brefund\b")
 PAID_INVOICE = pattern(
-    r"(?<!refund)(?<!money),? (?:which|that) (?:was|is|has been)(?: already)? paid\b(?! back)"
+    r"(?<!refund)(?<!money),? (?:which|that) (?:was|is|has been)(?: already)? paid\b(?! back)|"
+    r"(?<=payment) that (?:was|were) made\b"
 )
 SEVERAL_ASKED = pattern(
     r"^(?=.*\brefund)"
