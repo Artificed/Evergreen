@@ -8,6 +8,7 @@ import { planOf } from "@/plans/plans";
 import FailPayment from "@/time/fail-payment.vue";
 import ActionButton from "@/ui/action-button.vue";
 import ErrorText from "@/ui/error-text.vue";
+import MovingDots from "@/ui/moving-dots.vue";
 
 const { me } = defineProps<{ me: Me }>();
 
@@ -35,7 +36,9 @@ const jumps = computed(() => {
   <section aria-label="Time machine" class="pt-6">
     <div role="status">
       <template v-if="me.moving_to">
-        <p class="text-lead font-semibold">Moving to {{ formatLongDay(me.moving_to) }}</p>
+        <p class="text-lead font-semibold">
+          Moving to {{ formatLongDay(me.moving_to) }}<MovingDots />
+        </p>
         <p>Stripe works through every day until then. This can take a minute or two.</p>
       </template>
       <p v-else-if="time.isPending" class="text-lead font-semibold">Moving the clock…</p>
