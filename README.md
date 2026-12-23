@@ -2,7 +2,7 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
-It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one.
+It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An operator can look at every customer, see which events are stuck and why, and send them back.
 
 ## From a change to production
 
@@ -108,6 +108,20 @@ POST /v1/demo/shuffle           sends the events of the last month again in a ra
 POST /v1/demo/crash             stops the processor in the middle of the next event
 ```
 
+The operator page has its own routes. A visitor can use the first four, but only sees their own demo account there.
+
+```text
+GET    /v1/admin/customers                 the customers, newest first, or the one with an ID
+GET    /v1/admin/customers/{id}            what a customer has, and which workflows run for them
+GET    /v1/admin/customers/{id}/timeline   what each event of a customer changed, newest first
+GET    /v1/admin/dead-letters              the events that failed three times, and why
+POST   /v1/admin/dead-letters/redrive      sends them back to the queue
+POST   /v1/session/operator/start          the address of the login page for operators
+POST   /v1/session/operator                an access token for the code from that page
+POST   /v1/session/operator/refresh        a new access token for the same login
+DELETE /v1/session/operator                logs the operator out
+```
+
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
 - Every POST that must not happen twice accepts an `Idempotency-Key`, so a request that is sent again only counts once.
 - Only one plan change of a customer runs at a time, and the invoice always has the price from the preview.
@@ -130,10 +144,11 @@ Docker is the only thing to install.
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
 | `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor or the API of an environment |
 | `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, and disconnects it with `--remove` |
+| `docker compose run --rm create-operator` | Makes a login for the operator page of an environment |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
 | `docker compose run --rm try-again` | Tries emails and steps of late payments again that failed |
 
-[Setup](docs/setup.md#3-stripe) explains the three commands for Stripe, and the last two are in the runbooks about [messages](docs/runbooks/unpublished-messages.md) and [failures](docs/runbooks/failures.md).
+[Setup](docs/setup.md) explains the commands for Stripe and for operators, and the last two are in the runbooks about [messages](docs/runbooks/unpublished-messages.md) and [failures](docs/runbooks/failures.md).
 
 ## Folders
 
