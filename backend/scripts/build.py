@@ -1,5 +1,4 @@
 import compileall
-import json
 import re
 import shutil
 import subprocess
@@ -9,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 from py_compile import PycInvalidationMode
 
-from evergreen.api.app import app
+from write_openapi import write_openapi
 
 BACKEND = Path(__file__).resolve().parent.parent
 DIST = BACKEND.parent / "dist"
@@ -93,7 +92,7 @@ def main() -> None:
         compile_for("/var/task", functions)
         write_zip(functions, DIST / "functions.zip")
 
-    (DIST / "openapi.json").write_text(json.dumps(app.openapi(), indent=2) + "\n")
+    write_openapi()
     (DIST / "sbom.json").write_text(export("--no-dev", "--format", "cyclonedx1.5"))
 
     for file in sorted(DIST.iterdir()):

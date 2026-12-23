@@ -55,6 +55,16 @@ services:
     <<: *page
     profiles: [tools]
     command: npm run api-types
+    depends_on:
+      openapi:
+        condition: service_completed_successfully
+
+  openapi:
+    <<: *backend
+    profiles: [tools]
+    command: python scripts/write_openapi.py
+    environment:
+      PYTHONPATH: src
 
   checks:
     <<: *backend
