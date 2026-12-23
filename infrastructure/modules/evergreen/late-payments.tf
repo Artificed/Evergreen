@@ -1,6 +1,8 @@
 locals {
-  late_payments     = "${local.name}-late-payments"
-  late_payments_arn = "arn:aws:states:us-east-1:${var.account_id}:stateMachine:${local.late_payments}"
+  late_payments             = "${local.name}-late-payments"
+  late_payments_arn         = "arn:aws:states:us-east-1:${var.account_id}:stateMachine:${local.late_payments}"
+  failed_workflows          = "${local.late_payments}-failed"
+  failed_workflows_rule_arn = "arn:aws:events:us-east-1:${var.account_id}:rule/${local.failed_workflows}"
 }
 
 data "aws_iam_policy_document" "late_payments_trust" {
@@ -130,4 +132,24 @@ resource "aws_sfn_state_machine" "late_payments" {
   }
 
   depends_on = [aws_iam_role_policy.late_payments, module.reminder, module.timer]
+}
+
+resource "aws_cloudwatch_event_rule" "failed_workflows" {
+  name        = local.failed_workflows
+  description = "Keeps every late payment workflow that didn't reach its end."
+
+  event_pattern = jsonencode({
+    source        = ["aws.states"]
+    "detail-type" = ["Step Functions Execution Status Change"]
+    detail = {
+      stateMachineArn = [local.late_payments_arn]
+      status          = ["ABORTED", "FAILED", "TIMED_OUT"]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "failed_workflows" {
+  rule      = aws_cloudwatch_event_rule.failed_workflows.name
+  target_id = "failures"
+  arn       = aws_sqs_queue.failures.arn
 }

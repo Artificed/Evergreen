@@ -23,7 +23,7 @@ data "aws_iam_policy_document" "failures" {
     condition {
       test     = "ArnEquals"
       variable = "aws:SourceArn"
-      values   = values(module.listener)[*].rule_arn
+      values   = concat(values(module.listener)[*].rule_arn, [local.failed_workflows_rule_arn])
     }
   }
 }

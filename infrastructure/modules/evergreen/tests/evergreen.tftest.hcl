@@ -101,6 +101,7 @@ run "names_carry_the_environment" {
         module.table.name,
         module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
+        aws_cloudwatch_event_rule.failed_workflows.name,
         aws_iam_role.late_payments.name,
         aws_iam_role.wake_ups.name,
         aws_scheduler_schedule_group.wake_ups.name,
@@ -597,6 +598,27 @@ run "the_workflow_keeps_its_tokens_to_itself" {
       one(aws_sfn_state_machine.late_payments.encryption_configuration).kms_key_id == data.aws_kms_key.data.arn
     )
     error_message = "The data of a run has to be encrypted with our own key."
+  }
+}
+
+run "a_workflow_that_fails_is_kept" {
+  command = apply
+
+  assert {
+    condition = jsondecode(aws_cloudwatch_event_rule.failed_workflows.event_pattern) == {
+      source        = ["aws.states"]
+      "detail-type" = ["Step Functions Execution Status Change"]
+      detail = {
+        stateMachineArn = ["arn:aws:states:us-east-1:123456789012:stateMachine:evergreen-pr-12-late-payments"]
+        status          = ["ABORTED", "FAILED", "TIMED_OUT"]
+      }
+    }
+    error_message = "Only the workflows of this environment that didn't reach their end belong in the queue."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_event_target.failed_workflows.arn == aws_sqs_queue.failures.arn
+    error_message = "A failed workflow has to end up in the queue with the alarm."
   }
 }
 
