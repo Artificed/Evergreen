@@ -6,7 +6,15 @@ from typing import TYPE_CHECKING, Any, cast
 
 from botocore.exceptions import ClientError
 
-from evergreen.adapters.table_rows import expiry, from_row, is_expired, key, sortable, to_row
+from evergreen.adapters.table_rows import (
+    Row,
+    expiry,
+    from_row,
+    is_expired,
+    key,
+    sortable,
+    to_row,
+)
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
@@ -31,8 +39,6 @@ from evergreen.domain.records import (
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
     from mypy_boto3_dynamodb.type_defs import TransactWriteItemTypeDef
-
-    from evergreen.adapters.table_rows import Row
 
 KEEP_MESSAGES = timedelta(days=30)
 KEEP_EXPIRED_IDS = timedelta(days=3)

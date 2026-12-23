@@ -8,7 +8,7 @@ from evergreen.domain.records import Record
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef
 
-    type Row = dict[str, AttributeValueTypeDef]
+type Row = dict[str, AttributeValueTypeDef]
 
 to_attribute = TypeSerializer().serialize
 from_attribute = TypeDeserializer().deserialize
