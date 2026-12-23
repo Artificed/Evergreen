@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from evergreen.domain.emails import day, dollars
 from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, named
 from evergreen.domain.invoices import Invoice
-from evergreen.domain.numbers import read_numbers
+from evergreen.domain.numbers import wished_amounts
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
 from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, PRO
 from evergreen.domain.refunds import (
@@ -88,7 +88,7 @@ def why_not(reason: NoRefund, invoice: Invoice, most: int) -> str:
 
 
 def wanted(amount: Decimal | None, question: str, most: int) -> int | None:
-    named = min(read_numbers(question).amounts, default=0)
+    named = min(wished_amounts(question), default=0)
     if named > most:
         return named
     return None if amount is None else int(amount * 100)

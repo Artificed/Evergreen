@@ -8,6 +8,7 @@ from evergreen.domain.claims import SENTENCE_END, wrong_claims
 from evergreen.domain.facts import ASK_A_PERSON, Account
 from evergreen.domain.numbers import (
     MONTH_NAME,
+    NUMERIC_DATE,
     WRITTEN,
     Count,
     Numbers,
@@ -59,7 +60,7 @@ ORDINAL = (
     r"tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|twentieth|thirtieth"
 )
 OTHER_DATE = (
-    r"\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b|\b\d{1,2}/\d{1,2}\b|"
+    rf"{NUMERIC_DATE.pattern}|"
     r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|"
     rf"\b(?:{ORDINAL}) of {MONTH_NAME}\b"
 )

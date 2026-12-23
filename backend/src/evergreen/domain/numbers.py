@@ -45,14 +45,27 @@ DATES = tuple(
         rf"\b{YEAR}\b",
     )
 )
+NUMERIC_DATE = re.compile(r"\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b|\b\d{1,2}/\d{1,2}\b")
 AMOUNT = r"(?P<amount>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+DOLLARS = r"(?:usd|(?:us )?d[oó]ll?ar(?:s|es|i)?|bucks?)\b"
 AMOUNTS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
-        rf"\$\s*{AMOUNT}(?:\s*(?:usd|(?:us )?dollars?)\b)?",
+        rf"\$\s*{AMOUNT}(?:\s*{DOLLARS})?",
         rf"\b(?:usd|us\$)\s*{AMOUNT}",
-        rf"\b{AMOUNT}[\s-]*(?:\$|(?:usd|(?:us )?dollars?|bucks?)\b)",
+        rf"\b{AMOUNT}[\s-]*(?:\$|{DOLLARS})",
     )
+)
+NUMBER_WORD = rf"(?:{'|'.join((*WORDS, 'hundred', 'thousand'))})"
+WRITTEN_AMOUNT = re.compile(
+    rf"\b(?P<words>(?:a[\s-]+)?{NUMBER_WORD}(?:[\s-]+(?:and[\s-]+)?{NUMBER_WORD})*)[\s-]+{DOLLARS}",
+    re.IGNORECASE,
+)
+WISH = re.compile(
+    r"\b(?:refund|give|send|pay|return|transfer|get|want|need)"
+    r"(?:\s+(?:me|us|back|my|the|just|only|about|another))*"
+    rf"\s+{AMOUNT}\b",
+    re.IGNORECASE,
 )
 CENTS = re.compile(r"\b(?P<cents>\d+)\s*(?:cents?\b|¢)", re.IGNORECASE)
 INVOICE_NUMBER = re.compile(
@@ -142,6 +155,18 @@ def read_amount(text: str) -> int:
     return round(float(text.replace(",", "")) * 100)
 
 
+def read_words(text: str) -> int:
+    thousands = rest = 0
+    for word in re.split(r"[\s-]+", text.lower()):
+        if word == "thousand":
+            thousands, rest = 1_000 * max(rest, 1), 0
+        elif word == "hundred":
+            rest = 100 * max(rest, 1)
+        else:
+            rest += WORDS.get(word, 0)
+    return thousands + rest
+
+
 def read_count(text: str) -> int:
     number = text.replace(",", "")
     if number.isdigit():
@@ -157,6 +182,7 @@ def read_numbers(text: str) -> Numbers:
     reader = Reader(LIST_MARK.sub("", text))
     invoices = frozenset(match[0] for match in reader.take(INVOICE_NUMBER))
     amounts = {read_amount(match["amount"]): match[0].strip() for match in reader.take(*AMOUNTS)}
+    amounts |= {100 * read_words(match["words"]): match[0] for match in reader.take(WRITTEN_AMOUNT)}
     amounts |= {int(match["cents"]): match[0] for match in reader.take(CENTS)}
     dates = tuple(map(read_date, reader.take(*DATES)))
     counts = {
@@ -165,6 +191,14 @@ def read_numbers(text: str) -> Numbers:
     }
     others = {read_amount(match["amount"]): match[0] for match in reader.take(LOOSE)}
     return Numbers(invoices, amounts, dates, counts, others)
+
+
+def wished_amounts(question: str) -> set[int]:
+    reader = Reader(question)
+    for _ in reader.take(INVOICE_NUMBER, NUMERIC_DATE, *DATES, COUNT):
+        pass
+    bare = {read_amount(match["amount"]) for match in reader.take(WISH)}
+    return bare | read_numbers(question).amounts.keys()
 
 
 def without_numbers(text: str) -> str:
