@@ -53,7 +53,7 @@ def clean(kind: str, leftovers: Leftovers, moment: datetime) -> int:
             deleted += 1
         except Exception:
             failed += 1
-            logger.exception("Could not delete a leftover", extra={"kind": kind, "id": leftover})
+            logger.exception("Could not delete a leftover", extra={"kind": kind})
     logger.info("Cleaned up", extra={"kind": kind, "deleted": deleted, "failed": failed})
     return failed
 

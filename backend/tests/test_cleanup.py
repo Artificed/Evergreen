@@ -133,7 +133,8 @@ def test_one_failure_does_not_stop_the_rest(cleanup: Cleanup) -> None:
 
     assert cleanup.stripe.clocks.keys() == {stuck}
     assert cleanup.users == set()
-    assert cleanup.log[0]["id"] == stuck
+    assert "StripeFailedError: InvalidRequestError 400 req_fake" in cleanup.log[0]["exception"]
+    assert stuck not in cleanup.output.getvalue()
 
 
 def test_a_stripe_that_is_down_does_not_keep_the_users(cleanup: Cleanup) -> None:
