@@ -11,7 +11,18 @@ Copy `infrastructure/bootstrap/example.tfvars` to `account.tfvars` in the same f
 - `github_repository` has both names with their IDs. `gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub` shows it in `sub_claim_prefix`, after `repo:`.
 - An account can only have one GitHub OIDC provider. Add `create_github_provider = false` if it already has one.
 - `alert_email` gets an email when an alarm goes off on staging or production. AWS sends that address a confirmation email for each of the two alert topics first, and the alerts only arrive after the link in it has been clicked. Nobody gets alerts when it's left out.
-- To keep production in its own AWS account, do these steps in both accounts and give each one its own `environments`.
+- Production has [its own AWS account](adr/0054-production-has-its-own-aws-account.md), so these steps are done in both accounts and each one gets its own `environments`.
+
+An account that [AWS Organizations creates](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_create.html) has a role for the admins of the first one. This profile in `~/.aws/config` uses it:
+
+```ini
+[profile evergreen-production]
+role_arn = arn:aws:iam::ACCOUNT_ID:role/OrganizationAccountAccessRole
+source_profile = default
+region = us-east-1
+```
+
+Every command in this guide that logs in to AWS uses the account of `AWS_PROFILE`, so run `export AWS_PROFILE=evergreen-production` first for anything about production.
 
 Log in to AWS in the terminal, then open a shell that has the right version of every tool:
 
@@ -68,7 +79,7 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 
 ## 3. Stripe
 
-Production needs a Stripe sandbox of its own. Staging and the previews can share another one, because an environment skips the events of customers that it doesn't know. Without a sandbox an environment still runs, but it answers every webhook with a 400 and nobody can start a demo account.
+All environments [share one Stripe sandbox](adr/0055-every-environment-shares-one-stripe-sandbox.md), because an environment skips the events of customers that it doesn't know. Without a sandbox an environment still runs, but it answers every webhook with a 400 and nobody can start a demo account.
 
 Create the sandbox in the Stripe Dashboard and open its [retry settings](https://dashboard.stripe.com/revenue_recovery/retries). When all retries for a payment fail, the subscription should be canceled.
 
