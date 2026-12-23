@@ -89,6 +89,7 @@ resource "aws_cognito_user_pool_client" "operator" {
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = aws_cognito_resource_server.api.scope_identifiers
   callback_urls                        = [var.operator_page]
+  logout_urls                          = [var.operator_page]
   supported_identity_providers         = ["COGNITO"]
   enable_token_revocation              = true
   prevent_user_existence_errors        = "ENABLED"

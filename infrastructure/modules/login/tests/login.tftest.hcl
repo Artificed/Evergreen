@@ -69,6 +69,11 @@ run "operators_log_in_on_the_page_of_cognito" {
   }
 
   assert {
+    condition     = aws_cognito_user_pool_client.operator.logout_urls == toset(["https://evergreen.example.com/operator"])
+    error_message = "Without it, Cognito refuses to log an operator out."
+  }
+
+  assert {
     condition     = aws_cognito_user_pool_client.operator.explicit_auth_flows == toset(["ALLOW_ADMIN_USER_PASSWORD_AUTH"])
     error_message = "Without a list, Cognito lets anyone who knows the ID of the client sign in without the login page."
   }
