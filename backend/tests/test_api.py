@@ -57,6 +57,7 @@ def test_operations_are_named_after_their_function() -> None:
 
 def test_every_post_that_must_not_happen_twice_accepts_an_idempotency_key() -> None:
     safe_to_repeat = {
+        "ask_a_person",
         "finish_login",
         "open_portal",
         "preview_change",

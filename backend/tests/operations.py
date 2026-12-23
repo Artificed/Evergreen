@@ -10,6 +10,12 @@ BODIES: dict[str, dict[str, Any]] = {
     "preview_change": {"plan": "team"},
     "change_plan": {"preview_id": str(uuid4())},
     "finish_login": {"code": "a-code", "state": "a-state"},
+    "ask_the_assistant": {"text": "When do I pay?"},
+}
+IDS = {
+    "feature": "export",
+    "customer_id": "demo-1",
+    "question_id": "question-1",
 }
 
 
@@ -20,10 +26,8 @@ class Operation:
     route: str
     roles: frozenset[str]
 
-    def path(self, customer_id: str = "demo-1") -> str:
-        path = self.route.replace("{feature}", "export").replace("{customer_id}", customer_id)
-        assert "{" not in path, f"{self.name} needs an example of its path in tests/operations.py"
-        return path
+    def path(self, **ids: str) -> str:
+        return self.route.format(**IDS | ids)
 
     @property
     def body(self) -> dict[str, Any] | None:

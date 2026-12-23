@@ -75,13 +75,14 @@ def create_users() -> dict[str, str]:
 
 def create_events_queue() -> dict[str, str]:
     sqs = boto3.client("sqs")
-    dead, queue = (
+    dead, queue, questions = (
         sqs.create_queue(QueueName=f"evergreen-test-{name}.fifo", Attributes={"FifoQueue": "true"})
-        for name in ("dead", "events")
+        for name in ("dead", "events", "questions")
     )
     arn = sqs.get_queue_attributes(QueueUrl=dead["QueueUrl"], AttributeNames=["QueueArn"])
     return {
         "QUEUE_URL": queue["QueueUrl"],
+        "QUESTIONS_URL": questions["QueueUrl"],
         "DEAD_LETTERS_URL": dead["QueueUrl"],
         "DEAD_LETTERS_ARN": arn["Attributes"]["QueueArn"],
     }

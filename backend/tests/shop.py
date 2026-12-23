@@ -9,6 +9,7 @@ from evergreen.domain.customers import Customer
 
 GUEST = claims_of("demo-1")
 CHANGE = "/v1/subscription/change"
+QUESTIONS = "/v1/assistant/questions"
 
 
 class Shop:
@@ -38,6 +39,17 @@ class Shop:
 
     def change(self, preview_id: str, key: str | None = None) -> Answer:
         return self.post(CHANGE, {"preview_id": preview_id}, key)
+
+    @property
+    def customer(self) -> Customer:
+        customer = self.api.table.account("demo-1", datetime.now(UTC))
+        assert customer
+        return customer
+
+    @property
+    def questions(self) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = self.api.call("GET", QUESTIONS, claims=GUEST).body["items"]
+        return items
 
     def asked(self, method: str, path: str) -> list[Asked]:
         return [each for each in self.stripe.asked if (each.method, each.path) == (method, path)]

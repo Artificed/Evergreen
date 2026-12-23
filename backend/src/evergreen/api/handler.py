@@ -10,7 +10,6 @@ from mangum import Mangum
 from mangum.types import LambdaContext, LambdaEvent
 
 from evergreen.adapters.aws import FAIL_FAST
-from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.dead_letters import DeadLetterQueue
@@ -18,6 +17,9 @@ from evergreen.adapters.demo_limits import DemoLimits
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.login_page import LoginPage
+from evergreen.adapters.model_budget import ModelBudget
+from evergreen.adapters.question_queue import QuestionQueue
+from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.step_functions import LatePayments
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
@@ -34,6 +36,7 @@ from evergreen.api.demo_controls import DemoControls
 from evergreen.api.experiments import Experiments
 from evergreen.api.log import logger
 from evergreen.api.once import Answers
+from evergreen.api.questions import Questions
 from evergreen.api.services import Services
 from evergreen.api.site import OnlyThroughTheSite
 from evergreen.api.subscriptions import Subscriptions
@@ -62,7 +65,7 @@ def connect_services() -> Services:
     dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
     sqs = boto3.client("sqs", config=FAIL_FAST)
     table = os.environ["TABLE_NAME"]
-    store, demo = BillingTable(dynamodb, table), DemoTable(dynamodb, table)
+    store, demo = QuestionTable(dynamodb, table), DemoTable(dynamodb, table)
     billing, changes = StripeSubscriptions(stripe_client), ChangeTable(dynamodb, table)
     customers = StripeDemoCustomers(stripe_client, os.environ["ENVIRONMENT"])
     users = CognitoUsers(
@@ -97,6 +100,12 @@ def connect_services() -> Services:
             pages=StripePages(stripe_client, os.environ["PAGE_URL"]),
             billing=billing,
             changes=changes,
+            clock=now,
+        ),
+        questions=Questions(
+            store=store,
+            budget=ModelBudget(dynamodb, table),
+            queue=QuestionQueue(sqs, os.environ["QUESTIONS_URL"]),
             clock=now,
         ),
         store=store,

@@ -64,7 +64,7 @@ class Guest:
         operation = OPERATIONS[name]
         answer = self.api.call(
             operation.method,
-            operation.path(self.id),
+            operation.path(customer_id=self.id),
             body=operation.body,
             claims=self.claims if operation.roles else None,
             headers={"authorization": f"Bearer {self.token}", "user-agent": AGENT},

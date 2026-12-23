@@ -2,7 +2,7 @@ import json
 from base64 import urlsafe_b64encode
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import boto3
@@ -11,6 +11,7 @@ from api_tools import Api, claims_of, new_key
 from fake_stripe import FakeStripe
 from operations import OPERATIONS
 from saved_customers import DAY, NOW, make_customer, make_subscription, save, send_receipt
+from saved_questions import ask_and_answer, ask_for_a_refund, new_question, question_table
 from shop import refused
 from simulated_stripe import make_invoice
 from tables import TABLE, read_rows
@@ -50,6 +51,7 @@ class Someone:
     checkout: str
     key: str
     failed_event_id: str
+    question_ids: tuple[str, str]
 
     @property
     def id(self) -> str:
@@ -68,7 +70,8 @@ class Someone:
 
     @property
     def everything(self) -> set[str]:
-        return self.addresses | {*self.invoice_ids, self.preview_id, self.failed_event_id}
+        mine = {*self.invoice_ids, *self.question_ids, self.preview_id, self.failed_event_id}
+        return self.addresses | mine
 
     @property
     def ids(self) -> list[str]:
@@ -150,10 +153,10 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {"query": f"cursor={as_cursor(f'{NOW.isoformat()}#{other.id}')}&limit=100"},
         *({"query": f"search={each}"} for each in other.ids),
     ],
-    "admin_customer": lambda other: [{}, *({"customer_id": each} for each in other.ids)],
+    "admin_customer": lambda other: [{}, *({"ids": {"customer_id": each}} for each in other.ids)],
     "admin_timeline": lambda other: [
         {"query": f"cursor={other.cursor(other.invoice_ids[0])}"},
-        *({"customer_id": each} for each in other.ids),
+        *({"ids": {"customer_id": each}} for each in other.ids),
     ],
     "dead_letters": lambda other: [
         {},
@@ -164,6 +167,13 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {"headers": {"idempotency-key": other.key}},
         {"body": {"customer_id": other.id}},
     ],
+    "assistant_questions": lambda _: [{}],
+    "ask_the_assistant": lambda other: [
+        {"body": {"text": "When do I pay?"}},
+        {"body": {"text": "When do I pay?"}, "headers": {"idempotency-key": other.key}},
+        {"body": {"text": "When do I pay?", "customer_id": other.id}},
+    ],
+    "ask_a_person": lambda other: [{"ids": {"question_id": each}} for each in other.question_ids],
 }
 
 
@@ -217,6 +227,10 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
     api.table.receive([StoredEvent(event_id, "invoice.paid", customer.stripe_id, NOW, NOW, "in_1")])
     failure = Failure(event_id, customer.stripe_id, "StripeFailedError", 3, NOW)
     FailedEvents(boto3.client("dynamodb"), TABLE).note(failure)
+    about_money = ask_for_a_refund(customer, NOW, invoices[0].id)
+    for_a_person = new_question(NOW + timedelta(seconds=1))
+    ask_and_answer(customer, for_a_person)
+    question_table().send_to_a_person(customer, for_a_person, NOW)
     return Someone(
         customer=customer,
         subscription_id=subscription["id"],
@@ -225,6 +239,7 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
         checkout=checkout.body["url"],
         key=headers["idempotency-key"],
         failed_event_id=event_id,
+        question_ids=(about_money.id, for_a_person.id),
     )
 
 
@@ -272,7 +287,7 @@ def test_a_customer_never_sees_or_changes_another_customer(
     answers = [
         api.call(
             operation.method,
-            operation.path(attempt.pop("customer_id", me.id)),
+            operation.path(**{"customer_id": me.id} | attempt.pop("ids", {})),
             claims=claims_of(me.id),
             address=OTHER_ADDRESS,
             **pretend_to_be(other, attempt),
