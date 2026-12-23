@@ -79,6 +79,8 @@ run "names_carry_the_environment" {
         module.webhook.name,
         module.processor.name,
         module.publisher.name,
+        module.cleanup.name,
+        module.cleanup_schedule.name,
         module.table.name,
         module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
@@ -237,11 +239,37 @@ run "users_of_other_environments_stay_out_of_reach" {
 
   assert {
     condition = [
-      for statement in data.aws_iam_policy_document.api.statement : [
+      for statement in concat(data.aws_iam_policy_document.api.statement, data.aws_iam_policy_document.cleanup.statement) : [
         for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
       ] if anytrue([for action in statement.actions : startswith(action, "cognito-idp:")])
-    ] == [["StringEquals aws:ResourceTag/Environment pr-12"]]
+      ] == [
+      ["StringEquals aws:ResourceTag/Environment pr-12"],
+      ["StringEquals aws:ResourceTag/Environment pr-12"],
+    ]
     error_message = "The ID of a user pool is random, so its tag has to say whose it is."
+  }
+}
+
+run "the_cleanup_can_only_delete_users_and_read_one_key" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.cleanup.statement : one(statement.resources) => sort(statement.actions)
+      } == {
+      "arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"                         = tolist(["cognito-idp:AdminDeleteUser", "cognito-idp:ListUsers"])
+      "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/api-key" = tolist(["ssm:GetParameter"])
+      "arn:aws:kms:us-east-1:123456789012:key/mock"                                   = tolist(["kms:Decrypt"])
+    }
+    error_message = "The rows of a demo account delete themselves, so the cleanup needs no table."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.cleanup.statement :
+      contains(statement.condition[*].variable, "kms:ViaService") if contains(statement.actions, "kms:Decrypt")
+    ])
+    error_message = "The cleanup can only use the encryption key through the service that needs it."
   }
 }
 
@@ -470,6 +498,11 @@ run "only_previews_send_no_alerts" {
     condition     = length(aws_cloudwatch_metric_alarm.unpublished.alarm_actions) == 0
     error_message = "A preview can't send alerts."
   }
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.cleanup) == 0
+    error_message = "Every alarm after the tenth has a price, and a preview doesn't live long."
+  }
 }
 
 run "staging_sends_alerts" {
@@ -488,4 +521,14 @@ run "staging_sends_alerts" {
   assert {
     condition     = aws_cloudwatch_metric_alarm.unpublished.dimensions.QueueName == aws_sqs_queue.unpublished.name && aws_cloudwatch_metric_alarm.unpublished.threshold == 0
     error_message = "One message is enough."
-  }}
+  }
+  assert {
+    condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].alarm_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
+    error_message = "A cleanup that doesn't work has to send an alert."
+  }
+
+  assert {
+    condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].threshold) == 3 && one(aws_cloudwatch_metric_alarm.cleanup[*].dimensions).FunctionName == module.cleanup.name
+    error_message = "Lambda tries a failed run two more times, so the third failure is the last one."
+  }
+}
