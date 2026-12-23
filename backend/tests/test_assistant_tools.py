@@ -32,12 +32,12 @@ def test_a_change_is_only_suggested(
 @pytest.mark.parametrize(
     ("account", "plan", "seats", "text"),
     [
-        ("new", "pro", None, "a free trial of 7 days. The customer is on Free"),
-        ("new", "team", 12, "Team with 12 seats costs $90.00 a month. The customer is on Free"),
-        ("ended", "pro", None, "Pro with 1 seat costs $10.00 a month. The customer is on Free"),
-        ("late", "pro", None, "The open payment of Team has to arrive before a change."),
-        ("cancelled", "team", None, 'Pro is cancelled, so they have to press "Keep Pro" first.'),
-        ("pro", "pro", None, "That's what the customer already has."),
+        ("new", "pro", None, 'a free trial of 7 days. You can start it under "Pick a plan"'),
+        ("new", "team", 12, "Team with 12 seats costs $90.00 a month. You can start it"),
+        ("ended", "pro", None, "Pro with 1 seat costs $10.00 a month. You can start it"),
+        ("late", "pro", None, 'so press "Fix your card" first.'),
+        ("cancelled", "team", None, 'Pro is cancelled, so press "Keep Pro" first.'),
+        ("pro", "pro", None, "That's the plan of this account already."),
         ("pro", "pro", 3, "Pro is for one person."),
         ("pro", "team", 0, "The arguments don't fit"),
         ("pro", "team", 501, "The arguments don't fit"),
@@ -66,15 +66,15 @@ def test_a_refund_is_requested_for_an_own_invoice(amount: float | None, cents: i
 @pytest.mark.parametrize(
     ("account", "number", "amount", "text"),
     [
-        ("pro", "BIRCH2KD-0003", None, "This customer has no invoice with that number."),
+        ("pro", "BIRCH2KD-0003", None, "This account has no invoice with that number."),
         ("pro", "OAKTR9P2-0003", None, "was only possible until 26 December 2026."),
         ("pro", "OAKTR9P2-0004", 500, "At most $10.00 can be given back"),
         ("pro", "OAKTR9P2-0001", None, "There is no payment to give back"),
         ("pro", "OAKTR9P2-0004", -5, "The arguments don't fit"),
         ("pro", "OAKTR9P2-0004", 1.005, "The arguments don't fit"),
-        ("refund_waiting", "POPLAR9V-0002", None, "was asked for before."),
-        ("refund_rejected", "POPLAR9V-0002", None, "was asked for before."),
-        ("refund_refunded", "POPLAR9V-0002", 20, "was asked for before."),
+        ("refund_waiting", "POPLAR9V-0002", None, "was already asked for."),
+        ("refund_rejected", "POPLAR9V-0002", None, "was already asked for."),
+        ("refund_refunded", "POPLAR9V-0002", 20, "was already asked for."),
     ],
 )
 def test_the_rules_for_refunds_are_not_up_to_the_model(

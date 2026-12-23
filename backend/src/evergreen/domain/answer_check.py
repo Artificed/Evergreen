@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from difflib import get_close_matches
 
 from evergreen.domain.claims import SENTENCE_END, wrong_claims
-from evergreen.domain.facts import Account
+from evergreen.domain.facts import ASK_A_PERSON, Account
 from evergreen.domain.numbers import WRITTEN, Count, Numbers, read_numbers, without_numbers
 
 LONGEST_ANSWER = 1_200
@@ -14,6 +14,7 @@ ALWAYS_TRUE: Count = (1, "month")
 SHORTEST_ANSWER = 3
 SHORT_SENTENCE = 5
 ONLY_A_TYPO = 0.8
+ABOUT_THEM = re.compile(r"\b(?:the|this) customer\b(?! before)", re.IGNORECASE)
 ENGLISH = frozenset(
     (
         *("a", "about", "after", "all", "an", "and", "any", "are", "as", "at", "be", "because"),
@@ -129,6 +130,10 @@ def mistakes(answer: str, known: Known) -> list[str]:
         for sentence in sentences
         for claim in wrong_claims(sentence, known.account, asked_now=known.asked_now)
     ]
+    if known.asked_now and ASK_A_PERSON.lower() in answer.lower():
+        found.append(f'Leave out "{ASK_A_PERSON}", because a person already gets the refund.')
+    if ABOUT_THEM.search(answer):
+        found.append('Write "you" to the customer.')
     if len(answer.split()) < SHORTEST_ANSWER:
         found.append("Write a whole sentence for the customer.")
     if len(answer) > LONGEST_ANSWER:

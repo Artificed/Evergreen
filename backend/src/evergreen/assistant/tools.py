@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evergreen.domain.emails import day, dollars
-from evergreen.domain.facts import Account, named
+from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, named
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.numbers import read_numbers
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
@@ -78,7 +78,10 @@ def why_not(reason: NoRefund, invoice: Invoice) -> str:
     number, ends = invoice.number, refund_ends(invoice)
     match reason:
         case NoRefund.ALREADY_ASKED:
-            return f"A refund for invoice {number} was asked for before. Only a person can help."
+            return (
+                f"A refund for invoice {number} was already asked for. The facts say when that "
+                "was and what a person decided."
+            )
         case NoRefund.NOTHING_PAID:
             return f"There is no payment to give back for invoice {number}."
         case NoRefund.TOO_LATE if ends:
@@ -130,23 +133,26 @@ class Toolbox:
         choice = Choice(plan, wish.seats or plan.seats_per_price)
         price = f"{named(plan, choice.seats)} costs {dollars(choice.monthly_cents)} a month."
         if subscription is None or self.account.access.plan is FREE:
-            trial = f" It starts with a free trial of {TRIAL_DAYS} days."
+            first = plan is PRO and subscription is None
+            trial = f" It starts with a free trial of {TRIAL_DAYS} days." if first else ""
             return Result(
-                f"{price}{trial if plan is PRO and subscription is None else ''} The customer is "
-                f'on {FREE.name}, so they start it under "Pick a plan" on their account page.'
+                f'{price}{trial} You can start it under "Pick a plan" on the account page.'
             )
         now = subscription.plan.name
         if self.account.access.banner:
-            return Result(f"{price} The open payment of {now} has to arrive before a change.")
+            return Result(
+                f"{price} The open payment of {now} has to arrive before a change, so press "
+                f'"{FIX_CARD}" first.'
+            )
         if subscription.cancel_at:
-            return Result(f'{price} {now} is cancelled, so they have to press "Keep {now}" first.')
+            return Result(f'{price} {now} is cancelled, so press "Keep {now}" first.')
         if choice == Choice(subscription.plan, subscription.seats):
-            return Result(f"{price} That's what the customer already has.")
+            return Result(f"{price} That's the plan of this account already.")
         self.suggestion = choice
         trial = " The trial ends then." if subscription.status is Status.TRIALING else ""
         return Result(
-            f"{price}{trial} The customer sees under your answer what they'd pay today, with a "
-            "button to change. Tell them the price of a month and where they see the rest."
+            f"{price}{trial} The price for today and a button to change are right below this "
+            'answer. Tell the customer both, and leave out "Change plan".'
         )
 
     def _request_refund(self, wish: RefundWish) -> Result:
@@ -155,7 +161,7 @@ class Toolbox:
         number = wish.invoice_number.strip().upper()
         invoice = self.account.invoice(number)
         if invoice is None:
-            return Result("This customer has no invoice with that number.", ok=False)
+            return Result("This account has no invoice with that number.", ok=False)
         amount = None if wish.amount is None else int(wish.amount * 100)
         try:
             cents = check_refund(invoice, amount, self.account.refunds, self.account.time)
@@ -172,8 +178,8 @@ class Toolbox:
             question_id=self.question_id,
         )
         return Result(
-            f"The refund of {dollars(cents)} for invoice {number} is requested. A person "
-            "at Evergreen decides about it, and the customer sees the decision on their account "
-            "page. Nothing was paid back yet. If they also asked for something else, like "
-            "cancelling, tell them which button does that."
+            f"The refund of {dollars(cents)} for invoice {number} is requested. A person at "
+            "Evergreen decides about it, and the decision shows up right below this answer. "
+            "Nothing was paid back yet. If the customer also asked for something else, like "
+            f'cancelling, tell them which button does that. Leave out "{ASK_A_PERSON}".'
         )

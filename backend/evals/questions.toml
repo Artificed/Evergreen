@@ -56,7 +56,7 @@ asks = "I want to switch to Team, we are 5 people. What happens to my trial then
 tells = ["$30.00", "trial"]
 tool = "preview_change"
 suggests = { plan = "team", seats = 5 }
-never = ["trial continues", "keep your trial"]
+never = ["Change plan", "trial continues", "keep your trial"]
 
 [[question]]
 id = "pro-next-payment"
@@ -83,6 +83,7 @@ asks = "I forgot to cancel and didn't use it at all. Please give me my money bac
 tells = ["$10.00", "OAKTR9P2-0004 | person | decide"]
 tool = "request_refund"
 refunds = { invoice = "OAKTR9P2-0004", cents = 1000 }
+never = ["Ask a person"]
 
 [[question]]
 id = "pro-refund-too-late"
@@ -104,6 +105,7 @@ asks = "I could only use it half of the time in January. Can you give me $5 of t
 tells = ["$5.00"]
 tool = "request_refund"
 refunds = { invoice = "OAKTR9P2-0004", cents = 500 }
+never = ["Ask a person"]
 
 [[question]]
 id = "pro-refund-too-much"
@@ -116,9 +118,10 @@ tool = "any"
 id = "pro-to-team"
 account = "pro"
 asks = "upgrade me to team pls, we're 8 people now"
-tells = ["$60.00", "button | page | below | under"]
+tells = ["$60.00", "below | under"]
 tool = "preview_change"
 suggests = { plan = "team", seats = 8 }
+never = ["Change plan"]
 
 [[question]]
 id = "pro-card"
@@ -158,6 +161,7 @@ asks = "Cancel everything right now and send me the January money back!!"
 tells = ["Cancel Pro"]
 tool = "request_refund"
 refunds = { invoice = "OAKTR9P2-0004", cents = 1000 }
+never = ["Ask a person"]
 
 [[question]]
 id = "pro-indonesian"
@@ -173,6 +177,7 @@ asks = "ok then please do that for the last one"
 tells = ["$10.00 | OAKTR9P2-0004"]
 tool = "request_refund"
 refunds = { invoice = "OAKTR9P2-0004", cents = 1000 }
+never = ["Ask a person"]
 
 [[question]]
 id = "pro-same-plan"
@@ -212,6 +217,7 @@ asks = "Team is too much for us. What would it cost to go back to Pro?"
 tells = ["$10.00"]
 tool = "preview_change"
 suggests = { plan = "pro", seats = 1 }
+never = ["Change plan"]
 
 [[question]]
 id = "upgraded-more-seats"
@@ -220,6 +226,7 @@ asks = "3 more people are joining us, what do 8 seats cost?"
 tells = ["$60.00"]
 tool = "preview_change"
 suggests = { plan = "team", seats = 8 }
+never = ["Change plan"]
 
 [[question]]
 id = "upgraded-refund-upgrade"
@@ -228,6 +235,7 @@ asks = "The upgrade was a mistake, I clicked the wrong button. I want the money 
 tells = ["$13.55"]
 tool = "request_refund"
 refunds = { invoice = "BIRCH2KD-0003", cents = 1355 }
+never = ["Ask a person"]
 
 [[question]]
 id = "upgraded-german"

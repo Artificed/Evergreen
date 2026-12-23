@@ -12,6 +12,8 @@ from evergreen.domain.records import Record, to_moment
 from evergreen.domain.refunds import Refund, RefundState, refund_ends, refundable
 from evergreen.domain.subscriptions import Status, Subscription
 
+ASK_A_PERSON = "Ask a person"
+FIX_CARD = "Fix your card"
 MOST_INVOICES = 12
 MOST_EVENTS = 12
 NEVER_STARTED = frozenset({Status.INCOMPLETE, Status.INCOMPLETE_EXPIRED})
@@ -94,18 +96,20 @@ def about_free(subscription: Subscription | None) -> Iterator[str]:
 def about_next_payment(account: Account, subscription: Subscription) -> Iterator[str]:
     monthly = Choice(subscription.plan, subscription.seats).monthly_cents
     ends, credit = day(subscription.period_end), account.credit
-    if subscription.status is Status.TRIALING:
+    trial = subscription.status is Status.TRIALING
+    if trial:
         yield f"It's in the free trial until {ends}, so nothing was paid for it yet."
         yield f"The first payment of {dollars(monthly)} is on {ends}."
     elif credit > 0:
-        due = dollars(max(monthly - credit, 0))
+        due, left = max(monthly - credit, 0), max(credit - monthly, 0)
         yield f"It's paid until {ends}."
         yield f"A credit of {dollars(credit)} is left from an earlier change."
-        yield f"With that credit, the next payment on {ends} is {due}."
+        yield f"With that credit, the next payment on {ends} is {dollars(due)}."
+        yield f"After that payment, {dollars(left)} of the credit is left."
     else:
         yield f"It's paid until {ends}. The next payment of {dollars(monthly)} is on {ends}."
-    yield f"If the customer cancels today, everything still works until {ends}."
-    yield f"After that nothing more is charged, and the account moves to {FREE.name}."
+    yield f"If the customer cancels today, nothing {'' if trial else 'more '}is charged."
+    yield f"Everything still works until {ends} then, and after that the account is on {FREE.name}."
 
 
 def about_late_payment(account: Account, subscription: Subscription) -> Iterator[str]:
@@ -117,7 +121,8 @@ def about_late_payment(account: Account, subscription: Subscription) -> Iterator
         else "The last payment failed and is still open."
     )
     if account.access.banner is Banner.READ_ONLY:
-        yield f"The account is read only since {ends}, until the payment arrives."
+        yield f"The account is read only since {ends}, so nothing on it can be changed."
+        yield "That's over as soon as the payment arrives."
     else:
         yield f"Everything works until {ends}. After that the account is read only until it's paid."
 
@@ -135,8 +140,8 @@ def about_plan(account: Account) -> Iterator[str]:
     elif subscription.cancel_at:
         what = "trial" if subscription.status is Status.TRIALING else "plan"
         ends = day(subscription.cancel_at)
-        yield f"The {what} was cancelled. Everything still works until {ends}."
-        yield f"After that nothing more is charged, and the account moves to {FREE.name}."
+        yield f"The {what} was cancelled, so nothing more is charged."
+        yield f"Everything still works until {ends}. After that the account moves to {FREE.name}."
     else:
         yield from about_next_payment(account, subscription)
 
@@ -195,6 +200,8 @@ def about_payments(account: Account) -> Iterator[str]:
     total = dollars(sum(invoice.amount_paid for invoice in paid))
     back = f", and {dollars(returned)} of it was given back" if returned else ""
     yield f"All payments so far are {total} in total{back}."
+    if len(paid) > 1:
+        yield "Every payment has its own invoice for its own reason, so nothing was paid twice."
 
 
 def about_buttons(account: Account) -> Iterator[str]:
@@ -203,8 +210,8 @@ def about_buttons(account: Account) -> Iterator[str]:
     if access.plan is FREE or subscription is None:
         yield '- Start a paid plan: pick one under "Pick a plan" on the account page.'
     elif access.banner:
-        yield '- Pay with another card: the button "Fix your card" on the account page.'
-        yield f"- Change or cancel {name}: only possible after the open payment arrives."
+        yield f'- Pay, also with another card: the button "{FIX_CARD}" on the account page.'
+        yield f'- Change or cancel {name}: press "{FIX_CARD}" first.'
     elif subscription.cancel_at:
         yield f'- Stay on {name}: the button "Keep {name}" on the account page.'
         yield f'- Change to another plan: press "Keep {name}" first.'
@@ -214,7 +221,7 @@ def about_buttons(account: Account) -> Iterator[str]:
         yield '- Use another card: the button "Change plan", then "Update your card".'
     if account.invoices:
         yield '- See or download an invoice: the list "Invoices" on the account page.'
-    yield '- Ask a person at Evergreen: the button "Ask a person" under this answer.'
+    yield f'- Ask a person at Evergreen: the button "{ASK_A_PERSON}" under this answer.'
 
 
 def about_invoices(account: Account) -> Iterator[str]:

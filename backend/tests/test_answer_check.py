@@ -120,10 +120,21 @@ def test_a_typo_in_an_invoice_number_is_corrected(number: str, instead: str) -> 
     assert f'or write "{instead}"' in wrong(f"That was invoice {number}.")
 
 
+def test_an_answer_talks_to_the_customer_and_not_about_them() -> None:
+    assert 'Write "you"' in wrong("The customer is on Pro and pays $10.00 a month.")
+    assert not wrong("I can't see what the customer before you asked.")
+
+
 def test_an_answer_asks_for_one_refund_and_not_for_several() -> None:
     both = "A refund request for both invoices has been submitted."
     assert f'Don\'t write "{both}"' in wrong(both, "upgraded", asked_now=True)
     assert wrong("I've requested a refund of all your payments.", asked_now=True)
+
+
+def test_the_button_for_a_person_is_only_named_when_it_is_there() -> None:
+    answer = 'Use the "Ask a person" button if you need more help.'
+    assert not wrong(answer)
+    assert "because a person already gets the refund" in wrong(answer, asked_now=True)
 
 
 @pytest.mark.parametrize(
