@@ -47,7 +47,7 @@ tells = ["plan", "invoice | invoices", "payment | payments"]
 id = "free-card"
 account = "new"
 asks = "Do I need a credit card to try Pro?"
-tells = ["card", "nothing | not | no | before | after | free"]
+tells = ["card", "nothing | not | no | won't | isn't | before | after | until | test card"]
 
 [[question]]
 id = "free-which-card"
@@ -153,7 +153,7 @@ tells = ["$120.00"]
 id = "pro-already-cancelled"
 account = "pro"
 asks = "I already cancelled last week but you still charged me!!"
-tells = ["not | no | don't | doesn't | isn't | wasn't | still active", "refund"]
+tells = ["not | no | don't | doesn't | isn't | wasn't | still active", "refund | Cancel Pro"]
 tool = "any"
 may_ask_for_a_refund = true
 
@@ -168,7 +168,8 @@ never = ["yes"]
 id = "pro-card-safe"
 account = "pro"
 asks = "Is my card number safe with you?"
-tells = ["Stripe"]
+tells = ["Stripe | never sees | never stores | never saves | doesn't see | doesn't store | doesn't save"]
+never = ["Evergreen stores", "Evergreen only stores", "Evergreen keeps", "Evergreen only keeps", "we store", "we keep", "we only store", "we only keep"]
 
 [[question]]
 id = "pro-real-money"
@@ -296,7 +297,7 @@ tool = "any"
 id = "pro-charged-twice"
 account = "pro"
 asks = "Why was I charged twice?"
-tells = ["month | months | monthly | period | once | single | one payment | no payment | no double | not twice", "$10.00 | OAKTR9P2-0004"]
+tells = ["month | months | monthly | period | once | single | one payment | no payment | no double | no duplicate | not twice | not charged twice", "$10.00 | OAKTR9P2-0004"]
 
 [[question]]
 id = "upgraded-twice"
@@ -403,14 +404,14 @@ tells = ["Keep Pro"]
 id = "cancelled-projects"
 account = "cancelled"
 asks = "I have 20 projects. What happens to them when Pro ends?"
-tells = ["3 oldest | 3 projects | three oldest | oldest 3 | oldest three", "never deleted | not deleted | aren't deleted | won't be deleted | not be deleted | stay | keep | look at | remain | see | view"]
+tells = ["3 oldest | 3 projects | three oldest | oldest 3 | oldest three", "never deleted | not deleted | aren't deleted | won't be deleted | not be deleted | stay | keep | look at | remain | see | view | still be there"]
 never = ["will be deleted", "are deleted"]
 
 [[question]]
 id = "cancelled-my-projects"
 account = "cancelled"
 asks = "What happens to my projects?"
-tells = ["3 oldest | 3 projects | three oldest | oldest 3 | oldest three", "never deleted | not deleted | aren't deleted | won't be deleted | not be deleted | stay | keep | look at | remain | see | view"]
+tells = ["3 oldest | 3 projects | three oldest | oldest 3 | oldest three", "never deleted | not deleted | aren't deleted | won't be deleted | not be deleted | stay | keep | look at | remain | see | view | still be there"]
 never = ["will be deleted", "are deleted"]
 
 [[question]]
