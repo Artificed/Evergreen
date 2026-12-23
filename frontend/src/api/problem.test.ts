@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explain, isSignedOut, isTemporary, Problem } from "@/api/problem";
+import { explain, isMissing, isSignedOut, isTemporary, Problem } from "@/api/problem";
 
 const problem = (status: number, code: string) =>
   new Problem(status, { type: `https://example.com/errors.md#${code}`, title: "A title" });
@@ -41,6 +41,12 @@ describe("a problem", () => {
     expect(isSignedOut(problem(410, "account-gone"))).toBe(true);
     expect(isSignedOut(problem(401, "session-over"))).toBe(true);
     expect(isSignedOut(problem(503, "billing-unavailable"))).toBe(false);
+  });
+
+  it("knows when a customer isn't there", () => {
+    expect(isMissing(problem(404, "customer-not-found"))).toBe(true);
+    expect(isMissing(problem(404, "not-found"))).toBe(false);
+    expect(isMissing(null)).toBe(false);
   });
 
   it("explains what to do", () => {

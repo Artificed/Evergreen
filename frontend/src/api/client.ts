@@ -1,7 +1,7 @@
 import createClient from "openapi-fetch";
 import { Problem } from "@/api/problem";
 import type { components, paths } from "@/api/schema";
-import { demoVisit, type Visit } from "@/api/visit";
+import { demoVisit, operatorVisit, type Visit } from "@/api/visit";
 
 export type Schema<Name extends keyof components["schemas"]> = components["schemas"][Name];
 
@@ -79,6 +79,7 @@ function makeSession(
   };
 
   return {
+    alone,
     end,
     restore,
     isOpen: () => token !== null,
@@ -94,9 +95,20 @@ function makeSession(
   };
 }
 
+export type Session = ReturnType<typeof makeSession>;
+
 export const demo = makeSession("demo", demoVisit, () => open.POST("/v1/session/refresh"));
 
+export const operator = makeSession("operator", operatorVisit, () =>
+  open.POST("/v1/session/operator/refresh"),
+);
+
 export const api = createClient<paths>({ baseUrl: location.origin, fetch: demo.send });
+
+export const admin = createClient<paths>({
+  baseUrl: location.origin,
+  fetch: (request) => (operator.isOpen() ? operator : demo).send(request),
+});
 
 export async function read<Data>(call: Promise<Answer<Data>>): Promise<Data> {
   const { data, error, response } = await call;
@@ -116,3 +128,19 @@ export async function startDemo(key: string): Promise<void> {
   const { access_token, expires_at } = await read(open.POST("/v1/demo/session", repeatable(key)));
   demo.start(access_token, expires_at);
 }
+
+export const startLogin = () => read(open.POST("/v1/session/operator/start"));
+
+export async function finishLogin(cameBack: Schema<"LoginCode">): Promise<void> {
+  const { access_token, expires_at } = await read(
+    open.POST("/v1/session/operator", { body: cameBack }),
+  );
+  operator.start(access_token, expires_at);
+}
+
+export const logOut = () =>
+  operator.alone(async () => {
+    const { url } = await read(open.DELETE("/v1/session/operator"));
+    operator.end();
+    return url;
+  });

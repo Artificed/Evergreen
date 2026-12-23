@@ -12,6 +12,7 @@ const TEMPORARY = new Set([
   "request-in-progress",
   "too-many-requests",
 ]);
+const MISSING = new Set(["customer-not-found"]);
 const SIGNED_OUT = new Set(["account-gone", "login-needed", "session-over"]);
 
 type Body = { type?: unknown; title?: unknown; request_id?: unknown };
@@ -40,6 +41,8 @@ export const isTemporary = (error: unknown) => isOneOf(TEMPORARY, error);
 
 export const isSignedOut = (error: unknown) => isOneOf(SIGNED_OUT, error);
 
+export const isMissing = (error: unknown) => isOneOf(MISSING, error);
+
 const EXPLANATIONS: Record<string, string> = {
   "already-subscribed": "You already have a plan. Change that one instead.",
   "billing-unavailable": "Stripe didn't answer, so nothing was changed. Try again in a moment.",
@@ -49,13 +52,16 @@ const EXPLANATIONS: Record<string, string> = {
     "All demo accounts for today are taken. New ones are available after midnight, UTC time.",
   "experiment-limit": "This demo account has used all of its 20 tries.",
   "experiment-running": "The last one is still running. Wait a few seconds and try again.",
+  "login-failed": "It took too long, or it came back to another browser. Log in once more.",
   "no-events": "Stripe sent nothing in the last month, so there's no event to send again.",
   "no-subscription": "There's no plan to change yet. Pick one first.",
+  "not-allowed": "This login doesn't have operator rights.",
   offline: "The page can't reach Evergreen. Check your connection and try again.",
   "payment-overdue": "Your last payment is still open. Fix your card first, then change the plan.",
   "preview-gone": "This price is too old. Check it again before you change the plan.",
   "preview-outdated":
     "Something changed since this price was made. Check it again before you change the plan.",
+  "redrive-running": "Events are already on their way back. Try again when they've arrived.",
   "request-in-progress": "This is still running. Give it a few seconds.",
   "same-plan": "You already have this plan with this many seats.",
   "set-to-cancel": "Your plan is set to end. Keep it first, then change it.",

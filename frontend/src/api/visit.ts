@@ -1,6 +1,6 @@
-function storage(): Storage | null {
+function storage(name: "localStorage" | "sessionStorage"): Storage | null {
   try {
-    return window.localStorage;
+    return window[name];
   } catch {
     return null;
   }
@@ -14,13 +14,21 @@ export type Visit = {
 
 function makeVisit(key: string): Visit {
   return {
-    remember: (ends) => storage()?.setItem(key, ends),
-    forget: () => storage()?.removeItem(key),
+    remember: (ends) => storage("localStorage")?.setItem(key, ends),
+    forget: () => storage("localStorage")?.removeItem(key),
     ends: () => {
-      const ends = new Date(storage()?.getItem(key) ?? 0);
+      const ends = new Date(storage("localStorage")?.getItem(key) ?? 0);
       return ends > new Date() ? ends : null;
     },
   };
 }
 
 export const demoVisit = makeVisit("demo-ends");
+export const operatorVisit = makeVisit("operator-ends");
+
+const PLACE = "login-from";
+
+export const rememberPlace = (address: string) =>
+  storage("sessionStorage")?.setItem(PLACE, address);
+
+export const placeBefore = () => storage("sessionStorage")?.getItem(PLACE) ?? "/operator";
