@@ -274,7 +274,7 @@ data "aws_iam_policy_document" "deploy" {
     ])
     resources = [
       "arn:aws:scheduler:${local.regional}:schedule-group/${local.name_patterns[each.key]}",
-      "arn:aws:scheduler:${local.regional}:schedule/${local.name_patterns[each.key]}/${local.name_patterns[each.key]}",
+      "arn:aws:scheduler:${local.regional}:schedule/${local.name_patterns[each.key]}/*",
     ]
   }
 

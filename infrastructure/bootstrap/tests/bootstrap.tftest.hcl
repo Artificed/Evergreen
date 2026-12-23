@@ -225,6 +225,23 @@ run "a_schedule_can_only_start_the_cleanup" {
   }
 }
 
+run "a_schedule_group_can_be_deleted" {
+  command = apply
+
+  assert {
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
+        for statement in policy.statement : sort(statement.resources) if contains(statement.actions, "scheduler:DeleteScheduleGroup")
+      ])
+      } == {
+      preview    = ["arn:aws:scheduler:us-east-1:123456789012:schedule-group/evergreen-pr-*", "arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-pr-*/*"]
+      staging    = ["arn:aws:scheduler:us-east-1:123456789012:schedule-group/evergreen-staging-*", "arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-staging-*/*"]
+      production = ["arn:aws:scheduler:us-east-1:123456789012:schedule-group/evergreen-production-*", "arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-production-*/*"]
+    }
+    error_message = "AWS only deletes a group for a role that can delete every schedule in it."
+  }
+}
+
 run "only_saved_answers_can_be_deleted" {
   command = apply
 
