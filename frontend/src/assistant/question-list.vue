@@ -12,7 +12,7 @@ const earlier = computed(() => questions.slice(1));
 <template>
   <div>
     <div aria-live="polite" class="not-empty:mt-6">
-      <AskedQuestion v-if="newest" :key="newest.id" :question="newest" />
+      <AskedQuestion v-if="newest" :key="newest.id" :question="newest" is-newest />
     </div>
     <details v-if="earlier.length > 0" class="border-t border-ink pt-3">
       <summary class="w-fit cursor-pointer text-small text-soft hover:text-ink">

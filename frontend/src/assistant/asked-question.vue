@@ -2,9 +2,10 @@
 import AnswerText from "@/assistant/answer-text.vue";
 import { describeAnswer } from "@/assistant/describe-answer";
 import { isWaiting, type Question } from "@/assistant/queries";
+import SuggestedChange from "@/assistant/suggested-change.vue";
 import MovingDots from "@/ui/moving-dots.vue";
 
-const { question } = defineProps<{ question: Question }>();
+const { question } = defineProps<{ question: Question; isNewest?: boolean }>();
 </script>
 
 <template>
@@ -14,5 +15,10 @@ const { question } = defineProps<{ question: Question }>();
       <p v-if="isWaiting(question)" class="mt-1.5">Looking at your account<MovingDots /></p>
       <AnswerText v-else :text="describeAnswer(question)" class="mt-1.5" />
     </div>
+    <SuggestedChange
+      v-if="question.suggestion"
+      :is-newest="isNewest"
+      :suggestion="question.suggestion"
+    />
   </article>
 </template>

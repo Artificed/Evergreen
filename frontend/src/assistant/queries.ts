@@ -4,6 +4,7 @@ import { SOMETIMES, useAction } from "@/api/queries";
 
 export type Question = Schema<"AssistantQuestion">;
 export type Questions = Schema<"AssistantQuestions">;
+export type Suggestion = Schema<"SuggestedChange">;
 
 const QUESTIONS = ["questions"];
 const WHILE_IT_THINKS = 1_000;

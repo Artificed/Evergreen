@@ -1,14 +1,25 @@
 import { screen } from "@testing-library/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Question } from "@/assistant/queries";
 import { button, link } from "@/testing/find";
-import { makeQuestion, onPro } from "@/testing/fixtures";
+import { isLate, makeQuestion, onPro } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
-import { paidInvoices } from "@/testing/story";
+import { PREVIEW, paidInvoices } from "@/testing/story";
 
 const ASK = "POST /v1/assistant/questions";
+const PRICE = "POST /v1/subscription/preview";
 const EXAMPLE = "What happens if I cancel today?";
+const TEAM = { plan: "team", seats: 10 } as const;
 
 const waiting = (text: string) => makeQuestion({ text, state: "waiting", answer: null });
+
+const wantsTeam = (changes: Partial<Question> = {}) =>
+  makeQuestion({
+    text: "What would Team cost for 10 people?",
+    answer: "Team with 10 seats costs $60.00 a month.",
+    suggestion: TEAM,
+    ...changes,
+  });
 
 const field = () => screen.findByRole("textbox", { name: "Your question" });
 
@@ -101,5 +112,65 @@ describe("asking the assistant", () => {
     api.forget();
     await user.click(await button("Try again"));
     expect(await field()).toBeVisible();
+  });
+});
+
+describe("an answer about another plan", () => {
+  it("shows the exact price and changes the plan", async () => {
+    const { api, look, user } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
+    api.give(PRICE, PREVIEW);
+    api.give("POST /v1/subscription/change", { ...TEAM, status: "done", payment_url: null });
+    expect(await screen.findByRole("heading", { name: "You pay $53.23 today" })).not.toHaveFocus();
+    expect(screen.queryByRole("button", { name: /again$/ })).not.toBeInTheDocument();
+    expect(askedFor(api, PRICE)).toEqual([{ request: PRICE, body: TEAM }]);
+    await user.click(await button("Pay $53.23 and change"));
+    expect(await screen.findByText(/^Stripe is confirming Team with 10 seats\./)).toBeVisible();
+    expect(await button("Waiting for Stripe…")).toHaveAttribute("aria-disabled", "true");
+    await look({ me: onPro({ ...TEAM, version: 9 }) });
+    expect(await screen.findByText("That's your plan now: Team with 10 seats.")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: /^You pay/ })).not.toBeInTheDocument();
+  });
+
+  it("only asks for the price of an earlier question when somebody wants to know", async () => {
+    const { api, user } = openPage("/account", {
+      me: onPro(),
+      questions: [makeQuestion(), wantsTeam({ id: "question-0" })],
+    });
+    api.give(PRICE, PREVIEW);
+    await user.click(await screen.findByText("One earlier question"));
+    const price = await button("See what you'd pay today");
+    expect(askedFor(api, PRICE)).toEqual([]);
+    await user.click(price);
+    expect(await screen.findByRole("heading", { name: "You pay $53.23 today" })).toHaveFocus();
+  });
+
+  it("checks a price again that is out of date", async () => {
+    const { api, user } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
+    api.give(PRICE, PREVIEW);
+    api.refuse("POST /v1/subscription/change", "preview-outdated", 409);
+    await user.click(await button("Pay $53.23 and change"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Something changed since this price was made",
+    );
+    api.give(PRICE, { ...PREVIEW, due_today: 5000 });
+    await user.click(await button("Check the price again"));
+    expect(await screen.findByRole("heading", { name: "You pay $50.00 today" })).toHaveFocus();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers no change while a payment is late", async () => {
+    const { api } = openPage("/account", { me: isLate(), questions: [wantsTeam()] });
+    expect(await screen.findByText("Team with 10 seats costs $60.00 a month.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /pay today$/ })).not.toBeInTheDocument();
+    expect(askedFor(api, PRICE)).toEqual([]);
+  });
+
+  it("can check the price again when Stripe didn't answer", async () => {
+    const { api, user } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
+    api.refuse(PRICE, "no-subscription", 409);
+    expect(await screen.findByRole("alert")).toHaveTextContent("There's no plan to change yet");
+    api.give(PRICE, PREVIEW);
+    await user.click(await button("See what you'd pay today"));
+    expect(await screen.findByRole("heading", { name: "You pay $53.23 today" })).toBeVisible();
   });
 });
