@@ -1,3 +1,4 @@
+from http import HTTPStatus
 from time import perf_counter
 from typing import Any
 
@@ -22,6 +23,7 @@ def field_errors(error: RequestValidationError) -> list[dict[str, str]]:
     ]
 
 
+UNREADABLE = {"field": "body", "message": "The body has to be JSON in UTF-8."}
 KNOWN: dict[type[Exception], tuple[str, str | None]] = {
     DemoLimitError: ("demo-limit", None),
     HTTPException: ("not-found", None),
@@ -41,6 +43,8 @@ def to_problem(error: Exception) -> Problem:
         return Problem(error.reason)
     if isinstance(error, RequestValidationError):
         return Problem("invalid-request", errors=field_errors(error))
+    if isinstance(error, HTTPException) and error.status_code == HTTPStatus.BAD_REQUEST:
+        return Problem("invalid-request", errors=[UNREADABLE])
     for kind, (name, detail) in KNOWN.items():
         if isinstance(error, kind):
             return Problem(name, detail)

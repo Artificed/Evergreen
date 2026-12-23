@@ -39,6 +39,14 @@ def test_an_unknown_route_is_a_problem_with_the_request_id(
     }
 
 
+@pytest.mark.parametrize("body", [b"\xff", b"{"])
+def test_a_body_that_isnt_json_is_an_invalid_request(api: Api, body: bytes) -> None:
+    answer = api.call("POST", "/v1/checkout", claims=claims_of("demo-1"), raw=body)
+
+    assert (answer.status, answer.body["type"]) == (422, f"{DOCS}#invalid-request")
+    assert answer.body["errors"][0]["field"].startswith("body")
+
+
 def test_every_route_starts_with_the_version() -> None:
     assert all(path.startswith("/v1/") for path in app.openapi()["paths"])
 

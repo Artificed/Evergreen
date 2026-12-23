@@ -1,6 +1,6 @@
 import asyncio
 import json
-from base64 import urlsafe_b64decode
+from base64 import b64encode, urlsafe_b64decode
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from io import StringIO
@@ -103,6 +103,13 @@ class Call:
     query: str = ""
     cookies: list[str] = field(default_factory=list)
     address: str = VISITOR
+    raw: bytes | None = None
+
+    @property
+    def text(self) -> str | None:
+        if self.raw is not None:
+            return b64encode(self.raw).decode()
+        return None if self.body is None else json.dumps(self.body)
 
     @property
     def event(self) -> dict[str, Any]:
@@ -132,8 +139,8 @@ class Call:
                 "routeKey": route,
                 "stage": "$default",
             },
-            "body": None if self.body is None else json.dumps(self.body),
-            "isBase64Encoded": False,
+            "body": self.text,
+            "isBase64Encoded": self.raw is not None,
         }
 
 
