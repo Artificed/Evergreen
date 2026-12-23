@@ -146,7 +146,7 @@ describe("the marks", () => {
   it("shows the reminders, but not the emails that come with another mark", () => {
     expect(marksOf(isReadOnly(), readOnlyEntries)).toEqual([
       ["12-22", "Trial started", false],
-      ["12-26", "Ends soon", false],
+      ["12-26", "Trial ends soon", false],
       ["12-29", "Paid $10.00", false],
       ["01-29", "Not paid", false],
       ["02-01", "Reminder", false],

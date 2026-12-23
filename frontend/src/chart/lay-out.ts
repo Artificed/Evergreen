@@ -12,6 +12,7 @@ const ABOVE_LINE = 8;
 const BESIDE = 10;
 const NOW = 0.6;
 const NOTE_ROOM = 6;
+const FADE = 28;
 const TICK_ROOM = 62;
 const TICK_TEXT = 46;
 
@@ -51,8 +52,6 @@ export const scaleToFit = (room: number, { first, last }: Days): Scale => ({
   dayWidth: room / (last - first + 1),
   share: null,
 });
-
-export const labelOf = ({ label, more }: Mark) => (more > 0 ? `${label} +${more}` : label);
 
 const clamp = (value: number, least: number, most: number) =>
   Math.max(least, Math.min(value, most));
@@ -124,11 +123,16 @@ function placeTicks({ first, last }: Days, dayWidth: number, xOf: XOf, flag: num
     });
 }
 
-function placeLabel(at: number, line: number, width: number, edge: number, taken: Box[][]) {
-  const isTurned = at <= edge && at - 4 + width > edge;
-  const sides = isTurned
-    ? [Math.min(at + 4, edge) - width, at - BESIDE - 1 - width]
-    : [at - 4, at + BESIDE + 1];
+type Sight = { from: number; to: number };
+
+function placeLabel(at: number, line: number, width: number, sight: Sight, taken: Box[][]) {
+  const ends = at - 4 + width;
+  const isCut = at <= sight.to && ends > sight.to;
+  const isLeaving = at < sight.from && ends > sight.from;
+  const sides =
+    isCut || isLeaving
+      ? [Math.min(at + 4, sight.to) - width, at - BESIDE - 1 - width]
+      : [at - 4, at + BESIDE + 1];
   const places = Array.from({ length: Math.floor((line - ABOVE_LINE) / ROW) }, (_, row) => {
     const bottom = line - ABOVE_LINE - row * ROW;
     return sides.map((left) => ({ left, right: left + width, top: bottom - ROW, bottom }));
@@ -143,6 +147,7 @@ export function layOutChart(days: Days, view: View): Chart {
   const width = xOf(last + 1);
   const today = Math.round(xOf(day + NOW));
   const left = share === null ? 0 : today - Math.round(room * share);
+  const sight = { from: share === null ? 0 : left + FADE, to: left + room };
   const flag = clamp(today, FLAG.width / 2, width - FLAG.width / 2);
   const notes = placeNotes(stretches, xOf, today, widthOf);
   const drawn = [...boxesAround(stretches, xOf), ...notes];
@@ -151,8 +156,8 @@ export function layOutChart(days: Days, view: View): Chart {
   const placeMark = (mark: Mark): PlacedMark => {
     const at = xOf(mark.day);
     const line = topOf(stretchOn(mark.day, stretches)?.level ?? "free");
-    const place = (...taken: Box[][]) =>
-      placeLabel(at, line, widthOf(labelOf(mark), mark.tone === "bad"), left + room, taken);
+    const width = widthOf(mark.label, mark.tone === "bad");
+    const place = (...taken: Box[][]) => placeLabel(at, line, width, sight, taken);
     const label = place(labels, drawn) ?? place(labels) ?? null;
     if (label) {
       labels.push(label);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type Mark, toDate } from "@/chart/days";
-import { labelOf, type PlacedMark } from "@/chart/lay-out";
+import type { PlacedMark } from "@/chart/lay-out";
 import { formatDay } from "@/lib/format";
 
 const { linked, marks } = defineProps<{ linked: boolean; marks: readonly PlacedMark[] }>();
@@ -25,7 +25,7 @@ const tell = ({ day, label, more }: Mark) =>
         :style="placeOf(placed)"
       >
         <span class="sr-only">{{ tell(placed.mark) }}</span>
-        <span v-if="placed.label" aria-hidden="true">{{ labelOf(placed.mark) }}</span>
+        <span v-if="placed.label" aria-hidden="true">{{ placed.mark.label }}</span>
       </a>
     </li>
   </ol>
