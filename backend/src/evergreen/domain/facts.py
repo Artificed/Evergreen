@@ -1,6 +1,7 @@
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
+from operator import itemgetter
 
 from evergreen.domain.access import Access, Banner, grace_ends
 from evergreen.domain.customers import Customer, access_now
@@ -261,9 +262,13 @@ def about_entry(entry: Record) -> str | None:
 
 
 def about_events(entries: Iterable[Record]) -> Iterator[str]:
-    told = ((entry["at"], text) for entry in entries if (text := about_entry(entry)))
-    newest = [f"- {day(datetime.fromisoformat(at))}: {text}" for at, text in told][:MOST_EVENTS]
-    yield from newest or ["Nothing happened yet."]
+    told = [
+        (datetime.fromisoformat(entry["at"]), text)
+        for entry in entries
+        if (text := about_entry(entry))
+    ]
+    newest = sorted(told, key=itemgetter(0), reverse=True)[:MOST_EVENTS]
+    yield from [f"- {day(at)}: {text}" for at, text in newest] or ["Nothing happened yet."]
 
 
 def facts(account: Account) -> str:

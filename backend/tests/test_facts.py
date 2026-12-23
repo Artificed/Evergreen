@@ -169,6 +169,15 @@ def test_steps_that_customers_do_not_know_are_left_out() -> None:
     assert "Nothing happened yet." in facts(account("2027-01-13", None, [], entries))
 
 
+def test_the_history_is_in_the_order_of_the_days() -> None:
+    entries = [
+        sent("2027-01-09", "email.trial_ending"),
+        sent("2027-01-12", "email.payment_received"),
+    ]
+    told = facts(account("2027-01-13", ACTIVE, [], entries))
+    assert told.index("- 12 January 2027") < told.index("- 9 January 2027")
+
+
 def test_a_long_history_is_cut() -> None:
     invoices = [paid(f"OAKTR9P2-{n:04}", "2027-01-12", STARTED, PRO_MONTH) for n in range(30)]
     entries = [sent("2027-01-12", "email.payment_received")] * 30
