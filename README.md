@@ -2,7 +2,7 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
-It's being built in phases. So far it receives Stripe's webhooks, works out what each customer has access to, and tells the rest of the app about every change. Logging in and subscribing through the API come next.
+It's being built in phases. So far a visitor can start a demo account, subscribe, change the plan and cancel through the API, and each webhook from Stripe updates what the customer has access to. The late payment workflow and its emails come next, and the web page after that.
 
 ## From a change to production
 
@@ -53,18 +53,39 @@ The processor doesn't trust what is inside an event, only what Stripe says at th
 
 A customer who moves to a smaller plan keeps every project, and the ones above the limit become read only. These rules are in `backend/src/evergreen/domain`, which knows nothing about AWS or Stripe's API.
 
+## What the API does
+
+```text
+POST /v1/demo/session           starts a demo account that lasts 24 hours and logs in
+GET  /v1/me                     the plan, what is in it and what happens next
+GET  /v1/access/{feature}       whether the customer can use a feature right now
+POST /v1/checkout               a page at Stripe to subscribe on
+POST /v1/subscription/preview   what a plan change costs today
+POST /v1/subscription/change    changes the plan for exactly that price
+POST /v1/subscription/cancel    cancels at the end of the period
+POST /v1/subscription/resume    undoes the cancellation
+POST /v1/portal                 a page at Stripe to change the card on
+GET  /v1/invoices               the invoices, newest first
+GET  /v1/timeline               what each event changed, newest first
+```
+
+- API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
+- Every POST that changes something accepts an `Idempotency-Key`, so a request that is sent twice only counts once.
+- Only one plan change of a customer runs at a time, and the invoice always has the price from the preview.
+- [Every error](docs/errors.md) has the format of RFC 9457 and an ID to search for in the logs.
+
 ## Run it locally
 
 Docker is the only thing to install.
 
 | Command | What it does |
 | --- | --- |
-| `docker compose up api` | Starts the API on http://127.0.0.1:8000/v1/hello, with its docs on `/docs` |
+| `docker compose up api` | Shows the API's docs on http://127.0.0.1:8000/docs. Without AWS only `/v1/hello` works |
 | `docker compose run --rm checks` | Runs the linter, the type checker and the tests |
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats, and compares the access |
 | `docker compose run --rm build` | Builds the Lambda packages into `dist/` |
-| `docker compose run --rm create-catalog` | Creates the plans in a Stripe sandbox |
-| `docker compose run --rm save-stripe-key` | Saves the processor's Stripe key for an environment |
+| `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
+| `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor or the API of an environment |
 | `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
 
@@ -81,6 +102,7 @@ Docker is the only thing to install.
 | `tests/smoke` | Tests that run against a deployed environment |
 | `docs/adr` | The design decisions, with their downsides |
 | `docs/data-model.md` | What the app asks the table, and the keys that answer it |
+| `docs/errors.md` | What each error of the API means |
 | `docs/runbooks` | What to do when an alert goes off |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
@@ -121,3 +143,15 @@ Docker is the only thing to install.
 16. [A Lambda sends the saved messages to a classic event bus](docs/adr/0016-a-lambda-publishes-the-saved-messages.md)
 17. [Every event becomes one message with the state before and after it](docs/adr/0017-one-message-per-event-with-both-states.md)
 18. [The queue starts two processors at most](docs/adr/0018-two-processors-at-most.md)
+19. [A demo visitor is a Cognito user that the server logs in](docs/adr/0019-demo-visitors-are-cognito-users.md)
+20. [The access token stays in memory and the refresh token is in a cookie](docs/adr/0020-the-refresh-token-is-in-a-cookie.md)
+21. [A route needs a login unless the OpenAPI file opens it](docs/adr/0021-routes-are-closed-unless-the-openapi-file-opens-them.md)
+22. [A plan change starts with a preview, and only one runs at a time](docs/adr/0022-a-plan-change-starts-with-a-preview.md)
+23. [Every plan change is invoiced right away](docs/adr/0023-every-plan-change-is-invoiced-right-away.md)
+24. [The same Idempotency-Key gets the same answer for 24 hours](docs/adr/0024-the-same-key-gets-the-same-answer.md)
+25. [Invoices are saved together with the change they belong to](docs/adr/0025-invoices-are-saved-with-the-change.md)
+26. [Stripe's customer portal only has the card and the invoices](docs/adr/0026-the-portal-only-has-the-card-and-the-invoices.md)
+27. [Demo accounts are counted with a code instead of the address](docs/adr/0027-demo-accounts-are-counted-with-a-code.md)
+28. [The daily cleanup asks Stripe and Cognito what is old](docs/adr/0028-the-cleanup-asks-stripe-and-cognito.md)
+29. [The API has its own Stripe key](docs/adr/0029-the-api-has-its-own-stripe-key.md)
+30. [User pools are kept apart by their tag](docs/adr/0030-user-pools-are-kept-apart-by-their-tag.md)
