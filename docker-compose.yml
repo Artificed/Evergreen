@@ -91,6 +91,17 @@ services:
     environment:
       PYTHONPATH: src
 
+  evals:
+    <<: *backend
+    profiles: [tools]
+    entrypoint: python evals/run.py --out ../dist/evals.json
+    environment:
+      PYTHONPATH: src
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:
+      AWS_DEFAULT_REGION: us-east-1
+
   connect-stripe:
     <<: *backend
     profiles: [tools]
