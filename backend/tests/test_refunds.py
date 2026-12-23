@@ -117,6 +117,14 @@ def test_credit_that_was_used_counts_as_paid() -> None:
     assert money_left(invoices, []) == 3936
 
 
+def test_a_voided_invoice_gives_its_credit_back() -> None:
+    never_paid = invoice(status=InvoiceStatus.VOID, total=6000, amount_due=2936, amount_paid=0)
+    invoices = (never_paid, SMALLER_PLAN, TEAM)
+
+    assert credit_left(invoices) == 3064
+    assert money_left(invoices, []) == 2936
+
+
 @pytest.mark.parametrize("state", RefundState)
 def test_money_is_only_promised_once(state: RefundState) -> None:
     invoices = (SMALLER_PLAN, TEAM, invoice())

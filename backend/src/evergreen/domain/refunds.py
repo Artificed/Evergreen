@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from evergreen.domain.invoices import Invoice
+from evergreen.domain.invoices import Invoice, InvoiceStatus
 
 REFUND_WINDOW = timedelta(days=14)
 
@@ -42,7 +42,8 @@ class Refund:
 
 
 def credit_left(invoices: Iterable[Invoice]) -> int:
-    return sum(each.amount_due - each.total for each in invoices)
+    counted = (each for each in invoices if each.status is not InvoiceStatus.VOID)
+    return sum(each.amount_due - each.total for each in counted)
 
 
 def money_left(invoices: tuple[Invoice, ...], refunds: Iterable[Refund]) -> int:
