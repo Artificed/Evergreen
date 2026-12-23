@@ -14,7 +14,7 @@ Our policies name the resources of one environment, like `evergreen-staging-*`. 
 
 ## Choice
 
-Every environment has its own user pool. The functions and the pipeline can only use a pool when its `Environment` tag belongs to their environment. The pipeline can only create a pool with that tag, and it can't give a pool the tag of another environment.
+Every environment has its own user pool. The functions can only use a pool that has the `Environment` tag of their own environment, and the pipeline can only change those. It can only create a pool with that tag, and it can't give a pool the tag of another environment. Reading the settings of a pool is allowed for all of them.
 
 ## Downside
 
