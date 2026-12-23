@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/customers/{customer_id}/questions/{question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Question */
+        post: operations["answer_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/customers/{customer_id}/refunds/{invoice_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Refund */
+        post: operations["decide_refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/customers/{customer_id}/timeline": {
         parameters: {
             query?: never;
@@ -106,6 +140,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Requests */
+        get: operations["admin_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant Questions */
+        get: operations["assistant_questions"];
+        put?: never;
+        /** Ask The Assistant */
+        post: operations["ask_the_assistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/questions/{question_id}/person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask A Person */
+        post: operations["ask_a_person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/checkout": {
         parameters: {
             query?: never;
@@ -151,6 +237,23 @@ export interface paths {
         put?: never;
         /** Fail Payment */
         post: operations["fail_payment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/demo/refunds/{invoice_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Own Refund */
+        post: operations["decide_own_refund"];
         delete?: never;
         options?: never;
         head?: never;
@@ -497,6 +600,37 @@ export interface components {
              */
             token_type: "Bearer";
         };
+        /** AssistantQuestion */
+        AssistantQuestion: {
+            /** Answer */
+            answer: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Id */
+            id: string;
+            /** @description Set after the question went to a person */
+            person: components["schemas"]["SentToPerson"] | null;
+            /** @description The refund that the answer asked for */
+            refund: components["schemas"]["RefundRequest"] | null;
+            state: components["schemas"]["QuestionState"];
+            /** @description A change that the customer could make */
+            suggestion: components["schemas"]["SuggestedChange"] | null;
+            /** Text */
+            text: string;
+        };
+        /** AssistantQuestions */
+        AssistantQuestions: {
+            /** Items */
+            items: components["schemas"]["AssistantQuestion"][];
+            /**
+             * Left
+             * @description How many questions this account can still ask
+             */
+            left: number;
+        };
         /**
          * Banner
          * @enum {string}
@@ -533,6 +667,12 @@ export interface components {
             paid_at?: string | null;
             /** Reason */
             reason: string;
+            /**
+             * Refunded
+             * @description How much of it was given back, in cents
+             * @default 0
+             */
+            refunded: number;
             status: components["schemas"]["InvoiceStatus"];
             /** Total */
             total: number;
@@ -951,6 +1091,16 @@ export interface components {
              */
             url: string;
         };
+        /** OperatorDecision */
+        OperatorDecision: {
+            /** Approved */
+            approved: boolean;
+            /**
+             * Note
+             * @description Why, for the customer and for the assistant
+             */
+            note?: string | null;
+        };
         /** OperatorSession */
         OperatorSession: {
             /** Access Token */
@@ -975,6 +1125,11 @@ export interface components {
         };
         /** @enum {string} */
         PaidPlanName: "pro" | "team";
+        /** PersonAnswer */
+        PersonAnswer: {
+            /** Text */
+            text: string;
+        };
         /** @enum {string} */
         PlanName: "free" | "pro" | "team";
         /** PlanRequest */
@@ -988,6 +1143,16 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** QuestionRequest */
+        QuestionRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * QuestionState
+         * @enum {string}
+         */
+        QuestionState: "waiting" | "answered" | "blocked" | "failed";
         /** Redrive */
         Redrive: {
             /**
@@ -995,6 +1160,51 @@ export interface components {
              * @description About how many events are on their way back
              */
             events: number;
+        };
+        /** RefundDecision */
+        RefundDecision: {
+            /** Approved */
+            approved: boolean;
+        };
+        /** RefundRequest */
+        RefundRequest: {
+            /** Amount */
+            amount: number;
+            /**
+             * Asked At
+             * Format: date-time
+             * @description The time of the customer when they asked
+             */
+            asked_at: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Decided At
+             * @description The time of the customer at the decision
+             */
+            decided_at: string | null;
+            /** Invoice Id */
+            invoice_id: string;
+            /**
+             * Note
+             * @description What the operator wrote about the decision
+             */
+            note: string | null;
+            /** Number */
+            number: string | null;
+            state: components["schemas"]["RefundState"];
+        };
+        /**
+         * RefundState
+         * @enum {string}
+         */
+        RefundState: "waiting" | "approved" | "rejected" | "refunded";
+        /** RequestPage */
+        RequestPage: {
+            /** Items */
+            items: components["schemas"]["WaitingRequest"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /**
          * RunStatus
@@ -1028,6 +1238,12 @@ export interface components {
             pdf_url: string | null;
             /** Reason */
             reason: string;
+            /**
+             * Refunded
+             * @description How much of it was given back, in cents
+             * @default 0
+             */
+            refunded: number;
             status: components["schemas"]["InvoiceStatus"];
             /** Total */
             total: number;
@@ -1047,6 +1263,18 @@ export interface components {
             subject: string;
             /** Text */
             text: string;
+        };
+        /** SentToPerson */
+        SentToPerson: {
+            /** Answer */
+            answer: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
         };
         /**
          * Skip
@@ -1099,6 +1327,12 @@ export interface components {
             /** Trial End */
             trial_end: string | null;
         };
+        /** SuggestedChange */
+        SuggestedChange: {
+            plan: components["schemas"]["PaidPlanName"];
+            /** Seats */
+            seats: number;
+        };
         /** TimelineEntry */
         TimelineEntry: {
             after: components["schemas"]["CustomerState"];
@@ -1149,6 +1383,17 @@ export interface components {
              * @description Where the test clock moves to
              */
             moving_to: string;
+        };
+        /** WaitingRequest */
+        WaitingRequest: {
+            /** Customer Id */
+            customer_id: string;
+            /**
+             * Facts
+             * @description What the assistant knew about the account
+             */
+            facts: string | null;
+            question: components["schemas"]["AssistantQuestion"];
         };
         /** WorkflowState */
         WorkflowState: {
@@ -1308,6 +1553,106 @@ export interface operations {
             };
         };
     };
+    answer_question: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                customer_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantQuestion"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    decide_refund: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                customer_id: string;
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundRequest"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
     admin_timeline: {
         parameters: {
             query?: {
@@ -1415,6 +1760,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Redrive"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    admin_requests: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestPage"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    assistant_questions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantQuestions"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    ask_the_assistant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantQuestion"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    ask_a_person: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantQuestion"];
                 };
             };
             /** @description What went wrong, in the format of RFC 9457 */
@@ -1548,6 +2065,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FailPaymentResult"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    decide_own_refund: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundRequest"];
                 };
             };
             /** @description What went wrong, in the format of RFC 9457 */
