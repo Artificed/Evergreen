@@ -6,15 +6,7 @@ These steps are done once. After that, every change goes through the pipeline.
 
 The pipeline can't create the things it needs to log in, so `infrastructure/bootstrap` is applied by hand. It creates the state bucket, one deploy role for each environment, the read-only drift role, the encryption keys, a place for each secret, the alerts and a budget. Each key costs $1 a month, and there is one for production and one for everything else.
 
-Save the values in `infrastructure/bootstrap/account.tfvars`. Git ignores that file.
-
-```hcl
-account_id           = "123456789012"
-environments         = ["preview", "staging", "production"]
-github_repository    = "OWNER@1234/REPOSITORY@5678"
-budget_email         = "someone@example.com"
-alert_email          = "someone@example.com"
-```
+Copy `infrastructure/bootstrap/example.tfvars` to `account.tfvars` in the same folder and fill in the real values. Git ignores that copy.
 
 - `github_repository` has both names with their IDs. `gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub` shows it in `sub_claim_prefix`, after `repo:`.
 - An account can only have one GitHub OIDC provider. Add `create_github_provider = false` if it already has one.
