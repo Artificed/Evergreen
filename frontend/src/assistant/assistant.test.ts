@@ -105,6 +105,28 @@ describe("asking the assistant", () => {
     expect(screen.queryAllByRole("textbox")).toHaveLength(count < 20 ? 1 : 0);
   });
 
+  it("keeps a question open that a person has to do with", async () => {
+    const person = { sent_at: TRIAL_ENDS, answer: "Not yet.", answered_at: TRIAL_ENDS };
+    const questions = [
+      makeQuestion({ id: "question-4", text: "The newest one" }),
+      makeQuestion({ id: "question-3", text: "For a person", person }),
+      wantsRefund({ state: "rejected", decided_at: TRIAL_ENDS }),
+      makeQuestion({ text: "An old one" }),
+    ];
+    const { api, user } = openPage("/account", { me: onPro(), questions });
+    expect(await screen.findByText("Not yet.")).toBeVisible();
+    expect(screen.getByText(/^A person rejected it on/)).toBeVisible();
+    expect(screen.getByRole("heading", { name: "An old one" })).not.toBeVisible();
+
+    const next = waiting("One more");
+    api.give(ASK, next, { questions: [{ ...next, id: "question-5" }, ...questions] });
+    const sent = screen.getByRole("heading", { name: "For a person" });
+    await user.type(await field(), "One more{Enter}");
+    expect(await screen.findByRole("heading", { name: "One more" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "For a person" })).toBe(sent);
+    expect(screen.getByText("2 earlier questions")).toBeVisible();
+  });
+
   it("says when the questions can't be loaded, and loads them again", async () => {
     const { api, user } = openPage("/account", { me: onPro() });
     api.refuse("GET /v1/assistant/questions", "server-error", 500);

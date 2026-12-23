@@ -213,7 +213,7 @@ test("an answer with a price fits the smallest phone and is accessible", async (
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/account");
   await expect(page.getByRole("heading", { name: "You pay $53.23 today" })).toBeVisible();
-  await page.getByText("2 earlier questions").click();
+  await page.getByText("One earlier question").click();
   await expect(page.getByRole("link", { name: "EVG-0002" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "A person answered" })).toBeVisible();
   await expectNoSidewaysScroll(page);
