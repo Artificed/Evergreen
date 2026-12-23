@@ -1,0 +1,49 @@
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol
+
+from evergreen.domain.changes import Change, OwnEvent
+from evergreen.domain.customers import Customer
+from evergreen.domain.late_payments import NEXT, Step, longest_wait, step_event, still_late
+from evergreen.domain.records import Page
+from evergreen.own_events import Clock, Result, save_own_event
+
+NEWEST_INVOICES = 50
+
+
+class Store(Protocol):
+    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
+    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page: ...
+    def save_own(self, change: Change[OwnEvent]) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Reminder:
+    customer_id: str
+    invoice_id: str
+    step: Step
+
+
+def remind(reminder: Reminder, store: Store, clock: Clock) -> Result:
+    def decide(customer: Customer, now: datetime) -> OwnEvent:
+        page = store.newest(customer.id, "INVOICE", NEWEST_INVOICES)
+        invoice = next(each for each in page.items if each["id"] == reminder.invoice_id)
+        late = still_late(reminder.invoice_id, customer, now)
+        return step_event(reminder.step, invoice, late, customer, now)
+
+    return save_own_event(reminder.customer_id, decide, store, clock)
+
+
+def is_late(reminder: Reminder, result: Result) -> bool:
+    change = result.change
+    return change is not None and change.event.type == f"late_payment.{reminder.step}"
+
+
+def seconds_to_wait(reminder: Reminder, result: Result) -> int:
+    change, next_step = result.change, NEXT.get(reminder.step)
+    if change is None or next_step is None:
+        return 0
+    late = still_late(reminder.invoice_id, change.customer, change.saved_at)
+    if late is None:
+        return 0
+    return int(longest_wait(late, next_step, change.customer, change.saved_at).total_seconds())
