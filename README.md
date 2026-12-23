@@ -2,12 +2,12 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
-It's being built in phases. So far a visitor can start a demo account, subscribe, change the plan and cancel through the API, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. The web page comes next.
+It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets.
 
 ## From a change to production
 
 ```text
-pull request opened    checks -> preview on AWS (pr-12) -> smoke tests
+pull request opened    checks -> preview on AWS (pr-12) -> smoke and browser tests
 pull request closed    preview removed -> check that nothing is left
 
 merge to main          one signed build -> staging -> smoke tests
@@ -20,6 +20,21 @@ every night            staging and production compared with the code
 - GitHub Actions logs in to AWS with OIDC, so no AWS keys are saved anywhere. Every environment has its own role, which can only manage the resources of that environment.
 - IAM Access Analyzer checks every IAM policy before it gets applied.
 - Each route has its own rate limit, and the routes in API Gateway come from FastAPI's OpenAPI file.
+
+## What happens when somebody opens the page
+
+```text
+Browser
+  -> CloudFront        one address for the page and the API
+       -> S3           the files of the page, which only CloudFront can read
+       -> API Gateway  everything under /v1, checks the token and the rate limit
+            -> api     refuses a request that didn't come through CloudFront
+```
+
+- The page keeps the access token in memory, and the refresh token is in a cookie that scripts can't read.
+- Its Content Security Policy only allows files and requests from its own address, and no inline scripts or styles.
+- The types of the page come from the API's OpenAPI file, and a check fails when the two don't fit.
+- Every state of the page is tested for WCAG 2.2 AA with axe, on a computer's and a phone's screen.
 
 ## What happens to a webhook
 
@@ -101,13 +116,13 @@ Docker is the only thing to install.
 | Command | What it does |
 | --- | --- |
 | `docker compose up api` | Shows the API's docs on http://127.0.0.1:8000/docs. Without AWS only `/v1/hello` works |
-| `docker compose up page` | Shows the page on http://localhost:5173. `API_URL=https://abc123.execute-api.us-east-1.amazonaws.com` in front of it connects the page to a deployed environment |
+| `docker compose up page` | Shows the page on http://localhost:5173. `API_URL=https://abc123.cloudfront.net` in front of it connects the page to a deployed environment |
 | `docker compose run --rm checks` | Runs the linter, the type checker and the tests |
 | `docker compose run --rm page-checks` | Does the same for the page, and builds it |
 | `docker compose run --rm page-browser` | Clicks through the page in a real browser, with a computer's and a phone's screen |
 | `docker compose run --rm api-types` | Updates the page's types after a change in the API |
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
-| `docker compose run --rm build` | Builds the Lambda packages into `dist/` |
+| `docker compose run --rm build` | Builds the Lambda packages and the page into `dist/` |
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
 | `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor or the API of an environment |
 | `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment |
@@ -121,7 +136,7 @@ Docker is the only thing to install.
 | Folder | What is in it |
 | --- | --- |
 | `backend` | The billing rules, the functions, their tests and the scripts |
-| `frontend` | The page, its tests and its types from the API |
+| `frontend` | The page, its tests, its types from the API and the functions that run in CloudFront |
 | `infrastructure/bootstrap` | What the pipeline can't create itself: the state bucket, the roles, the keys, the secrets, the alerts and the budget |
 | `infrastructure/modules` | The Terraform modules that every environment shares |
 | `infrastructure/environments` | Preview, staging and production |
@@ -129,7 +144,7 @@ Docker is the only thing to install.
 | `docs/adr` | The design decisions, with their downsides |
 | `docs/data-model.md` | What the app asks the table, and the keys that answer it |
 | `docs/errors.md` | What each error of the API means |
-| `docs/runbooks` | What to do when an alert goes off |
+| `docs/runbooks` | What to do when an alert goes off or a secret has leaked |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
 
@@ -189,3 +204,10 @@ Docker is the only thing to install.
 36. [One jump of the test clock reaches the next payment](docs/adr/0036-one-jump-of-the-clock-reaches-the-next-payment.md)
 37. [The event bus starts functions directly, and one queue keeps what failed](docs/adr/0037-the-event-bus-starts-the-functions-directly.md)
 38. [The workflow's data is encrypted with our key and stays out of its logs](docs/adr/0038-the-workflows-data-stays-out-of-its-logs.md)
+39. [The page is plain files behind CloudFront](docs/adr/0039-the-page-is-plain-files-behind-cloudfront.md)
+40. [The page and the API share one address](docs/adr/0040-the-page-and-the-api-share-one-address.md)
+41. [The API only answers through the site](docs/adr/0041-the-api-only-answers-through-the-site.md)
+42. [A function adds the security headers](docs/adr/0042-a-function-adds-the-security-headers.md)
+43. [The page gets its types from the OpenAPI file](docs/adr/0043-the-page-gets-its-types-from-the-openapi-file.md)
+44. [The page asks again instead of waiting for a message](docs/adr/0044-the-page-asks-again-instead-of-waiting.md)
+45. [Every price is in dollars](docs/adr/0045-every-price-is-in-dollars.md)
