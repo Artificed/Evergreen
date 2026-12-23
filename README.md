@@ -2,7 +2,7 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
-It's being built in phases. So far a visitor can start a demo account, subscribe, change the plan and cancel through the API, and each webhook from Stripe updates what the customer has access to. The late payment workflow and its emails come next, and the web page after that.
+It's being built in phases. So far a visitor can start a demo account, subscribe, change the plan and cancel through the API, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. The web page comes next.
 
 ## From a change to production
 
@@ -33,13 +33,29 @@ Stripe sandbox
   -> processor         asks Stripe for the latest subscription and works out the access
        -> DynamoDB     saves the subscription, access, timeline and a message together
   -> publisher         gets the message from the table's stream
-       -> EventBridge  passes it on to everything that listens
+       -> EventBridge  passes it on to the three functions below
        -> dead-letter queue after an hour of failed tries -> alert
+  -> notifier          writes the emails about payments, trials and endings
+  -> watcher           starts the workflow of a late payment and ends its waits
+  -> collector         pays a late invoice as soon as there is a new card
+       -> one queue for whatever these three can't handle -> alert
 ```
 
 The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. Only sandbox events are accepted.
 
 The processor doesn't trust what is inside an event, only what Stripe says at that moment. An event counts as done in the same transaction that saves its result, and a version number refuses older results, so repeats and a wrong order don't change anything.
+
+## What happens when a payment fails
+
+```text
+day 0    first email     everything still works, with a banner
+day 3    reminder
+day 7    last email      the account can only read
+
+The workflow stops early when the payment succeeds or the subscription ends.
+```
+
+Every unpaid invoice has its own workflow in Step Functions. The days are the customer's own, so in the demo they go by when the test clock moves. Every email is written once, also when a message arrives twice or a function crashes halfway.
 
 ## Who gets access
 
@@ -68,6 +84,9 @@ POST /v1/subscription/resume    undoes the cancellation
 POST /v1/portal                 a page at Stripe to change the card on
 GET  /v1/invoices               the invoices, newest first
 GET  /v1/timeline               what each event changed, newest first
+GET  /v1/inbox                  the emails, newest first
+POST /v1/demo/time              skips a day, a week or the time until the next payment
+POST /v1/demo/fail-payment      makes the next payment fail
 ```
 
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
@@ -83,14 +102,15 @@ Docker is the only thing to install.
 | --- | --- |
 | `docker compose up api` | Shows the API's docs on http://127.0.0.1:8000/docs. Without AWS only `/v1/hello` works |
 | `docker compose run --rm checks` | Runs the linter, the type checker and the tests |
-| `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats, and compares the access |
+| `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
 | `docker compose run --rm build` | Builds the Lambda packages into `dist/` |
 | `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
 | `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor or the API of an environment |
 | `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
+| `docker compose run --rm try-again` | Tries emails and steps of late payments again that failed |
 
-[Setup](docs/setup.md#3-stripe) explains the three commands for Stripe, and [a runbook](docs/runbooks/unpublished-messages.md) explains the last one.
+[Setup](docs/setup.md#3-stripe) explains the three commands for Stripe, and the last two are in the runbooks about [messages](docs/runbooks/unpublished-messages.md) and [failures](docs/runbooks/failures.md).
 
 ## Folders
 
@@ -117,7 +137,7 @@ Docker is the only thing to install.
 | Access check time, 95th percentile | not measured yet |
 | Load test, events per second and errors | not measured yet |
 | 100 duplicate webhooks | not measured yet |
-| Random orders tested by the property test, and how many failed | 10,000 tested and 0 failed, on 22 December 2026 with `docker compose run --rm histories` |
+| Random orders tested by the property tests, and how many failed | 10,000 subscriptions and 10,000 late payments tested and 0 failed, on 22 December 2026 with `docker compose run --rm histories` |
 | Recovery time and data loss, for both drills | not measured yet |
 | Time to roll back a broken deploy | not measured yet |
 | AI eval score, and attacks blocked | not measured yet |
@@ -156,3 +176,11 @@ Docker is the only thing to install.
 28. [The daily cleanup asks Stripe and Cognito what is old](docs/adr/0028-the-cleanup-asks-stripe-and-cognito.md)
 29. [The API has its own Stripe key](docs/adr/0029-the-api-has-its-own-stripe-key.md)
 30. [User pools are kept apart by their tag](docs/adr/0030-user-pools-are-kept-apart-by-their-tag.md)
+31. [Every unpaid invoice has its own workflow](docs/adr/0031-every-unpaid-invoice-has-its-own-workflow.md)
+32. [A wait ends on the customer's own clock](docs/adr/0032-a-wait-ends-on-the-customers-own-clock.md)
+33. [Evergreen's own steps are saved like Stripe's events](docs/adr/0033-evergreens-own-steps-are-saved-like-events.md)
+34. [A new card pays a late invoice right away](docs/adr/0034-a-new-card-pays-a-late-invoice-right-away.md)
+35. [There are six kinds of emails, and they go into a fake inbox](docs/adr/0035-there-are-six-kinds-of-emails.md)
+36. [One jump of the test clock reaches the next payment](docs/adr/0036-one-jump-of-the-clock-reaches-the-next-payment.md)
+37. [The event bus starts functions directly, and one queue keeps what failed](docs/adr/0037-the-event-bus-starts-the-functions-directly.md)
+38. [The workflow's data is encrypted with our key and stays out of its logs](docs/adr/0038-the-workflows-data-stays-out-of-its-logs.md)
