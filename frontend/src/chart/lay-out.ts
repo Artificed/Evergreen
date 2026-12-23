@@ -11,7 +11,6 @@ const ROW = 24;
 const ABOVE_LINE = 8;
 const BESIDE = 10;
 const NOW = 0.6;
-const BEFORE_TODAY = 60;
 const NOTE_ROOM = 6;
 const TICK_ROOM = 62;
 const TICK_TEXT = 46;
@@ -42,7 +41,7 @@ export type Chart = {
   marks: PlacedMark[];
 };
 
-const NARROW: Scale = { dayWidth: 7, share: 0.2 };
+const NARROW: Scale = { dayWidth: 7, share: 0.4 };
 const WIDE: Scale = { dayWidth: 17, share: 0.3 };
 const WIDE_FROM = 570;
 
@@ -143,7 +142,7 @@ export function layOutChart(days: Days, view: View): Chart {
   const xOf = (each: number) => (each - first) * dayWidth;
   const width = xOf(last + 1);
   const today = Math.round(xOf(day + NOW));
-  const left = share === null ? 0 : today - Math.max(BEFORE_TODAY, Math.round(room * share));
+  const left = share === null ? 0 : today - Math.round(room * share);
   const flag = clamp(today, FLAG.width / 2, width - FLAG.width / 2);
   const notes = placeNotes(stretches, xOf, today, widthOf);
   const drawn = [...boxesAround(stretches, xOf), ...notes];

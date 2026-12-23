@@ -5,6 +5,8 @@ import { FLAG, layOutChart, scaleFor, scaleToFit, topOf, type View } from "@/cha
 const MONDAY = toDay("2027-01-04");
 const FIRST = MONDAY - 40;
 const WIDE = scaleFor(1_000);
+const LATE_DAYS = 7;
+const FADE = 28;
 
 const stretch = (from: number, days: number, level: Level, note: string | null): Stretch => ({
   from: MONDAY + from,
@@ -143,9 +145,11 @@ describe("the size", () => {
     }
   });
 
-  it("leaves room for the flag on the smallest phone", () => {
-    const { flag, left } = layOut([PRO], [], { ...scaleFor(212), room: 212 });
-    expect(flag.at - FLAG.width / 2 - left).toBeGreaterThan(28);
+  it("shows a late payment from its first day on the smallest phone", () => {
+    const phone = scaleFor(212);
+    const { flag, left, today } = layOut([PRO], [], { ...phone, room: 212 });
+    expect(today - LATE_DAYS * phone.dayWidth - left).toBeGreaterThan(FADE);
+    expect(flag.at - FLAG.width / 2 - left).toBeGreaterThan(FADE);
   });
 
   it("can fit all days", () => {
