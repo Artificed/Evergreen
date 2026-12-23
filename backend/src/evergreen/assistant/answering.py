@@ -20,7 +20,7 @@ from evergreen.domain.answer_check import Known, mistakes
 from evergreen.domain.emails import dollars
 from evergreen.domain.facts import Account, facts
 from evergreen.domain.plan_changes import Choice
-from evergreen.domain.questions import Question
+from evergreen.domain.questions import Question, visible
 from evergreen.domain.refunds import Refund
 
 MOST_MODEL_CALLS = 4
@@ -54,16 +54,12 @@ class Outcome:
     messages: tuple[Message, ...] = ()
 
 
-def is_visible(character: str) -> bool:
-    return character == "\n" or unicodedata.category(character) not in {"Cc", "Cf"}
-
-
 def plain(text: str) -> str:
     normal = unicodedata.normalize("NFKC", LONG_DASH.sub(", ", text)).translate(SAME_CHARACTER)
-    visible = "".join(filter(is_visible, normal))
+    shown = visible(normal)
     for pattern in (THINKING, WRAPPING, FORMATTING):
-        visible = pattern.sub("", visible)
-    return visible.strip()
+        shown = pattern.sub("", shown)
+    return shown.strip()
 
 
 def about_the_refund(refund: Refund) -> str:
