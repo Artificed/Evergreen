@@ -3,6 +3,7 @@ from datetime import datetime
 
 from evergreen.domain.customers import Customer, State, access_now
 from evergreen.domain.emails import Email
+from evergreen.domain.experiments import Part
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.records import Record, fingerprint, invoice_record, state_record
 
@@ -48,6 +49,7 @@ class Change[Event: StoredEvent | OwnEvent]:
     saved_at: datetime
     latest_invoices: tuple[Invoice, ...] = ()
     tries: int = 1
+    part: Part | None = None
 
     @property
     def version(self) -> int:

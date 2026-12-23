@@ -15,6 +15,7 @@ from evergreen.domain.records import (
 
 KEEP_MESSAGES = timedelta(days=30)
 IS_NEW = "attribute_not_exists(pk)"
+NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +24,23 @@ class NewRow:
     record: Record
     only_if: str = ""
     values: Record = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class RowUpdate:
+    key: Row
+    changes: str
+    only_if: str
+    values: Record
+
+
+def finished(event: StoredEvent, outcome: str, now: datetime) -> RowUpdate:
+    return RowUpdate(
+        key(f"EVENT#{event.id}", "EVENT"),
+        "SET done_at = :now, outcome = :outcome",
+        NOT_DONE,
+        {":now": now.isoformat(), ":outcome": outcome},
+    )
 
 
 def outbox_key(moment: datetime, event_id: str) -> Row:

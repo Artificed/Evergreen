@@ -13,7 +13,9 @@ from evergreen.domain.changes import (
     change_record,
 )
 from evergreen.domain.customers import Customer, ExpiredCustomerError
+from evergreen.domain.experiments import Experiment, Part
 from evergreen.domain.invoices import Invoice
+from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.records import Page, Record, invoice_record
 
 
@@ -28,6 +30,7 @@ class MemoryStore:
         self.timeline: list[Record] = []
         self.outbox: list[Record] = []
         self.own_events: dict[str, OwnEvent] = {}
+        self.handled_parts: set[Part] = set()
         self._lock = Lock()
 
     @property
@@ -75,11 +78,61 @@ class MemoryStore:
 
     def save(self, change: Change[StoredEvent]) -> None:
         with self._lock:
-            if change.event.id in self.outcomes:
+            part = change.part
+            again = part is not None and part.again
+            if part and again and not self._is_open(part):
+                raise AlreadyDoneError
+            if change.event.id in self.outcomes and not again:
                 raise AlreadyDoneError
             self._apply(change)
-            self.finish(change.event, "applied")
+            if not again:
+                self.finish(change.event, "applied")
+            if part:
+                self._handle(part, change.saved_at, news=bool(change.changed or change.invoices))
             self.invoices |= {invoice.id: invoice for invoice in change.invoices}
+
+    def _is_open(self, part: Part) -> bool:
+        experiment = self.customers[part.customer_id].experiment
+        same = experiment is not None and experiment.id == part.experiment_id
+        return same and part not in self.handled_parts
+
+    def _handle(self, part: Part, now: datetime, *, news: bool) -> None:
+        customer = self.customers[part.customer_id]
+        assert customer.experiment
+        self.handled_parts.add(part)
+        experiment = replace(
+            customer.experiment,
+            handled=customer.experiment.handled + 1,
+            changed=customer.experiment.changed + news,
+            handled_at=now,
+        )
+        self.customers[customer.id] = replace(customer, experiment=experiment)
+
+    def save_experiment(self, customer: Customer, experiment: Experiment) -> None:
+        with self._lock:
+            saved = self.customers[customer.id]
+            if (saved.experiment and saved.experiment.id) != (
+                customer.experiment and customer.experiment.id
+            ):
+                raise RefusedError(Refusal.EXPERIMENT_RUNNING)
+            self.customers[customer.id] = replace(saved, experiment=experiment)
+
+    def count_part(self, part: Part, now: datetime) -> None:
+        with self._lock:
+            if self._is_open(part):
+                self._handle(part, now, news=False)
+
+    def note_crash(self, part: Part, event: StoredEvent, now: datetime) -> bool:
+        with self._lock:
+            customer = self.customers[part.customer_id]
+            experiment = customer.experiment
+            if experiment is None or experiment.id != part.experiment_id or experiment.crashed_at:
+                return False
+            crashed = replace(
+                experiment, crashed_at=now, crashed_event_id=event.id, event_type=event.type
+            )
+            self.customers[customer.id] = replace(customer, experiment=crashed)
+            return True
 
     def save_own(self, change: Change[OwnEvent]) -> None:
         with self._lock:

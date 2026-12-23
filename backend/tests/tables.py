@@ -6,9 +6,12 @@ import boto3
 from boto3.dynamodb.types import TypeDeserializer
 
 from evergreen.adapters.billing_table import BillingTable
+from evergreen.adapters.demo_table import DemoTable
 from evergreen.adapters.dynamodb import DynamoEventStore
 from evergreen.domain.changes import StoredEvent
+from evergreen.domain.customers import Customer
 from evergreen.domain.events import StripeEvent
+from evergreen.domain.experiments import Experiment
 
 TABLE = "evergreen-test-app"
 
@@ -60,6 +63,9 @@ class Table(BillingTable):
                 ),
                 event.received_at,
             )
+
+    def save_experiment(self, customer: Customer, experiment: Experiment) -> None:
+        DemoTable(boto3.client("dynamodb"), TABLE).save_experiment(customer, experiment)
 
     @property
     def timeline(self) -> list[dict[str, Any]]:
