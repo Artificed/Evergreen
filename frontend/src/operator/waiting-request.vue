@@ -37,7 +37,7 @@ const refund = computed(() => question.value.refund);
         <summary class="w-fit cursor-pointer text-small text-soft hover:text-ink">
           What the assistant knew about the account
         </summary>
-        <p class="mt-2 max-w-[44em] text-small whitespace-pre-line">{{ request.facts }}</p>
+        <p class="mt-2 max-w-[44em] text-small whitespace-pre-wrap">{{ request.facts }}</p>
       </details>
       <DecideRefund
         v-if="refund"
