@@ -34,8 +34,9 @@ const jumps = computed(() => {
     <div role="status">
       <template v-if="me.moving_to">
         <p class="text-lead font-semibold">Moving to {{ formatLongDay(me.moving_to) }}</p>
-        <p>Stripe works through every day until then. A month can take up to two minutes.</p>
+        <p>Stripe works through every day until then. This can take a minute or two.</p>
       </template>
+      <p v-else-if="time.isPending" class="text-lead font-semibold">Moving the clock…</p>
       <template v-else>
         <p class="text-lead font-semibold">Today is {{ formatLongDay(me.now) }}</p>
         <p v-if="me.next_payment_fails">Your card will be declined next time.</p>

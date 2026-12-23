@@ -43,6 +43,7 @@ const isBusy = computed(
           :disabled="isBusy"
           class="w-full"
           look="plain"
+          waiting="Starting…"
           @click="attempt.start(kind)"
         >
           {{ label }}

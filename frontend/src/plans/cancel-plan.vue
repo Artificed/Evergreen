@@ -28,7 +28,9 @@ const confirm = () =>
     <template #trigger>
       <ActionButton look="plain">Cancel {{ name }}</ActionButton>
     </template>
-    <ActionButton :busy="cancel.isPending" @click="confirm">Cancel {{ name }}</ActionButton>
+    <ActionButton :busy="cancel.isPending" waiting="Cancelling…" @click="confirm">
+      Cancel {{ name }}
+    </ActionButton>
     <template #keep>
       <ActionButton look="plain">Keep {{ name }}</ActionButton>
     </template>

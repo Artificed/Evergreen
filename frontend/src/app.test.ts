@@ -203,8 +203,11 @@ describe("the time machine", () => {
     const { user, api, look } = openPage("/account", { me: onTrial() });
     api.give("POST /v1/demo/time", { moving_to: RENEWS });
     const jump = await button(name);
+    const answer = api.hold("POST /v1/demo/time");
     api.me = onTrial({ moving_to: RENEWS });
     await user.click(jump);
+    expect(await screen.findByText("Moving the clock…")).toBeVisible();
+    answer();
     expect(await screen.findByText("Moving to Friday, 29 January")).toBeVisible();
     expect(requests(api)).toEqual([{ request: "POST /v1/demo/time", body: { skip } }]);
     await user.click(jump);
@@ -464,7 +467,10 @@ describe("another plan", () => {
     expect(
       screen.getByRole("row", { name: "Unused time on Pro after 01 Jan 2027 -$6.77" }),
     ).toBeVisible();
+    const answer = api.hold("POST /v1/subscription/change");
     await user.click(await button("Pay $53.23 and change"));
+    expect(await button("Paying…")).toHaveAttribute("aria-disabled", "true");
+    answer();
     expect(await screen.findByText(/^Stripe is confirming Team with 10 seats\./)).toBeVisible();
     expect(api.sent).toContainEqual({
       request: "POST /v1/subscription/preview",
