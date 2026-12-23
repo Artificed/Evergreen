@@ -115,38 +115,45 @@ A customer who moves to a smaller plan keeps every project, and the ones above t
 ## What the API does
 
 ```text
-POST /v1/demo/session           starts a demo account that lasts 24 hours and logs in
-POST /v1/session/refresh        a new access token for the same session
-GET  /v1/me                     the plan, what is in it and what happens next
-GET  /v1/access/{feature}       whether the customer can use a feature right now
-POST /v1/checkout               a page at Stripe to subscribe on
-POST /v1/subscription/preview   what a plan change costs today
-POST /v1/subscription/change    changes the plan for exactly that price
-POST /v1/subscription/cancel    cancels at the end of the period
-POST /v1/subscription/resume    undoes the cancellation
-POST /v1/portal                 a page at Stripe to change the card on
-GET  /v1/invoices               the invoices, newest first
-GET  /v1/timeline               what each event changed, newest first
-GET  /v1/inbox                  the emails, newest first
-POST /v1/demo/time              skips a day, a week or the time until the next payment
-POST /v1/demo/fail-payment      makes the next payment fail
-POST /v1/demo/resend            sends the last event 10 more times
-POST /v1/demo/shuffle           sends the events of the last month again in a random order
-POST /v1/demo/crash             stops the processor in the middle of the next event
+POST /v1/demo/session                      starts a demo account that lasts 24 hours and logs in
+POST /v1/session/refresh                   a new access token for the same session
+GET  /v1/me                                the plan, what is in it and what happens next
+GET  /v1/access/{feature}                  whether the customer can use a feature right now
+POST /v1/checkout                          a page at Stripe to subscribe on
+POST /v1/subscription/preview              what a plan change costs today
+POST /v1/subscription/change               changes the plan for exactly that price
+POST /v1/subscription/cancel               cancels at the end of the period
+POST /v1/subscription/resume               undoes the cancellation
+POST /v1/portal                            a page at Stripe to change the card on
+GET  /v1/invoices                          the invoices, newest first
+GET  /v1/timeline                          what each event changed, newest first
+GET  /v1/inbox                             the emails, newest first
+GET  /v1/assistant/questions               the questions to the assistant with their answers, newest first
+POST /v1/assistant/questions               asks the assistant something
+POST /v1/assistant/questions/{id}/person   sends a question to a person
+POST /v1/demo/refunds/{invoice}/decision   approves the refund of the own demo account
+POST /v1/demo/time                         skips a day, a week or the time until the next payment
+POST /v1/demo/fail-payment                 makes the next payment fail
+POST /v1/demo/resend                       sends the last event 10 more times
+POST /v1/demo/shuffle                      sends the events of the last month again in a random order
+POST /v1/demo/crash                        stops the processor in the middle of the next event
 ```
 
-The operator page has its own routes. A visitor can use the first four, but only sees their own demo account there.
+The operator page has its own routes. A visitor can use the first five, but only sees their own demo account there.
 
 ```text
-GET    /v1/admin/customers                 the customers, newest first, or the one with an ID
-GET    /v1/admin/customers/{id}            what a customer has, and which workflows run for them
-GET    /v1/admin/customers/{id}/timeline   what each event of a customer changed, newest first
-GET    /v1/admin/dead-letters              the events that failed three times, and why
-POST   /v1/admin/dead-letters/redrive      sends them back to the queue
-POST   /v1/session/operator/start          the address of the login page for operators
-POST   /v1/session/operator                an access token for the code from that page
-POST   /v1/session/operator/refresh        a new access token for the same login
-DELETE /v1/session/operator                logs the operator out
+GET    /v1/admin/customers                                    the customers, newest first, or the one with an ID
+GET    /v1/admin/customers/{id}                               what a customer has, and which workflows run for them
+GET    /v1/admin/customers/{id}/timeline                      what each event of a customer changed, newest first
+GET    /v1/admin/dead-letters                                 the events that failed three times, and why
+GET    /v1/admin/requests                                     the refunds and questions that wait for a person
+POST   /v1/admin/customers/{id}/refunds/{invoice}/decision    approves or rejects a refund
+POST   /v1/admin/customers/{id}/questions/{question}/answer   answers a question as a person
+POST   /v1/admin/dead-letters/redrive                         sends them back to the queue
+POST   /v1/session/operator/start                             the address of the login page for operators
+POST   /v1/session/operator                                   an access token for the code from that page
+POST   /v1/session/operator/refresh                           a new access token for the same login
+DELETE /v1/session/operator                                   logs the operator out
 ```
 
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
