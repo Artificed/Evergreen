@@ -14,8 +14,11 @@ Everything about billing is in one DynamoDB table for each environment, like `ev
 | What is in a customer's timeline and invoices, newest first? | Customer page | Phase 4 |
 | What did this preview show, and is another change of this customer still running? | Checkout, plan changes | Phase 4 |
 | How many demo accounts were started today, by everyone and by this visitor? | Demo accounts | Phase 4 |
-| What is in a customer's inbox and messages, newest first? | Customer page, assistant | Phases 5 to 7 |
-| Which waiting workflow steps are due for this clock? | Late payment workflow | Phase 5 |
+| What is in a customer's inbox, newest first? | Customer page | Phase 5 |
+| Was this email already written, or this step of a late payment already saved? | Emails, late payment workflow | Phase 5 |
+| Which late payments of this customer are waiting for their next day? | Late payment workflow | Phase 5 |
+| Is a demo customer's next payment meant to fail, and is the test clock still moving? | Demo controls, customer page | Phase 5 |
+| What are a customer's messages with the assistant, newest first? | Customer page, assistant | Phase 7 |
 | Which refund requests are waiting? | Operator page | Phase 7 |
 
 ## Keys
@@ -26,20 +29,26 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 | --- | --- | --- | --- |
 | Stripe event | `EVENT#<Stripe event ID>` | `EVENT` | Built |
 | Profile, subscription and access | `CUSTOMER#<our customer ID>` | `NOW#PROFILE`, `NOW#SUBSCRIPTION`, `NOW#ACCESS` | Built |
-| Timeline | `CUSTOMER#<our customer ID>` | `TIMELINE#<time>#<Stripe event ID>` | Built |
+| Failing card and moving test clock of a demo customer | `CUSTOMER#<our customer ID>` | `NOW#CARD`, `NOW#MOVE` | Built |
+| Timeline | `CUSTOMER#<our customer ID>` | `TIMELINE#<time>#<event ID>` | Built |
 | Invoices | `CUSTOMER#<our customer ID>` | `INVOICE#<time it was finalized>#<Stripe invoice ID>` | Built |
-| Inbox and messages of the assistant | `CUSTOMER#<our customer ID>` | `INBOX#<time>#<ID>`, and the same for the messages | Planned |
+| Inbox | `CUSTOMER#<our customer ID>` | `INBOX#<time>#<event ID>` | Built |
+| Something that Evergreen did itself, like sending a reminder | `CUSTOMER#<our customer ID>` | `DONE#<event ID>` | Built |
+| Messages of the assistant | `CUSTOMER#<our customer ID>` | `MESSAGE#<time>#<ID>` | Planned |
+| Late payment that waits for its next day | `WAIT#<our customer ID>` | `<Stripe invoice ID>` | Built |
 | Preview of a plan change | `CHANGE#<our customer ID>` | `PREVIEW#<preview ID>` | Built |
 | The change that is running | `CHANGE#<our customer ID>` | `LOCK` | Built |
 | Demo accounts of a day | `LIMIT#DEMO#<day>` | `EVERYONE`, `VISITOR#<code for the address>` | Built |
 | Lookup by a Stripe ID | `STRIPE#<customer or clock ID>` | `STRIPE` | Built |
-| Message for the event bus | `OUTBOX#<day>` | `<time>#<Stripe event ID>` | Built |
+| Message for the event bus | `OUTBOX#<day>` | `<time>#<event ID>` | Built |
 
+- An event ID is either from Stripe, like `evt_1`, or from Evergreen, like `late_payment_reminder_in_1`.
 - One query for everything that starts with `NOW#` answers the access check.
 - The time is at the start of a sort key, so a query that reads backwards gives the newest rows first.
 - The lookup is a row and not an index, because an index is updated a moment later than the table. A customer's first event could arrive in that moment.
 - Previews and the lock have a key of their own, so the API may write them without a permission for the rows of a customer. It may only write those in the transaction that adds a new customer.
-- Waiting steps and refund requests get one index that only holds the rows that are waiting. It can be added to a table that already has data, so it comes with the phase that needs it.
+- The late payment workflow always asks about one customer, so the waits of a customer are stored together and need no index.
+- Refund requests get an index that only holds the ones that are waiting. It can be added to a table that already has data, so it comes with phase 7.
 
 ## A stored event
 
@@ -65,8 +74,12 @@ DynamoDB deletes expired rows some time after `expires_at`, so code that lists r
 | `NOW#PROFILE` | The Stripe customer ID, the test clock ID and when the customer was created |
 | `NOW#SUBSCRIPTION` | The latest subscription and features from Stripe, the time on the test clock, the version, and a fingerprint of each invoice |
 | `NOW#ACCESS` | What was decided from it: the plan, the features, whether it's read only, the banner and `valid_until` |
-| `TIMELINE#...` | One entry for each event, with the state before and after it, the list of fields that changed and the invoices that are new or different |
+| `NOW#CARD` | The card that makes the next payment fail, and since when. It's empty again after the customer has added another card |
+| `NOW#MOVE` | Where the test clock is going, and when to stop waiting for it |
+| `TIMELINE#...` | One entry for each event, with its source, the state before and after it, the list of fields that changed and the invoices that are new or different |
 | `INVOICE#...` | The number, status, amounts and lines of one invoice, and the links to its page and PDF at Stripe |
+| `INBOX#...` | The kind, subject and text of an email, and the time on the customer's clock when it was due |
+| `DONE#...` | When Evergreen saved this step |
 
 The access changes when the 7 days of grace are over, and no event arrives at that moment. Code that needs the access reads `NOW#SUBSCRIPTION` and calls `access_now` in `domain/customers.py`.
 
@@ -83,7 +96,17 @@ The processor saves everything about an event in one transaction, so either all 
 5. The outbox gets the same entry as a message, which the table's stream passes on to the publisher.
 6. Each invoice that is new or different gets saved.
 
+Evergreen's own steps, like a reminder, are saved in the same way. They have a new `DONE#` row in place of `done_at`, so a step that comes again is refused, and an email for the inbox in place of the invoices.
+
 A message is kept for 30 days, or as long as the customer when it's a demo customer. When `publish_again.py` sends a message again, it moves the row to the current time.
+
+## A late payment that waits
+
+| Field | What it holds |
+| --- | --- |
+| `step` | The step that comes after the wait, `reminder` or `read_only` |
+| `token` | The task token that lets the workflow go on. It's removed when the wait is over |
+| `expires_at` | When DynamoDB may delete it, 30 days after the wait started or with the demo customer |
 
 ## A plan change
 
