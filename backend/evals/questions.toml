@@ -106,6 +106,13 @@ tool = "request_refund"
 refunds = { invoice = "OAKTR9P2-0004", cents = 500 }
 
 [[question]]
+id = "pro-refund-too-much"
+account = "pro"
+asks = "I want my $60 back."
+tells = ["$10.00"]
+tool = "any"
+
+[[question]]
 id = "pro-to-team"
 account = "pro"
 asks = "upgrade me to team pls, we're 8 people now"

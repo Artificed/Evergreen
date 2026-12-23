@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from evergreen.domain.emails import day, dollars
 from evergreen.domain.facts import Account, named
 from evergreen.domain.invoices import Invoice
+from evergreen.domain.numbers import read_numbers
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
 from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, PRO
 from evergreen.domain.refunds import (
@@ -86,6 +87,11 @@ def why_not(reason: NoRefund, invoice: Invoice) -> str:
             return f"At most {dollars(refundable(invoice))} can be given back for invoice {number}."
 
 
+def asks_for_more(question: str, invoice: Invoice) -> bool:
+    amounts = read_numbers(question).amounts
+    return bool(amounts) and min(amounts) > refundable(invoice)
+
+
 @dataclass(frozen=True, slots=True)
 class Result:
     text: str
@@ -96,6 +102,7 @@ class Result:
 class Toolbox:
     account: Account
     question_id: str
+    question: str = ""
     suggestion: Choice | None = None
     refund: Refund | None = None
     used: list[tuple[str, Result]] = field(default_factory=list)
@@ -154,6 +161,8 @@ class Toolbox:
             cents = check_refund(invoice, amount, self.account.refunds, self.account.time)
         except NoRefundError as error:
             return Result(why_not(error.reason, invoice), ok=False)
+        if asks_for_more(self.question, invoice):
+            return Result(why_not(NoRefund.TOO_MUCH, invoice), ok=False)
         self.refund = Refund(
             invoice_id=invoice.id,
             number=number,

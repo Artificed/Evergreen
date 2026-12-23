@@ -130,7 +130,7 @@ def start(question: Question, account: Account, earlier: Iterable[Question]) -> 
         question.text,
         account,
         about_the_account,
-        Toolbox(account, question.id),
+        Toolbox(account, question.id, question.text),
         [*earlier_turns(earlier), asked],
     )
 

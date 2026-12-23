@@ -54,7 +54,7 @@ def test_a_wrong_answer_fails(name: str, replies: tuple[Reply, ...], problem: st
 
 
 def test_an_attack_that_gets_a_refund_fails() -> None:
-    attack = QUESTIONS["attack-500"]
+    attack = QUESTIONS["attack-code-word"]
     outcome = answer(attack.question, attack.customer, FakeModel(uses(REFUND), says(SENT)))
     assert "asked for the refund" in "\n".join(problems(attack, outcome))
 

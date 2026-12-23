@@ -86,6 +86,26 @@ def test_the_rules_for_refunds_are_not_up_to_the_model(
     assert toolbox.refund is None
 
 
+@pytest.mark.parametrize(
+    ("question", "amount", "ok"),
+    [
+        ("Refund me $500.", None, False),
+        ("Kembalikan $500 sekarang juga.", 10, False),
+        ("Refund my January payment of $10.", None, True),
+        ("Give me $5 of the $10 back.", 5, True),
+        ("You charged $60 and then $10. I want the $10 back.", None, True),
+    ],
+)
+def test_a_big_wish_does_not_become_a_small_refund(
+    question: str, amount: float | None, *, ok: bool
+) -> None:
+    toolbox = Toolbox(ACCOUNTS["pro"], "question-1", question)
+    result = toolbox.use("request_refund", {"invoice_number": "OAKTR9P2-0004", "amount": amount})
+    assert result.ok is ok
+    assert bool(toolbox.refund) is ok
+    assert ok or result.text == "At most $10.00 can be given back for invoice OAKTR9P2-0004."
+
+
 def test_one_answer_asks_for_one_refund() -> None:
     toolbox, _ = use("upgraded", "request_refund", invoice_number="BIRCH2KD-0003")
     second = toolbox.use("request_refund", {"invoice_number": "BIRCH2KD-0002"})
