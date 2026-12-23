@@ -33,6 +33,17 @@ test("a mouse can pull the chart without opening a mark", async ({ isMobile, pag
   await expect(page).toHaveURL(/\/account$/);
 });
 
+test("a phone names the failed payment next to the skip buttons too", async ({
+  isMobile,
+  page,
+}) => {
+  await page.goto("/account");
+  await expect(mainHeading(page)).toHaveText("Your payment failed");
+  await expect(page.getByText(/^Your payment failed\. You can fix/)).toBeVisible({
+    visible: isMobile,
+  });
+});
+
 test("skipping time moves the chart to the new day", async ({ api, page }) => {
   Object.assign(api, { me: onTrial(), entries: trialEntries });
   await page.goto("/account");
