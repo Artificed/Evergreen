@@ -1,4 +1,5 @@
 import json
+import logging
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -7,6 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 from stripe import HTTPClient
+from stripe_payloads import PERSONAL
 
 from evergreen.adapters import stripe_api
 from evergreen.adapters.stripe_billing import StripeBilling
@@ -106,7 +108,7 @@ class FakeStripe(HTTPClient):
         path = parts.path.removeprefix("/v1/")
         self.asked.append((path, dict(parse_qsl(parts.query))))
         if path in self.refused:
-            error = {"type": "invalid_request_error", "code": self.refused[path]}
+            error = {"code": self.refused[path], "message": f"{PERSONAL[0]} is not valid"}
             return json.dumps({"error": error}), 400, {}
         match path.split("/"):
             case ["test_helpers", "test_clocks", "clock_1"]:
@@ -279,6 +281,18 @@ def test_another_refusal_is_an_error(path: str) -> None:
 
     with pytest.raises(StripeFailedError, match="InvalidRequestError 400 parameter_invalid"):
         latest(server, ON_A_CLOCK)
+
+
+def test_the_message_of_an_error_stays_out_of_the_logs(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    server = FakeStripe()
+    server.refused = {"entitlements/active_entitlements": "parameter_invalid"}
+
+    with pytest.raises(StripeFailedError) as error:
+        latest(server)
+
+    assert caplog.text == ""
+    assert PERSONAL[0] not in str(error.value)
 
 
 def test_a_product_that_is_not_ours_is_an_error() -> None:
