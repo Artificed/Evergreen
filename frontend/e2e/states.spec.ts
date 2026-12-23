@@ -60,6 +60,12 @@ const STATES = {
     invoices: lateInvoices,
     emails: readOnlyEmails,
   },
+  "a plan that ended unpaid": {
+    me: makeMe({ status: "canceled", version: 20 }),
+    entries: readOnlyEntries,
+    invoices: lateInvoices,
+    emails: readOnlyEmails,
+  },
 };
 
 for (const [name, state] of Object.entries(STATES)) {

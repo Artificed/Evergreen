@@ -47,7 +47,7 @@ const account = useAccount();
       </section>
       <section>
         <h2 class="text-section">Invoices</h2>
-        <InvoiceList :version="account.me.version" />
+        <InvoiceList :me="account.me" />
       </section>
     </div>
   </div>

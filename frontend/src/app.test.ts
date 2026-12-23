@@ -101,12 +101,22 @@ describe("the account", () => {
     expect(day.getByText("Warning on")).toBeVisible();
     await user.click(day.getByText("2 more events arrived and changed nothing"));
     expect(day.getByText("customer.subscription.updated at 14:55")).toBeVisible();
-    expect(await screen.findByRole("cell", { name: "Not paid" })).toBeVisible();
+    expect(await screen.findByRole("cell", { name: "Not paid" })).toHaveClass("text-alarm");
+    expect(screen.queryByText(/Your card won't be charged/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Invoice of 29 January on Stripe's page" }),
     ).toHaveAttribute("href", "https://invoice.stripe.com/i/test");
     expect(screen.getByText("Needs Team")).toBeVisible();
     expect(screen.queryByRole("link", { name: "Change plan" })).not.toBeInTheDocument();
+  });
+
+  it("says that nobody charges the unpaid invoice of a plan that has ended", async () => {
+    openPage("/account", {
+      me: makeMe({ status: "canceled", version: 20 }),
+      invoices: lateInvoices,
+    });
+    expect(await screen.findByText(/Your card won't be charged for it anymore\.$/)).toBeVisible();
+    expect(screen.getByRole("cell", { name: "Not paid" })).not.toHaveClass("text-alarm");
   });
 
   it("says that a late account is read only", async () => {
