@@ -20,6 +20,8 @@ That page sends the browser back with a code that works once. The API trades it 
 
 The access token of an operator has its own scope. API Gateway asks for that scope on the route that sends events back, and FastAPI checks the role on every route.
 
+Cognito remembers a login for an hour with [a cookie of its own](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html). Logging out therefore ends the refresh token and then sends the browser through [Cognito's logout page](https://docs.aws.amazon.com/cognito/latest/developerguide/logout-endpoint.html), which removes that cookie. Every login asks for the password and the code again, even while the cookie is still there. A logout counts in every tab, and a new token can't arrive after it, because the tabs renew and end a login [one at a time](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API).
+
 A user pool can't demand a second factor from one group only, so two things make sure of it. `create-operator` gives somebody the role after their authenticator app has worked, and the API ignores the role when [the token says](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-step-up-authentication.html) that there was no second factor.
 
 ## Downside
