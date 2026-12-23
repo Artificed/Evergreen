@@ -65,15 +65,16 @@ def test_an_operator_logs_in_on_the_login_page(api: Api, login: FakeLogin) -> No
     assert (seen.status, seen.body["queue"]["waiting"]) == (200, 0)
 
 
-def test_the_login_page_is_asked_for_a_second_factor_and_a_proof(api: Api) -> None:
+def test_the_login_page_is_asked_for_a_new_login_and_a_proof(api: Api) -> None:
     answer = api.call("POST", START)
 
     address = urlsplit(answer.body["url"])
     asked = dict(parse_qsl(address.query))
     state, verifier = cookie(answer, LOGIN.name).removeprefix(f"{LOGIN.name}=").split(".")
     assert f"{address.scheme}://{address.netloc}{address.path}" == f"{LOGIN_URL}/oauth2/authorize"
-    assert (asked["acr_values"], asked["prompt"]) == ("urn:cognito:loa:4", "login")
-    assert (asked["state"], asked["code_challenge_method"]) == (state, "S256")
+    assert "acr_values" not in asked
+    assert (asked["prompt"], asked["state"]) == ("login", state)
+    assert asked["code_challenge_method"] == "S256"
     assert len(verifier) >= 43
     assert verifier not in str(answer.body)
     assert flags(answer, LOGIN.name) == [

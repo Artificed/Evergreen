@@ -10,7 +10,6 @@ import requests
 
 from evergreen.adapters.cognito_users import Tokens
 
-SECOND_FACTOR = "urn:cognito:loa:4"
 CONNECT_SECONDS = 2
 READ_SECONDS = 5
 
@@ -48,7 +47,6 @@ class LoginPage:
             "state": login.state,
             "code_challenge": login.challenge,
             "code_challenge_method": "S256",
-            "acr_values": SECOND_FACTOR,
             "prompt": "login",
         }
         return f"{self._url}/oauth2/authorize?{urlencode(query)}"
