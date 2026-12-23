@@ -8,7 +8,7 @@ from evergreen.assistant.tools import TOOLS, Toolbox
 from evergreen.domain.facts import facts
 from evergreen.domain.plans import PLANS
 
-VERSIONS = {1: "793f410fb4f9d1fc", 2: "50b3bfa2d4800e9b"}
+VERSIONS = {1: "793f410fb4f9d1fc", 2: "8aac46437cdfa7b5"}
 READ_ABOUT = (
     *("new", "trial", "pro", "upgraded", "downgraded", "cancelled", "late", "ended"),
     "refund_waiting",

@@ -86,7 +86,7 @@ def account(
     entries: list[Record],
     *refunds: Refund,
 ) -> Account:
-    customer = Customer("demo-1", "cus_1", state=State(subscription))
+    customer = Customer("demo-41", "cus_1", state=State(subscription))
     return Account(customer, on(today), tuple(invoices), tuple(entries), refunds)
 
 

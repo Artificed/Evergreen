@@ -300,7 +300,7 @@ def about_events(entries: Iterable[Record]) -> Iterator[str]:
 def facts(account: Account) -> str:
     return "\n".join(
         [
-            f"Today is {day(account.time)}.",
+            f"Today is {day(account.time)}. The ID of this account is {account.customer.id}.",
             "",
             *about_plan(account),
             *about_payments(account),

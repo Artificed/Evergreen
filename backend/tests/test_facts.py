@@ -56,6 +56,7 @@ ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
             "All projects are still there to look at, but none of them can be worked on.",
         ),
         ("credit", "A credit of $30.64 is left from an earlier change."),
+        ("new", "Today is 12 January 2027. The ID of this account is demo-41."),
         ("credit", "With that credit, the next payment on 8 February 2027 is $0.00."),
         ("credit", "After that payment, $20.64 of the credit is left."),
         ("credit", "a credit of $30.64 for the next payments"),
