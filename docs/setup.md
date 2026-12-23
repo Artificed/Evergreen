@@ -79,7 +79,7 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 
 ## 3. Stripe
 
-Production needs a Stripe sandbox of its own. Staging and the previews can share another one, because an environment skips the events of customers that it doesn't know. Without a sandbox an environment still runs, but it answers every webhook with a 400 and nobody can start a demo account.
+All environments [share one Stripe sandbox](adr/0055-every-environment-shares-one-stripe-sandbox.md), because an environment skips the events of customers that it doesn't know. Without a sandbox an environment still runs, but it answers every webhook with a 400 and nobody can start a demo account.
 
 Create the sandbox in the Stripe Dashboard and open its [retry settings](https://dashboard.stripe.com/revenue_recovery/retries). When all retries for a payment fail, the subscription should be canceled.
 
