@@ -118,6 +118,20 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
     }
 
 
+def test_an_upgrade_that_is_never_paid_ends_as_a_void_invoice() -> None:
+    shop = Shop(subscribed(on_a_test_clock=False))
+    shop.stripe.use_card(works=False)
+    shop.stripe.change_plan(TEAM)
+    shop.deliver_all()
+    assert shop.store.invoice_statuses == {"in_1": "paid", "in_2": "open"}
+
+    shop.stripe.skip(timedelta(days=1))
+    shop.deliver_all()
+
+    assert shop.store.invoice_statuses == {"in_1": "paid", "in_2": "void"}
+    assert shop.access.plan is PRO
+
+
 def test_the_same_event_a_hundred_times_at_once_is_one_change(shop: Shop) -> None:
     together = Barrier(100)
 
