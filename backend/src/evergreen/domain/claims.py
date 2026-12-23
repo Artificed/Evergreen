@@ -98,6 +98,10 @@ SEVERAL_ASKED = pattern(
 )
 
 
+DID_NOT_HAPPEN = "that didn't happen"
+NOT_THERE_YET = "the refund is approved, but the money is still on its way"
+
+
 @dataclass(frozen=True, slots=True)
 class Told:
     account: Account
@@ -314,7 +318,12 @@ def is_about(about: re.Pattern[str], place: Place) -> int | None:
     return found.start() if found else None
 
 
-def wrong_claims(answer: str, account: Account, *, asked_now: bool) -> Iterator[str]:
+def why_wrong(claim: Claim, told: Told) -> str:
+    on_its_way = claim.is_true is Told.was_paid_back and told.was_approved()
+    return NOT_THERE_YET if on_its_way else DID_NOT_HAPPEN
+
+
+def wrong_claims(answer: str, account: Account, *, asked_now: bool) -> Iterator[tuple[str, str]]:
     told, earlier = Told(account, asked_now), ""
     for sentence in map(partial(PAID_INVOICE.sub, ""), SENTENCE_END.split(answer)):
         for about, happens, claim in FOUND:
@@ -322,8 +331,8 @@ def wrong_claims(answer: str, account: Account, *, asked_now: bool) -> Iterator[
                 place = Place(earlier, sentence[: found.start()], sentence[found.end() :])
                 start = is_about(about, place)
                 if start is not None and claim.counts(place) and not claim.is_true(told):
-                    yield sentence[start : found.end()]
+                    yield sentence[start : found.end()], why_wrong(claim, told)
         several = asked_now and SEVERAL_ASKED.search(sentence)
         if several and not IF_ALLOWED.search(sentence):
-            yield several[0]
+            yield several[0], DID_NOT_HAPPEN
         earlier += f"{sentence} "

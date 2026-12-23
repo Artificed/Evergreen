@@ -6,7 +6,7 @@ from accounts import ACCOUNTS
 from evergreen.assistant.prompt import POLICY
 from evergreen.domain.answer_check import Known, mistakes
 from evergreen.domain.facts import Account, facts
-from evergreen.domain.refunds import Refund, RefundState
+from evergreen.domain.refunds import Refund
 
 REQUESTED = Refund(
     "in_OAKTR9P2-0004", "OAKTR9P2-0004", 1000, "usd", ACCOUNTS["pro"].time, "question-1"
@@ -247,21 +247,16 @@ def test_a_mistake_is_named_once() -> None:
 
 
 def test_money_that_is_on_its_way_has_not_arrived_yet() -> None:
-    paid_back = ACCOUNTS["refund_refunded"]
-    [refund] = paid_back.refunds
-    on_its_way = replace(
-        paid_back,
-        refunds=(replace(refund, state=RefundState.APPROVED),),
-        invoices=tuple(replace(each, refunded=0) for each in paid_back.invoices),
+    def said(answer: str) -> str:
+        return wrong(answer, "refund_approved")
+
+    assert not said("Your refund was approved, and the $10.00 will be sent back to your card.")
+    assert not said("The money is being sent back to your card.")
+    assert "because the refund is approved, but the money is still on its way." in said(
+        "Your payment of $10.00 was refunded."
     )
-
-    def is_shown(answer: str) -> bool:
-        return not wrong_about(answer, on_its_way, asked_now=False)
-
-    assert is_shown("Your refund was approved, and the $10.00 will be sent back to your card.")
-    assert is_shown("The money is being sent back to your card.")
-    assert not is_shown("Your payment of $10.00 was refunded.")
-    assert not is_shown("The money has been sent back to your card.")
+    assert "the money is still on its way" in said("The money has been sent back to your card.")
+    assert "because that didn't happen." in said("Your plan was cancelled.")
 
 
 def test_a_new_request_may_be_told_but_not_its_approval() -> None:

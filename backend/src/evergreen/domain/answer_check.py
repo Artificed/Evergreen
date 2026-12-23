@@ -227,8 +227,8 @@ def mistakes(answer: str, known: Known) -> list[str]:
     ]
     found += [message for pattern, message in NEVER if pattern.search(answer)]
     found += [
-        f"Don't write \"{claim}\", because that didn't happen."
-        for claim in wrong_claims(answer, known.account, asked_now=known.requested is not None)
+        f'Don\'t write "{claim}", because {why}.'
+        for claim, why in wrong_claims(answer, known.account, asked_now=known.requested is not None)
     ]
     if known.requested:
         found += mistakes_about_a_request(answer, known.requested)
