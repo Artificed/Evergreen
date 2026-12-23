@@ -8,6 +8,8 @@ NOT_SAVED_YET = "not saved yet"
 
 logging.getLogger("stripe").setLevel(logging.WARNING)
 
+logging.getLogger("stripe").setLevel(logging.WARNING)
+
 
 class NotASandboxKeyError(Exception):
     pass
