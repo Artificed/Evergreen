@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import PortalButton from "@/account/portal-button.vue";
+import { type Me, type Skip, useSkip } from "@/api/queries";
+import { formatLongDay } from "@/lib/format";
+import { planOf } from "@/plans/plans";
+import FailPayment from "@/time/fail-payment.vue";
+import ActionButton from "@/ui/action-button.vue";
+import ErrorText from "@/ui/error-text.vue";
+
+const { me } = defineProps<{ me: Me }>();
+
+const DAYS: readonly { skip: Skip; label: string }[] = [
+  { skip: "day", label: "Skip 1 day" },
+  { skip: "week", label: "Skip 7 days" },
+];
+
+const time = useSkip();
+const isBusy = computed(() => me.moving_to !== null || time.isPending);
+
+const jumps = computed(() => {
+  if (me.ends_at) {
+    const label = `Skip to the end of ${planOf(me.plan).name}`;
+    return [...DAYS, { skip: "renewal" as const, label }];
+  }
+  return me.next_payment_at
+    ? [...DAYS, { skip: "renewal" as const, label: "Skip to the next payment" }]
+    : DAYS;
+});
+</script>
+
+<template>
+  <section aria-label="Time machine" class="pt-6">
+    <div role="status">
+      <template v-if="me.moving_to">
+        <p class="text-lead font-semibold">Moving to {{ formatLongDay(me.moving_to) }}</p>
+        <p>Stripe works through every day until then. A month can take up to two minutes.</p>
+      </template>
+      <template v-else>
+        <p class="text-lead font-semibold">Today is {{ formatLongDay(me.now) }}</p>
+        <p v-if="me.next_payment_fails">Your card will be declined next time.</p>
+      </template>
+    </div>
+    <div class="mt-3.5 flex flex-wrap items-start gap-3">
+      <ActionButton
+        v-for="{ label, skip } in jumps"
+        :key="skip"
+        :busy="time.running === skip"
+        :disabled="isBusy"
+        class="max-sm:grow"
+        @click="time.start(skip)"
+      >
+        {{ label }}
+      </ActionButton>
+      <PortalButton v-if="me.next_payment_fails" look="plain">Use a working card</PortalButton>
+      <FailPayment v-else-if="me.next_payment_at && !me.ends_at" :disabled="isBusy" />
+    </div>
+    <ErrorText :error="time.error" />
+  </section>
+</template>
