@@ -18,6 +18,7 @@ Everything about billing is in one DynamoDB table for each environment, like `ev
 | Was this email already written, or this step of a late payment already saved? | Emails, late payment workflow | Phase 5 |
 | Which late payments of this customer are waiting for their next day? | Late payment workflow | Phase 5 |
 | Is a demo customer's next payment meant to fail, and is the test clock still moving? | Demo controls, customer page | Phase 5 |
+| Which experiment did a demo customer start, and how far is it? | Processor, customer page | Phase 6 |
 | What are a customer's messages with the assistant, newest first? | Customer page, assistant | Phase 7 |
 | Which refund requests are waiting? | Operator page | Phase 7 |
 
@@ -29,7 +30,7 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 | --- | --- | --- | --- |
 | Stripe event | `EVENT#<Stripe event ID>` | `EVENT` | Built |
 | Profile, subscription and access | `CUSTOMER#<our customer ID>` | `NOW#PROFILE`, `NOW#SUBSCRIPTION`, `NOW#ACCESS` | Built |
-| Failing card and moving test clock of a demo customer | `CUSTOMER#<our customer ID>` | `NOW#CARD`, `NOW#MOVE` | Built |
+| Failing card, moving test clock and last experiment of a demo customer | `CUSTOMER#<our customer ID>` | `NOW#CARD`, `NOW#MOVE`, `NOW#EXPERIMENT` | Built |
 | Timeline | `CUSTOMER#<our customer ID>` | `TIMELINE#<time>#<event ID>` | Built |
 | Invoices | `CUSTOMER#<our customer ID>` | `INVOICE#<time it was finalized>#<Stripe invoice ID>` | Built |
 | Inbox | `CUSTOMER#<our customer ID>` | `INBOX#<time>#<event ID>` | Built |
@@ -76,7 +77,8 @@ DynamoDB deletes expired rows some time after `expires_at`, so code that lists r
 | `NOW#ACCESS` | What was decided from it: the plan, the features, whether it's read only, the banner and `valid_until` |
 | `NOW#CARD` | The card that makes the next payment fail, and since when. It's empty again after the customer has added another card |
 | `NOW#MOVE` | Where the test clock is going, and when to stop waiting for it |
-| `TIMELINE#...` | One entry for each event, with its source, the state before and after it, the list of fields that changed and the invoices that are new or different |
+| `NOW#EXPERIMENT` | The last [experiment](adr/0047-experiments-use-the-real-queue.md): its kind, how many events were sent, the numbers of those that were handled and of those that changed something, and the event that crashed |
+| `TIMELINE#...` | One entry for each event, with its source, the state before and after it, the list of fields that changed, the invoices that are new or different, how many tries it took, and whether it had been handled before |
 | `INVOICE#...` | The number, status, amounts and lines of one invoice, and the links to its page and PDF at Stripe |
 | `INBOX#...` | The kind, subject and text of an email, and the time on the customer's clock when it was due |
 | `DONE#...` | When Evergreen saved this step |
@@ -89,7 +91,7 @@ A demo customer has an `expires_at` on all of these rows, 24 hours after it was 
 
 The processor saves everything about an event in one transaction, so either all of it is there or nothing:
 
-1. The event gets `done_at`, if it doesn't have it yet.
+1. The event gets `done_at`, if it doesn't have it yet. An event that a shuffle sends again already has it, so its number goes into `NOW#EXPERIMENT` instead, if it isn't there yet.
 2. `NOW#SUBSCRIPTION` gets the new state and the next version, if the version is still the one that was read before.
 3. `NOW#ACCESS` gets the new access.
 4. The timeline gets a new entry.
