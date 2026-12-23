@@ -21,6 +21,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Customers */
+        get: operations["admin_customers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/customers/{customer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Customer */
+        get: operations["admin_customer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/customers/{customer_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Timeline */
+        get: operations["admin_timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/dead-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dead Letters */
+        get: operations["dead_letters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/dead-letters/redrive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redrive */
+        post: operations["redrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/checkout": {
         parameters: {
             query?: never;
@@ -470,10 +555,69 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** CustomerDetails */
+        CustomerDetails: {
+            account: components["schemas"]["Me"];
+            /** Clock Id */
+            clock_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Stripe Id */
+            stripe_id: string;
+            /**
+             * Workflows
+             * @description The workflows that wait for a late payment, and the one of the unpaid invoice
+             */
+            workflows: components["schemas"]["WorkflowState"][];
+        };
+        /** CustomerPage */
+        CustomerPage: {
+            /** Items */
+            items: components["schemas"]["CustomerSummary"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** CustomerState */
         CustomerState: {
             access: components["schemas"]["AccessState"];
             subscription: components["schemas"]["SubscriptionState"] | null;
+        };
+        /** CustomerSummary */
+        CustomerSummary: {
+            banner: components["schemas"]["Banner"] | null;
+            /** Clock Id */
+            clock_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * @description When the demo account ends
+             */
+            expires_at: string | null;
+            /** Id */
+            id: string;
+            plan: components["schemas"]["PlanName"];
+            /** Read Only */
+            read_only: boolean;
+            status: components["schemas"]["Status"] | null;
+            /** Stripe Id */
+            stripe_id: string;
+        };
+        /** DeadLetters */
+        DeadLetters: {
+            /** @description The last time that events were sent back */
+            last_move: components["schemas"]["MoveState"] | null;
+            /**
+             * Waiting
+             * @description About how many events are in the dead-letter queue
+             */
+            waiting: number;
         };
         /** DemoSession */
         DemoSession: {
@@ -558,6 +702,44 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+        };
+        /** FailedEvent */
+        FailedEvent: {
+            /**
+             * Customer Id
+             * @description Our ID of the customer, or null if we have none
+             */
+            customer_id: string | null;
+            /**
+             * Failed At
+             * Format: date-time
+             */
+            failed_at: string;
+            /**
+             * Failed With
+             * @description The name of the error that the last try ended with
+             */
+            failed_with: string;
+            /** Id */
+            id: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Tries */
+            tries: number;
+            /** Type */
+            type: string;
+        };
+        /** FailedEventPage */
+        FailedEventPage: {
+            /** Items */
+            items: components["schemas"]["FailedEvent"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** @description Only for operators */
+            queue: components["schemas"]["DeadLetters"] | null;
         };
         /** FailPaymentResult */
         FailPaymentResult: {
@@ -683,6 +865,25 @@ export interface components {
              */
             version: number;
         };
+        /** MoveState */
+        MoveState: {
+            /**
+             * Moved
+             * @description About how many events it has sent back
+             */
+            moved: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            status: components["schemas"]["MoveStatus"];
+        };
+        /**
+         * MoveStatus
+         * @enum {string}
+         */
+        MoveStatus: "running" | "completed" | "cancelling" | "cancelled" | "failed";
         /** @enum {string} */
         PaidPlanName: "pro" | "team";
         /** @enum {string} */
@@ -698,6 +899,19 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Redrive */
+        Redrive: {
+            /**
+             * Events
+             * @description About how many events are on their way back
+             */
+            events: number;
+        };
+        /**
+         * RunStatus
+         * @enum {string}
+         */
+        RunStatus: "running" | "succeeded" | "failed" | "timed_out" | "aborted" | "pending_redrive";
         /** SavedInvoice */
         SavedInvoice: {
             /** Amount Due */
@@ -755,6 +969,11 @@ export interface components {
          * @enum {string}
          */
         Status: "active" | "canceled" | "incomplete" | "incomplete_expired" | "past_due" | "paused" | "trialing" | "unpaid";
+        /**
+         * Step
+         * @enum {string}
+         */
+        Step: "first_email" | "reminder" | "read_only";
         /** SubscriptionState */
         SubscriptionState: {
             /** Cancel At */
@@ -842,6 +1061,26 @@ export interface components {
              */
             moving_to: string;
         };
+        /** WorkflowState */
+        WorkflowState: {
+            /**
+             * Due At
+             * @description When it does that, in the time of the customer
+             */
+            due_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Invoice Id */
+            invoice_id: string;
+            /** @description What the workflow does next */
+            next_step: components["schemas"]["Step"] | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            status: components["schemas"]["RunStatus"];
+        };
     };
     responses: never;
     parameters: never;
@@ -869,6 +1108,224 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureAccess"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    admin_customers: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                /** @description The ID of a customer, here or at Stripe, or the ID of its test clock */
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPage"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    admin_customer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetails"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    admin_timeline: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelinePage"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    dead_letters: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedEventPage"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    redrive: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Redrive"];
                 };
             };
             /** @description What went wrong, in the format of RFC 9457 */
