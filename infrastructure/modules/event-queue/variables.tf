@@ -19,7 +19,7 @@ variable "visibility_timeout_seconds" {
 }
 
 variable "alarm_topic_arns" {
-  description = "SNS topics that hear about messages in the dead-letter queue."
+  description = "SNS topics that hear about messages in the dead-letter queue. There's no alarm without one."
   type        = list(string)
 }
 

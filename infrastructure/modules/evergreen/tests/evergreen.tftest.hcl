@@ -23,6 +23,18 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_sfn_state_machine" {
+    defaults = {
+      arn = "arn:aws:states:us-east-1:123456789012:stateMachine:mock"
+    }
+  }
+
+  mock_resource "aws_cloudwatch_event_rule" {
+    defaults = {
+      arn = "arn:aws:events:us-east-1:123456789012:rule/mock"
+    }
+  }
+
   mock_resource "aws_iam_role" {
     defaults = {
       arn = "arn:aws:iam::123456789012:role/mock"
@@ -81,11 +93,21 @@ run "names_carry_the_environment" {
         module.publisher.name,
         module.cleanup.name,
         module.cleanup_schedule.name,
+        module.collector.name,
+        module.notifier.name,
+        module.reminder.name,
+        module.timer.name,
+        module.watcher.name,
         module.table.name,
         module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
+        aws_cloudwatch_event_rule.failed_workflows.name,
+        aws_iam_role.late_payments.name,
+        aws_iam_role.wake_ups.name,
+        aws_scheduler_schedule_group.wake_ups.name,
+        aws_sfn_state_machine.late_payments.name,
+        aws_sqs_queue.failures.name,
         aws_sqs_queue.unpublished.name,
-        aws_cloudwatch_metric_alarm.unpublished.alarm_name,
       ] : startswith(name, "evergreen-pr-12-")
     ])
     error_message = "Every name has to match the pattern that the deploy role is allowed to manage."
@@ -159,7 +181,7 @@ run "the_api_can_only_use_exact_resources" {
       ReadCustomers                         = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       CountDemoAccounts                     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       KeepPlanChanges                       = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
-      RegisterCustomersOnlyInOneTransaction = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      SaveCustomersOnlyInOneTransaction     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       KeepAnswers                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency"])
       UserPoolsHaveRandomIdsSoTheTagDecides = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
       ReadTheStripeKeyAndTheVisitorSecret = tolist([
@@ -207,10 +229,10 @@ run "the_api_only_reaches_the_rows_it_needs" {
         for condition in statement.condition : tolist(condition.values) if condition.test == "ForAllValues:StringLike"
       ])) if contains(statement.resources, module.table.arn)
       } == {
-      ReadCustomers                         = tolist(["CUSTOMER#*"])
-      CountDemoAccounts                     = tolist(["LIMIT#DEMO#*"])
-      KeepPlanChanges                       = tolist(["CHANGE#*"])
-      RegisterCustomersOnlyInOneTransaction = tolist(["CUSTOMER#*", "STRIPE#*"])
+      ReadCustomers                     = tolist(["CUSTOMER#*"])
+      CountDemoAccounts                 = tolist(["LIMIT#DEMO#*"])
+      KeepPlanChanges                   = tolist(["CHANGE#*"])
+      SaveCustomersOnlyInOneTransaction = tolist(["CUSTOMER#*", "STRIPE#*"])
     }
     error_message = "Every permission on the table has to name the rows it is for."
   }
@@ -228,7 +250,7 @@ run "the_api_only_reaches_the_rows_it_needs" {
     condition = [
       for statement in data.aws_iam_policy_document.api.statement : one(flatten([
         for condition in statement.condition : tolist(condition.values) if condition.variable == "dynamodb:EnclosingOperation"
-      ])) if statement.sid == "RegisterCustomersOnlyInOneTransaction"
+      ])) if statement.sid == "SaveCustomersOnlyInOneTransaction"
     ] == ["TransactWriteItems"]
     error_message = "A customer can only be saved together with the way to find it."
   }
@@ -491,17 +513,17 @@ run "a_message_that_can_not_be_published_does_not_block_the_rest" {
   }
 }
 
-run "only_previews_send_no_alerts" {
+run "a_preview_has_no_alarms" {
   command = apply
 
   assert {
-    condition     = length(aws_cloudwatch_metric_alarm.unpublished.alarm_actions) == 0
-    error_message = "A preview can't send alerts."
+    condition     = length(concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished)) == 0
+    error_message = "Every alarm after the tenth has a price, and nobody gets the alerts of a preview."
   }
 
   assert {
-    condition     = length(aws_cloudwatch_metric_alarm.cleanup) == 0
-    error_message = "Every alarm after the tenth has a price, and a preview doesn't live long."
+    condition     = length(local.alarm_topic_arns) == 0
+    error_message = "The queue for events makes no alarm when there's nobody to tell."
   }
 }
 
@@ -514,21 +536,109 @@ run "staging_sends_alerts" {
   }
 
   assert {
-    condition     = aws_cloudwatch_metric_alarm.unpublished.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
-    error_message = "The first message that can't be published has to send an alert."
+    condition = alltrue([
+      for alarm in concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished) :
+      alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
+    ])
+    error_message = "Every alarm has to send an alert."
   }
 
   assert {
-    condition     = aws_cloudwatch_metric_alarm.unpublished.dimensions.QueueName == aws_sqs_queue.unpublished.name && aws_cloudwatch_metric_alarm.unpublished.threshold == 0
+    condition = {
+      for alarm in concat(aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished) : alarm.dimensions.QueueName => alarm.threshold
+      } == {
+      (aws_sqs_queue.failures.name)    = 0
+      (aws_sqs_queue.unpublished.name) = 0
+    }
     error_message = "One message is enough."
-  }
-  assert {
-    condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].alarm_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
-    error_message = "A cleanup that doesn't work has to send an alert."
   }
 
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].threshold) == 3 && one(aws_cloudwatch_metric_alarm.cleanup[*].dimensions).FunctionName == module.cleanup.name
     error_message = "Lambda tries a failed run two more times, so the third failure is the last one."
+  }
+}
+
+run "the_workflow_starts_the_real_functions" {
+  command = apply
+
+  assert {
+    condition = {
+      for name, state in jsondecode(aws_sfn_state_machine.late_payments.definition).States : name => state.Arguments.FunctionName if state.Type == "Task"
+      } == {
+      "First email"    = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
+      "Wait for day 3" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer"
+      "Reminder"       = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
+      "Wait for day 7" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer"
+      "Last email"     = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
+    }
+    error_message = "Every step has to start the function of this environment."
+  }
+
+  assert {
+    condition     = module.watcher.name == "evergreen-pr-12-watcher" && local.watcher_arn == module.watcher.arn
+    error_message = "A schedule has to wake up the watcher of this environment."
+  }
+}
+
+run "the_workflow_keeps_its_tokens_to_itself" {
+  command = apply
+
+  assert {
+    condition = (
+      one(aws_sfn_state_machine.late_payments.logging_configuration).level == "ALL" &&
+      one(aws_sfn_state_machine.late_payments.logging_configuration).include_execution_data == false
+    )
+    error_message = "The logs show every step, but the data has the tokens that continue them."
+  }
+
+  assert {
+    condition = (
+      one(aws_sfn_state_machine.late_payments.encryption_configuration).type == "CUSTOMER_MANAGED_KMS_KEY" &&
+      one(aws_sfn_state_machine.late_payments.encryption_configuration).kms_key_id == data.aws_kms_key.data.arn
+    )
+    error_message = "The data of a run has to be encrypted with our own key."
+  }
+}
+
+run "a_workflow_that_fails_is_kept" {
+  command = apply
+
+  assert {
+    condition = jsondecode(aws_cloudwatch_event_rule.failed_workflows.event_pattern) == {
+      source        = ["aws.states"]
+      "detail-type" = ["Step Functions Execution Status Change"]
+      detail = {
+        stateMachineArn = ["arn:aws:states:us-east-1:123456789012:stateMachine:evergreen-pr-12-late-payments"]
+        status          = ["ABORTED", "FAILED", "TIMED_OUT"]
+      }
+    }
+    error_message = "Only the workflows of this environment that didn't reach their end belong in the queue."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_event_target.failed_workflows.arn == aws_sqs_queue.failures.arn
+    error_message = "A failed workflow has to end up in the queue with the alarm."
+  }
+}
+
+run "no_listener_hears_what_evergreen_did_itself" {
+  command = apply
+
+  assert {
+    condition = alltrue([
+      for listener in ["notifier", "watcher"] : local.patterns[listener].detail.event.source == ["stripe"]
+    ])
+    error_message = "A step of the workflow would start the function that made it again."
+  }
+
+  assert {
+    condition     = local.patterns.collector.detail.event.new_card == [true]
+    error_message = "Only a new card is a reason to try a payment again."
+  }
+
+  assert {
+    condition     = keys(local.patterns) == keys(local.listeners)
+    error_message = "Every pattern needs its function."
   }
 }

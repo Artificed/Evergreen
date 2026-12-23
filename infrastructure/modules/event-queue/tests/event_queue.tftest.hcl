@@ -38,6 +38,11 @@ run "an_event_moves_to_the_dead_letter_queue_after_3_tries" {
     condition     = jsondecode(aws_sqs_queue_redrive_allow_policy.dead_letters.redrive_allow_policy).sourceQueueArns == [aws_sqs_queue.this.arn]
     error_message = "No other queue can use this dead-letter queue."
   }
+
+  assert {
+    condition     = jsondecode(aws_sqs_queue.this.redrive_allow_policy) == { redrivePermission = "denyAll" }
+    error_message = "By default, every queue of the account can put its failed messages into the queue."
+  }
 }
 
 run "customers_do_not_wait_for_each_other" {
@@ -57,17 +62,30 @@ run "one_message_is_enough_for_an_alert" {
 
   assert {
     condition = (
-      aws_cloudwatch_metric_alarm.dead_letters.dimensions.QueueName == aws_sqs_queue.dead_letters.name &&
-      aws_cloudwatch_metric_alarm.dead_letters.comparison_operator == "GreaterThanThreshold" &&
-      aws_cloudwatch_metric_alarm.dead_letters.threshold == 0 &&
-      aws_cloudwatch_metric_alarm.dead_letters.alarm_actions == toset(var.alarm_topic_arns)
+      aws_cloudwatch_metric_alarm.dead_letters[0].dimensions.QueueName == aws_sqs_queue.dead_letters.name &&
+      aws_cloudwatch_metric_alarm.dead_letters[0].comparison_operator == "GreaterThanThreshold" &&
+      aws_cloudwatch_metric_alarm.dead_letters[0].threshold == 0 &&
+      aws_cloudwatch_metric_alarm.dead_letters[0].alarm_actions == toset(var.alarm_topic_arns)
     )
     error_message = "The first message in the dead-letter queue has to send an alert."
   }
 
   assert {
-    condition     = strcontains(aws_cloudwatch_metric_alarm.dead_letters.alarm_description, var.runbook_url)
+    condition     = strcontains(aws_cloudwatch_metric_alarm.dead_letters[0].alarm_description, var.runbook_url)
     error_message = "Every alert needs a link to its runbook."
+  }
+}
+
+run "nobody_pays_for_an_alarm_that_tells_nobody" {
+  command = apply
+
+  variables {
+    alarm_topic_arns = []
+  }
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.dead_letters) == 0
+    error_message = "An alarm without a topic has a price and no use."
   }
 }
 

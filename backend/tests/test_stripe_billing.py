@@ -49,6 +49,8 @@ def subscription(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
         "created": CREATED,
         "customer": "cus_1",
         "cancel_at": None,
+        "cancellation_details": {"reason": None},
+        "ended_at": None,
         "trial_end": None,
         "test_clock": None,
         "items": {"object": "list", "data": items, "has_more": False},
@@ -67,7 +69,10 @@ def invoice(
         "parent": {"subscription_details": details} if subscription_id else None,
         "status": status,
         "status_details": {"uncollectible": {"reason": reason}} if reason else None,
-        "status_transitions": {"finalized_at": None if status == "draft" else CREATED + number},
+        "status_transitions": {
+            "finalized_at": None if status == "draft" else CREATED + number,
+            "paid_at": NOW if status == "paid" else None,
+        },
         "billing_reason": "subscription_cycle",
         "currency": "usd",
         "total": 1000,
@@ -219,10 +224,35 @@ def test_a_late_subscription_knows_its_first_unpaid_invoice(
     assert late.late_invoice == (number and LateInvoice(f"in_{number}", at(CREATED + number)))
 
 
-def test_every_invoice_that_is_final_is_read() -> None:
-    server = FakeStripe(invoices=[invoice(3, "draft"), invoice(2, "open"), invoice(1, "void")])
+def test_a_subscription_that_ended_says_when_and_why() -> None:
+    server = FakeStripe(
+        subscriptions=[
+            subscription(
+                status="canceled",
+                cancellation_details={"reason": "payment_failed"},
+                ended_at=NOW,
+            )
+        ]
+    )
 
-    newest, voided = latest(server).invoices
+    [ended] = latest(server).subscriptions
+
+    assert (ended.cancel_reason, ended.ended_at) == ("payment_failed", at(NOW))
+
+
+def test_every_invoice_that_is_final_is_read() -> None:
+    server = FakeStripe(
+        invoices=[
+            invoice(4, "draft"),
+            invoice(3, "paid"),
+            invoice(2, "open"),
+            invoice(1, "void"),
+        ]
+    )
+
+    paid, newest, voided = latest(server).invoices
+
+    assert (paid.id, paid.status, paid.paid_at) == ("in_3", InvoiceStatus.PAID, at(NOW))
 
     assert newest == Invoice(
         id="in_2",

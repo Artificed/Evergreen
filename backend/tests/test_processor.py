@@ -1,6 +1,7 @@
 import importlib
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 from types import ModuleType
@@ -181,10 +182,7 @@ def test_one_customer_who_fails_does_not_hold_up_the_others(
     other = SimulatedStripe(on_a_test_clock=False)
     other.send("customer.updated", group="cus_2")
     other.send("customer.updated", group="cus_2")
-    broken = [
-        StoredEvent(f"evt_other_{number}", event.type, event.group, event.received_at)
-        for number, event in enumerate(other.events)
-    ]
+    broken = [replace(event, id=f"evt_other_{number}") for number, event in enumerate(other.events)]
     processor.table.register(Customer("customer-2", "cus_2"), processor.stripe.clock())
     latest = processor.stripe.latest
 

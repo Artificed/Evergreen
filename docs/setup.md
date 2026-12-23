@@ -36,7 +36,7 @@ terraform init -migrate-state -backend-config="bucket=$bucket"
 rm terraform.tfstate*
 ```
 
-For a later change, run `terraform init -reconfigure -backend-config="bucket=$bucket"` and then the same `plan`, check and `apply`.
+For a later change, run `terraform init -reconfigure -backend-config="bucket=$bucket"` and then the same `plan`, check and `apply`. The pipeline can't change this folder, so a pull request that needs a new permission only gets its preview after that.
 
 After a key has been created, wait five minutes before the next deployment. AWS needs that long to accept its alias in permissions.
 

@@ -6,10 +6,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import Customer, access_now
+from evergreen.domain.emails import EmailKind
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
 from evergreen.domain.plans import FREE, PLANS, Feature
 from evergreen.domain.subscriptions import Status, Subscription
+from evergreen.domain.time_travel import Skip
 
 MOST_SEATS = 500
 
@@ -71,8 +73,10 @@ class Me(Answer):
     ends_at: datetime | None = Field(description="When a cancelled subscription ends")
     read_only_at: datetime | None = Field(description="When a late payment makes it read only")
     now: datetime = Field(description="The time of the customer, which a test clock can move")
+    moving_to: datetime | None = Field(description="Where the test clock moves to right now")
+    next_payment_fails: bool = Field(description="Whether POST /v1/demo/fail-payment still counts")
     expires_at: datetime | None = Field(description="When the demo account ends")
-    version: int = Field(description="Goes up by one with every event of the customer")
+    version: int = Field(description="Goes up by one with every entry in the timeline")
 
     @classmethod
     def of(cls, customer: Customer, now: datetime) -> Self:
@@ -96,7 +100,9 @@ class Me(Answer):
                 else None,
                 "ends_at": paid and paid.cancel_at,
                 "read_only_at": access.valid_until if late else None,
-                "now": customer.state.clock or now,
+                "now": customer.state.time(now),
+                "moving_to": customer.moving_to(now),
+                "next_payment_fails": customer.next_payment_fails,
                 "expires_at": customer.expires_at,
                 "version": customer.version,
             }
@@ -127,6 +133,7 @@ class ChangedInvoice(Answer):
     total: int
     amount_due: int
     amount_paid: int
+    paid_at: datetime | None = None
     lines: list[InvoiceLine]
 
 
@@ -155,6 +162,8 @@ class SubscriptionState(Answer):
     period_end: datetime
     trial_end: datetime | None
     cancel_at: datetime | None
+    cancel_reason: str | None = Field(default=None, description="The reason that Stripe gives")
+    ended_at: datetime | None = None
     late_invoice: LateInvoiceState | None
 
 
@@ -173,6 +182,9 @@ class CustomerState(Answer):
 
 
 class EventSummary(Answer):
+    source: Literal["stripe", "evergreen"] = Field(
+        default="stripe", description="Who did it, an event from Stripe or a step of Evergreen"
+    )
     type: str
     resource_id: str | None
 
@@ -191,6 +203,31 @@ class TimelineEntry(Answer):
 class TimelinePage(Answer):
     items: list[TimelineEntry]
     next_cursor: str | None
+
+
+class SentEmail(Answer):
+    id: str
+    at: datetime = Field(description="The time of the customer when it was sent")
+    kind: EmailKind
+    subject: str
+    text: str
+
+
+class InboxPage(Answer):
+    items: list[SentEmail]
+    next_cursor: str | None
+
+
+class TimeRequest(Request):
+    skip: Skip
+
+
+class TimeResult(Answer):
+    moving_to: datetime = Field(description="Where the test clock moves to")
+
+
+class FailPaymentResult(Answer):
+    next_payment_fails: bool
 
 
 class PlanRequest(Request):

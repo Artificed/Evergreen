@@ -10,26 +10,42 @@ from botocore.exceptions import ClientError
 from memory_store import MemoryStore
 from moto import mock_aws
 from simulated_stripe import make_invoice
-from tables import Table, create_table, read_rows
+from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
-from evergreen.domain.access import decide
+from evergreen.adapters.demo_table import DemoTable
+from evergreen.domain.access import Banner, decide
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
     OldVersionError,
+    OwnEvent,
     StoredEvent,
     change_record,
+    own_change,
 )
-from evergreen.domain.customers import Customer, ExpiredCustomerError, State
+from evergreen.domain.customers import (
+    ClockMove,
+    Customer,
+    ExpiredCustomerError,
+    FailingCard,
+    State,
+)
+from evergreen.domain.emails import Email, EmailKind
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.subscriptions import Status, Subscription
 
 NOW = datetime(2026, 12, 22, 10, 30, 0, 123456, tzinfo=UTC)
+DAY = timedelta(days=1)
 CUSTOMER = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
 EVENT = StoredEvent(
-    "evt_1", "customer.subscription.updated", "cus_1", received_at=NOW, resource_id="sub_1"
+    "evt_1",
+    "customer.subscription.updated",
+    "cus_1",
+    received_at=NOW,
+    created=NOW.replace(microsecond=0),
+    resource_id="sub_1",
 )
 LATE = Subscription(
     id="sub_1",
@@ -78,7 +94,11 @@ def state(subscription: Subscription | None = LATE, clock: datetime | None = NOW
     return State(subscription, entitled, clock, decide(subscription, entitled, NOW))
 
 
-def change(customer: Customer = CUSTOMER, event: StoredEvent = EVENT, **more: Any) -> Change:  # noqa: ANN401
+def change(
+    customer: Customer = CUSTOMER,
+    event: StoredEvent = EVENT,
+    **more: Any,  # noqa: ANN401
+) -> Change[StoredEvent]:
     return Change(event, customer, **{"after": state(), "saved_at": NOW, **more})
 
 
@@ -107,6 +127,17 @@ def test_what_was_saved_is_read_back_with_the_next_version(store: AnyStore, afte
     store.save(change(after=after))
 
     assert store.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=after)
+
+
+def test_a_subscription_that_was_saved_with_fewer_fields_can_still_be_read(table: Table) -> None:
+    table.save(change())
+    boto3.client("dynamodb").update_item(
+        TableName=TABLE,
+        Key={"pk": {"S": "CUSTOMER#customer-1"}, "sk": {"S": "NOW#SUBSCRIPTION"}},
+        UpdateExpression="REMOVE subscription.cancel_reason, subscription.ended_at",
+    )
+
+    assert table.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=state())
 
 
 def test_an_event_is_done_in_the_same_write_as_its_change(store: AnyStore) -> None:
@@ -302,8 +333,8 @@ def test_an_event_that_was_never_stored_is_an_error(table: Table) -> None:
 
 
 def test_a_dispute_leads_to_its_charge(table: Table) -> None:
-    dispute = StoredEvent(
-        "evt_2", "charge.dispute.created", "dp_1", NOW, resource_id="dp_1", charge_id="ch_1"
+    dispute = replace(
+        EVENT, id="evt_2", type="charge.dispute.created", resource_id="dp_1", charge_id="ch_1"
     )
     table.receive([dispute])
 
@@ -342,3 +373,160 @@ def test_a_refused_transaction_says_why(
 
     with pytest.raises(expected):
         table.save(change())
+
+
+REMINDER = OwnEvent(
+    "late_payment.reminder",
+    "in_2",
+    at=NOW + timedelta(days=1),
+    email=Email(EmailKind.PAYMENT_REMINDER, "Your payment is still open", "Choose a card."),
+)
+CARD = FailingCard("pm_bad", "sub_1", since=NOW)
+NEW_CARD = replace(EVENT, id="evt_card", new_card="pm_good", created=NOW + timedelta(seconds=9))
+
+
+def save_late_customer(store: AnyStore) -> Customer:
+    invoice = make_invoice(2, NOW - timedelta(days=2))
+    store.save(change(latest_invoices=(invoice,)))
+    saved = store.account("customer-1", NOW)
+    assert saved
+    return saved
+
+
+def test_a_step_of_our_own_is_the_next_version_of_the_customer(store: AnyStore) -> None:
+    late = save_late_customer(store)
+    a_week_later = replace(late, state=replace(late.state, clock=NOW + timedelta(days=6)))
+
+    store.save_own(own_change(REMINDER, a_week_later, NOW))
+
+    saved = store.account("customer-1", NOW)
+    assert saved
+    assert (saved.version, saved.invoices) == (2, late.invoices)
+    assert saved.state.access.banner is Banner.READ_ONLY
+    entry = store.timeline[-1]
+    assert (entry["id"], entry["version"]) == ("late_payment_reminder_in_2", 2)
+    assert entry["at"] == (NOW + timedelta(days=1)).isoformat()
+    assert entry["event"] == {
+        "source": "evergreen",
+        "type": "late_payment.reminder",
+        "resource_id": "in_2",
+        "new_card": False,
+    }
+    assert entry["invoices"] == []
+    assert store.outbox[-1] == entry
+
+
+def test_a_step_of_our_own_is_only_taken_once(store: AnyStore) -> None:
+    store.save_own(own_change(REMINDER, save_late_customer(store), NOW))
+    saved = store.account("customer-1", NOW)
+    assert saved
+
+    with pytest.raises(AlreadyDoneError):
+        store.save_own(own_change(replace(REMINDER, at=NOW), saved, NOW))
+
+    assert store.account("customer-1", NOW) == saved
+
+
+def test_a_step_of_our_own_needs_the_latest_version(store: AnyStore) -> None:
+    late = save_late_customer(store)
+    second = replace(EVENT, id="evt_2")
+    store.receive([second])
+    store.save(change(late, second))
+
+    with pytest.raises(OldVersionError):
+        store.save_own(own_change(REMINDER, late, NOW))
+
+    assert [entry["version"] for entry in store.timeline] == [1, 2]
+    latest = store.account("customer-1", NOW)
+    assert latest
+    store.save_own(own_change(REMINDER, latest, NOW))
+
+
+def test_an_email_is_one_row_in_the_inbox(table: Table) -> None:
+    late = save_late_customer(table)
+    first = replace(REMINDER, type="late_payment.first_email", at=NOW - timedelta(days=2))
+    table.save_own(own_change(REMINDER, late, NOW))
+    saved = table.account("customer-1", NOW)
+    assert saved
+    table.save_own(own_change(first, saved, NOW))
+    saved = table.account("customer-1", NOW)
+    assert saved
+    table.save_own(own_change(OwnEvent("late_payment.paid", "in_2", NOW), saved, NOW))
+
+    page = table.newest("customer-1", "INBOX", limit=5)
+
+    assert [email["id"] for email in page.items] == [
+        "late_payment_reminder_in_2",
+        "late_payment_first_email_in_2",
+    ]
+    assert page.items[0] == {
+        "pk": "CUSTOMER#customer-1",
+        "sk": "INBOX#2026-12-23T10:30:00.123456+00:00#late_payment_reminder_in_2",
+        "id": "late_payment_reminder_in_2",
+        "at": (NOW + timedelta(days=1)).isoformat(),
+        "kind": "payment_reminder",
+        "subject": "Your payment is still open",
+        "text": "Choose a card.",
+    }
+
+
+def test_the_rows_of_a_step_expire_with_the_demo_customer(table: Table) -> None:
+    expires = NOW.replace(microsecond=0) + timedelta(hours=24)
+    demo = Customer("customer-2", stripe_id="cus_2", clock_id="clock_2", expires_at=expires)
+    table.register(demo, NOW)
+
+    table.save_own(own_change(REMINDER, demo, NOW))
+    DemoTable(boto3.client("dynamodb"), TABLE).save_failing_card(demo, CARD)
+
+    written = rows("CUSTOMER#customer-2") + rows("OUTBOX#")
+    assert len(written) == 8
+    assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}
+
+
+def test_a_move_of_the_clock_and_a_failing_card_belong_to_the_customer(table: Table) -> None:
+    demo, move = DemoTable(boto3.client("dynamodb"), TABLE), ClockMove(NOW, NOW)
+    demo.save_move(CUSTOMER, move)
+    demo.save_failing_card(CUSTOMER, CARD)
+
+    assert table.account("customer-1", NOW) == replace(CUSTOMER, move=move, failing_card=CARD)
+
+
+@pytest.mark.parametrize(
+    ("event", "expected"),
+    [
+        (NEW_CARD, None),
+        (replace(NEW_CARD, new_card="pm_bad"), CARD),
+        (replace(NEW_CARD, created=NOW - timedelta(seconds=1)), CARD),
+        (replace(NEW_CARD, new_card=None), CARD),
+    ],
+    ids=["fixed", "the failing card itself", "older card", "no card"],
+)
+def test_only_a_newer_card_replaces_the_failing_one(
+    table: Table, event: StoredEvent, expected: FailingCard | None
+) -> None:
+    DemoTable(boto3.client("dynamodb"), TABLE).save_failing_card(CUSTOMER, CARD)
+    table.receive([event])
+    customer = table.account("customer-1", NOW)
+    assert customer
+
+    table.save(change(customer, event))
+
+    saved = table.account("customer-1", NOW)
+    assert saved
+    assert saved.failing_card == expected
+
+
+def test_a_card_that_fails_again_in_the_meantime_is_not_lost(table: Table) -> None:
+    demo, again = DemoTable(boto3.client("dynamodb"), TABLE), replace(CARD, since=NOW + DAY)
+    demo.save_failing_card(CUSTOMER, CARD)
+    table.receive([NEW_CARD])
+    read = table.account("customer-1", NOW)
+    assert read
+    demo.save_failing_card(CUSTOMER, again)
+
+    with pytest.raises(OldVersionError):
+        table.save(change(read, NEW_CARD))
+
+    saved = table.account("customer-1", NOW)
+    assert saved
+    assert (saved.version, saved.failing_card) == (0, again)

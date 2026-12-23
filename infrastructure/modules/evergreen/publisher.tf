@@ -14,9 +14,12 @@ resource "aws_sqs_queue" "unpublished" {
   name                      = local.unpublished
   message_retention_seconds = 14 * 24 * 60 * 60
   kms_master_key_id         = data.aws_kms_key.data.arn
+  redrive_allow_policy      = jsonencode({ redrivePermission = "denyAll" })
 }
 
 resource "aws_cloudwatch_metric_alarm" "unpublished" {
+  count = local.is_preview ? 0 : 1
+
   alarm_name          = local.unpublished
   alarm_description   = "A message could not be published for an hour. Runbook: ${local.runbooks}/unpublished-messages.md"
   namespace           = "AWS/SQS"

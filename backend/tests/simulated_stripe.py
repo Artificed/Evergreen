@@ -3,6 +3,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from evergreen.adapters.stripe_payments import Payment
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.events import HANDLED_EVENTS
@@ -42,6 +43,7 @@ def make_invoice(
         total=1000,
         amount_due=1000,
         amount_paid=1000 if paid else 0,
+        paid_at=finalized_at if paid else None,
         lines=(Line("Pro (at $10.00 / month)", 1000),),
         page_url=f"https://invoice.stripe.com/i/in_{number}",
         pdf_url=f"https://pay.stripe.com/invoice/in_{number}/pdf",
@@ -83,6 +85,7 @@ class SimulatedStripe:
         self.on_a_test_clock = on_a_test_clock
         self.time = START
         self.card_works: bool | None = True
+        self.cards = 1
         self.subscriptions: list[Simulated] = []
         self.entitled: frozenset[Feature] = frozenset()
         self.events: list[StoredEvent] = []
@@ -113,12 +116,11 @@ class SimulatedStripe:
     def customer_of_charge(self, charge_id: str) -> str | None:
         return CUSTOMER if charge_id == "ch_1" else None
 
-    def send(self, kind: str, group: str = CUSTOMER, charge_id: str | None = None) -> None:
-        number = len(self.events) + 1
+    def send(self, kind: str, group: str = CUSTOMER, **more: Any) -> None:  # noqa: ANN401
+        number, now = len(self.events) + 1, self.clock()
         if kind in HANDLED_EVENTS:
-            self.events.append(
-                StoredEvent(f"evt_{number}", kind, group, self.clock(), charge_id=charge_id)
-            )
+            created = START + timedelta(seconds=number)
+            self.events.append(StoredEvent(f"evt_{number}", kind, group, now, created, **more))
 
     @property
     def live(self) -> Simulated | None:
@@ -209,11 +211,25 @@ class SimulatedStripe:
     def cancel(self) -> None:
         if self.live:
             self.live.charge_at = None
-            self.set(self.live, "deleted", status=Status.CANCELED)
+            self.end(self.live, "cancellation_requested")
+
+    def end(self, each: Simulated, reason: str) -> None:
+        self.set(
+            each,
+            "deleted",
+            status=Status.CANCELED,
+            cancel_reason=reason,
+            ended_at=self.time,
+        )
+
+    @property
+    def card(self) -> str | None:
+        return None if self.card_works is None else f"pm_{self.cards}"
 
     def use_card(self, *, works: bool | None) -> None:
         self.card_works = works
-        self.send("customer.updated")
+        self.cards += 1
+        self.send("customer.updated", new_card=self.card)
 
     def fail_the_next_payment(self) -> None:
         if self.live:
@@ -227,10 +243,32 @@ class SimulatedStripe:
         if each.now.status not in {Status.PAST_DUE, Status.INCOMPLETE}:
             return
         each.invoices[0] = replace(
-            each.invoices[0], status=InvoiceStatus.PAID, unpaid=False, amount_paid=1000
+            each.invoices[0],
+            status=InvoiceStatus.PAID,
+            unpaid=False,
+            amount_paid=1000,
+            paid_at=self.time,
         )
         self.send("invoice.paid")
         self.set(each, status=Status.ACTIVE)
+
+    def late_invoices(self, subscription_id: str) -> list[str]:
+        return [
+            invoice.id
+            for each in self.subscriptions
+            if each.now.id == subscription_id and each.now.status is Status.PAST_DUE
+            for invoice in reversed(each.invoices)
+            if invoice.unpaid
+        ]
+
+    def pay_invoice(self, invoice_id: str, _event_id: str) -> Payment:
+        each = self.last
+        if each is None or invoice_id not in self.late_invoices(each.now.id):
+            return Payment.NOT_OPEN
+        if not self.card_works:
+            return Payment.DECLINED
+        self.pay()
+        return Payment.PAID
 
     def resume(self) -> None:
         each = self.last
@@ -270,14 +308,14 @@ class SimulatedStripe:
             self.set(each, status=Status.INCOMPLETE_EXPIRED)
         elif each.now.status is Status.PAST_DUE:
             each.features_stay = True
-            self.set(each, "deleted", status=Status.CANCELED)
+            self.end(each, "payment_failed")
         elif each.charge_at:
             each.charge_at = None
             self.bill(each, paid=bool(self.card_works))
             if not self.card_works:
                 self.set(each, status=Status.PAST_DUE)
         elif each.now.cancel_at:
-            self.set(each, "deleted", status=Status.CANCELED)
+            self.end(each, "cancellation_requested")
         elif each.now.status is Status.TRIALING and self.card_works is None:
             self.set(each, "paused", status=Status.PAUSED)
         else:

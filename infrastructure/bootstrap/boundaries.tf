@@ -8,8 +8,23 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "TheseOnlyAcceptAllResources"
-    actions   = ["dynamodb:ListStreams", "xray:PutTelemetryRecords", "xray:PutTraceSegments"]
+    sid = "TheseOnlyAcceptAllResources"
+    actions = [
+      "dynamodb:ListStreams",
+      "logs:CreateLogDelivery",
+      "logs:DeleteLogDelivery",
+      "logs:DescribeLogGroups",
+      "logs:DescribeResourcePolicies",
+      "logs:GetLogDelivery",
+      "logs:ListLogDeliveries",
+      "logs:PutResourcePolicy",
+      "logs:UpdateLogDelivery",
+      "states:SendTaskSuccess",
+      "xray:GetSamplingRules",
+      "xray:GetSamplingTargets",
+      "xray:PutTelemetryRecords",
+      "xray:PutTraceSegments",
+    ]
     resources = ["*"]
   }
 
@@ -44,9 +59,36 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "StartTheCleanup"
-    actions   = ["lambda:InvokeFunction"]
-    resources = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}cleanup"]
+    sid     = "StartFunctions"
+    actions = ["lambda:InvokeFunction"]
+    resources = [
+      for name in ["cleanup", "reminder", "timer", "watcher"] :
+      "arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}${name}"
+    ]
+  }
+
+  statement {
+    sid       = "StartWorkflows"
+    actions   = ["states:StartExecution"]
+    resources = ["arn:aws:states:${local.regional}:stateMachine:${local.name_patterns[each.key]}late-payments"]
+  }
+
+  statement {
+    sid       = "ScheduleWakeUps"
+    actions   = ["scheduler:CreateSchedule"]
+    resources = ["arn:aws:scheduler:${local.regional}:schedule/${local.name_patterns[each.key]}wake-ups/*"]
+  }
+
+  statement {
+    sid       = "GiveTheRoleToWakeUps"
+    actions   = ["iam:PassRole"]
+    resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}wake-ups"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["scheduler.amazonaws.com"]
+    }
   }
 
   statement {
@@ -89,6 +131,42 @@ data "aws_iam_policy_document" "environment_boundary" {
       test     = "StringEquals"
       variable = "kms:ViaService"
       values   = ["dynamodb.us-east-1.amazonaws.com", "sqs.us-east-1.amazonaws.com", "ssm.us-east-1.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid       = "EncryptWorkflows"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+    resources = ["arn:aws:kms:${local.regional}:key/*"]
+
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "kms:ResourceAliases"
+      values   = [local.key_aliases[local.groups[each.key]]]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "kms:EncryptionContext:aws:states:stateMachineArn"
+      values   = ["arn:aws:states:${local.regional}:stateMachine:${local.name_patterns[each.key]}"]
+    }
+  }
+
+  statement {
+    sid       = "EncryptLogsOfWorkflowsOnTheirWay"
+    actions   = ["kms:GenerateDataKey"]
+    resources = ["arn:aws:kms:${local.regional}:key/*"]
+
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "kms:ResourceAliases"
+      values   = [local.key_aliases[local.groups[each.key]]]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:EncryptionContext:SourceArn"
+      values   = ["arn:aws:logs:${local.regional}:*"]
     }
   }
 }

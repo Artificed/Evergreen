@@ -1,0 +1,77 @@
+{
+  "collector": {
+    "source": [
+      "evergreen.billing"
+    ],
+    "detail": {
+      "event": {
+        "new_card": [
+          true
+        ]
+      },
+      "after": {
+        "subscription": {
+          "late_invoice": {
+            "id": [
+              {
+                "exists": true
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "notifier": {
+    "source": [
+      "evergreen.billing"
+    ],
+    "detail": {
+      "event": {
+        "source": [
+          "stripe"
+        ]
+      }
+    }
+  },
+  "watcher": {
+    "source": [
+      "evergreen.billing"
+    ],
+    "detail": {
+      "event": {
+        "source": [
+          "stripe"
+        ]
+      },
+      "$or": [
+        {
+          "before": {
+            "subscription": {
+              "late_invoice": {
+                "id": [
+                  {
+                    "exists": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "after": {
+            "subscription": {
+              "late_invoice": {
+                "id": [
+                  {
+                    "exists": true
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

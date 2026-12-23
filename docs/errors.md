@@ -28,7 +28,11 @@ Status 503. Stripe didn't answer, it was still busy with the same customer, or t
 
 ## change-in-progress
 
-Status 409. A checkout, a plan change or a cancellation of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
+Status 409. A checkout, a plan change, a cancellation or one of the demo controls of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
+
+## clock-moving
+
+Status 409. The customer's test clock is still moving, which takes a few seconds and up to two minutes for a long jump. `GET /v1/me` has the target in `moving_to` until the clock has arrived, and then the same request works.
 
 ## demo-limit
 
@@ -48,11 +52,11 @@ Status 401. The request has no access token.
 
 ## no-subscription
 
-Status 409. The customer has no subscription that can be changed or cancelled. `POST /v1/checkout` starts one.
+Status 409. The customer has no subscription that can be changed, cancelled or renewed. `POST /v1/checkout` starts one.
 
 ## not-allowed
 
-Status 403. The account is logged in, but its role can't use this route.
+Status 403. The account is logged in, but its role can't use this route. The demo controls also need a customer with a test clock.
 
 ## not-found
 
@@ -60,7 +64,7 @@ Status 404. There is no route with this address.
 
 ## payment-overdue
 
-Status 409. The last payment failed, and the plan can only change after it is paid. The customer can update the card on the page from `POST /v1/portal`.
+Status 409. The last payment failed. The plan can only change after it is paid, and there is no other payment that could be made to fail. The customer can choose another card on the page from `POST /v1/portal`.
 
 ## preview-gone
 
@@ -88,4 +92,4 @@ Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` st
 
 ## set-to-cancel
 
-Status 409. The subscription ends at the end of the period, so its plan can't change. `POST /v1/subscription/resume` undoes the cancellation.
+Status 409. The subscription ends at the end of the period, so its plan can't change and there is no next payment. `POST /v1/subscription/resume` undoes the cancellation.

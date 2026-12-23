@@ -85,20 +85,20 @@ def create_bus() -> None:
     boto3.client("events").create_event_bus(Name=BUS)
 
 
-def listen(pattern: dict[str, Any]) -> str:
+def listen(pattern: dict[str, Any], name: str = "listener") -> str:
     queue = boto3.client("sqs").create_queue(
-        QueueName="listener.fifo",
+        QueueName=f"{name}.fifo",
         Attributes={"FifoQueue": "true", "ContentBasedDeduplication": "true"},
     )["QueueUrl"]
     events = boto3.client("events")
-    events.put_rule(Name="listener", EventBusName=BUS, EventPattern=json.dumps(pattern))
+    events.put_rule(Name=name, EventBusName=BUS, EventPattern=json.dumps(pattern))
     events.put_targets(
-        Rule="listener",
+        Rule=name,
         EventBusName=BUS,
         Targets=[
             {
                 "Id": "queue",
-                "Arn": "arn:aws:sqs:us-east-1:123456789012:listener.fifo",
+                "Arn": f"arn:aws:sqs:us-east-1:123456789012:{name}.fifo",
                 "SqsParameters": {"MessageGroupId": "all"},
             }
         ],

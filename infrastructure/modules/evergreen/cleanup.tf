@@ -1,6 +1,5 @@
 locals {
-  cleanup         = "${local.name}-cleanup"
-  cleanup_key_arn = "arn:aws:ssm:us-east-1:${var.account_id}:parameter${local.api_key}"
+  cleanup = "${local.name}-cleanup"
 }
 
 data "aws_iam_policy_document" "cleanup" {
@@ -19,7 +18,7 @@ data "aws_iam_policy_document" "cleanup" {
   statement {
     sid       = "ReadTheStripeKey"
     actions   = ["ssm:GetParameter"]
-    resources = [local.cleanup_key_arn]
+    resources = [local.api_key_arn]
   }
 
   statement {
@@ -36,7 +35,7 @@ data "aws_iam_policy_document" "cleanup" {
     condition {
       test     = "StringEquals"
       variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = [local.cleanup_key_arn]
+      values   = [local.api_key_arn]
     }
   }
 }

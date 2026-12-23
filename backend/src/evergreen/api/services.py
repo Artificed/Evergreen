@@ -8,6 +8,7 @@ from fastapi import Depends, Header, Request
 from evergreen.adapters.cognito_users import Tokens
 from evergreen.api.auth import Guest
 from evergreen.api.demo import DemoAccounts
+from evergreen.api.demo_controls import DemoControls
 from evergreen.api.errors import Problem
 from evergreen.api.log import logger
 from evergreen.api.once import Answers, Once
@@ -30,6 +31,7 @@ class Users(Protocol):
 @dataclass(frozen=True, slots=True)
 class Services:
     accounts: DemoAccounts
+    controls: DemoControls
     subscriptions: Subscriptions
     store: Store
     users: Users

@@ -1,4 +1,3 @@
-import json
 import math
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -6,51 +5,46 @@ from typing import TYPE_CHECKING, Any, cast
 
 from botocore.exceptions import ClientError
 
-from evergreen.adapters.table_rows import (
-    Row,
-    expiry,
-    from_row,
-    is_expired,
-    key,
-    sortable,
-    to_row,
+from evergreen.adapters.change_rows import (
+    IS_NEW,
+    NewRow,
+    change_rows,
+    done_row,
+    email_rows,
+    fixed_card_rows,
+    invoice_rows,
 )
+from evergreen.adapters.stored_events import read_stored_event
+from evergreen.adapters.table_rows import expiry, from_row, is_expired, key, to_row
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
     OldVersionError,
+    OwnEvent,
     StoredEvent,
-    change_record,
 )
 from evergreen.domain.customers import Customer, ExpiredCustomerError, State
 from evergreen.domain.plans import Feature
 from evergreen.domain.records import (
     Page,
     Record,
-    access_record,
-    invoice_record,
     read_access,
+    read_failing_card,
+    read_move,
     read_subscription,
-    subscription_record,
     to_moment,
-    to_text,
 )
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
-    from mypy_boto3_dynamodb.type_defs import TransactWriteItemTypeDef
+    from mypy_boto3_dynamodb.type_defs import PutTypeDef, TransactWriteItemTypeDef
 
-KEEP_MESSAGES = timedelta(days=30)
 KEEP_EXPIRED_IDS = timedelta(days=3)
 NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
 
 
 class MissingEventError(Exception):
     pass
-
-
-def outbox_key(moment: datetime, event_id: str) -> Row:
-    return key(f"OUTBOX#{moment.astimezone(UTC).date()}", f"{sortable(moment)}#{event_id}")
 
 
 def cancellation_codes(error: ClientError) -> list[str]:
@@ -69,8 +63,13 @@ class BillingTable:
         )
         return from_row(found["Item"]) if "Item" in found else None
 
-    def _put(self, row_key: Row, record: Record) -> TransactWriteItemTypeDef:
-        return {"Put": {"TableName": self._table, "Item": row_key | to_row(record)}}
+    def _put(self, row: NewRow) -> TransactWriteItemTypeDef:
+        put: PutTypeDef = {"TableName": self._table, "Item": row.key | to_row(row.record)}
+        if row.only_if:
+            put["ConditionExpression"] = row.only_if
+        if row.values:
+            put["ExpressionAttributeValues"] = to_row(row.values)
+        return {"Put": put}
 
     def _finish(self, event: StoredEvent, outcome: str, now: datetime) -> Any:  # noqa: ANN401
         return {
@@ -85,16 +84,7 @@ class BillingTable:
         row = self._get(f"EVENT#{event_id}", "EVENT")
         if row is None:
             raise MissingEventError(event_id)
-        resource = json.loads(row["body"])["data"]["object"]
-        return StoredEvent(
-            id=event_id,
-            type=row["type"],
-            group=row["group"],
-            received_at=datetime.fromisoformat(row["received_at"]),
-            resource_id=resource.get("id"),
-            charge_id=resource["charge"] if resource["object"] == "dispute" else None,
-            done="done_at" in row,
-        )
+        return read_stored_event(event_id, row)
 
     def register(self, customer: Customer, now: datetime) -> None:
         expires = expiry(customer.expires_at)
@@ -108,16 +98,14 @@ class BillingTable:
             lookup |= expiry(customer.expires_at + KEEP_EXPIRED_IDS)
             lookup["customer_expires_at"] = expires["expires_at"]
         rows = [
-            self._put(key(f"CUSTOMER#{customer.id}", "NOW#PROFILE"), profile | expires),
+            NewRow(key(f"CUSTOMER#{customer.id}", "NOW#PROFILE"), profile | expires, IS_NEW),
             *(
-                self._put(key(f"STRIPE#{stripe_id}", "STRIPE"), lookup)
+                NewRow(key(f"STRIPE#{stripe_id}", "STRIPE"), lookup, IS_NEW)
                 for stripe_id in (customer.stripe_id, customer.clock_id)
                 if stripe_id
             ),
         ]
-        for row in rows:
-            row["Put"]["ConditionExpression"] = "attribute_not_exists(pk)"
-        self._client.transact_write_items(TransactItems=rows)
+        self._client.transact_write_items(TransactItems=list(map(self._put, rows)))
 
     def customer(self, stripe_id: str, now: datetime) -> Customer | None:
         lookup = self._get(f"STRIPE#{stripe_id}", "STRIPE")
@@ -145,6 +133,8 @@ class BillingTable:
             expires_at=datetime.fromtimestamp(int(profile["expires_at"]), UTC)
             if "expires_at" in profile
             else None,
+            failing_card=read_failing_card(rows.get("NOW#CARD")),
+            move=read_move(rows.get("NOW#MOVE")),
         )
         if "NOW#SUBSCRIPTION" not in rows:
             return customer
@@ -177,69 +167,25 @@ class BillingTable:
         more = len(found["Items"]) > limit or "LastEvaluatedKey" in found
         return Page(rows, rows[-1]["sk"].removeprefix(prefix) if more else None)
 
-    def save(self, change: Change) -> None:
-        customer, after = change.customer, change.after
-        partition = f"CUSTOMER#{customer.id}"
-        expires = expiry(customer.expires_at)
-        moment = sortable(change.saved_at)
-        saved = {"version": change.version, "saved_at": moment, "event_id": change.event.id}
-        record = change_record(change)
-
-        subscription = self._put(
-            key(partition, "NOW#SUBSCRIPTION"),
-            {
-                **saved,
-                **expires,
-                "subscription": after.subscription and subscription_record(after.subscription),
-                "entitled": sorted(after.entitled),
-                "clock": to_text(after.clock),
-                "invoices": change.fingerprints,
-            },
+    def save(self, change: Change[StoredEvent]) -> None:
+        self._write(
+            {"Update": self._finish(change.event, "applied", change.saved_at)},
+            *change_rows(change),
+            *invoice_rows(change),
+            *fixed_card_rows(change),
         )
-        if customer.version:
-            subscription["Put"]["ConditionExpression"] = "version = :read"
-            subscription["Put"]["ExpressionAttributeValues"] = to_row({":read": customer.version})
-        else:
-            subscription["Put"]["ConditionExpression"] = "attribute_not_exists(pk)"
 
-        message = {
-            "message": record,
-            **expiry(customer.expires_at or change.saved_at + KEEP_MESSAGES),
-        }
-        invoices = [
-            self._put(
-                key(partition, f"INVOICE#{sortable(invoice.finalized_at)}#{invoice.id}"),
-                {
-                    **invoice_record(invoice),
-                    **expires,
-                    "page_url": invoice.page_url,
-                    "pdf_url": invoice.pdf_url,
-                },
-            )
-            for invoice in change.invoices
-        ]
+    def save_own(self, change: Change[OwnEvent]) -> None:
+        self._write(self._put(done_row(change)), *change_rows(change), *email_rows(change))
+
+    def _write(self, done: TransactWriteItemTypeDef, *rows: NewRow) -> None:
         try:
-            self._client.transact_write_items(
-                TransactItems=[
-                    {"Update": self._finish(change.event, "applied", change.saved_at)},
-                    subscription,
-                    self._put(
-                        key(partition, "NOW#ACCESS"),
-                        {**saved, **expires, **access_record(after.access)},
-                    ),
-                    self._put(
-                        key(partition, f"TIMELINE#{moment}#{change.event.id}"),
-                        {**record, **expires},
-                    ),
-                    self._put(outbox_key(change.saved_at, change.event.id), message),
-                    *invoices,
-                ]
-            )
+            self._client.transact_write_items(TransactItems=[done, *map(self._put, rows)])
         except self._client.exceptions.TransactionCanceledException as error:
-            codes = cancellation_codes(error)
-            if codes[0] == "ConditionalCheckFailed":
+            first, *others = cancellation_codes(error)
+            if first == "ConditionalCheckFailed":
                 raise AlreadyDoneError from error
-            if codes[1] == "ConditionalCheckFailed" or "TransactionConflict" in codes:
+            if "ConditionalCheckFailed" in others or "TransactionConflict" in {first, *others}:
                 raise OldVersionError from error
             raise
 

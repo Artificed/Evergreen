@@ -6,65 +6,14 @@ from uuid import uuid4
 
 import boto3
 import pytest
-from api_tools import Answer, Api, Call, claims_of, new_key, saved_answers
-from fake_stripe import DAY, Asked, FakeStripe, RefusedError, fail_with
+from api_tools import Answer, Call, claims_of, new_key, saved_answers
+from fake_stripe import DAY, Asked, RefusedError, fail_with
+from shop import CHANGE, GUEST, Shop, refused
 from tables import TABLE
 
-from evergreen.api.errors import DOCS
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import PRO, TEAM
-
-GUEST = claims_of("demo-1")
-CHANGE = "/v1/subscription/change"
-
-
-class Shop:
-    def __init__(self, api: Api, stripe: FakeStripe) -> None:
-        self.api = api
-        self.stripe = stripe
-        now = datetime.now(UTC)
-        stripe.clocks["clock_1"] = {
-            "id": "clock_1",
-            "object": "test_helpers.test_clock",
-            "frozen_time": int(now.timestamp()),
-        }
-        stripe.customers["cus_1"] = {"id": "cus_1", "test_clock": "clock_1"}
-        customer = Customer("demo-1", "cus_1", "clock_1", expires_at=now + timedelta(hours=24))
-        api.table.register(customer, now)
-
-    def post(self, path: str, body: Any = None, key: str | None = None) -> Answer:  # noqa: ANN401
-        headers = {"idempotency-key": key} if key else {}
-        return self.api.call("POST", path, body=body, claims=GUEST, headers=headers)
-
-    def preview(self, plan: str = "team", seats: int | None = None) -> str:
-        answer = self.post("/v1/subscription/preview", {"plan": plan, "seats": seats})
-        assert answer.status == 200, answer.body
-        preview_id: str = answer.body["id"]
-        return preview_id
-
-    def change(self, preview_id: str, key: str | None = None) -> Answer:
-        return self.post(CHANGE, {"preview_id": preview_id}, key)
-
-    def asked(self, method: str, path: str) -> list[Asked]:
-        return [each for each in self.stripe.asked if (each.method, each.path) == (method, path)]
-
-    @property
-    def updates(self) -> list[Asked]:
-        return [
-            each
-            for each in self.stripe.asked
-            if each.method == "post" and each.path.startswith("subscriptions/")
-        ]
-
-
-@pytest.fixture
-def shop(api: Api, stripe: FakeStripe) -> Shop:
-    return Shop(api, stripe)
-
-
-def refused(answer: Answer) -> tuple[int, str]:
-    return answer.status, answer.body["type"].removeprefix(f"{DOCS}#")
 
 
 def test_a_first_checkout_for_pro_has_a_trial(shop: Shop) -> None:
@@ -372,10 +321,17 @@ def test_many_changes_at_once_charge_the_customer_once(shop: Shop) -> None:
     assert len(shop.updates) == 1
 
 
-@pytest.mark.parametrize("path", ["/v1/checkout", "/v1/subscription/cancel", CHANGE])
+@pytest.mark.parametrize(
+    "path",
+    ["/v1/checkout", "/v1/subscription/cancel", CHANGE, "/v1/demo/time", "/v1/demo/fail-payment"],
+)
 def test_only_one_action_of_a_customer_runs_at_a_time(shop: Shop, path: str) -> None:
     shop.stripe.subscribe("cus_1")
-    body = {"/v1/checkout": {"plan": "pro"}, CHANGE: {"preview_id": shop.preview()}}.get(path)
+    body = {
+        "/v1/checkout": {"plan": "pro"},
+        CHANGE: {"preview_id": shop.preview()},
+        "/v1/demo/time": {"skip": "day"},
+    }.get(path)
     changes = shop.api.module.app.state.services.subscriptions.changes
 
     with changes.one_at_a_time("demo-1", datetime.now(UTC)):

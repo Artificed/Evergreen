@@ -8,7 +8,7 @@ from typing import Protocol
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, StoredEvent
 from evergreen.domain.customers import Customer, ExpiredCustomerError, Latest, next_state
 
-TRIES = 3
+TRIES = 5
 
 
 class Outcome(StrEnum):
@@ -21,7 +21,7 @@ class Outcome(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Result:
     outcome: Outcome
-    change: Change | None = None
+    change: Change[StoredEvent] | None = None
 
 
 class Billing(Protocol):
@@ -32,7 +32,7 @@ class Billing(Protocol):
 class Store(Protocol):
     def event(self, event_id: str) -> StoredEvent: ...
     def customer(self, stripe_id: str, now: datetime) -> Customer | None: ...
-    def save(self, change: Change) -> None: ...
+    def save(self, change: Change[StoredEvent]) -> None: ...
     def skip(self, event: StoredEvent, reason: str, now: datetime) -> None: ...
     def count_repeat(self, event: StoredEvent) -> None: ...
 

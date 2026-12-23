@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from api_tools import Api, claims_of
-from saved_customers import DAY, NOW, make_subscription, save
+from saved_customers import DAY, NOW, make_subscription, save, send_receipt
 from simulated_stripe import make_invoice
 
 from evergreen.api.errors import DOCS
@@ -50,6 +50,8 @@ def test_a_new_customer_is_on_the_free_plan(api: Api) -> None:
         "trial_ends_at": None,
         "ends_at": None,
         "read_only_at": None,
+        "moving_to": None,
+        "next_payment_fails": False,
         "expires_at": shown(NOW + DAY),
         "version": 0,
     }
@@ -187,6 +189,7 @@ def test_invoices_come_in_pages_with_the_newest_first(api: Api) -> None:
         "total": 1000,
         "amount_due": 1000,
         "amount_paid": 1000,
+        "paid_at": shown(NOW + DAY),
         "lines": [{"description": "Pro (at $10.00 / month)", "amount": 1000}],
         "page_url": "https://invoice.stripe.com/i/in_1",
         "pdf_url": "https://pay.stripe.com/invoice/in_1/pdf",
@@ -202,7 +205,7 @@ def test_the_timeline_says_what_every_event_changed(api: Api) -> None:
     newest, oldest = page["items"]
     assert page["next_cursor"] is None
     assert (oldest["version"], newest["version"]) == (1, 2)
-    assert newest["event"] == {"type": "invoice.paid", "resource_id": "in_1"}
+    assert newest["event"] == {"source": "stripe", "type": "invoice.paid", "resource_id": "in_1"}
     assert newest["changed"] == [
         "access.features",
         "access.plan",
@@ -214,6 +217,49 @@ def test_the_timeline_says_what_every_event_changed(api: Api) -> None:
     assert newest["after"]["access"]["plan"] == "team"
     assert [each["id"] for each in oldest["invoices"]] == ["in_1"]
     assert newest["invoices"] == []
+
+
+def test_the_timeline_also_shows_what_evergreen_did(api: Api) -> None:
+    invoice = make_invoice(1, NOW, InvoiceStatus.PAID)
+    save(api.table, make_subscription(), invoices=[invoice])
+    send_receipt(api.table, "demo-1", invoice)
+
+    [newest, _] = api.call("GET", "/v1/timeline", claims=GUEST).body["items"]
+
+    assert newest["id"] == "email_payment_received_in_1"
+    assert newest["event"] == {
+        "source": "evergreen",
+        "type": "email.payment_received",
+        "resource_id": "in_1",
+    }
+    assert (newest["version"], newest["changed"]) == (2, [])
+    assert me(api)["version"] == 2
+
+
+def test_the_inbox_shows_the_newest_email_first(api: Api) -> None:
+    invoices = [make_invoice(n, NOW + n * DAY, InvoiceStatus.PAID) for n in (3, 2, 1)]
+    save(api.table, make_subscription(), invoices=invoices)
+    for invoice in invoices:
+        send_receipt(api.table, "demo-1", invoice)
+
+    first = api.call("GET", "/v1/inbox", claims=GUEST, query="limit=2").body
+    cursor = first["next_cursor"]
+    second = api.call("GET", "/v1/inbox", claims=GUEST, query=f"limit=2&cursor={cursor}").body
+
+    assert [each["at"] for each in first["items"]] == [shown(NOW + 3 * DAY), shown(NOW + 2 * DAY)]
+    assert second == {
+        "items": [
+            {
+                "id": "email_payment_received_in_1",
+                "at": shown(NOW + DAY),
+                "kind": "payment_received",
+                "subject": "Thanks for your payment",
+                "text": "We got your payment of $10.00. You can find invoice EVER-0001 on the "
+                "billing page.",
+            }
+        ],
+        "next_cursor": None,
+    }
 
 
 def cursor(position: str) -> str:

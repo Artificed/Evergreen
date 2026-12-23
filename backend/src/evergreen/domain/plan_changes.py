@@ -16,6 +16,8 @@ ENDED = frozenset({Status.CANCELED, Status.INCOMPLETE_EXPIRED})
 class Refusal(StrEnum):
     ALREADY_SUBSCRIBED = "already-subscribed"
     CHANGE_IN_PROGRESS = "change-in-progress"
+    CLOCK_MOVING = "clock-moving"
+    NOT_ALLOWED = "not-allowed"
     NO_SUBSCRIPTION = "no-subscription"
     PAYMENT_OVERDUE = "payment-overdue"
     PREVIEW_GONE = "preview-gone"
@@ -104,12 +106,17 @@ def check_paid(live: Live | None) -> Live:
     return live
 
 
-def check_change(live: Live | None, choice: Choice) -> Live:
+def check_renews(live: Live | None) -> Live:
     paid = check_paid(live)
     if paid.subscription.status is Status.PAST_DUE:
         raise RefusedError(Refusal.PAYMENT_OVERDUE)
     if paid.subscription.cancel_at:
         raise RefusedError(Refusal.SET_TO_CANCEL)
-    if paid.choice == choice:
-        raise RefusedError(Refusal.SAME_PLAN)
     return paid
+
+
+def check_change(live: Live | None, choice: Choice) -> Live:
+    renews = check_renews(live)
+    if renews.choice == choice:
+        raise RefusedError(Refusal.SAME_PLAN)
+    return renews

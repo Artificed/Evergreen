@@ -18,6 +18,10 @@ def moment(seconds: int) -> datetime:
     return datetime.fromtimestamp(seconds, UTC)
 
 
+def maybe_moment(seconds: int | None) -> datetime | None:
+    return None if seconds is None else moment(seconds)
+
+
 def is_unpaid(invoice: stripe.Invoice) -> bool:
     if invoice.status != "uncollectible":
         return invoice.status == "open"
@@ -47,6 +51,7 @@ def read_invoice(invoice: stripe.Invoice, finalized_at: int) -> Invoice:
         total=invoice.total,
         amount_due=invoice.amount_due,
         amount_paid=invoice.amount_paid,
+        paid_at=maybe_moment(invoice.status_transitions.paid_at),
         lines=read_lines(invoice),
         page_url=invoice.hosted_invoice_url,
         pdf_url=invoice.invoice_pdf,
@@ -66,6 +71,7 @@ def read_subscription(
     item = plan_item(subscription)
     status = Status(subscription.status)
     own = [each for each in invoices if each.subscription_id == subscription.id]
+    details = subscription.cancellation_details
     return Subscription(
         id=subscription.id,
         status=status,
@@ -74,8 +80,10 @@ def read_subscription(
         created=moment(subscription.created),
         period_start=moment(item.current_period_start),
         period_end=moment(item.current_period_end),
-        trial_end=moment(subscription.trial_end) if subscription.trial_end else None,
-        cancel_at=moment(subscription.cancel_at) if subscription.cancel_at else None,
+        trial_end=maybe_moment(subscription.trial_end),
+        cancel_at=maybe_moment(subscription.cancel_at),
+        cancel_reason=details.reason if details else None,
+        ended_at=maybe_moment(subscription.ended_at),
         late_invoice=first_unpaid(own) if status is Status.PAST_DUE else None,
     )
 

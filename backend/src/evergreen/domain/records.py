@@ -6,7 +6,7 @@ from hashlib import sha256
 from typing import Any
 
 from evergreen.domain.access import Access, Banner
-from evergreen.domain.customers import State
+from evergreen.domain.customers import ClockMove, FailingCard, State
 from evergreen.domain.invoices import Invoice, LateInvoice, Line
 from evergreen.domain.plan_changes import Choice, Preview, Price
 from evergreen.domain.plans import PLANS, Feature
@@ -41,6 +41,8 @@ def subscription_record(subscription: Subscription) -> Record:
         "period_end": subscription.period_end.isoformat(),
         "trial_end": to_text(subscription.trial_end),
         "cancel_at": to_text(subscription.cancel_at),
+        "cancel_reason": subscription.cancel_reason,
+        "ended_at": to_text(subscription.ended_at),
         "late_invoice": late and {"id": late.id, "finalized_at": late.finalized_at.isoformat()},
     }
 
@@ -57,6 +59,8 @@ def read_subscription(record: Record) -> Subscription:
         period_end=datetime.fromisoformat(record["period_end"]),
         trial_end=to_moment(record["trial_end"]),
         cancel_at=to_moment(record["cancel_at"]),
+        cancel_reason=record.get("cancel_reason"),
+        ended_at=to_moment(record.get("ended_at")),
         late_invoice=late and LateInvoice(late["id"], datetime.fromisoformat(late["finalized_at"])),
     )
 
@@ -89,6 +93,33 @@ def state_record(state: State) -> Record:
     }
 
 
+def failing_card_record(card: FailingCard) -> Record:
+    return {
+        "id": card.id,
+        "subscription_id": card.subscription_id,
+        "since": card.since.isoformat(),
+    }
+
+
+def read_failing_card(record: Record | None) -> FailingCard | None:
+    if record is None or record["id"] is None:
+        return None
+    since = datetime.fromisoformat(record["since"])
+    return FailingCard(record["id"], record["subscription_id"], since)
+
+
+def move_record(move: ClockMove) -> Record:
+    return {"to": move.to.isoformat(), "given_up_at": move.given_up_at.isoformat()}
+
+
+def read_move(record: Record | None) -> ClockMove | None:
+    if record is None:
+        return None
+    return ClockMove(
+        datetime.fromisoformat(record["to"]), datetime.fromisoformat(record["given_up_at"])
+    )
+
+
 def line_records(lines: Iterable[Line]) -> list[Record]:
     return [{"description": line.description, "amount": line.amount} for line in lines]
 
@@ -104,6 +135,7 @@ def invoice_record(invoice: Invoice) -> Record:
         "total": invoice.total,
         "amount_due": invoice.amount_due,
         "amount_paid": invoice.amount_paid,
+        "paid_at": to_text(invoice.paid_at),
         "lines": line_records(invoice.lines),
     }
 

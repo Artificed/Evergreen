@@ -1,0 +1,90 @@
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+
+from evergreen.adapters.table_rows import Row, expiry, key, sortable
+from evergreen.domain.changes import Change, OwnEvent, StoredEvent, change_record
+from evergreen.domain.customers import Customer
+from evergreen.domain.records import (
+    Record,
+    access_record,
+    invoice_record,
+    subscription_record,
+    to_text,
+)
+
+KEEP_MESSAGES = timedelta(days=30)
+IS_NEW = "attribute_not_exists(pk)"
+
+
+@dataclass(frozen=True, slots=True)
+class NewRow:
+    key: Row
+    record: Record
+    only_if: str = ""
+    values: Record = field(default_factory=dict)
+
+
+def outbox_key(moment: datetime, event_id: str) -> Row:
+    return key(f"OUTBOX#{moment.astimezone(UTC).date()}", f"{sortable(moment)}#{event_id}")
+
+
+def customer_row(
+    customer: Customer, sort: str, record: Record, only_if: str = "", values: Record | None = None
+) -> NewRow:
+    row_key = key(f"CUSTOMER#{customer.id}", sort)
+    return NewRow(row_key, record | expiry(customer.expires_at), only_if, values or {})
+
+
+def change_rows(change: Change[StoredEvent] | Change[OwnEvent]) -> Iterator[NewRow]:
+    customer, after, event_id = change.customer, change.after, change.event.id
+    moment, record = sortable(change.saved_at), change_record(change)
+    saved = {"version": change.version, "saved_at": moment, "event_id": event_id}
+    subscription = {
+        **saved,
+        "subscription": after.subscription and subscription_record(after.subscription),
+        "entitled": sorted(after.entitled),
+        "clock": to_text(after.clock),
+        "invoices": change.fingerprints,
+    }
+    if customer.version:
+        as_read = ("version = :read", {":read": customer.version})
+        yield customer_row(customer, "NOW#SUBSCRIPTION", subscription, *as_read)
+    else:
+        yield customer_row(customer, "NOW#SUBSCRIPTION", subscription, IS_NEW)
+    yield customer_row(customer, "NOW#ACCESS", saved | access_record(after.access))
+    yield customer_row(customer, f"TIMELINE#{moment}#{event_id}", record)
+    kept_until = customer.expires_at or change.saved_at + KEEP_MESSAGES
+    yield NewRow(outbox_key(change.saved_at, event_id), {"message": record, **expiry(kept_until)})
+
+
+def invoice_rows(change: Change[StoredEvent]) -> Iterator[NewRow]:
+    for invoice in change.invoices:
+        links = {"page_url": invoice.page_url, "pdf_url": invoice.pdf_url}
+        sort = f"INVOICE#{sortable(invoice.finalized_at)}#{invoice.id}"
+        yield customer_row(change.customer, sort, invoice_record(invoice) | links)
+
+
+def fixed_card_rows(change: Change[StoredEvent]) -> Iterator[NewRow]:
+    failing = change.customer.failing_card
+    if failing and change.replaces_failing_card:
+        as_read = ("since = :since", {":since": failing.since.isoformat()})
+        yield customer_row(change.customer, "NOW#CARD", {"id": None}, *as_read)
+
+
+def done_row(change: Change[OwnEvent]) -> NewRow:
+    done = {"done_at": change.saved_at.isoformat()}
+    return customer_row(change.customer, f"DONE#{change.event.id}", done, IS_NEW)
+
+
+def email_rows(change: Change[OwnEvent]) -> Iterator[NewRow]:
+    event = change.event
+    if event.email:
+        email = {
+            "id": event.id,
+            "at": event.at.isoformat(),
+            "kind": event.email.kind.value,
+            "subject": event.email.subject,
+            "text": event.email.text,
+        }
+        yield customer_row(change.customer, f"INBOX#{sortable(event.at)}#{event.id}", email)

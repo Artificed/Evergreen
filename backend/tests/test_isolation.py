@@ -1,7 +1,7 @@
 import json
 from base64 import urlsafe_b64encode
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -9,7 +9,7 @@ import pytest
 from api_tools import Api, claims_of, new_key
 from fake_stripe import FakeStripe
 from operations import OPERATIONS, PUBLIC
-from saved_customers import DAY, NOW, make_customer, make_subscription, save
+from saved_customers import DAY, NOW, make_customer, make_subscription, save, send_receipt
 from simulated_stripe import make_invoice
 from tables import read_rows
 
@@ -69,6 +69,17 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
         {"query": f"cursor={other.cursor(other.invoice_ids[1])}&limit=100"},
     ],
     "timeline": lambda other: [{}, {"query": f"cursor={other.cursor(other.invoice_ids[0])}"}],
+    "inbox": lambda other: [{}, {"query": f"cursor={other.cursor(other.invoice_ids[0])}"}],
+    "skip_time": lambda other: [
+        {"body": {"skip": "day"}},
+        {"body": {"skip": "renewal"}, "headers": {"idempotency-key": other.key}},
+        {"body": {"skip": "week", "customer_id": other.id}},
+    ],
+    "fail_payment": lambda other: [
+        {},
+        {"headers": {"idempotency-key": other.key}},
+        {"body": {"customer_id": other.id}},
+    ],
     "start_checkout": lambda other: [
         {"body": {"plan": "team"}},
         {"body": {"plan": "team"}, "headers": {"idempotency-key": other.key}},
@@ -118,8 +129,8 @@ def pretend_to_be(other: Someone, attempt: dict[str, Any]) -> dict[str, Any]:
 
 
 def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
-    customer = make_customer(number)
-    clock = {"id": customer.clock_id, "frozen_time": int(NOW.timestamp())}
+    customer = replace(make_customer(number), id=f"demo-saved-{number}")
+    clock = {"id": customer.clock_id, "frozen_time": int(NOW.timestamp()), "status": "ready"}
     stripe.clocks[str(customer.clock_id)] = {**clock, "object": "test_helpers.test_clock"}
     stripe.customers[customer.stripe_id] = {
         "id": customer.stripe_id,
@@ -133,6 +144,7 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
         invoices=invoices,
         customer=customer,
     )
+    send_receipt(api.table, customer.id, invoices[0])
     claims, headers = claims_of(customer.id), {"idempotency-key": new_key()}
     preview = api.call("POST", "/v1/subscription/preview", body={"plan": "team"}, claims=claims)
     for path in ("cancel", "resume"):
@@ -154,7 +166,7 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
 
 def belongings(stripe: FakeStripe, someone: Someone) -> str:
     rows = [row for row in read_rows() if any(each in str(row) for each in someone.everything)]
-    tables = (stripe.customers, stripe.subscriptions, stripe.sessions, stripe.clocks)
+    tables = (stripe.customers, stripe.cards, stripe.subscriptions, stripe.sessions, stripe.clocks)
     at_stripe = [
         row
         for table in tables
@@ -219,9 +231,11 @@ def test_a_customer_sees_its_own_data(api: Api, stripe: FakeStripe) -> None:
     me = sign_up(api, stripe, 1)
     sign_up(api, stripe, 2)
 
-    page = api.call("GET", "/v1/invoices", claims=claims_of(me.id)).body
+    invoices = api.call("GET", "/v1/invoices", claims=claims_of(me.id)).body["items"]
+    emails = api.call("GET", "/v1/inbox", claims=claims_of(me.id)).body["items"]
 
-    assert [invoice["id"] for invoice in page["items"]] == list(me.invoice_ids)
+    assert [invoice["id"] for invoice in invoices] == list(me.invoice_ids)
+    assert [email["id"] for email in emails] == [f"email_payment_received_{me.invoice_ids[0]}"]
 
 
 @pytest.mark.parametrize(

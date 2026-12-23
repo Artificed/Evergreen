@@ -64,6 +64,11 @@ KINDS = {
         "Another change is still running",
         "Only one change at a time is possible. Look at the plan again before trying once more.",
     ),
+    "clock-moving": Kind(
+        HTTPStatus.CONFLICT,
+        "The test clock is still moving",
+        "GET /v1/me shows moving_to until the clock has arrived. Try again after that.",
+    ),
     "demo-limit": Kind(
         HTTPStatus.TOO_MANY_REQUESTS,
         "There are no demo accounts left today",
@@ -92,7 +97,7 @@ KINDS = {
     "not-allowed": Kind(
         HTTPStatus.FORBIDDEN,
         "This account can't do that",
-        "The role of this account doesn't allow the request.",
+        "The role of this account doesn't allow the request, or the account has no test clock.",
     ),
     "not-found": Kind(
         HTTPStatus.NOT_FOUND,
@@ -102,7 +107,7 @@ KINDS = {
     "payment-overdue": Kind(
         HTTPStatus.CONFLICT,
         "The last payment failed",
-        "Update the card with POST /v1/portal first. The plan can change after the payment.",
+        "Update the card with POST /v1/portal first. This works again after the payment.",
     ),
     "preview-gone": Kind(
         HTTPStatus.CONFLICT,

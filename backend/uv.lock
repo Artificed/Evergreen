@@ -25,6 +25,15 @@ wheels = [
 ]
 
 [[package]]
+name = "antlr4-python3-runtime"
+version = "4.13.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/5f/2cdf6f7aca3b20d3f316e9f505292e1f256a32089bd702034c29ebde6242/antlr4_python3_runtime-4.13.2.tar.gz", hash = "sha256:909b647e1d2fc2b70180ac586df3933e38919c85f98ccc656a96cd3f25ef3916", size = 117467, upload-time = "2024-08-03T19:00:12.757Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/89/03/a851e84fcbb85214dc637b6378121ef9a0dd61b4c65264675d8a5c9b1ae7/antlr4_python3_runtime-4.13.2-py3-none-any.whl", hash = "sha256:fe3835eb8d33daece0e799090eda89719dbccee7aa39ef94eed3818cafa5a7e8", size = 144462, upload-time = "2024-08-03T19:00:11.134Z" },
+]
+
+[[package]]
 name = "anyio"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -155,11 +164,20 @@ dynamodb = [
 events = [
     { name = "mypy-boto3-events" },
 ]
+lambda = [
+    { name = "mypy-boto3-lambda" },
+]
+scheduler = [
+    { name = "mypy-boto3-scheduler" },
+]
 sqs = [
     { name = "mypy-boto3-sqs" },
 ]
 ssm = [
     { name = "mypy-boto3-ssm" },
+]
+stepfunctions = [
+    { name = "mypy-boto3-stepfunctions" },
 ]
 
 [[package]]
@@ -449,9 +467,10 @@ api = [
     { name = "mangum" },
 ]
 dev = [
-    { name = "boto3-stubs", extra = ["cognito-idp", "dynamodb", "events", "sqs", "ssm"] },
+    { name = "boto3-stubs", extra = ["cognito-idp", "dynamodb", "events", "lambda", "scheduler", "sqs", "ssm", "stepfunctions"] },
     { name = "hypothesis" },
-    { name = "moto", extra = ["cognitoidp", "dynamodb", "events", "ssm"] },
+    { name = "jsonata-python" },
+    { name = "moto", extra = ["cognitoidp", "dynamodb", "events", "ssm", "stepfunctions"] },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -472,9 +491,10 @@ api = [
     { name = "mangum", specifier = ">=0.22.0" },
 ]
 dev = [
-    { name = "boto3-stubs", extras = ["cognito-idp", "dynamodb", "events", "sqs", "ssm"], specifier = ">=1.44.23" },
+    { name = "boto3-stubs", extras = ["cognito-idp", "dynamodb", "events", "lambda", "scheduler", "sqs", "ssm", "stepfunctions"], specifier = ">=1.44.23" },
     { name = "hypothesis", specifier = ">=6.174.1" },
-    { name = "moto", extras = ["cognitoidp", "dynamodb", "events", "sqs", "ssm"], specifier = ">=5.2.7" },
+    { name = "jsonata-python", specifier = ">=0.7.2" },
+    { name = "moto", extras = ["cognitoidp", "dynamodb", "events", "scheduler", "sqs", "ssm", "stepfunctions"], specifier = ">=5.2.7" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
@@ -608,6 +628,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/74/31/5c3f27e82c92a7bbe1f028033ff19e0251540395c9be244c01a50de42bdb/joserfc-1.8.0.tar.gz", hash = "sha256:cbf03cb2c6db8cc5289f1ef8718842e53dba244b4c0de5fefa0c0eaee4bde8db", size = 241023, upload-time = "2026-11-03T10:45:57.948Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/5e/7e/7ffaae13415e8f51c8e8d5d1845f2de7a27ebf2717e97a38d7e7446d6030/joserfc-1.8.0-py3-none-any.whl", hash = "sha256:176b836ac7ed9a46a88629e24076314b475f33a75d0bad7f26146e572eed7c79", size = 73147, upload-time = "2026-11-03T10:45:56.531Z" },
+]
+
+[[package]]
+name = "jsonata-python"
+version = "0.7.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/23/cb/b910679e8c0b2b4c4ccb2e6a0b6290666f0945f50224302de943b7f6f679/jsonata_python-0.7.2.tar.gz", hash = "sha256:f976c3bf06a675cf0076f65cbe224af73afdd1ac0f959133c6b0763d2af7b165", size = 378620, upload-time = "2026-11-13T06:56:56.964Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fa/3d/bba32705315777133ebc4c0d504d01791cae36c5d096a06ca544599490ee/jsonata_python-0.7.2-py3-none-any.whl", hash = "sha256:70c3ae7c9fce7c23497eca463deb3dec58544325739075dc30e428e63b76a710", size = 91236, upload-time = "2026-11-13T06:56:55.84Z" },
 ]
 
 [[package]]
@@ -748,6 +777,10 @@ events = [
 ssm = [
     { name = "pyyaml" },
 ]
+stepfunctions = [
+    { name = "antlr4-python3-runtime" },
+    { name = "jsonpath-ng" },
+]
 
 [[package]]
 name = "mypy"
@@ -806,6 +839,24 @@ wheels = [
 ]
 
 [[package]]
+name = "mypy-boto3-lambda"
+version = "1.44.22"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/92/0f/a67dcc2516b6573a477f9a95eab28e7b4dd545164315e2d05585b7b9c3b4/mypy_boto3_lambda-1.44.22.tar.gz", hash = "sha256:ac7600179df0504c116c4ad5c919be5a1b27c98f8094e1ca8178b63326d04794", size = 55726, upload-time = "2026-12-10T08:04:43.66Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4e/ed/2d87555f34e6159b7ffcfa4c564662138f90bd64c910dbd15d0ab7730b4a/mypy_boto3_lambda-1.44.22-py3-none-any.whl", hash = "sha256:4373ccfc649065ab3af490b3157eb2f97d52daa8383c4c224b9721dd35faedef", size = 64585, upload-time = "2026-12-10T08:04:40.281Z" },
+]
+
+[[package]]
+name = "mypy-boto3-scheduler"
+version = "1.44.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/91/7e/6caa3db9730512195ff5164743a03edf69cc23326367ac179321ac93b4b8/mypy_boto3_scheduler-1.44.3.tar.gz", hash = "sha256:8e78db97e22950ec2228525538e31b825513189607a372ee1104a423169db187", size = 18875, upload-time = "2026-11-13T21:35:58.349Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f7/cc/63398b92121c9e5bda2e490b8e938a243cf442e8c8871788d4e65cd63f84/mypy_boto3_scheduler-1.44.3-py3-none-any.whl", hash = "sha256:c15fef3ca5484b743d50070f62e7daf1165b801a05f7c915761dfca336b8d99c", size = 25167, upload-time = "2026-11-13T21:35:56.435Z" },
+]
+
+[[package]]
 name = "mypy-boto3-sqs"
 version = "1.44.0"
 source = { registry = "https://pypi.org/simple" }
@@ -821,6 +872,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/91/49/f09970adbc644a29c386d80faeb8f9ad22b86ee789aa092e04c70d88c622/mypy_boto3_ssm-1.44.8.tar.gz", hash = "sha256:ba457ff145015694e53f09e6a13140dd21c134688cb8246e7814ae48b7f83589", size = 99446, upload-time = "2026-11-20T21:39:06.675Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/31/ed/9899d61f420538f9fd9dacb0130498f1d3c7ce113a2f2be68e931ec5fd88/mypy_boto3_ssm-1.44.8-py3-none-any.whl", hash = "sha256:443d1fc3e1f55a7a109d2eb1fe346a0a9fb76b683cc7576406b1836bb55134dd", size = 101082, upload-time = "2026-11-20T21:39:05.181Z" },
+]
+
+[[package]]
+name = "mypy-boto3-stepfunctions"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7c/83/424c7d35ae9e3daa1a0098c22ae704a196c9a91eae970dcf3998c92ec60a/mypy_boto3_stepfunctions-1.44.0.tar.gz", hash = "sha256:347ba2b2806bf7b6e01cfa5d728e00e4ceaf1f44708bc27f2232768d13a1a402", size = 31548, upload-time = "2026-11-10T21:58:52.585Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/da/1b/6c25649987f4312a0b33cf48101fc22c5af90faa742cc8fbdcea262e511d/mypy_boto3_stepfunctions-1.44.0-py3-none-any.whl", hash = "sha256:679658b62059cdffa86c1bf79675c20ec6145f017d2b550884ec28e3de6eee9b", size = 36506, upload-time = "2026-11-10T21:58:49.562Z" },
 ]
 
 [[package]]

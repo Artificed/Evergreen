@@ -16,13 +16,17 @@ from evergreen.api.models import (
     Checkout,
     DemoAccount,
     DemoSession,
+    FailPaymentResult,
     FeatureAccess,
     Hello,
+    InboxPage,
     InvoicePage,
     Me,
     PlanRequest,
     Portal,
     TimelinePage,
+    TimeRequest,
+    TimeResult,
     feature_access,
 )
 from evergreen.api.services import Account, Repeatable, Used, Visitor
@@ -77,6 +81,23 @@ def start_demo(response: Response, visitor: Visitor, used: Used, once: Repeatabl
     )
 
 
+@v1.post("/demo/time")
+def skip_time(wanted: TimeRequest, customer: Account, used: Used, once: Repeatable) -> TimeResult:
+    def skip() -> TimeResult:
+        return TimeResult(moving_to=used.controls.skip(customer, wanted.skip))
+
+    return once.run("skip-time", customer.id, skip, TimeResult, wanted)
+
+
+@v1.post("/demo/fail-payment")
+def fail_payment(customer: Account, used: Used, once: Repeatable) -> FailPaymentResult:
+    def fail() -> FailPaymentResult:
+        used.controls.fail_the_next_payment(customer)
+        return FailPaymentResult(next_payment_fails=True)
+
+    return once.run("fail-payment", customer.id, fail, FailPaymentResult)
+
+
 @v1.post("/session/refresh", openapi_extra=PUBLIC)
 def refresh_session(
     response: Response,
@@ -118,6 +139,12 @@ def timeline(
 ) -> TimelinePage:
     page = used.store.newest(customer.id, "TIMELINE", limit, to_position(cursor))
     return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+
+
+@v1.get("/inbox")
+def inbox(customer: Account, used: Used, limit: Limit = 20, cursor: Cursor = None) -> InboxPage:
+    page = used.store.newest(customer.id, "INBOX", limit, to_position(cursor))
+    return InboxPage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
 @v1.post("/checkout")

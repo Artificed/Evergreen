@@ -10,6 +10,7 @@ resource "aws_sqs_queue" "this" {
   message_retention_seconds  = local.longest_retention_seconds
   visibility_timeout_seconds = var.visibility_timeout_seconds
   kms_master_key_id          = var.key_arn
+  redrive_allow_policy       = jsonencode({ redrivePermission = "denyAll" })
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dead_letters.arn
@@ -36,6 +37,8 @@ resource "aws_sqs_queue_redrive_allow_policy" "dead_letters" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "dead_letters" {
+  count = length(var.alarm_topic_arns) > 0 ? 1 : 0
+
   alarm_name          = "${var.name}-dead-letters"
   alarm_description   = "An event failed 3 times and waits in the dead-letter queue. Runbook: ${var.runbook_url}"
   namespace           = "AWS/SQS"
