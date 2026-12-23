@@ -222,3 +222,4 @@ Docker is the only thing to install.
 50. [A broken endpoint can't hold back a payment](docs/adr/0050-a-broken-endpoint-cant-hold-back-a-payment.md)
 51. [The operator page reads its lists from one index](docs/adr/0051-the-operator-page-reads-its-lists-from-one-index.md)
 52. [Each role gets its own view of the operator page](docs/adr/0052-each-role-gets-its-own-view.md)
+53. [Operators log in on Cognito's page with a second factor](docs/adr/0053-operators-log-in-on-cognitos-page.md)

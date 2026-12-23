@@ -1,0 +1,29 @@
+# 53. Operators log in on Cognito's page with a second factor
+
+Accepted on 23 December 2026.
+
+## Problem
+
+An operator sees every customer and can send failed events back, so a stolen password must not be enough to become one. There's no login form yet, because a demo account logs its visitor in by itself. Visitors and operators also share some routes.
+
+## Options
+
+- A login form on the page that hands the password to Cognito
+- Cognito's login page, with everybody in one user pool
+- Cognito's login page, with a second user pool for operators that always demands a second factor
+
+## Choice
+
+Everybody is in one user pool, and operators log in on [Cognito's login page](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html) with a password and a code from an authenticator app. Evergreen never sees either of them.
+
+That page sends the browser back with a code that works once. The API trades it for the tokens, gives the page an access token for 15 minutes and keeps the refresh token in a cookie that scripts can't read. After 8 hours the operator logs in again. A login only works in the browser that started it, because the API also needs the secret from that browser's cookie (PKCE) for the trade.
+
+The access token of an operator has its own scope. API Gateway asks for that scope on the route that sends events back, and FastAPI checks the role on every route.
+
+A user pool can't demand a second factor from one group only, so two things make sure of it. `create-operator` gives somebody the role after their authenticator app has worked, and the API ignores the role when [the token says](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-step-up-authentication.html) that there was no second factor.
+
+## Downside
+
+Cognito has only started to put that into its tokens, and a token that says nothing about it is accepted for now. Somebody who got the role without `create-operator` could then log in with a password alone. A second user pool wouldn't have this gap, but [a route has one authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html) and an authorizer knows one user pool, so every shared route would exist twice.
+
+The login page also looks like Cognito and not like Evergreen, and an access token keeps working for up to 15 minutes after logging out.
