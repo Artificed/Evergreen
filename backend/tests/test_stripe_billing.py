@@ -9,11 +9,9 @@ import pytest
 from stripe import HTTPClient
 
 from evergreen.adapters import stripe_api
-from evergreen.adapters.stripe_billing import (
-    StripeBilling,
-    StripeFailedError,
-    UnknownProductError,
-)
+from evergreen.adapters.stripe_billing import StripeBilling
+from evergreen.adapters.stripe_errors import StripeFailedError
+from evergreen.adapters.stripe_objects import UnknownProductError
 from evergreen.domain.customers import Customer, Latest, State
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plans import PRO, TEAM, Feature
