@@ -14,3 +14,4 @@ __pycache__/
 *_override.tf
 dist/
 *.tfvars
+!example.tfvars

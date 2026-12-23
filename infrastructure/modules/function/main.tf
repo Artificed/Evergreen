@@ -45,8 +45,8 @@ resource "aws_iam_role_policy" "this" {
 }
 
 resource "aws_lambda_function" "this" {
-  #checkov:skip=CKV_AWS_115:API Gateway and the triggers limit how much runs at once
-  #checkov:skip=CKV_AWS_116:API Gateway and the triggers wait for the answer, so there is no failed event to keep
+  #checkov:skip=CKV_AWS_115:API Gateway, the triggers and the schedule limit how much runs at once
+  #checkov:skip=CKV_AWS_116:API Gateway and the triggers wait for the answer, and the daily cleanup finds what it missed the next day
   #checkov:skip=CKV_AWS_117:It only calls AWS services, which need no VPC
   #checkov:skip=CKV_AWS_173:The settings hold no secrets
   #checkov:skip=CKV_AWS_272:The release checks the signature of the build before it deploys

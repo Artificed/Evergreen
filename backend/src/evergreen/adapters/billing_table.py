@@ -1,11 +1,20 @@
 import json
+import math
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
-from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
+from evergreen.adapters.table_rows import (
+    Row,
+    expiry,
+    from_row,
+    is_expired,
+    key,
+    sortable,
+    to_row,
+)
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
@@ -13,11 +22,13 @@ from evergreen.domain.changes import (
     StoredEvent,
     change_record,
 )
-from evergreen.domain.customers import Customer, State
+from evergreen.domain.customers import Customer, ExpiredCustomerError, State
 from evergreen.domain.plans import Feature
 from evergreen.domain.records import (
+    Page,
     Record,
     access_record,
+    invoice_record,
     read_access,
     read_subscription,
     subscription_record,
@@ -27,47 +38,19 @@ from evergreen.domain.records import (
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
-    from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef, TransactWriteItemTypeDef
-
-    type Row = dict[str, AttributeValueTypeDef]
+    from mypy_boto3_dynamodb.type_defs import TransactWriteItemTypeDef
 
 KEEP_MESSAGES = timedelta(days=30)
+KEEP_EXPIRED_IDS = timedelta(days=3)
 NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
-
-to_attribute = TypeSerializer().serialize
-from_attribute = TypeDeserializer().deserialize
 
 
 class MissingEventError(Exception):
     pass
 
 
-def to_row(record: Record) -> Row:
-    return {name: to_attribute(value) for name, value in record.items()}
-
-
-def from_row(row: Any) -> Record:  # noqa: ANN401
-    return {name: from_attribute(value) for name, value in row.items()}
-
-
-def key(partition: str, sort: str) -> Row:
-    return {"pk": {"S": partition}, "sk": {"S": sort}}
-
-
-def sortable(moment: datetime) -> str:
-    return moment.astimezone(UTC).isoformat(timespec="microseconds")
-
-
 def outbox_key(moment: datetime, event_id: str) -> Row:
     return key(f"OUTBOX#{moment.astimezone(UTC).date()}", f"{sortable(moment)}#{event_id}")
-
-
-def expiry(moment: datetime | None) -> Record:
-    return {"expires_at": int(moment.timestamp())} if moment else {}
-
-
-def is_expired(record: Record, now: datetime) -> bool:
-    return "expires_at" in record and record["expires_at"] <= now.timestamp()
 
 
 def cancellation_codes(error: ClientError) -> list[str]:
@@ -120,11 +103,14 @@ class BillingTable:
             "clock_id": customer.clock_id,
             "created_at": now.isoformat(),
         }
-        lookup = {"customer_id": customer.id}
+        lookup: Record = {"customer_id": customer.id}
+        if customer.expires_at:
+            lookup |= expiry(customer.expires_at + KEEP_EXPIRED_IDS)
+            lookup["customer_expires_at"] = expires["expires_at"]
         rows = [
             self._put(key(f"CUSTOMER#{customer.id}", "NOW#PROFILE"), profile | expires),
             *(
-                self._put(key(f"STRIPE#{stripe_id}", "STRIPE"), lookup | expires)
+                self._put(key(f"STRIPE#{stripe_id}", "STRIPE"), lookup)
                 for stripe_id in (customer.stripe_id, customer.clock_id)
                 if stripe_id
             ),
@@ -135,20 +121,25 @@ class BillingTable:
 
     def customer(self, stripe_id: str, now: datetime) -> Customer | None:
         lookup = self._get(f"STRIPE#{stripe_id}", "STRIPE")
-        if lookup is None or is_expired(lookup, now):
+        if lookup is None:
             return None
+        if lookup.get("customer_expires_at", math.inf) <= now.timestamp():
+            raise ExpiredCustomerError
+        return self.account(lookup["customer_id"], now)
+
+    def account(self, customer_id: str, now: datetime) -> Customer | None:
         found = self._client.query(
             TableName=self._table,
             KeyConditionExpression="pk = :pk AND begins_with(sk, :now)",
-            ExpressionAttributeValues=to_row(
-                {":pk": f"CUSTOMER#{lookup['customer_id']}", ":now": "NOW#"}
-            ),
+            ExpressionAttributeValues=to_row({":pk": f"CUSTOMER#{customer_id}", ":now": "NOW#"}),
             ConsistentRead=True,
         )
         rows = {row["sk"]: row for row in map(from_row, found["Items"])}
-        profile = rows["NOW#PROFILE"]
+        profile = rows.get("NOW#PROFILE")
+        if profile is None or is_expired(profile, now):
+            return None
         customer = Customer(
-            id=lookup["customer_id"],
+            id=customer_id,
             stripe_id=profile["stripe_id"],
             clock_id=profile["clock_id"],
             expires_at=datetime.fromtimestamp(int(profile["expires_at"]), UTC)
@@ -161,6 +152,7 @@ class BillingTable:
         return replace(
             customer,
             version=int(saved["version"]),
+            invoices=saved.get("invoices", {}),
             state=State(
                 subscription=saved["subscription"] and read_subscription(saved["subscription"]),
                 entitled=frozenset(map(Feature, saved["entitled"])),
@@ -168,6 +160,22 @@ class BillingTable:
                 access=read_access(rows["NOW#ACCESS"]),
             ),
         )
+
+    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page:
+        partition, prefix = f"CUSTOMER#{customer_id}", f"{kind}#"
+        start: Any = {"ExclusiveStartKey": key(partition, prefix + after)} if after else {}
+        found = self._client.query(
+            TableName=self._table,
+            KeyConditionExpression="pk = :pk AND begins_with(sk, :prefix)",
+            ExpressionAttributeValues=to_row({":pk": partition, ":prefix": prefix}),
+            ScanIndexForward=False,
+            Limit=limit + 1,
+            ConsistentRead=True,
+            **start,
+        )
+        rows = [from_row(row) for row in found["Items"][:limit]]
+        more = len(found["Items"]) > limit or "LastEvaluatedKey" in found
+        return Page(rows, rows[-1]["sk"].removeprefix(prefix) if more else None)
 
     def save(self, change: Change) -> None:
         customer, after = change.customer, change.after
@@ -185,6 +193,7 @@ class BillingTable:
                 "subscription": after.subscription and subscription_record(after.subscription),
                 "entitled": sorted(after.entitled),
                 "clock": to_text(after.clock),
+                "invoices": change.fingerprints,
             },
         )
         if customer.version:
@@ -197,6 +206,18 @@ class BillingTable:
             "message": record,
             **expiry(customer.expires_at or change.saved_at + KEEP_MESSAGES),
         }
+        invoices = [
+            self._put(
+                key(partition, f"INVOICE#{sortable(invoice.finalized_at)}#{invoice.id}"),
+                {
+                    **invoice_record(invoice),
+                    **expires,
+                    "page_url": invoice.page_url,
+                    "pdf_url": invoice.pdf_url,
+                },
+            )
+            for invoice in change.invoices
+        ]
         try:
             self._client.transact_write_items(
                 TransactItems=[
@@ -211,6 +232,7 @@ class BillingTable:
                         {**record, **expires},
                     ),
                     self._put(outbox_key(change.saved_at, change.event.id), message),
+                    *invoices,
                 ]
             )
         except self._client.exceptions.TransactionCanceledException as error:

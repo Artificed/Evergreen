@@ -11,7 +11,8 @@ from evergreen.domain.changes import (
     StoredEvent,
     change_record,
 )
-from evergreen.domain.customers import Customer
+from evergreen.domain.customers import Customer, ExpiredCustomerError
+from evergreen.domain.invoices import Invoice
 from evergreen.domain.records import Record
 
 
@@ -22,9 +23,14 @@ class MemoryStore:
         self.repeats: Counter[str] = Counter()
         self.customers: dict[str, Customer] = {}
         self.lookup: dict[str, str] = {}
+        self.invoices: dict[str, Invoice] = {}
         self.timeline: list[Record] = []
         self.outbox: list[Record] = []
         self._lock = Lock()
+
+    @property
+    def invoice_statuses(self) -> dict[str, str]:
+        return {invoice.id: invoice.status.value for invoice in self.invoices.values()}
 
     def register(self, customer: Customer, _now: datetime) -> None:
         self.customers[customer.id] = customer
@@ -38,9 +44,14 @@ class MemoryStore:
     def event(self, event_id: str) -> StoredEvent:
         return replace(self.events[event_id], done=event_id in self.outcomes)
 
-    def customer(self, stripe_id: str, _now: datetime) -> Customer | None:
+    def customer(self, stripe_id: str, now: datetime) -> Customer | None:
         customer_id = self.lookup.get(stripe_id)
-        return self.customers[customer_id] if customer_id else None
+        if customer_id is None:
+            return None
+        customer = self.customers[customer_id]
+        if customer.expires_at and customer.expires_at <= now:
+            raise ExpiredCustomerError
+        return customer
 
     def finish(self, event: StoredEvent, outcome: str) -> None:
         if event.id in self.outcomes:
@@ -55,8 +66,12 @@ class MemoryStore:
                 raise OldVersionError
             self.finish(change.event, "applied")
             self.customers[change.customer.id] = replace(
-                change.customer, version=change.version, state=change.after
+                change.customer,
+                version=change.version,
+                state=change.after,
+                invoices=change.fingerprints,
             )
+            self.invoices |= {invoice.id: invoice for invoice in change.invoices}
             self.timeline.append(change_record(change))
             self.outbox.append(change_record(change))
 

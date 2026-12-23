@@ -8,11 +8,22 @@ locals {
 
   alarm_topic_arns = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
 
-  api_routes = toset(flatten([
-    for path, operations in local.openapi.paths : [
-      for method in keys(operations) : "${upper(method)} ${path}"
-    ]
-  ]))
+  operations = merge([
+    for path, methods in local.openapi.paths : {
+      for method, operation in methods : "${upper(method)} ${path}" => operation
+    }
+  ]...)
+
+  public_routes = [for route, operation in local.operations : route if try(length(operation.security) == 0, false)]
+
+  api_routes = {
+    for route in keys(local.operations) : route => merge(
+      { public = contains(local.public_routes, route) },
+      contains(local.public_routes, route) && startswith(route, "POST ")
+      ? { requests_per_second = 5, burst = 10 }
+      : { requests_per_second = 20, burst = 40 },
+    )
+  }
 }
 
 data "aws_kms_key" "data" {
@@ -34,6 +45,26 @@ module "table" {
   name       = "${local.name}-app"
   key_arn    = data.aws_kms_key.data.arn
   protected  = !local.is_preview
+  sort_key   = true
+  stream     = true
+}
+
+module "answers" {
+  source = "../table"
+
+  account_id = var.account_id
+  name       = "${local.name}-idempotency"
+  key_arn    = data.aws_kms_key.data.arn
+  protected  = !local.is_preview
+  sort_key   = false
+  stream     = false
+}
+
+module "login" {
+  source = "../login"
+
+  name      = "${local.name}-users"
+  protected = !local.is_preview
 }
 
 module "events" {
@@ -47,26 +78,6 @@ module "events" {
   runbook_url                = "${local.runbooks}/dead-letter-queue.md"
 }
 
-module "api" {
-  source = "../function"
-
-  account_id         = var.account_id
-  name               = "${local.name}-api"
-  boundary           = local.boundary
-  package            = "${var.artifacts}/api.zip"
-  handler            = "evergreen.api.handler.handler"
-  layers             = [aws_lambda_layer_version.libraries.arn]
-  memory_mb          = 1024
-  timeout_seconds    = 15
-  log_retention_days = var.log_retention_days
-
-  environment_variables = {
-    ENVIRONMENT             = var.environment
-    RELEASE                 = var.release
-    POWERTOOLS_SERVICE_NAME = "api"
-  }
-}
-
 module "http_api" {
   source = "../http-api"
 
@@ -76,22 +87,21 @@ module "http_api" {
   }
 
   name               = "${local.name}-http"
+  login              = module.login
   log_retention_days = var.log_retention_days
 
   functions = {
     api = {
-      name                = module.api.name
-      invoke_arn          = module.api.invoke_arn
-      routes              = local.api_routes
-      requests_per_second = 20
-      burst               = 40
+      name       = module.api.name
+      invoke_arn = module.api.invoke_arn
+      routes     = local.api_routes
     }
     webhook = {
-      name                = module.webhook.name
-      invoke_arn          = module.webhook.invoke_arn
-      routes              = ["POST /webhooks/stripe"]
-      requests_per_second = 50
-      burst               = 100
+      name       = module.webhook.name
+      invoke_arn = module.webhook.invoke_arn
+      routes = {
+        "POST /webhooks/stripe" = { public = true, requests_per_second = 50, burst = 100 }
+      }
     }
   }
 }

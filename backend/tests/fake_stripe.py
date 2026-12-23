@@ -1,0 +1,284 @@
+import json
+import time
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
+from threading import Lock
+from typing import Any
+from urllib.parse import parse_qsl, urlsplit
+
+from stripe import APIConnectionError, HTTPClient
+
+from evergreen.adapters.stripe_catalog import PORTAL
+from evergreen.domain.plans import PRO, TEAM, Plan
+
+DAY = 86400
+PRICES = {"price_pro": PRO, "price_team": TEAM}
+
+type Row = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Asked:
+    method: str
+    path: str
+    fields: dict[str, str]
+    key: str | None = None
+
+
+class RefusedError(Exception):
+    def __init__(self, status: int, **error: Any) -> None:  # noqa: ANN401
+        super().__init__(status)
+        self.status = status
+        self.error = error
+
+
+def fail_with(error: Exception) -> Callable[[Asked], None]:
+    def fail(_: Asked) -> None:
+        raise error
+
+    return fail
+
+
+def missing() -> RefusedError:
+    return RefusedError(404, type="invalid_request_error", code="resource_missing")
+
+
+def listed(rows: Iterable[Row]) -> Row:
+    return {"object": "list", "url": "/v1/list", "has_more": False, "data": list(rows)}
+
+
+def monthly(plan: Plan, quantity: int) -> int:
+    return plan.monthly_cents * -(-quantity // plan.seats_per_price)
+
+
+@dataclass
+class FakeStripe(HTTPClient):
+    name = "fake"
+    asked: list[Asked] = field(default_factory=list)
+    clocks: dict[str, Row] = field(default_factory=dict)
+    customers: dict[str, Row] = field(default_factory=dict)
+    sessions: dict[str, Row] = field(default_factory=dict)
+    subscriptions: dict[str, Row] = field(default_factory=dict)
+    answers: dict[str, tuple[Row, Row]] = field(default_factory=dict)
+    prices: list[str] = field(default_factory=lambda: ["pro", "team"])
+    portals: list[Row] = field(
+        default_factory=lambda: [
+            {"id": "bpc_other", "object": "billing_portal.configuration", "metadata": {}},
+            {"id": "bpc_ours", "object": "billing_portal.configuration", "metadata": dict(PORTAL)},
+        ]
+    )
+    card_works: bool = True
+    before: Callable[[Asked], None] = lambda _: None
+    lock: Any = field(default_factory=Lock)
+
+    def __post_init__(self) -> None:
+        super().__init__()
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str] | None,
+        post_data: Any = None,  # noqa: ANN401
+        **_: object,
+    ) -> tuple[str, int, Mapping[str, str]]:
+        parts = urlsplit(url)
+        form = parts.query if method == "get" else post_data or ""
+        fields = dict(parse_qsl(form, keep_blank_values=True))
+        key = {name.lower(): value for name, value in (headers or {}).items()}.get(
+            "idempotency-key"
+        )
+        asked = Asked(method, parts.path.removeprefix("/v1/"), fields, key)
+        with self.lock:
+            self.asked.append(asked)
+        try:
+            self.before(asked)
+            with self.lock:
+                return json.dumps(self.once(asked)), 200, {"request-id": "req_fake"}
+        except RefusedError as error:
+            return json.dumps({"error": error.error}), error.status, {"request-id": "req_fake"}
+        except ConnectionError as error:
+            raise APIConnectionError(f"(Network error: {error})") from error  # type: ignore[no-untyped-call]
+
+    def once(self, asked: Asked) -> Row:
+        if asked.method != "post" or asked.key is None:
+            return self.answer(asked)
+        if asked.key in self.answers:
+            fields, answer = self.answers[asked.key]
+            assert fields == asked.fields
+            return answer
+        answer = self.answer(asked)
+        self.answers[asked.key] = (asked.fields, json.loads(json.dumps(answer)))
+        return answer
+
+    def answer(self, asked: Asked) -> Row:
+        kind, *rest = asked.path.split("/")
+        answer: Row = getattr(self, f"answer_{kind}")(asked.method, rest, asked.fields)
+        return answer
+
+    def answer_prices(self, _method: str, _path: list[str], fields: dict[str, str]) -> Row:
+        wanted = fields["lookup_keys[0]"]
+        found = [plan for plan in self.prices if wanted == f"evergreen_{plan}_monthly"]
+        return listed([{"id": f"price_{plan}", "object": "price"} for plan in found])
+
+    def answer_entitlements(self, *_: object) -> Row:
+        return listed([])
+
+    def answer_customers(self, _method: str, path: list[str], fields: dict[str, str]) -> Row:
+        if not path:
+            return self.add(self.customers, "cus", "customer", fields)
+        customer = self.customers[path[0]]
+        customer["card"] = fields["invoice_settings[default_payment_method]"]
+        return {"id": path[0], "object": "customer"}
+
+    def answer_billing_portal(self, method: str, _path: list[str], fields: dict[str, str]) -> Row:
+        if method == "get":
+            return listed(self.portals)
+        url = f"https://billing.stripe.com/p/session/{fields['customer']}"
+        return {"id": "bps_1", "object": "billing_portal.session", "url": url}
+
+    def answer_subscriptions(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
+        if method == "get":
+            return listed(self.of_customer(self.subscriptions, fields["customer"]))
+        return self.update(path[0], fields)
+
+    def answer_invoices(self, method: str, _path: list[str], fields: dict[str, str]) -> Row:
+        return listed([]) if method == "get" else self.preview(fields)
+
+    def add(self, rows: dict[str, Row], prefix: str, kind: str, fields: Row) -> Row:
+        row_id = f"{prefix}_{len(rows) + 1}"
+        rows[row_id] = {**fields, "id": row_id, "object": kind, "created": int(time.time())}
+        return rows[row_id]
+
+    def of_customer(self, rows: dict[str, Row], customer: str) -> list[Row]:
+        found = [row for row in rows.values() if row["customer"] == customer]
+        return sorted(found, key=lambda row: int(row["created"]), reverse=True)
+
+    def answer_test_helpers(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
+        clock = path[1:]
+        if not clock:
+            if method == "get":
+                return listed(self.clocks.values())
+            row = self.add(self.clocks, "clock", "test_helpers.test_clock", fields)
+            row |= {"frozen_time": int(fields["frozen_time"]), "status": "ready"}
+            return row
+        if clock[0] not in self.clocks:
+            raise missing()
+        if method == "delete":
+            del self.clocks[clock[0]]
+            return {"id": clock[0], "object": "test_helpers.test_clock", "deleted": True}
+        return self.clocks[clock[0]]
+
+    def answer_checkout(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
+        session = path[1:]
+        match [method, *session]:
+            case ["get"]:
+                found = self.of_customer(self.sessions, fields["customer"])
+                return listed(row for row in found if row["status"] == fields["status"])
+            case ["post"]:
+                row = self.add(self.sessions, "cs_test", "checkout.session", fields)
+                row |= {
+                    "expires_at": int(fields["expires_at"]),
+                    "status": "open",
+                    "url": f"https://checkout.stripe.com/c/pay/{row['id']}",
+                }
+                return row
+            case ["post", session_id, "expire"]:
+                if self.sessions[session_id]["status"] != "open":
+                    raise RefusedError(400, type="invalid_request_error")
+                self.sessions[session_id]["status"] = "expired"
+        return self.sessions[session[0]]
+
+    def subscribe(
+        self,
+        customer: str,
+        plan: Plan = PRO,
+        quantity: int = 1,
+        **more: Any,  # noqa: ANN401
+    ) -> Row:
+        now = int(time.time())
+        clock = self.customers.get(customer, {}).get("test_clock")
+        row = self.add(self.subscriptions, "sub", "subscription", {"customer": customer})
+        price = next(price for price, known in PRICES.items() if known is plan)
+        row |= {
+            "status": "active",
+            "cancel_at": None,
+            "trial_end": None,
+            "test_clock": self.clocks.get(clock or ""),
+            "latest_invoice": f"in_{len(self.subscriptions)}",
+            "pending_update": None,
+            "default_payment_method": None,
+            "items": listed(
+                [
+                    {
+                        "id": f"si_{row['id']}",
+                        "object": "subscription_item",
+                        "current_period_start": now,
+                        "current_period_end": now + 30 * DAY,
+                        "price": {
+                            "id": price,
+                            "object": "price",
+                            "product": f"evergreen_{plan.id}",
+                        },
+                        "quantity": quantity,
+                    }
+                ]
+            ),
+            **more,
+        }
+        return row
+
+    def update(self, subscription_id: str, fields: dict[str, str]) -> Row:
+        row = self.subscriptions.get(subscription_id)
+        if row is None:
+            raise missing()
+        [item] = row["items"]["data"]
+        if cancel := fields.get("cancel_at_period_end"):
+            row["cancel_at"] = item["current_period_end"] if cancel == "true" else None
+        if "default_payment_method" in fields:
+            row["default_payment_method"] = fields["default_payment_method"] or None
+        if "items[0][price]" not in fields:
+            return row
+        assert fields["items[0][id]"] == item["id"]
+        invoice = {
+            "id": f"in_change_{len(self.asked)}",
+            "object": "invoice",
+            "hosted_invoice_url": "https://invoice.stripe.com/i/pay-the-change",
+        }
+        row["latest_invoice"] = invoice["id"]
+        if not self.card_works:
+            row["pending_update"] = {"expires_at": int(time.time()) + 23 * 3600}
+            return {**row, "latest_invoice": invoice}
+        price = fields["items[0][price]"]
+        product = f"evergreen_{PRICES[price].id}"
+        item |= {
+            "price": {"id": price, "object": "price", "product": product},
+            "quantity": int(fields["items[0][quantity]"]),
+        }
+        if fields.get("trial_end") == "now":
+            row |= {"status": "active", "trial_end": None}
+        return {**row, "latest_invoice": invoice}
+
+    def preview(self, fields: dict[str, str]) -> Row:
+        row = self.subscriptions[fields["subscription"]]
+        assert row["customer"] == fields["customer"]
+        [item] = row["items"]["data"]
+        details = "subscription_details"
+        new = PRICES[fields[f"{details}[items][0][price]"]]
+        price = monthly(new, int(fields[f"{details}[items][0][quantity]"]))
+        old = 0
+        if fields.get(f"{details}[trial_end]") != "now":
+            old = monthly(PRICES[item["price"]["id"]], item["quantity"])
+        lines = [("Unused time", -old), ("Remaining time", price)]
+        return {
+            "id": "upcoming_in_1",
+            "object": "invoice",
+            "currency": "usd",
+            "total": price - old,
+            "amount_due": max(price - old, 0),
+            "lines": listed(
+                {"object": "line_item", "description": text, "amount": amount}
+                for text, amount in lines
+                if amount
+            ),
+        }

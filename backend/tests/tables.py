@@ -69,3 +69,7 @@ class Table(BillingTable):
     def outbox(self) -> list[dict[str, Any]]:
         messages = [row["message"] for row in read_rows() if row["pk"].startswith("OUTBOX#")]
         return sorted(messages, key=lambda message: int(message["version"]))
+
+    @property
+    def invoice_statuses(self) -> dict[str, str]:
+        return {row["id"]: row["status"] for row in read_rows() if row["sk"].startswith("INVOICE#")}

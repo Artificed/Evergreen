@@ -102,10 +102,11 @@ def saved_secret(ssm: SSMClient) -> str:
     return ssm.get_parameter(Name=SECRET_NAME, WithDecryption=True)["Parameter"]["Value"]
 
 
+@pytest.mark.parametrize("path", ["", "/", "/v1/hello"])
 def test_the_endpoint_gets_our_events_in_our_version(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeStripe, stripe: StripeClient, ssm: SSMClient, path: str
 ) -> None:
-    endpoint_id = connect_stripe.connect(stripe, ssm, "staging", f"{ADDRESS}/")
+    endpoint_id = connect_stripe.connect(stripe, ssm, "staging", f"{ADDRESS}{path}")
 
     created = server.endpoints[endpoint_id]
     assert created["url"] == f"{ADDRESS}/webhooks/stripe"

@@ -1,31 +1,28 @@
-import os
-
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from pydantic import BaseModel
+from starlette.exceptions import HTTPException
 
-
-class Hello(BaseModel):
-    message: str
-    environment: str
-    release: str
-
-
-v1 = APIRouter(prefix="/v1")
-
-
-@v1.get("/hello")
-async def hello() -> Hello:
-    return Hello(
-        message="Hello from Evergreen",
-        environment=os.environ["ENVIRONMENT"],
-        release=os.environ["RELEASE"],
-    )
+from evergreen.api.errors import OPENAPI
+from evergreen.api.failures import Failures, respond
+from evergreen.api.routes import v1
 
 
 def operation_id(route: APIRoute) -> str:
     return route.name
 
 
-app = FastAPI(title="Evergreen", version="1", generate_unique_id_function=operation_id)
+async def on_error(request: Request, error: Exception) -> JSONResponse:
+    return respond(request, error)
+
+
+app = FastAPI(
+    title="Evergreen",
+    version="1",
+    generate_unique_id_function=operation_id,
+    responses={"default": OPENAPI},
+    exception_handlers={HTTPException: on_error, RequestValidationError: on_error},
+)
+app.add_middleware(Failures)
 app.include_router(v1)

@@ -20,6 +20,12 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
+    sid       = "ForgetAnswers"
+    actions   = ["dynamodb:DeleteItem"]
+    resources = ["arn:aws:dynamodb:${local.regional}:table/${local.name_patterns[each.key]}idempotency"]
+  }
+
+  statement {
     sid       = "ReadStreams"
     actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"]
     resources = ["arn:aws:dynamodb:${local.regional}:table/${local.name_patterns[each.key]}/stream/*"]
@@ -35,6 +41,31 @@ data "aws_iam_policy_document" "environment_boundary" {
     sid       = "PublishEvents"
     actions   = ["events:PutEvents"]
     resources = ["arn:aws:events:${local.regional}:event-bus/${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid       = "StartTheCleanup"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}cleanup"]
+  }
+
+  statement {
+    sid = "UserPoolsHaveRandomIdsSoTheTagDecides"
+    actions = [
+      "cognito-idp:AdminAddUserToGroup",
+      "cognito-idp:AdminCreateUser",
+      "cognito-idp:AdminDeleteUser",
+      "cognito-idp:AdminInitiateAuth",
+      "cognito-idp:AdminSetUserPassword",
+      "cognito-idp:ListUsers",
+    ]
+    resources = [local.user_pools]
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:ResourceTag/Environment"
+      values   = [local.environment_tags[each.key]]
+    }
   }
 
   statement {

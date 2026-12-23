@@ -1,0 +1,288 @@
+from datetime import datetime
+from typing import Any, Literal, Self
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from evergreen.domain.access import Access, Banner
+from evergreen.domain.customers import Customer, access_now
+from evergreen.domain.invoices import InvoiceStatus
+from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
+from evergreen.domain.plans import FREE, PLANS, Feature
+from evergreen.domain.subscriptions import Status, Subscription
+
+MOST_SEATS = 500
+
+type PlanName = Literal["free", "pro", "team"]
+type PaidPlanName = Literal["pro", "team"]
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    @classmethod
+    def read(cls, record: dict[str, Any]) -> Self:
+        return cls.model_validate(record)
+
+
+class Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Hello(Answer):
+    message: str
+    environment: str
+    release: str
+
+
+class AccessToken(Answer):
+    access_token: str = Field(repr=False)
+    token_type: Literal["Bearer"] = "Bearer"  # noqa: S105
+    expires_in: int = Field(description="Seconds until the access token ends")
+
+
+class DemoAccount(Answer):
+    customer_id: str
+    expires_at: datetime
+
+
+class DemoSession(AccessToken):
+    customer_id: str
+    expires_at: datetime = Field(description="When the demo account ends")
+
+
+class FeatureAccess(Answer):
+    feature: Feature
+    allowed: bool
+    read_only: bool
+
+
+class Me(Answer):
+    id: str
+    plan: PlanName
+    seats: int | None
+    projects: int | None = Field(description="How many projects fit in the plan, or null for any")
+    features: list[FeatureAccess]
+    read_only: bool
+    banner: Banner | None
+    status: Status | None
+    next_payment_at: datetime | None
+    trial_ends_at: datetime | None
+    ends_at: datetime | None = Field(description="When a cancelled subscription ends")
+    read_only_at: datetime | None = Field(description="When a late payment makes it read only")
+    now: datetime = Field(description="The time of the customer, which a test clock can move")
+    expires_at: datetime | None = Field(description="When the demo account ends")
+    version: int = Field(description="Goes up by one with every event of the customer")
+
+    @classmethod
+    def of(cls, customer: Customer, now: datetime) -> Self:
+        access = access_now(customer.state, now)
+        paid = customer.state.subscription if access.plan is not FREE else None
+        renews = paid and paid.status is not Status.PAST_DUE and not paid.cancel_at
+        late = access.banner is Banner.PAYMENT_FAILED
+        return cls.model_validate(
+            {
+                "id": customer.id,
+                "plan": access.plan.id,
+                "seats": paid and paid.seats,
+                "projects": access.plan.projects,
+                "features": feature_access(access),
+                "read_only": access.read_only,
+                "banner": access.banner,
+                "status": customer.state.subscription and customer.state.subscription.status,
+                "next_payment_at": paid.period_end if paid and renews else None,
+                "trial_ends_at": paid.trial_end
+                if paid and paid.status is Status.TRIALING
+                else None,
+                "ends_at": paid and paid.cancel_at,
+                "read_only_at": access.valid_until if late else None,
+                "now": customer.state.clock or now,
+                "expires_at": customer.expires_at,
+                "version": customer.version,
+            }
+        )
+
+
+def feature_access(access: Access) -> list[FeatureAccess]:
+    return [
+        FeatureAccess(
+            feature=feature, allowed=feature in access.features, read_only=access.read_only
+        )
+        for feature in Feature
+    ]
+
+
+class InvoiceLine(Answer):
+    description: str
+    amount: int
+
+
+class ChangedInvoice(Answer):
+    id: str
+    number: str | None
+    status: InvoiceStatus
+    finalized_at: datetime
+    reason: str
+    currency: str
+    total: int
+    amount_due: int
+    amount_paid: int
+    lines: list[InvoiceLine]
+
+
+class SavedInvoice(ChangedInvoice):
+    page_url: str | None
+    pdf_url: str | None
+
+
+class InvoicePage(Answer):
+    items: list[SavedInvoice]
+    next_cursor: str | None
+
+
+class LateInvoiceState(Answer):
+    id: str
+    finalized_at: datetime
+
+
+class SubscriptionState(Answer):
+    id: str
+    status: Status
+    plan: PlanName
+    seats: int
+    created: datetime
+    period_start: datetime
+    period_end: datetime
+    trial_end: datetime | None
+    cancel_at: datetime | None
+    late_invoice: LateInvoiceState | None
+
+
+class AccessState(Answer):
+    plan: PlanName
+    projects: int | None
+    features: list[Feature]
+    read_only: bool
+    banner: Banner | None
+    valid_until: datetime | None
+
+
+class CustomerState(Answer):
+    subscription: SubscriptionState | None
+    access: AccessState
+
+
+class EventSummary(Answer):
+    type: str
+    resource_id: str | None
+
+
+class TimelineEntry(Answer):
+    id: str
+    version: int
+    at: datetime
+    event: EventSummary
+    changed: list[str]
+    before: CustomerState
+    after: CustomerState
+    invoices: list[ChangedInvoice]
+
+
+class TimelinePage(Answer):
+    items: list[TimelineEntry]
+    next_cursor: str | None
+
+
+class PlanRequest(Request):
+    plan: PaidPlanName
+    seats: int | None = Field(default=None, ge=1, le=MOST_SEATS)
+
+    @model_validator(mode="after")
+    def check_seats(self) -> Self:
+        if self.plan == "pro" and self.seats not in {None, 1}:
+            raise ValueError("Pro has one seat.")
+        return self
+
+    @property
+    def choice(self) -> Choice:
+        plan = PLANS[self.plan]
+        return Choice(plan, self.seats or plan.seats_per_price)
+
+
+class Checkout(Answer):
+    url: str = Field(repr=False)
+    expires_at: datetime
+    trial_days: int | None
+
+    @classmethod
+    def of(cls, page: CheckoutPage) -> Self:
+        return cls(url=page.url, expires_at=page.expires_at, trial_days=page.trial_days)
+
+
+class Portal(Answer):
+    url: str = Field(repr=False)
+
+
+class ChangePreview(Answer):
+    id: str
+    plan: PaidPlanName
+    seats: int
+    currency: str
+    due_today: int = Field(description="What the customer pays today, in cents")
+    credit: int = Field(description="What stays as credit for the next invoices, in cents")
+    monthly_price: int = Field(description="The price of the new plan for a month, in cents")
+    lines: list[InvoiceLine]
+    ends_trial: bool
+    expires_at: datetime
+
+    @classmethod
+    def of(cls, preview: Preview) -> Self:
+        price = preview.price
+        return cls.model_validate(
+            {
+                "id": preview.id,
+                "plan": preview.choice.plan.id,
+                "seats": preview.choice.seats,
+                "currency": price.currency,
+                "due_today": price.due_today,
+                "credit": price.credit,
+                "monthly_price": preview.choice.monthly_cents,
+                "lines": [
+                    {"description": line.description, "amount": line.amount} for line in price.lines
+                ],
+                "ends_trial": preview.ends_trial,
+                "expires_at": preview.expires_at,
+            }
+        )
+
+
+class ChangeRequest(Request):
+    preview_id: UUID
+
+
+class ChangeResult(Answer):
+    status: Literal["done", "payment_needed"]
+    plan: PaidPlanName
+    seats: int
+    payment_url: str | None = Field(
+        repr=False, description="Where the customer pays when the card didn't work"
+    )
+
+    @classmethod
+    def of(cls, choice: Choice, payment_url: str | None) -> Self:
+        return cls.model_validate(
+            {
+                "status": "payment_needed" if payment_url else "done",
+                "plan": choice.plan.id,
+                "seats": choice.seats,
+                "payment_url": payment_url,
+            }
+        )
+
+
+class CancelResult(Answer):
+    ends_at: datetime | None = Field(description="When the subscription ends, or null if it stays")
+
+    @classmethod
+    def of(cls, subscription: Subscription) -> Self:
+        return cls(ends_at=subscription.cancel_at)

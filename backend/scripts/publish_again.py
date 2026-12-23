@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 import boto3
 
-from evergreen.adapters.billing_table import key, outbox_key, sortable, to_row
+from evergreen.adapters.billing_table import outbox_key
+from evergreen.adapters.table_rows import key, sortable, to_row
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient

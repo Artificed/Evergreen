@@ -1,9 +1,14 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from evergreen.domain.access import FREE_ACCESS, Access, current, decide
+from evergreen.domain.invoices import Invoice
 from evergreen.domain.plans import Feature
 from evergreen.domain.subscriptions import Subscription
+
+
+class ExpiredCustomerError(Exception):
+    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,6 +16,7 @@ class Latest:
     subscriptions: tuple[Subscription, ...] = ()
     entitled: frozenset[Feature] = frozenset()
     clock: datetime | None = None
+    invoices: tuple[Invoice, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +35,7 @@ class Customer:
     expires_at: datetime | None = None
     version: int = 0
     state: State = State()
+    invoices: dict[str, str] = field(default_factory=dict)
 
 
 def next_state(latest: Latest, now: datetime) -> State:

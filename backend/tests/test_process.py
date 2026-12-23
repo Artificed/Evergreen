@@ -101,7 +101,35 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
                 "valid_until": None,
             },
         },
+        "invoices": [
+            {
+                "id": "in_1",
+                "number": "EVER-0001",
+                "status": "paid",
+                "finalized_at": START.isoformat(),
+                "reason": "subscription_cycle",
+                "currency": "usd",
+                "total": 1000,
+                "amount_due": 1000,
+                "amount_paid": 1000,
+                "lines": [{"description": "Pro (at $10.00 / month)", "amount": 1000}],
+            }
+        ],
     }
+
+
+def test_an_upgrade_that_is_never_paid_ends_as_a_void_invoice() -> None:
+    shop = Shop(subscribed(on_a_test_clock=False))
+    shop.stripe.use_card(works=False)
+    shop.stripe.change_plan(TEAM)
+    shop.deliver_all()
+    assert shop.store.invoice_statuses == {"in_1": "paid", "in_2": "open"}
+
+    shop.stripe.skip(timedelta(days=1))
+    shop.deliver_all()
+
+    assert shop.store.invoice_statuses == {"in_1": "paid", "in_2": "void"}
+    assert shop.access.plan is PRO
 
 
 def test_the_same_event_a_hundred_times_at_once_is_one_change(shop: Shop) -> None:
@@ -208,6 +236,15 @@ def test_an_event_of_somebody_else_is_marked_as_done_without_a_change(shop: Shop
 
     assert shop.deliver(event.id) is Outcome.UNKNOWN_CUSTOMER
     assert shop.deliver(event.id) is Outcome.REPEAT
+    assert shop.store.timeline == shop.store.outbox == []
+
+
+def test_an_event_of_a_demo_customer_who_expired_is_skipped(shop: Shop) -> None:
+    expired = Customer("customer-1", CUSTOMER, CLOCK, expires_at=START)
+    shop.store.register(expired, START)
+
+    assert shop.deliver("evt_1") is Outcome.EXPIRED_CUSTOMER
+    assert shop.deliver("evt_1") is Outcome.REPEAT
     assert shop.store.timeline == shop.store.outbox == []
 
 

@@ -9,6 +9,6 @@ output "arn" {
 }
 
 output "stream_arn" {
-  description = "ARN of the stream with every change. It ends with the moment the stream was made."
+  description = "ARN of the stream with every change, if there is one. It ends with the moment the stream was made."
   value       = aws_dynamodb_table.this.stream_arn
 }

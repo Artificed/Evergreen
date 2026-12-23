@@ -1,58 +1,50 @@
-import json
-from types import SimpleNamespace
-from typing import Any
+from pathlib import Path
+
+import pytest
+from api_tools import Api, claims_of
 
 from evergreen.api.app import app
-from evergreen.api.handler import handler
+from evergreen.api.auth import Role
+from evergreen.api.errors import DOCS, KINDS
+from evergreen.domain.plan_changes import Refusal
 
-CONTEXT: Any = SimpleNamespace(
-    function_name="evergreen-test-api",
-    memory_limit_in_mb=1024,
-    invoked_function_arn="arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-api",
-    aws_request_id="11111111-2222-3333-4444-555555555555",
-)
+ERRORS = Path(__file__).parents[2] / "docs" / "errors.md"
 
 
-def request(method: str, path: str) -> Any:  # noqa: ANN401
-    route = f"{method} {path}"
-    return handler(
-        {
-            "version": "2.0",
-            "routeKey": route,
-            "rawPath": path,
-            "rawQueryString": "",
-            "headers": {"host": "abc.execute-api.us-east-1.amazonaws.com"},
-            "requestContext": {
-                "http": {
-                    "method": method,
-                    "path": path,
-                    "protocol": "HTTP/1.1",
-                    "sourceIp": "192.0.2.1",
-                    "userAgent": "pytest",
-                },
-                "requestId": "request-1",
-                "routeKey": route,
-                "stage": "$default",
-            },
-            "isBase64Encoded": False,
-        },
-        CONTEXT,
-    )
+def test_hello_says_which_environment_and_release_answered(api: Api) -> None:
+    answer = api.call("GET", "/v1/hello")
 
-
-def test_hello_says_which_environment_and_release_answered() -> None:
-    response = request("GET", "/v1/hello")
-
-    assert response["statusCode"] == 200
-    assert json.loads(response["body"]) == {
+    assert answer.status == 200
+    assert answer.body == {
         "message": "Hello from Evergreen",
         "environment": "test",
         "release": "abc123",
     }
 
 
-def test_unknown_route_is_a_404() -> None:
-    assert request("GET", "/v1/nothing")["statusCode"] == 404
+@pytest.mark.parametrize(("method", "path"), [("GET", "/v1/nothing"), ("DELETE", "/v1/hello")])
+def test_an_unknown_route_is_a_problem_with_the_request_id(
+    api: Api, method: str, path: str
+) -> None:
+    answer = api.call(method, path)
+
+    assert answer.headers["content-type"] == "application/problem+json"
+    assert answer.status == 404
+    assert answer.body == {
+        "type": f"{DOCS}#not-found",
+        "title": "This doesn't exist",
+        "status": 404,
+        "detail": "There is nothing at this address.",
+        "request_id": "request-1",
+    }
+
+
+@pytest.mark.parametrize("body", [b"\xff", b"{"])
+def test_a_body_that_isnt_json_is_an_invalid_request(api: Api, body: bytes) -> None:
+    answer = api.call("POST", "/v1/checkout", claims=claims_of("demo-1"), raw=body)
+
+    assert (answer.status, answer.body["type"]) == (422, f"{DOCS}#invalid-request")
+    assert answer.body["errors"][0]["field"].startswith("body")
 
 
 def test_every_route_starts_with_the_version() -> None:
@@ -61,3 +53,57 @@ def test_every_route_starts_with_the_version() -> None:
 
 def test_operations_are_named_after_their_function() -> None:
     assert app.openapi()["paths"]["/v1/hello"]["get"]["operationId"] == "hello"
+
+
+def test_every_post_that_must_not_happen_twice_accepts_an_idempotency_key() -> None:
+    safe_to_repeat = {"open_portal", "preview_change", "refresh_session"}
+
+    for operations in app.openapi()["paths"].values():
+        if "post" in operations:
+            operation = operations["post"]
+            names = [each["name"] for each in operation.get("parameters", [])]
+            accepts = "Idempotency-Key" in names
+            assert accepts == (operation["operationId"] not in safe_to_repeat)
+
+
+def test_an_unexpected_error_is_logged_and_gives_only_the_request_id(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: object) -> None:
+        raise ValueError("a secret detail")
+
+    monkeypatch.setattr(type(api.module.app.state.services.store), "account", fail)
+
+    answer = api.call("GET", "/v1/me", claims=claims_of("demo-1"))
+
+    assert (answer.status, answer.body["type"]) == (500, f"{DOCS}#server-error")
+    assert "secret" not in str(answer.body)
+    error, answered = api.log
+    assert (error["level"], error["problem"]) == ("ERROR", "server-error")
+    assert "a secret detail" in error["exception"]
+    assert {line["correlation_id"] for line in api.log} == {"request-1"}
+    assert (answered["route"], answered["status"]) == ("/v1/me", 500)
+
+
+def test_an_operator_has_no_customer_page(api: Api) -> None:
+    answer = api.call("GET", "/v1/me", claims=claims_of("paul", Role.OPERATOR))
+
+    assert (answer.status, answer.body["type"]) == (403, f"{DOCS}#not-allowed")
+
+
+def test_an_id_token_is_not_an_access_token(api: Api) -> None:
+    claims = claims_of("demo-1") | {"token_use": "id"}
+
+    answer = api.call("GET", "/v1/me", claims=claims)
+
+    assert (answer.status, answer.body["type"]) == (401, f"{DOCS}#login-needed")
+
+
+def test_every_problem_has_its_own_part_in_the_docs() -> None:
+    headings = [line[3:] for line in ERRORS.read_text().splitlines() if line.startswith("## ")]
+
+    assert headings == sorted(KINDS)
+
+
+def test_every_reason_to_refuse_a_change_is_a_problem() -> None:
+    assert set(Refusal) <= KINDS.keys()

@@ -18,7 +18,7 @@ from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
 from evergreen.adapters.stripe_api import NotASandboxKeyError
-from evergreen.adapters.stripe_billing import StripeFailedError
+from evergreen.adapters.stripe_errors import StripeFailedError
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.plans import FREE, PRO

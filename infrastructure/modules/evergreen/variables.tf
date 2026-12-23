@@ -28,6 +28,11 @@ variable "release" {
   type        = string
 }
 
+variable "page_url" {
+  description = "Address that Stripe sends a customer back to."
+  type        = string
+}
+
 variable "log_retention_days" {
   description = "Days to keep the logs."
   type        = number

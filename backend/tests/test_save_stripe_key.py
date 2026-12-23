@@ -16,14 +16,24 @@ if TYPE_CHECKING:
     from mypy_boto3_ssm import SSMClient
 
 ENCRYPTION_KEY = "alias/evergreen-nonproduction"
-SLOT = "/evergreen/staging/stripe/processor-key"
+SLOTS = {name: f"/evergreen/staging/stripe/{name}-key" for name in ("api", "processor")}
 KEY = "rk_test_only_for_tests_7kWv"
-ENDPOINTS = {
-    "/v1/charges": "charge_read",
-    "/v1/entitlements/active_entitlements": "entitlement_read",
-    "/v1/invoices": "invoice_read",
-    "/v1/subscriptions": "subscription_read",
-    "/v1/test_helpers/test_clocks": "billing_clock_read",
+READS = {
+    "charges": "charge_read",
+    "entitlements/active_entitlements": "entitlement_read",
+    "invoices": "invoice_read",
+    "prices": "plan_read",
+    "subscriptions": "subscription_read",
+    "test_helpers/test_clocks": "billing_clock_read",
+}
+WRITES = {
+    "billing_portal/sessions": "customer_portal_write",
+    "checkout/sessions/cs_test_missing/expire": "checkout_session_write",
+    "customers/cus_nobody": "customer_write",
+    "invoices/in_missing/pay": "invoice_write",
+    "payment_methods/pm_missing/attach": "payment_method_write",
+    "subscriptions/sub_missing": "subscription_write",
+    "test_helpers/test_clocks/clock_missing/advance": "billing_clock_write",
 }
 
 
@@ -34,6 +44,7 @@ class FakeStripe(HTTPClient):
         super().__init__()
         self.refused = refused
         self.known = known
+        self.checked: set[str] = set()
 
     def request(
         self,
@@ -43,14 +54,15 @@ class FakeStripe(HTTPClient):
         post_data: Any = None,  # noqa: ANN401, ARG002
         **_: object,
     ) -> tuple[str, int, Mapping[str, str]]:
-        assert method == "get"
-        permission = ENDPOINTS[urlsplit(url).path]
+        path = urlsplit(url).path.removeprefix("/v1/")
+        permission = (READS if method == "get" else WRITES)[path]
+        self.checked.add(permission)
         if not self.known:
             return json.dumps({"error": {"message": "Invalid API Key provided"}}), 401, {}
         if permission in self.refused:
             return json.dumps({"error": {"message": "This key can't do that"}}), 403, {}
-        if permission == "entitlement_read":
-            return json.dumps({"error": {"message": "No such customer"}}), 400, {}
+        if method == "post" or permission == "entitlement_read":
+            return json.dumps({"error": {"code": "resource_missing"}}), 404, {}
         return json.dumps({"object": "list", "data": [], "has_more": False}), 200, {}
 
 
@@ -58,33 +70,61 @@ class FakeStripe(HTTPClient):
 def ssm() -> Iterator[SSMClient]:
     with mock_aws():
         client = boto3.client("ssm")
-        client.put_parameter(Name=SLOT, Value="random", Type="SecureString", KeyId=ENCRYPTION_KEY)
+        for name in SLOTS.values():
+            client.put_parameter(
+                Name=name, Value="random", Type="SecureString", KeyId=ENCRYPTION_KEY
+            )
         yield client
 
 
-def saved(ssm: SSMClient) -> str:
-    return ssm.get_parameter(Name=SLOT, WithDecryption=True)["Parameter"]["Value"]
+def saved(ssm: SSMClient, function: str = "processor") -> str:
+    name = SLOTS[function]
+    return ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
 
 
-def save(ssm: SSMClient, server: FakeStripe, environment: str = "staging") -> None:
-    save_stripe_key.save_key(stripe_api.connect(KEY, server), ssm, environment, KEY)
-
-
-def test_a_key_with_every_permission_is_saved_with_the_same_encryption_key(
-    ssm: SSMClient,
+def save(
+    ssm: SSMClient, server: FakeStripe, function: str = "processor", environment: str = "staging"
 ) -> None:
-    save(ssm, FakeStripe())
+    client = stripe_api.connect(KEY, server)
+    save_stripe_key.save_key(client, ssm, environment, function, KEY)
 
-    assert saved(ssm) == KEY
-    [parameter] = ssm.describe_parameters()["Parameters"]
+
+@pytest.mark.parametrize(("function", "other"), [("api", "processor"), ("processor", "api")])
+def test_a_key_with_every_permission_is_saved_with_the_same_encryption_key(
+    ssm: SSMClient, function: str, other: str
+) -> None:
+    save(ssm, FakeStripe(), function)
+
+    assert (saved(ssm, function), saved(ssm, other)) == (KEY, "random")
+    parameters = {each["Name"]: each for each in ssm.describe_parameters()["Parameters"]}
+    parameter = parameters[SLOTS[function]]
     assert (parameter["Type"], parameter["KeyId"]) == ("SecureString", ENCRYPTION_KEY)
 
 
-def test_a_key_that_can_not_read_enough_is_not_saved(ssm: SSMClient) -> None:
-    with pytest.raises(SystemExit, match=r"still needs charge_read, invoice_read\."):
-        save(ssm, FakeStripe("invoice_read", "charge_read"))
+def test_every_function_is_checked_for_its_own_permissions(ssm: SSMClient) -> None:
+    processor, api = FakeStripe(), FakeStripe()
 
-    assert saved(ssm) == "random"
+    save(ssm, processor)
+    save(ssm, api, "api")
+
+    assert processor.checked == set(READS.values()) - {"plan_read"}
+    assert api.checked == {*WRITES.values(), "plan_read"}
+
+
+@pytest.mark.parametrize(
+    ("function", "refused"),
+    [
+        ("processor", ("charge_read", "invoice_read")),
+        ("api", ("customer_write", "plan_read", "subscription_write")),
+    ],
+)
+def test_a_key_that_can_not_do_enough_is_not_saved(
+    ssm: SSMClient, function: str, refused: tuple[str, ...]
+) -> None:
+    with pytest.raises(SystemExit, match=f"still needs {', '.join(refused)}"):
+        save(ssm, FakeStripe(*refused), function)
+
+    assert saved(ssm, function) == "random"
 
 
 def test_a_key_that_stripe_does_not_know_is_not_saved(ssm: SSMClient) -> None:
@@ -96,7 +136,7 @@ def test_a_key_that_stripe_does_not_know_is_not_saved(ssm: SSMClient) -> None:
 
 def test_an_environment_without_a_slot_is_an_error(ssm: SSMClient) -> None:
     with pytest.raises(SystemExit, match="Apply infrastructure/bootstrap first"):
-        save(ssm, FakeStripe(), environment="production")
+        save(ssm, FakeStripe(), "api", "production")
 
 
 def test_a_key_with_full_access_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,17 +147,29 @@ def test_a_key_with_full_access_is_refused(monkeypatch: pytest.MonkeyPatch) -> N
         save_stripe_key.main()
 
 
-def test_the_key_is_never_printed(
-    ssm: SSMClient, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("arguments", "function"),
+    [
+        (["staging"], "processor"),
+        (["staging", "processor"], "processor"),
+        (["staging", "api"], "api"),
+    ],
+)
+def test_the_key_goes_to_the_chosen_function_and_is_never_printed(
+    ssm: SSMClient,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    arguments: list[str],
+    function: str,
 ) -> None:
     connect = stripe_api.connect
     monkeypatch.setattr(stripe_api, "connect", lambda key: connect(key, FakeStripe()))
     monkeypatch.setenv("STRIPE_API_KEY", KEY)
-    monkeypatch.setattr(sys, "argv", ["save_stripe_key.py", "staging"])
+    monkeypatch.setattr(sys, "argv", ["save_stripe_key.py", *arguments])
 
     save_stripe_key.main()
 
     printed = capsys.readouterr()
-    assert "The processor in staging can read from Stripe now." in printed.out
+    assert f"The {function} in staging can use Stripe now." in printed.out
     assert KEY[-4:] not in printed.out + printed.err
-    assert saved(ssm) == KEY
+    assert saved(ssm, function) == KEY

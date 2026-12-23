@@ -1,6 +1,5 @@
 import os
 from datetime import UTC, datetime
-from functools import lru_cache
 from typing import Any
 
 import boto3
@@ -13,16 +12,13 @@ from aws_lambda_powertools.utilities.batch import (
 from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
-from stripe import RequestsClient, StripeClient
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
-from evergreen.adapters.stripe_api import connect
 from evergreen.adapters.stripe_billing import StripeBilling
+from evergreen.adapters.stripe_key import saved_key
 from evergreen.processor.process import Billing, Result, Store, process
 
-KEY_MAX_AGE_SECONDS = 300
-STRIPE_TIMEOUT_SECONDS = (2, 5)
 TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
 
 
@@ -33,18 +29,7 @@ class OutOfTimeError(Exception):
 logger = Logger()
 batch = BatchProcessor(event_type=EventType.SQS)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
-
-
-@lru_cache(maxsize=1)
-def client_for(key: str) -> StripeClient:
-    return connect(key, RequestsClient(timeout=STRIPE_TIMEOUT_SECONDS))
-
-
-def stripe_client() -> StripeClient:
-    name = os.environ["STRIPE_KEY_PARAMETER"]
-    return client_for(str(parameters.get(name, max_age=KEY_MAX_AGE_SECONDS, decrypt=True)))
-
-
+stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"])
 stripe_client()
 store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
 billing: Billing = StripeBilling(stripe_client)

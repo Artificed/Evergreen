@@ -15,9 +15,9 @@ api = [
     "mangum>=0.22.0",
 ]
 dev = [
-    "boto3-stubs[dynamodb,events,sqs,ssm]>=1.44.23",
+    "boto3-stubs[cognito-idp,dynamodb,events,sqs,ssm]>=1.44.23",
     "hypothesis>=6.174.1",
-    "moto[dynamodb,events,sqs,ssm]>=5.2.7",
+    "moto[cognitoidp,dynamodb,events,sqs,ssm]>=5.2.7",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",

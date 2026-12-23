@@ -41,6 +41,13 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_cognito_user_pool" {
+    defaults = {
+      id       = "us-east-1_mock"
+      endpoint = "cognito-idp.us-east-1.amazonaws.com/us-east-1_mock"
+    }
+  }
+
   mock_resource "aws_cloudwatch_log_group" {
     defaults = {
       arn = "arn:aws:logs:us-east-1:123456789012:log-group:mock"
@@ -58,6 +65,7 @@ variables {
   environment_type   = "preview"
   artifacts          = "./tests/fixtures"
   release            = "abc123"
+  page_url           = "https://evergreen.example.com"
   log_retention_days = 3
 }
 
@@ -71,7 +79,10 @@ run "names_carry_the_environment" {
         module.webhook.name,
         module.processor.name,
         module.publisher.name,
+        module.cleanup.name,
+        module.cleanup_schedule.name,
         module.table.name,
+        module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
         aws_sqs_queue.unpublished.name,
         aws_cloudwatch_metric_alarm.unpublished.alarm_name,
@@ -101,6 +112,164 @@ run "production_has_its_own_key" {
   assert {
     condition     = data.aws_kms_key.data.key_id == "alias/evergreen-production"
     error_message = "Production can't share its key with another environment."
+  }
+}
+
+run "a_route_is_only_public_when_the_openapi_file_says_so" {
+  command = apply
+
+  assert {
+    condition = { for route, settings in local.api_routes : route => settings.public } == {
+      "GET /v1/hello"         = true
+      "POST /v1/demo/session" = true
+      "GET /v1/invoices"      = false
+      "POST /v1/portal"       = false
+    }
+    error_message = "A route without a word about its security has to stay closed."
+  }
+
+  assert {
+    condition = { for route, settings in local.api_routes : route => settings.burst } == {
+      "GET /v1/hello"         = 40
+      "POST /v1/demo/session" = 10
+      "GET /v1/invoices"      = 40
+      "POST /v1/portal"       = 40
+    }
+    error_message = "What anybody can start needs a low limit."
+  }
+}
+
+run "the_api_only_gets_the_names_of_its_secrets" {
+  command = apply
+
+  assert {
+    condition     = [local.api_key, local.visitor_secret] == ["/evergreen/preview/stripe/api-key", "/evergreen/preview/visitor-secret"]
+    error_message = "All previews use the secrets of their type."
+  }
+}
+
+run "the_api_can_only_use_exact_resources" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.api.statement : statement.sid => sort(statement.resources)
+      if !startswith(tolist(statement.actions)[0], "kms:")
+      } == {
+      ReadCustomers                         = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      CountDemoAccounts                     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      KeepPlanChanges                       = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      RegisterCustomersOnlyInOneTransaction = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      KeepAnswers                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency"])
+      UserPoolsHaveRandomIdsSoTheTagDecides = tolist(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
+      ReadTheStripeKeyAndTheVisitorSecret = tolist([
+        "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/api-key",
+        "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/visitor-secret",
+      ])
+    }
+    error_message = "The API needs its two tables, its user pool and its two secrets."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.api.statement : tolist(statement.actions)
+      ])) == toset([
+      "cognito-idp:AdminAddUserToGroup",
+      "cognito-idp:AdminCreateUser",
+      "cognito-idp:AdminInitiateAuth",
+      "cognito-idp:AdminSetUserPassword",
+      "dynamodb:DeleteItem",
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+      "dynamodb:UpdateItem",
+      "kms:Decrypt",
+      "ssm:GetParameter",
+    ])
+    error_message = "The API makes guests, signs them in, and reads and writes its rows."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.api.statement :
+      contains(statement.condition[*].variable, "kms:ViaService") if contains(statement.actions, "kms:Decrypt")
+    ])
+    error_message = "The API can only use the encryption key through the services that need it."
+  }
+}
+
+run "the_api_only_reaches_the_rows_it_needs" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.api.statement : statement.sid => sort(flatten([
+        for condition in statement.condition : tolist(condition.values) if condition.test == "ForAllValues:StringLike"
+      ])) if contains(statement.resources, module.table.arn)
+      } == {
+      ReadCustomers                         = tolist(["CUSTOMER#*"])
+      CountDemoAccounts                     = tolist(["LIMIT#DEMO#*"])
+      KeepPlanChanges                       = tolist(["CHANGE#*"])
+      RegisterCustomersOnlyInOneTransaction = tolist(["CUSTOMER#*", "STRIPE#*"])
+    }
+    error_message = "Every permission on the table has to name the rows it is for."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.api.statement :
+      contains([for condition in statement.condition : "${condition.test} ${condition.variable}"], "Null dynamodb:LeadingKeys")
+      if contains(statement.resources, module.table.arn)
+    ])
+    error_message = "A request without a row would otherwise pass the check."
+  }
+
+  assert {
+    condition = [
+      for statement in data.aws_iam_policy_document.api.statement : one(flatten([
+        for condition in statement.condition : tolist(condition.values) if condition.variable == "dynamodb:EnclosingOperation"
+      ])) if statement.sid == "RegisterCustomersOnlyInOneTransaction"
+    ] == ["TransactWriteItems"]
+    error_message = "A customer can only be saved together with the way to find it."
+  }
+}
+
+run "users_of_other_environments_stay_out_of_reach" {
+  command = apply
+
+  assert {
+    condition = [
+      for statement in concat(data.aws_iam_policy_document.api.statement, data.aws_iam_policy_document.cleanup.statement) : [
+        for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
+      ] if anytrue([for action in statement.actions : startswith(action, "cognito-idp:")])
+      ] == [
+      ["StringEquals aws:ResourceTag/Environment pr-12"],
+      ["StringEquals aws:ResourceTag/Environment pr-12"],
+    ]
+    error_message = "The ID of a user pool is random, so its tag has to say whose it is."
+  }
+}
+
+run "the_cleanup_can_only_delete_users_and_read_one_key" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in data.aws_iam_policy_document.cleanup.statement : one(statement.resources) => sort(statement.actions)
+      } == {
+      "arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"                         = tolist(["cognito-idp:AdminDeleteUser", "cognito-idp:ListUsers"])
+      "arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/api-key" = tolist(["ssm:GetParameter"])
+      "arn:aws:kms:us-east-1:123456789012:key/mock"                                   = tolist(["kms:Decrypt"])
+    }
+    error_message = "The rows of a demo account delete themselves, so the cleanup needs no table."
+  }
+
+  assert {
+    condition = alltrue([
+      for statement in data.aws_iam_policy_document.cleanup.statement :
+      contains(statement.condition[*].variable, "kms:ViaService") if contains(statement.actions, "kms:Decrypt")
+    ])
+    error_message = "The cleanup can only use the encryption key through the service that needs it."
   }
 }
 
@@ -234,7 +403,7 @@ run "the_processor_gets_only_what_failed_back" {
 
   assert {
     condition     = one(aws_lambda_event_source_mapping.events.scaling_config).maximum_concurrency == 2
-    error_message = "The queue has to leave room for the API, because the account only runs 10 functions at once."
+    error_message = "The queue has to leave room for the API."
   }
 }
 
@@ -329,6 +498,11 @@ run "only_previews_send_no_alerts" {
     condition     = length(aws_cloudwatch_metric_alarm.unpublished.alarm_actions) == 0
     error_message = "A preview can't send alerts."
   }
+
+  assert {
+    condition     = length(aws_cloudwatch_metric_alarm.cleanup) == 0
+    error_message = "Every alarm after the tenth has a price, and a preview doesn't live long."
+  }
 }
 
 run "staging_sends_alerts" {
@@ -347,5 +521,14 @@ run "staging_sends_alerts" {
   assert {
     condition     = aws_cloudwatch_metric_alarm.unpublished.dimensions.QueueName == aws_sqs_queue.unpublished.name && aws_cloudwatch_metric_alarm.unpublished.threshold == 0
     error_message = "One message is enough."
+  }
+  assert {
+    condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].alarm_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
+    error_message = "A cleanup that doesn't work has to send an alert."
+  }
+
+  assert {
+    condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].threshold) == 3 && one(aws_cloudwatch_metric_alarm.cleanup[*].dimensions).FunctionName == module.cleanup.name
+    error_message = "Lambda tries a failed run two more times, so the third failure is the last one."
   }
 }

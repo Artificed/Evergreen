@@ -3,19 +3,18 @@ resource "aws_dynamodb_table" "this" {
   name                        = var.name
   billing_mode                = "PAY_PER_REQUEST"
   hash_key                    = "pk"
-  range_key                   = "sk"
+  range_key                   = var.sort_key ? "sk" : null
   deletion_protection_enabled = var.protected
-  stream_enabled              = true
-  stream_view_type            = "NEW_IMAGE"
+  stream_enabled              = var.stream
+  stream_view_type            = var.stream ? "NEW_IMAGE" : null
 
-  attribute {
-    name = "pk"
-    type = "S"
-  }
+  dynamic "attribute" {
+    for_each = var.sort_key ? ["pk", "sk"] : ["pk"]
 
-  attribute {
-    name = "sk"
-    type = "S"
+    content {
+      name = attribute.value
+      type = "S"
+    }
   }
 
   ttl {

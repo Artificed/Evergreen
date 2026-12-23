@@ -2,7 +2,8 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from evergreen.domain.customers import Customer, State
-from evergreen.domain.records import Record, state_record
+from evergreen.domain.invoices import Invoice
+from evergreen.domain.records import Record, fingerprint, invoice_record, state_record
 
 
 class AlreadyDoneError(Exception):
@@ -30,6 +31,7 @@ class Change:
     customer: Customer
     after: State
     saved_at: datetime
+    latest_invoices: tuple[Invoice, ...] = ()
 
     @property
     def version(self) -> int:
@@ -38,6 +40,15 @@ class Change:
     @property
     def changed(self) -> list[str]:
         return changed_fields(state_record(self.customer.state), state_record(self.after))
+
+    @property
+    def fingerprints(self) -> dict[str, str]:
+        return {each.id: fingerprint(invoice_record(each)) for each in self.latest_invoices}
+
+    @property
+    def invoices(self) -> list[Invoice]:
+        known, latest = self.customer.invoices, self.fingerprints
+        return [each for each in self.latest_invoices if known.get(each.id) != latest[each.id]]
 
 
 def flat(record: Record, prefix: str = "") -> Record:
@@ -65,4 +76,5 @@ def change_record(change: Change) -> Record:
         "changed": change.changed,
         "before": state_record(change.customer.state),
         "after": state_record(change.after),
+        "invoices": [invoice_record(invoice) for invoice in change.invoices],
     }

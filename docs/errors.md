@@ -1,0 +1,91 @@
+# Errors
+
+Every error of the API is a JSON object in the format of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457), with the content type `application/problem+json`. The `type` links to a part of this page, and the `request_id` is the ID to search for in the logs.
+
+```json
+{
+  "type": "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#same-plan",
+  "title": "The customer already has this plan",
+  "status": 409,
+  "detail": "Choose another plan or another number of seats.",
+  "request_id": "V2VbqhfKoAMEPcQ="
+}
+```
+
+API Gateway answers some requests before they reach our code, and those answers only have a `message`. It sends a 401 when the access token is missing, wrong or too old, a 403 for another kind of token, a 404 for an address without a route, and a 429 when there are too many requests at the same time.
+
+## account-gone
+
+Status 410. The demo account ended after 24 hours, or it never existed. `POST /v1/demo/session` starts a new one.
+
+## already-subscribed
+
+Status 409. The customer already has a subscription, so there is no second checkout. The plan changes with `POST /v1/subscription/preview` and `POST /v1/subscription/change`.
+
+## billing-unavailable
+
+Status 503. Stripe didn't answer, it was still busy with the same customer, or this environment has no Stripe key yet. The same request can be sent again, with the same `Idempotency-Key`.
+
+## change-in-progress
+
+Status 409. A checkout, a plan change or a cancellation of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
+
+## demo-limit
+
+Status 429. There can be 50 new demo accounts a day for everyone, and 3 a day from the same address. The day ends at midnight UTC.
+
+## invalid-request
+
+Status 422. The list in `errors` has the name of each wrong field and what is wrong with it.
+
+## key-reused
+
+Status 422. The `Idempotency-Key` was sent before with another request. Every new request needs a new key.
+
+## login-needed
+
+Status 401. The request has no access token.
+
+## no-subscription
+
+Status 409. The customer has no subscription that can be changed or cancelled. `POST /v1/checkout` starts one.
+
+## not-allowed
+
+Status 403. The account is logged in, but its role can't use this route.
+
+## not-found
+
+Status 404. There is no route with this address.
+
+## payment-overdue
+
+Status 409. The last payment failed, and the plan can only change after it is paid. The customer can update the card on the page from `POST /v1/portal`.
+
+## preview-gone
+
+Status 409. The preview is older than 15 minutes, or it doesn't exist.
+
+## preview-outdated
+
+Status 409. The subscription changed after the preview was made, or the customer's test clock moved. The price could be different now, so it needs a new preview.
+
+## request-in-progress
+
+Status 409. The first request with this `Idempotency-Key` is still running. Sending it again a moment later gives the same answer as the first one.
+
+## same-plan
+
+Status 409. The customer already has this plan with this number of seats.
+
+## server-error
+
+Status 500. Something went wrong on our side. The logs have the details under the request ID.
+
+## session-over
+
+Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` starts a new demo account.
+
+## set-to-cancel
+
+Status 409. The subscription ends at the end of the period, so its plan can't change. `POST /v1/subscription/resume` undoes the cancellation.

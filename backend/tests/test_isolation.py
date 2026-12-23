@@ -1,0 +1,252 @@
+import json
+from base64 import urlsafe_b64encode
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from api_tools import Api, claims_of, new_key
+from fake_stripe import FakeStripe
+from operations import OPERATIONS, PUBLIC
+from saved_customers import DAY, NOW, make_customer, make_subscription, save
+from simulated_stripe import make_invoice
+from tables import read_rows
+
+from evergreen.api.auth import Role
+from evergreen.api.errors import DOCS
+from evergreen.domain.customers import Customer
+from evergreen.domain.invoices import InvoiceStatus
+
+OTHER_ADDRESS = "198.51.100.7"
+
+
+@dataclass(frozen=True)
+class Someone:
+    customer: Customer
+    subscription_id: str
+    invoice_ids: tuple[str, str]
+    preview_id: str
+    checkout: str
+    key: str
+
+    @property
+    def id(self) -> str:
+        return self.customer.id
+
+    @property
+    def addresses(self) -> set[str]:
+        customer = self.customer
+        return {
+            customer.id,
+            customer.stripe_id,
+            str(customer.clock_id),
+            self.subscription_id,
+            self.checkout,
+        }
+
+    @property
+    def everything(self) -> set[str]:
+        return self.addresses | {*self.invoice_ids, self.preview_id}
+
+    def cursor(self, invoice_id: str) -> str:
+        [row] = [row for row in read_rows() if row.get("id") == invoice_id and "page_url" in row]
+        position = row["sk"].removeprefix("INVOICE#")
+        return urlsafe_b64encode(position.encode()).decode().rstrip("=")
+
+
+type Tries = list[dict[str, Any]]
+
+TRIES: dict[str, Callable[[Someone], Tries]] = {
+    "hello": lambda _: [{}],
+    "start_demo": lambda other: [{}, {"headers": {"idempotency-key": other.key}}],
+    "refresh_session": lambda _: [{}],
+    "me": lambda _: [{}],
+    "access": lambda _: [{}],
+    "invoices": lambda other: [
+        {},
+        {"query": f"cursor={other.cursor(other.invoice_ids[0])}"},
+        {"query": f"cursor={other.cursor(other.invoice_ids[1])}&limit=100"},
+    ],
+    "timeline": lambda other: [{}, {"query": f"cursor={other.cursor(other.invoice_ids[0])}"}],
+    "start_checkout": lambda other: [
+        {"body": {"plan": "team"}},
+        {"body": {"plan": "team"}, "headers": {"idempotency-key": other.key}},
+        {"body": {"plan": "team", "customer_id": other.id}},
+    ],
+    "open_portal": lambda other: [{}, {"body": {"customer_id": other.id}}],
+    "preview_change": lambda other: [
+        {"body": {"plan": "team"}},
+        {"body": {"plan": "team", "subscription_id": other.subscription_id}},
+    ],
+    "change_plan": lambda other: [
+        {"body": {"preview_id": other.preview_id}},
+        {"body": {"preview_id": other.preview_id}, "headers": {"idempotency-key": other.key}},
+        {"body": {"preview_id": other.preview_id, "customer_id": other.id}},
+    ],
+    "cancel_subscription": lambda other: [
+        {},
+        {"headers": {"idempotency-key": other.key}},
+        {"body": {"subscription_id": other.subscription_id}},
+    ],
+    "resume_subscription": lambda other: [
+        {},
+        {"headers": {"idempotency-key": other.key}},
+        {"body": {"subscription_id": other.subscription_id}},
+    ],
+}
+
+
+def forged_token(customer_id: str) -> str:
+    parts = ({"alg": "none"}, claims_of(customer_id))
+    encoded = [urlsafe_b64encode(json.dumps(part).encode()).decode().rstrip("=") for part in parts]
+    return ".".join([*encoded, ""])
+
+
+def pretend_to_be(other: Someone, attempt: dict[str, Any]) -> dict[str, Any]:
+    names = f"customer_id={other.id}&customer={other.customer.stripe_id}&id={other.id}"
+    return {
+        **attempt,
+        "headers": {
+            "authorization": f"Bearer {forged_token(other.id)}",
+            "x-customer-id": other.id,
+            "x-forwarded-user": other.id,
+            **attempt.get("headers", {}),
+        },
+        "query": f"{names}&{attempt.get('query', '')}",
+    }
+
+
+def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
+    customer = make_customer(number)
+    clock = {"id": customer.clock_id, "frozen_time": int(NOW.timestamp())}
+    stripe.clocks[str(customer.clock_id)] = {**clock, "object": "test_helpers.test_clock"}
+    stripe.customers[customer.stripe_id] = {
+        "id": customer.stripe_id,
+        "test_clock": customer.clock_id,
+    }
+    subscription = stripe.subscribe(customer.stripe_id)
+    invoices = [make_invoice(number * 100 + n, NOW + n * DAY, InvoiceStatus.PAID) for n in (2, 1)]
+    save(
+        api.table,
+        make_subscription(id=subscription["id"]),
+        invoices=invoices,
+        customer=customer,
+    )
+    claims, headers = claims_of(customer.id), {"idempotency-key": new_key()}
+    preview = api.call("POST", "/v1/subscription/preview", body={"plan": "team"}, claims=claims)
+    for path in ("cancel", "resume"):
+        api.call("POST", f"/v1/subscription/{path}", claims=claims, headers=headers)
+    subscription["status"] = "canceled"
+    checkout = api.call(
+        "POST", "/v1/checkout", body={"plan": "team"}, claims=claims, headers=headers
+    )
+    subscription["status"] = "active"
+    return Someone(
+        customer=customer,
+        subscription_id=subscription["id"],
+        invoice_ids=(invoices[0].id, invoices[1].id),
+        preview_id=preview.body["id"],
+        checkout=checkout.body["url"],
+        key=headers["idempotency-key"],
+    )
+
+
+def belongings(stripe: FakeStripe, someone: Someone) -> str:
+    rows = [row for row in read_rows() if any(each in str(row) for each in someone.everything)]
+    tables = (stripe.customers, stripe.subscriptions, stripe.sessions, stripe.clocks)
+    at_stripe = [
+        row
+        for table in tables
+        for row in table.values()
+        if any(each in str(row) for each in someone.everything)
+    ]
+    return json.dumps([rows, at_stripe], default=str, sort_keys=True)
+
+
+def test_only_these_routes_work_without_a_login() -> None:
+    assert {name for name, operation in OPERATIONS.items() if operation.public} == PUBLIC
+
+
+def test_every_route_is_in_the_list_of_tries() -> None:
+    assert TRIES.keys() == OPERATIONS.keys()
+
+
+@pytest.mark.parametrize("name", sorted(OPERATIONS))
+def test_a_customer_never_sees_or_changes_another_customer(
+    api: Api, stripe: FakeStripe, name: str
+) -> None:
+    me, other = sign_up(api, stripe, 1), sign_up(api, stripe, 2)
+    before = belongings(stripe, other)
+    stripe.asked.clear()
+    asked_the_table: list[str] = []
+    api.module.app.state.services.store._client.meta.events.register(  # noqa: SLF001
+        "provide-client-params.dynamodb",
+        lambda params, **_: asked_the_table.append(json.dumps(params, default=str)),
+    )
+
+    operation = OPERATIONS[name]
+    answers = [
+        api.call(
+            operation.method,
+            operation.path,
+            claims=claims_of(me.id),
+            address=OTHER_ADDRESS,
+            **pretend_to_be(other, attempt),
+        )
+        for attempt in TRIES[name](other)
+    ]
+
+    shown = str(answers)
+    assert not {each for each in other.everything if each in shown}
+    reached = str([*asked_the_table, *stripe.asked])
+    assert not {each for each in other.addresses if each in reached}
+    assert belongings(stripe, other) == before
+    if not operation.public:
+        assert any(f"CUSTOMER#{me.id}" in asked for asked in asked_the_table)
+
+
+def test_the_preview_of_another_customer_does_not_exist(api: Api, stripe: FakeStripe) -> None:
+    me, other = sign_up(api, stripe, 1), sign_up(api, stripe, 2)
+    body = {"preview_id": other.preview_id}
+
+    answer = api.call("POST", "/v1/subscription/change", body=body, claims=claims_of(me.id))
+
+    assert (answer.status, answer.body["type"]) == (409, f"{DOCS}#preview-gone")
+
+
+def test_a_customer_sees_its_own_data(api: Api, stripe: FakeStripe) -> None:
+    me = sign_up(api, stripe, 1)
+    sign_up(api, stripe, 2)
+
+    page = api.call("GET", "/v1/invoices", claims=claims_of(me.id)).body
+
+    assert [invoice["id"] for invoice in page["items"]] == list(me.invoice_ids)
+
+
+@pytest.mark.parametrize(
+    ("claims", "expected"),
+    [
+        (None, (401, "login-needed")),
+        (claims_of("demo-1") | {"token_use": "id"}, (401, "login-needed")),
+        (claims_of("demo-1", Role.OPERATOR), (403, "not-allowed")),
+        (claims_of("demo-1", ""), (403, "not-allowed")),
+        (claims_of("demo-1"), (410, "account-gone")),
+    ],
+    ids=["no token", "id token", "operator", "no role", "expired account"],
+)
+def test_every_other_route_needs_a_guest_with_an_account(
+    api: Api, stripe: FakeStripe, claims: dict[str, str] | None, expected: tuple[int, str]
+) -> None:
+    expired = make_customer(1, expires_at=datetime.now(UTC).replace(microsecond=0))
+    api.table.register(expired, NOW)
+
+    answers = {}
+    for name in OPERATIONS.keys() - PUBLIC:
+        operation = OPERATIONS[name]
+        answer = api.call(operation.method, operation.path, claims=claims, body=operation.body)
+        answers[name] = (answer.status, answer.body["type"].removeprefix(f"{DOCS}#"))
+
+    assert answers == dict.fromkeys(answers, expected)
+    assert len(answers) == len(OPERATIONS) - len(PUBLIC)
+    assert stripe.asked == []

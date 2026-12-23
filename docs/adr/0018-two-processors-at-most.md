@@ -23,3 +23,5 @@ The stream starts one publisher for each shard, and all messages of a day are in
 A big burst takes longer to work through. An event that failed is only tried again after 3 minutes, because AWS advises to hide a message for six times as long as the function may run. The maximum can go up when AWS raises the limit of the account.
 
 The trigger also asks an empty queue for messages, 6 times a minute when it was measured in a preview on 22 December 2026. That's about 260,000 requests a month for each environment, and AWS gives the first million for free.
+
+AWS raised the limit of the account to 1,000 on 22 December 2026, so the load test of phase 10 decides whether the maximum goes up. Stripe's sandbox accepts 25 requests a second, and that limit stays the same.

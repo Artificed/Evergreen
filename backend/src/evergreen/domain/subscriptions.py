@@ -1,8 +1,8 @@
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from evergreen.domain.invoices import LateInvoice
 from evergreen.domain.plans import Plan
 
 
@@ -18,13 +18,6 @@ class Status(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class Invoice:
-    id: str
-    finalized_at: datetime
-    unpaid: bool
-
-
-@dataclass(frozen=True, slots=True)
 class Subscription:
     id: str
     status: Status
@@ -35,13 +28,4 @@ class Subscription:
     period_end: datetime
     trial_end: datetime | None = None
     cancel_at: datetime | None = None
-    late_invoice: Invoice | None = None
-
-
-def first_unpaid(newest_first: Iterable[Invoice]) -> Invoice | None:
-    first = None
-    for invoice in newest_first:
-        if not invoice.unpaid:
-            break
-        first = invoice
-    return first
+    late_invoice: LateInvoice | None = None
