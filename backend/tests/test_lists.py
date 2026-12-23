@@ -6,8 +6,11 @@ import pytest
 from moto import mock_aws
 from tables import LISTED_VALUES, TABLE, Table, create_table
 
+from evergreen.adapters.failed_events import FailedEvents
 from evergreen.adapters.lists import List, Lists
+from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
+from evergreen.domain.events import Failure
 
 NOW = datetime(2026, 12, 23, 10, 30, 0, 123456, tzinfo=UTC)
 HOUR = timedelta(hours=1)
@@ -55,3 +58,45 @@ def test_a_list_only_shows_a_few_values(table: Table, lists: Lists) -> None:
 
     assert "body" not in LISTED_VALUES
     assert row.keys() == {"pk", "sk", "listed_in", "listed_by", "expires_at"}
+
+
+def fail(table: Table, event_id: str, group: str, at: datetime) -> None:
+    table.receive([StoredEvent(event_id, "invoice.paid", group, NOW, NOW, "in_1")])
+    failures = FailedEvents(boto3.client("dynamodb"), TABLE)
+    failures.note(Failure(event_id, group, "StripeFailedError", 3, at))
+
+
+def test_failed_events_are_together_for_each_customer(table: Table, lists: Lists) -> None:
+    fail(table, "evt_1", "cus_1", NOW)
+    fail(table, "evt_2", "cus_2", NOW + HOUR)
+    fail(table, "evt_3", "cus_1", NOW + 2 * HOUR)
+    fail(table, "evt_4", "cus_10", NOW + 3 * HOUR)
+
+    everyone = ids(lists, List.FAILED_EVENTS)
+    assert sorted(each for page in everyone for each in page) == [
+        "evt_1",
+        "evt_2",
+        "evt_3",
+        "evt_4",
+    ]
+    assert ids(lists, List.FAILED_EVENTS, start="cus_1#") == [["evt_3", "evt_1"]]
+    assert ids(lists, List.FAILED_EVENTS, limit=1, start="cus_1#") == [["evt_3"], ["evt_1"]]
+    assert ids(lists, List.FAILED_EVENTS, start="cus_3#") == [[]]
+
+
+def test_an_event_that_fails_again_is_listed_once(table: Table, lists: Lists) -> None:
+    fail(table, "evt_1", "cus_1", NOW)
+    fail(table, "evt_1", "cus_1", NOW + HOUR)
+
+    [row] = lists.newest(List.FAILED_EVENTS, 10).items
+
+    assert row["failed_at"] == (NOW + HOUR).isoformat()
+    assert (row["type"], row["group"], row["tries"]) == ("invoice.paid", "cus_1", 3)
+    assert "body" not in row
+
+
+def test_an_event_that_nobody_stored_is_not_listed(lists: Lists) -> None:
+    failures = FailedEvents(boto3.client("dynamodb"), TABLE)
+    failures.note(Failure("evt_1", "cus_1", "MissingEventError", 3, NOW))
+
+    assert ids(lists, List.FAILED_EVENTS) == [[]]

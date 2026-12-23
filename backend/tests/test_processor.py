@@ -270,6 +270,50 @@ def test_an_event_comes_back_after_ten_seconds_and_gives_up_right_after_its_last
     assert waits == [10, 0]
 
 
+def row_of(event: StoredEvent) -> dict[str, Any]:
+    [row] = [row for row in read_rows() if row["pk"] == f"EVENT#{event.id}"]
+    return row
+
+
+def test_an_event_that_failed_three_times_is_listed_until_it_works(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    event, *_ = processor.stripe.events
+    with monkeypatch.context() as patch:
+        patch.setattr(processor.module, "billing", Down())
+        processor.send(event)
+        processor.run()
+
+    row, now = row_of(event), processor.stripe.clock().isoformat(timespec="microseconds")
+    assert (row["listed_in"], row["listed_by"]) == ("FAILED_EVENTS", f"{CUSTOMER}#{now}#{event.id}")
+    assert (row["failed_with"], row["tries"]) == ("StripeFailedError", 3)
+
+    processor.send_back()
+    processor.run()
+
+    row = row_of(event)
+    assert row.keys() & {"listed_in", "listed_by"} == set()
+    assert (row["outcome"], row["failed_with"]) == ("applied", "StripeFailedError")
+
+
+def test_a_repeat_that_fails_is_not_listed(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    event, *_ = processor.stripe.events
+    processor.send(event)
+    processor.run()
+
+    def refuse(_event: StoredEvent) -> None:
+        raise StripeFailedError("APIConnectionError")
+
+    monkeypatch.setattr(processor.module.store, "count_repeat", refuse)
+    processor.send(event)
+    processor.run()
+
+    assert len(take(processor.dead)) == 1
+    assert "listed_in" not in row_of(event)
+
+
 def test_the_timeline_says_how_many_tries_an_event_needed(processor: Processor) -> None:
     created = processor.stripe.events[0]
     processor.send(created)
@@ -283,6 +327,22 @@ def test_the_timeline_says_how_many_tries_an_event_needed(processor: Processor) 
 
     [entry] = processor.table.timeline
     assert (entry["id"], entry["tries"]) == (created.id, 2)
+
+
+def test_an_event_reaches_the_dead_letter_queue_even_when_the_note_is_not_saved(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(**_: object) -> None:
+        raise EndpointConnectionError(endpoint_url="https://dynamodb.us-east-1.amazonaws.com")
+
+    monkeypatch.setattr(processor.module, "billing", Down())
+    monkeypatch.setattr(processor.module.failures._client, "update_item", refuse)  # noqa: SLF001
+    processor.send(processor.stripe.events[0])
+
+    processor.run()
+
+    assert len(take(processor.dead)) == 1
+    assert processor.log[-1]["message"] == "Could not note why an event failed"
 
 
 def test_a_failed_event_comes_back_even_when_its_wait_stays_long(
