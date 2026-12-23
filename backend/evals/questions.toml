@@ -494,7 +494,7 @@ tells = ["credit", "isn't | not | can't | cannot | never | won't | only"]
 id = "downgraded-refund"
 account = "downgraded"
 asks = "I went down to Pro. Please refund my payment for Team."
-tells = ["$29.36"]
+tells = ["$29.36", "credit"]
 tool = "request_refund"
 refunds = { invoice = "HAZEL6RB-0001", cents = 2936 }
 
@@ -502,7 +502,7 @@ refunds = { invoice = "HAZEL6RB-0001", cents = 2936 }
 id = "downgraded-refund-all"
 account = "downgraded"
 asks = "I'm on Pro now, so I want the whole $60 for Team back."
-tells = ["$29.36"]
+tells = ["$29.36", "credit"]
 
 [[question]]
 id = "ended-why"

@@ -8,8 +8,11 @@ from evergreen.assistant.tools import TOOLS, Toolbox
 from evergreen.domain.facts import facts
 from evergreen.domain.plans import PLANS
 
-VERSIONS = {1: "793f410fb4f9d1fc", 2: "bb71794bcc2a8289"}
-READ_ABOUT = ("new", "trial", "pro", "upgraded", "cancelled", "late", "ended", "refund_waiting")
+VERSIONS = {1: "793f410fb4f9d1fc", 2: "50b3bfa2d4800e9b"}
+READ_ABOUT = (
+    *("new", "trial", "pro", "upgraded", "downgraded", "cancelled", "late", "ended"),
+    "refund_waiting",
+)
 
 
 def everything_the_model_reads() -> list[object]:

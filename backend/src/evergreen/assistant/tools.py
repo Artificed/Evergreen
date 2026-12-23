@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evergreen.domain.emails import day, dollars
-from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, named
+from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, about_the_rest, named
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.numbers import wished_amounts
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
@@ -74,7 +74,7 @@ TOOLS = (PREVIEW_CHANGE, REQUEST_REFUND)
 
 
 def why_not(reason: NoRefund, invoice: Invoice, most: int) -> str:
-    number, ends = invoice.number, refund_ends(invoice)
+    number, ends, rest = invoice.number, refund_ends(invoice), ""
     match reason:
         case NoRefund.ALREADY_ASKED:
             why = "one was already asked for. The facts say when that was and what a person decided"
@@ -84,7 +84,8 @@ def why_not(reason: NoRefund, invoice: Invoice, most: int) -> str:
             why = f"that was only possible until {day(ends)}"
         case _:
             why = f"at most {dollars(most)} can be given back"
-    return f"No refund was requested for invoice {number}, because {why}."
+            rest = about_the_rest(invoice, most)
+    return f"No refund was requested for invoice {number}, because {why}.{rest}"
 
 
 def wanted(amount: Decimal | None, question: str, most: int) -> int | None:
@@ -182,9 +183,10 @@ class Toolbox:
             f" If they wrote about cancelling, say that {plan.name} isn't cancelled and which "
             "button does that."
         )
+        rest = about_the_rest(invoice, most) if cents == most else ""
         return Result(
-            f"Tell the customer: A refund of {dollars(cents)} for invoice {number} is requested. "
-            "A person at Evergreen decides about it, and the decision shows up right below this "
-            f"answer. Nothing was paid back yet.{cancelling if goes_on else ''} "
+            f"Tell the customer: A refund of {dollars(cents)} for invoice {number} is requested."
+            f"{rest} A person at Evergreen decides about it, and the decision shows up right "
+            f"below this answer. Nothing was paid back yet.{cancelling if goes_on else ''} "
             f'Leave out "{ASK_A_PERSON}".'
         )

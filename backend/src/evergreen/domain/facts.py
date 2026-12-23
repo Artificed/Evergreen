@@ -177,6 +177,10 @@ def about_decision(refund: Refund) -> str:
     return f"A person approved it{when}, and the money {money} to the card."
 
 
+def about_the_rest(invoice: Invoice, most: int) -> str:
+    return " The rest became credit for the next payments." if most < still_paid(invoice) else ""
+
+
 def about_refund(account: Account, invoice: Invoice) -> str | None:
     if refund := account.refund(invoice):
         asked = f"A refund of {dollars(refund.amount)} was asked for on {day(refund.asked_at)}."
@@ -188,9 +192,9 @@ def about_refund(account: Account, invoice: Invoice) -> str | None:
         return f"A refund was possible until {day(ends)} and isn't anymore."
     most = account.refundable(invoice)
     if not most:
-        return "A refund isn't possible, because the credit isn't paid back."
-    why = ", because the credit isn't paid back" if most < still_paid(invoice) else ""
-    return f"A refund of up to {dollars(most)} is possible until {day(ends)}{why}."
+        return "A refund isn't possible, because it became credit for the next payments."
+    rest = about_the_rest(invoice, most)
+    return f"A refund of up to {dollars(most)} is possible until {day(ends)}.{rest}"
 
 
 def about_payment(account: Account, invoice: Invoice) -> str:
