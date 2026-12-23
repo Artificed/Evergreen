@@ -1,16 +1,20 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from http import HTTPStatus
 from typing import Any
 
 import pytest
 from api_tools import Answer, claims_of, new_key
-from saved_customers import make_customer
+from saved_customers import DAY, NOW, make_customer, make_subscription, save
 from saved_questions import ask_and_answer, ask_for_a_refund, new_question, question_table
 from shop import GUEST, QUESTIONS, Shop, refused
+from simulated_stripe import make_invoice
 from tables import Table
 
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.api.auth import Role
+from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.refunds import RefundState
 
 REQUESTS = "/v1/admin/requests"
@@ -82,6 +86,25 @@ def test_a_visitor_can_play_the_operator_for_the_own_account(shop: Shop) -> None
         404,
         "refund-not-found",
     )
+
+
+def test_money_that_became_credit_is_not_given_back_too(shop: Shop) -> None:
+    paid = make_invoice(1, NOW - DAY, InvoiceStatus.PAID)
+    save(shop.api.table, make_subscription(), invoices=[paid], customer=shop.customer)
+    ask_for_a_refund(shop.customer, NOW)
+    credit = replace(
+        make_invoice(2, NOW, InvoiceStatus.PAID), total=-1, amount_due=0, amount_paid=0
+    )
+    save(shop.api.table, make_subscription(), invoices=[credit, paid], customer=shop.customer)
+
+    for decide in (
+        partial(shop.post, "/v1/demo/refunds/in_1/decision"),
+        partial(operate, shop, REFUND),
+    ):
+        assert refused(decide({"approved": True})) == (409, "refund-too-much")
+    assert requests(shop, OPERATOR)
+
+    assert operate(shop, REFUND, {"approved": False}).body["state"] == "rejected"
 
 
 @pytest.mark.parametrize("approved", [True, False])

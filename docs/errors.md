@@ -122,6 +122,10 @@ Status 409. Somebody already approved or rejected this refund, and a decision ca
 
 Status 404. The customer didn't ask for a refund of this invoice. `GET /v1/admin/requests` lists the refunds that wait for a decision.
 
+## refund-too-much
+
+Status 409. After the request, the customer moved to a smaller plan and got a part of this payment as credit. Approving it would give that part back twice, so the request can only be rejected.
+
 ## request-in-progress
 
 Status 409. The first request with this `Idempotency-Key` is still running. Sending it again a moment later gives the same answer as the first one.

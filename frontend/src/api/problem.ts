@@ -66,6 +66,8 @@ const EXPLANATIONS: Record<string, string> = {
   "question-waiting": "The assistant is still working on your last question.",
   "redrive-running": "Events are already on their way back. Try again when they've arrived.",
   "refund-decided": "Somebody else has already decided about this refund.",
+  "refund-too-much":
+    "A part of this payment has become credit since the question, so it can't all go back. Reject the request instead.",
   "request-in-progress": "This is still running. Give it a few seconds.",
   "same-plan": "You already have this plan with this many seats.",
   "set-to-cancel": "Your plan is set to end. Keep it first, then change it.",

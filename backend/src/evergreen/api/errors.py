@@ -179,6 +179,11 @@ KINDS = {
         "Nobody asked for a refund of this invoice",
         "GET /v1/admin/requests shows the refunds that wait for a decision.",
     ),
+    "refund-too-much": Kind(
+        HTTPStatus.CONFLICT,
+        "This much can't be given back anymore",
+        "A part of the payment became credit after the request, so it can only be rejected.",
+    ),
     "request-in-progress": Kind(
         HTTPStatus.CONFLICT,
         "The first request with this Idempotency-Key is still running",

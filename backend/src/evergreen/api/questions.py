@@ -6,6 +6,7 @@ from uuid import uuid7
 
 from evergreen.domain.changes import OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
+from evergreen.domain.facts import Account
 from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import Question, QuestionState
 from evergreen.domain.records import Record, read_question
@@ -20,6 +21,7 @@ class Store(Protocol):
     def question(self, customer_id: str, question_id: str) -> Record | None: ...
     def questions(self, customer_id: str) -> list[Record]: ...
     def questions_left(self, customer_id: str) -> int: ...
+    def about(self, customer: Customer, now: datetime) -> Account: ...
     def refund(self, customer_id: str, invoice_id: str) -> Refund | None: ...
     def refunds(self, customer_id: str) -> list[Refund]: ...
     def with_decision(self, customer: Customer, refund: Refund) -> OwnEvents: ...
@@ -100,7 +102,10 @@ class Questions:
             raise RefusedError(Refusal.REFUND_NOT_FOUND)
         if refund.state is not RefundState.WAITING:
             raise RefusedError(Refusal.REFUND_DECIDED)
-        time = customer.state.time(self.clock())
+        now = self.clock()
+        if approved and self.store.about(customer, now).money_left < 0:
+            raise RefusedError(Refusal.REFUND_TOO_MUCH)
+        time = customer.state.time(now)
         state = RefundState.APPROVED if approved else RefundState.REJECTED
         decided = replace(refund, state=state, decided_at=time, note=note)
         event = OwnEvent(f"refund.{state}", invoice_id, time)

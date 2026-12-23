@@ -14,7 +14,7 @@ Customers want to ask the assistant for their money back. Somebody will try to t
 
 ## Choice
 
-The assistant can only ask. Python accepts the request when the invoice belongs to this account, was paid in the last 14 days, wasn't asked for before and covers the amount. A customer who names a bigger amount than that gets no request at all, so "refund me $500" doesn't turn into a request for $10.
+The assistant can only ask. Python accepts the request when the invoice belongs to this account, was paid in the last 14 days, wasn't asked for before and covers the amount. Money that already came back as credit for a smaller plan doesn't count, also when the plan gets smaller between the request and the approval. A customer who names a bigger amount than that gets no request at all, so "refund me $500" doesn't turn into a request for $10.
 
 An operator then sees the question, the answer and all the facts that the assistant had, and approves or rejects it. Visitors approve the refunds of their own demo account, because nobody else would.
 

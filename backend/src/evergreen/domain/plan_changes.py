@@ -31,6 +31,7 @@ class Refusal(StrEnum):
     QUESTION_WAITING = "question-waiting"
     REFUND_DECIDED = "refund-decided"
     REFUND_NOT_FOUND = "refund-not-found"
+    REFUND_TOO_MUCH = "refund-too-much"
     SAME_PLAN = "same-plan"
     SET_TO_CANCEL = "set-to-cancel"
 
