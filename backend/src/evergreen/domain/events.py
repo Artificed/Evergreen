@@ -15,9 +15,11 @@ HANDLED_EVENTS = frozenset(
         "entitlements.active_entitlement_summary.updated",
         "invoice.created",
         "invoice.finalization_failed",
+        "invoice.marked_uncollectible",
         "invoice.paid",
         "invoice.payment_action_required",
         "invoice.payment_failed",
+        "invoice.voided",
         "test_helpers.test_clock.ready",
     }
 )
