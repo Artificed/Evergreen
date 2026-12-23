@@ -13,9 +13,19 @@ from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import ENDED, CheckoutPage, Choice
 
 if TYPE_CHECKING:
-    from stripe.params.checkout import SessionCreateParams
+    from stripe.params.checkout import (
+        SessionCreateParams,
+        SessionCreateParamsBrandingSettings,
+    )
 
 CHECKOUT_LASTS = timedelta(hours=1)
+LOOK: SessionCreateParamsBrandingSettings = {
+    "display_name": "Evergreen",
+    "font_family": "nunito",
+    "border_style": "rounded",
+    "background_color": "#ffffff",
+    "button_color": "#0d3b2e",
+}
 
 
 def move_card_to_customer(client: StripeClient, customer: Customer) -> None:
@@ -56,6 +66,9 @@ class StripePages:
             "client_reference_id": customer.id,
             "line_items": [{"price": price_id(client, choice.plan), "quantity": choice.seats}],
             "allowed_payment_method_types": ["card"],
+            "wallet_options": {"link": {"display": "never"}},
+            "adaptive_pricing": {"enabled": False},
+            "branding_settings": LOOK,
             "expires_at": int((now + CHECKOUT_LASTS).timestamp()),
             "success_url": f"{self._page_url}?checkout=done",
             "cancel_url": f"{self._page_url}?checkout=stopped",
