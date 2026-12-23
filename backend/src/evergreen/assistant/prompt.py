@@ -39,13 +39,16 @@ POLICY = Template(read("policy.md")).substitute(
 SYSTEM = f"{read('prompt.md')}\n\n{POLICY}"
 
 
+def without_tags(text: str) -> str:
+    return text.replace("<", "(").replace(">", ")")
+
+
 def as_question(text: str) -> str:
-    without_tags = text.replace("<", "(").replace(">", ")")
-    return f"<question>\n{without_tags}\n</question>"
+    return f"<question>\n{without_tags(text)}\n</question>"
 
 
 def ask(facts: str, question: str) -> str:
-    return f"<account>\n{facts}\n</account>\n\n{as_question(question)}"
+    return f"<account>\n{without_tags(facts)}\n</account>\n\n{as_question(question)}"
 
 
 def correct(mistakes: list[str]) -> str:
