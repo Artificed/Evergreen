@@ -64,8 +64,9 @@ module "answers" {
 module "login" {
   source = "../login"
 
-  name      = "${local.name}-users"
-  protected = !local.is_preview
+  name          = "${local.name}-users"
+  protected     = !local.is_preview
+  operator_page = "${module.site.url}/operator"
 }
 
 module "events" {
