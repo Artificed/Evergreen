@@ -1,0 +1,111 @@
+import { infiniteQueryOptions, queryOptions, useQueryClient } from "@tanstack/vue-query";
+import { useRouter } from "vue-router";
+import {
+  admin,
+  finishLogin,
+  logOut,
+  read,
+  repeatable,
+  type Schema,
+  startLogin,
+} from "@/api/client";
+import {
+  changeSession,
+  isBusy,
+  listQuery,
+  OFTEN,
+  operatorQuery,
+  SOMETIMES,
+  useAction,
+} from "@/api/queries";
+import { goTo } from "@/lib/leave";
+
+export type CustomerSummary = Schema<"CustomerSummary">;
+export type CustomerDetails = Schema<"CustomerDetails">;
+export type Workflow = Schema<"WorkflowState">;
+export type FailedEvent = Schema<"FailedEvent">;
+export type FailedEventPage = Schema<"FailedEventPage">;
+export type Queue = Schema<"DeadLetters">;
+
+export const LONGEST_WAIT = 240_000;
+const FAILED_EVENTS = ["failed-events"];
+
+const pages = {
+  initialPageParam: null as string | null,
+  getNextPageParam: ({ next_cursor }: { next_cursor: string | null }) => next_cursor,
+};
+
+export const customersQuery = (search: string) =>
+  infiniteQueryOptions({
+    ...pages,
+    queryKey: ["customers", search],
+    queryFn: ({ pageParam: cursor }) =>
+      read(
+        admin.GET("/v1/admin/customers", { params: { query: { cursor, search: search || null } } }),
+      ),
+  });
+
+export function wereJustSentBack(queue: Queue | null | undefined, now: number): boolean {
+  const move = queue?.last_move;
+  return move ? now - Date.parse(move.started_at) < LONGEST_WAIT : false;
+}
+
+export const failedEventsQuery = infiniteQueryOptions({
+  ...pages,
+  queryKey: FAILED_EVENTS,
+  queryFn: ({ pageParam: cursor }) =>
+    read(admin.GET("/v1/admin/dead-letters", { params: { query: { cursor } } })),
+  refetchInterval: ({ state }) =>
+    wereJustSentBack(state.data?.pages[0]?.queue, Date.now()) ? OFTEN : SOMETIMES,
+});
+
+export const customerQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["customer", id],
+    queryFn: () =>
+      read(
+        admin.GET("/v1/admin/customers/{customer_id}", { params: { path: { customer_id: id } } }),
+      ),
+    refetchInterval: ({ state }) => (state.data && isBusy(state.data.account) ? OFTEN : SOMETIMES),
+  });
+
+export const customerTimelineQuery = (id: string, version: number) =>
+  listQuery(`timeline-of-${id}`, version, (query) =>
+    read(
+      admin.GET("/v1/admin/customers/{customer_id}/timeline", {
+        params: { path: { customer_id: id }, query },
+      }),
+    ),
+  );
+
+export const useSendBack = () =>
+  useAction<void, Schema<"Redrive">>(
+    ({ key }) => read(admin.POST("/v1/admin/dead-letters/redrive", repeatable(key))),
+    FAILED_EVENTS,
+  );
+
+export const useLogin = () => useAction<void, Schema<"NextPage">>(startLogin);
+
+export const finishedLoginQuery = (cameBack: Schema<"LoginCode">) =>
+  queryOptions({
+    queryKey: ["login", cameBack.state],
+    queryFn: async ({ client }) => {
+      await finishLogin(cameBack);
+      client.setQueryData(operatorQuery.queryKey, true);
+      return true;
+    },
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+export function useLogOut() {
+  const client = useQueryClient();
+  const router = useRouter();
+  return useAction<void, void>(async () => {
+    const logoutPage = await logOut();
+    await router.push("/operator");
+    changeSession(client, operatorQuery, false);
+    goTo(logoutPage);
+  });
+}

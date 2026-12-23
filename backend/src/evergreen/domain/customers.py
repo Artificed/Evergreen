@@ -49,6 +49,7 @@ class Customer:
     id: str
     stripe_id: str
     clock_id: str | None = None
+    created_at: datetime | None = None
     expires_at: datetime | None = None
     version: int = 0
     state: State = State()

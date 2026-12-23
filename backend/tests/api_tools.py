@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 from base64 import b64encode, urlsafe_b64decode
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -10,9 +11,11 @@ from typing import Any
 from uuid import uuid4
 
 import boto3
+import pytest
 from boto3.dynamodb.types import TypeDeserializer
 from fake_stripe import FakeStripe
 from lambda_tools import context, load
+from move_tasks import MoveTasks
 from tables import TABLE, Table, create_table
 
 ANSWERS = "evergreen-test-idempotency"
@@ -20,6 +23,9 @@ KEY = "rk_test_only_for_tests_7xQz"
 STRIPE_KEY = "/evergreen/test/stripe/api-key"
 VISITOR_SECRET = "/evergreen/test/visitor-secret"  # noqa: S105
 VISITOR = "192.0.2.1"
+LOGIN_URL = "https://login.example.com"
+OPERATOR_CLIENT = "the-client-of-operators"
+OPERATOR_PAGE = "https://evergreen.example.com/operator"
 CLOUDFRONT = "198.51.100.7"
 SITE_SECRETS = ("the first secret", "the second secret")
 
@@ -67,11 +73,28 @@ def create_users() -> dict[str, str]:
     }
 
 
-def create_events_queue() -> str:
-    created = boto3.client("sqs").create_queue(
-        QueueName="evergreen-test-events.fifo", Attributes={"FifoQueue": "true"}
+def create_events_queue() -> dict[str, str]:
+    sqs = boto3.client("sqs")
+    dead, queue = (
+        sqs.create_queue(QueueName=f"evergreen-test-{name}.fifo", Attributes={"FifoQueue": "true"})
+        for name in ("dead", "events")
     )
-    return created["QueueUrl"]
+    arn = sqs.get_queue_attributes(QueueUrl=dead["QueueUrl"], AttributeNames=["QueueArn"])
+    return {
+        "QUEUE_URL": queue["QueueUrl"],
+        "DEAD_LETTERS_URL": dead["QueueUrl"],
+        "DEAD_LETTERS_ARN": arn["Attributes"]["QueueArn"],
+    }
+
+
+def create_late_payments() -> str:
+    definition = {"StartAt": "Done", "States": {"Done": {"Type": "Succeed"}}}
+    created = boto3.client("stepfunctions").create_state_machine(
+        name="evergreen-test-late-payments",
+        definition=json.dumps(definition),
+        roleArn="arn:aws:iam::123456789012:role/evergreen-test-late-payments",
+    )
+    return created["stateMachineArn"]
 
 
 def hash_of(secret: str) -> str:
@@ -89,8 +112,12 @@ def environment_of_the_api() -> dict[str, str]:
         "STRIPE_KEY_PARAMETER": STRIPE_KEY,
         "VISITOR_SECRET_PARAMETER": VISITOR_SECRET,
         "PAGE_URL": "https://evergreen.example.com",
-        "QUEUE_URL": create_events_queue(),
+        "LOGIN_URL": LOGIN_URL,
+        "OPERATOR_CLIENT_ID": OPERATOR_CLIENT,
+        "OPERATOR_PAGE_URL": OPERATOR_PAGE,
+        "LATE_PAYMENTS_ARN": create_late_payments(),
         "ORIGIN_SECRET_HASHES": ",".join(hash_of(secret) for secret in SITE_SECRETS),
+        **create_events_queue(),
         **create_users(),
     }
 
@@ -106,7 +133,12 @@ def claims_in(token: str) -> dict[str, str]:
 
 
 def claims_of(username: str, group: str = "guest") -> dict[str, str]:
-    return {"username": username, "cognito:groups": f"[{group}]", "token_use": "access"}
+    return {
+        "username": username,
+        "cognito:groups": f"[{group}]",
+        "amr": "[mfa otp pwd]" if group == "operator" else "[pwd]",
+        "token_use": "access",
+    }
 
 
 @dataclass(frozen=True)
@@ -164,8 +196,10 @@ class Call:
 
 
 class Api:
-    def __init__(self, stripe: FakeStripe) -> None:
+    def __init__(self, stripe: FakeStripe, patch: pytest.MonkeyPatch) -> None:
         self.stripe = stripe
+        self.dead, self.queue = os.environ["DEAD_LETTERS_URL"], os.environ["QUEUE_URL"]
+        self.moves = MoveTasks(patch, self.dead, self.queue)
         self.output = StringIO()
         self.module: ModuleType = load("api")
         self.table = Table()
@@ -179,7 +213,7 @@ class Api:
         return Answer(
             answer["statusCode"],
             answer["headers"],
-            json.loads(answer["body"]),
+            json.loads(answer["body"] or "null"),
             answer.get("cookies", []),
         )
 

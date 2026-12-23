@@ -1,5 +1,6 @@
 import json
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 import boto3
@@ -8,12 +9,15 @@ from boto3.dynamodb.types import TypeDeserializer
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.adapters.dynamodb import DynamoEventStore
+from evergreen.adapters.lists import INDEX
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.events import StripeEvent
 from evergreen.domain.experiments import Experiment
 
 TABLE = "evergreen-test-app"
+MODULE = Path(__file__).parents[2] / "infrastructure/modules/evergreen"
+LISTED_VALUES = json.loads((MODULE / "listed-values.json").read_text())
 
 
 def create_table() -> None:
@@ -25,8 +29,18 @@ def create_table() -> None:
             {"AttributeName": "sk", "KeyType": "RANGE"},
         ],
         AttributeDefinitions=[
-            {"AttributeName": "pk", "AttributeType": "S"},
-            {"AttributeName": "sk", "AttributeType": "S"},
+            {"AttributeName": name, "AttributeType": "S"}
+            for name in ("pk", "sk", "listed_in", "listed_by")
+        ],
+        GlobalSecondaryIndexes=[
+            {
+                "IndexName": INDEX,
+                "KeySchema": [
+                    {"AttributeName": "listed_in", "KeyType": "HASH"},
+                    {"AttributeName": "listed_by", "KeyType": "RANGE"},
+                ],
+                "Projection": {"ProjectionType": "INCLUDE", "NonKeyAttributes": LISTED_VALUES},
+            }
         ],
     )
 

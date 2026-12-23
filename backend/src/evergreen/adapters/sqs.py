@@ -10,7 +10,6 @@ from evergreen.domain.experiments import Part, PastEvent
 if TYPE_CHECKING:
     from mypy_boto3_sqs import SQSClient
 
-FIRST_RETRY_SECONDS = 10
 MOST_AT_ONCE = 10
 
 
@@ -50,9 +49,7 @@ class SqsEventQueue:
             if failed := sent.get("Failed"):
                 raise NotSentError([each["Code"] for each in failed])
 
-    def try_again_soon(self, receipt_handle: str) -> None:
+    def hide_for(self, seconds: int, receipt_handle: str) -> None:
         self._client.change_message_visibility(
-            QueueUrl=self._url,
-            ReceiptHandle=receipt_handle,
-            VisibilityTimeout=FIRST_RETRY_SECONDS,
+            QueueUrl=self._url, ReceiptHandle=receipt_handle, VisibilityTimeout=seconds
         )

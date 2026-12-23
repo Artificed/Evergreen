@@ -19,8 +19,8 @@ from lambda_tools import load
 from tables import read_rows
 
 from evergreen.adapters.stripe_api import NotASandboxKeyError
+from evergreen.api.cookies import GUEST_SESSION
 from evergreen.api.errors import DOCS
-from evergreen.api.routes import REFRESH_COOKIE
 from evergreen.domain.demo import network, visitor
 
 
@@ -72,7 +72,7 @@ def test_the_refresh_token_only_leaves_in_a_cookie(api: Api) -> None:
     [cookie] = answer.cookies
     value, *flags = cookie.split("; ")
     name, token = value.split("=", 1)
-    assert name == REFRESH_COOKIE
+    assert name == GUEST_SESSION.name
     assert token
     assert sorted(flags) == [
         "HttpOnly",
@@ -222,20 +222,20 @@ def test_the_session_can_be_refreshed_with_the_cookie(
 
     monkeypatch.setattr(client, "get_tokens_from_refresh_token", refresh)
 
-    answer = api.call("POST", "/v1/session/refresh", cookies=[f"{REFRESH_COOKIE}=first"])
+    answer = api.call("POST", "/v1/session/refresh", cookies=[f"{GUEST_SESSION.name}=first"])
 
     assert answer.status == 200
     assert answer.body == {"access_token": "next", "token_type": "Bearer", "expires_in": 3600}
-    assert answer.cookies[0].startswith(f"{REFRESH_COOKIE}=second; HttpOnly; Max-Age=86400;")
+    assert answer.cookies[0].startswith(f"{GUEST_SESSION.name}=second; HttpOnly; Max-Age=86400;")
     for old in (["used-before"], ["too-old"], []):
-        cookies = [f"{REFRESH_COOKIE}={token}" for token in old]
+        cookies = [f"{GUEST_SESSION.name}={token}" for token in old]
         refused = api.call("POST", "/v1/session/refresh", cookies=cookies)
         assert (refused.status, refused.body["type"]) == (401, problem("session-over"))
     assert asked == ["first", "used-before", "too-old"]
 
 
 def test_a_cookie_that_can_not_be_a_token_is_never_sent_to_cognito(api: Api) -> None:
-    cookies = [f"{REFRESH_COOKIE}=not a token"]
+    cookies = [f"{GUEST_SESSION.name}=not a token"]
 
     answer = api.call("POST", "/v1/session/refresh", cookies=cookies)
 

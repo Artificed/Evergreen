@@ -37,8 +37,8 @@ class MemoryStore:
     def invoice_statuses(self) -> dict[str, str]:
         return {invoice.id: invoice.status.value for invoice in self.invoices.values()}
 
-    def register(self, customer: Customer, _now: datetime) -> None:
-        self.customers[customer.id] = customer
+    def register(self, customer: Customer, now: datetime) -> None:
+        self.customers[customer.id] = replace(customer, created_at=now)
         self.lookup[customer.stripe_id] = customer.id
         if customer.clock_id:
             self.lookup[customer.clock_id] = customer.id
@@ -69,7 +69,9 @@ class MemoryStore:
             return None
         return customer
 
-    def newest(self, _customer_id: str, kind: str, limit: int, _after: str | None = None) -> Page:
+    def newest(
+        self, _customer_id: str, kind: str, limit: int, _after: str | None = None
+    ) -> Page[Record]:
         assert kind == "INVOICE"
         newest_first = sorted(
             self.invoices.values(), key=lambda each: each.finalized_at, reverse=True

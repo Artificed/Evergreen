@@ -29,7 +29,7 @@ resource "aws_apigatewayv2_authorizer" "access_token" {
 
   jwt_configuration {
     issuer   = var.login.issuer
-    audience = [var.login.client_id]
+    audience = values(var.login.client_ids)
   }
 }
 
@@ -43,15 +43,15 @@ resource "aws_apigatewayv2_integration" "function" {
 }
 
 resource "aws_apigatewayv2_route" "function" {
-  #checkov:skip=CKV_AWS_309:Only the routes that are marked as public work without a token
+  #checkov:skip=CKV_AWS_309:Only the routes without a role work without a token
   for_each = local.routes
 
   api_id               = aws_apigatewayv2_api.this.id
   route_key            = each.key
   target               = "integrations/${aws_apigatewayv2_integration.function[each.value.function].id}"
-  authorization_type   = each.value.public ? "NONE" : "JWT"
-  authorizer_id        = each.value.public ? null : aws_apigatewayv2_authorizer.access_token.id
-  authorization_scopes = each.value.public ? null : [var.login.scope]
+  authorization_type   = length(each.value.roles) == 0 ? "NONE" : "JWT"
+  authorizer_id        = length(each.value.roles) == 0 ? null : aws_apigatewayv2_authorizer.access_token.id
+  authorization_scopes = length(each.value.roles) == 0 ? null : [for role in each.value.roles : var.login.scopes[role]]
 }
 
 resource "aws_lambda_permission" "api" {

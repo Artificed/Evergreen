@@ -37,7 +37,7 @@ class RowUpdate:
 def finished(event: StoredEvent, outcome: str, now: datetime) -> RowUpdate:
     return RowUpdate(
         key(f"EVENT#{event.id}", "EVENT"),
-        "SET done_at = :now, outcome = :outcome",
+        "SET done_at = :now, outcome = :outcome REMOVE listed_in, listed_by",
         NOT_DONE,
         {":now": now.isoformat(), ":outcome": outcome},
     )

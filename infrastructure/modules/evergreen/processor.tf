@@ -139,6 +139,7 @@ module "processor" {
   log_retention_days = var.log_retention_days
 
   environment_variables = {
+    MOST_TRIES              = module.events.most_tries
     POWERTOOLS_SERVICE_NAME = "processor"
     QUEUE_URL               = module.events.url
     STRIPE_KEY_PARAMETER    = local.processor_key

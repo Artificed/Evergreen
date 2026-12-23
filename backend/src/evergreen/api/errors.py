@@ -69,6 +69,11 @@ KINDS = {
         "The test clock is still moving",
         "GET /v1/me shows moving_to until the clock has arrived. Try again after that.",
     ),
+    "customer-not-found": Kind(
+        HTTPStatus.NOT_FOUND,
+        "There is no customer with this ID",
+        "GET /v1/admin/customers shows all customers that this account may see.",
+    ),
     "demo-limit": Kind(
         HTTPStatus.TOO_MANY_REQUESTS,
         "There are no demo accounts left today",
@@ -93,6 +98,11 @@ KINDS = {
         HTTPStatus.UNPROCESSABLE_ENTITY,
         "The Idempotency-Key was used for another request",
         "Use a new key for every new request, and the same key only for the same request.",
+    ),
+    "login-failed": Kind(
+        HTTPStatus.UNAUTHORIZED,
+        "The login didn't work",
+        "Start again with POST /v1/session/operator/start, in the same browser.",
     ),
     "login-needed": Kind(
         HTTPStatus.UNAUTHORIZED,
@@ -133,6 +143,11 @@ KINDS = {
         HTTPStatus.CONFLICT,
         "The subscription changed after the preview",
         "The price could be different now. Ask for a new preview.",
+    ),
+    "redrive-running": Kind(
+        HTTPStatus.CONFLICT,
+        "The failed events are already on their way back",
+        "GET /v1/admin/dead-letters shows how far that is. Try again when it's finished.",
     ),
     "request-in-progress": Kind(
         HTTPStatus.CONFLICT,

@@ -34,6 +34,10 @@ Status 409. A checkout, a plan change, a cancellation or one of the demo control
 
 Status 409. The customer's test clock is still moving, which takes a few seconds and up to two minutes for a long jump. `GET /v1/me` has the target in `moving_to` until the clock has arrived, and then the same request works.
 
+## customer-not-found
+
+Status 404. There is no customer with this ID, or this account may not see it. A demo account also ends after 24 hours. `GET /v1/admin/customers` lists all customers that the account may see.
+
 ## demo-limit
 
 Status 429. There can be 50 new demo accounts a day for everyone, and 3 a day from the same address. The day ends at midnight UTC.
@@ -54,6 +58,10 @@ Status 422. The list in `errors` has the name of each wrong field and what is wr
 
 Status 422. The `Idempotency-Key` was sent before with another request. Every new request needs a new key.
 
+## login-failed
+
+Status 401. The login of an operator couldn't be finished. It has to come back within 10 minutes to the browser that started it, and the code from the login page works once. `POST /v1/session/operator/start` starts another one.
+
 ## login-needed
 
 Status 401. The request has no access token.
@@ -68,7 +76,7 @@ Status 409. The customer has no subscription that can be changed, cancelled or r
 
 ## not-allowed
 
-Status 403. The account is logged in, but its role can't use this route. The demo controls also need a customer with a test clock.
+Status 403. The account is logged in, but its role can't use this route. An operator also needs to have used a second factor. The demo controls also need a customer with a test clock.
 
 ## not-found
 
@@ -86,6 +94,10 @@ Status 409. The preview is older than 15 minutes, or it doesn't exist.
 
 Status 409. The subscription changed after the preview was made, or the customer's test clock moved. The price could be different now, so it needs a new preview.
 
+## redrive-running
+
+Status 409. The failed events are already on their way back to the queue, and AWS only moves them once at a time. `GET /v1/admin/dead-letters` shows how far it is under `last_move`.
+
 ## request-in-progress
 
 Status 409. The first request with this `Idempotency-Key` is still running. Sending it again a moment later gives the same answer as the first one.
@@ -100,7 +112,7 @@ Status 500. Something went wrong on our side. The logs have the details under th
 
 ## session-over
 
-Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` starts a new demo account.
+Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` starts a new demo account, and `POST /v1/session/operator/start` the next login of an operator.
 
 ## set-to-cancel
 

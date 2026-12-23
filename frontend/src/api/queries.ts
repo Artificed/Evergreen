@@ -3,13 +3,23 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
+  type QueryKey,
   queryOptions,
   useMutation,
   useQueryClient,
 } from "@tanstack/vue-query";
 import { computed, reactive } from "vue";
 import { useRouter } from "vue-router";
-import { api, demo, read, repeatable, type Schema, startDemo } from "@/api/client";
+import {
+  api,
+  demo,
+  operator,
+  read,
+  repeatable,
+  type Schema,
+  type Session,
+  startDemo,
+} from "@/api/client";
 import { isSignedOut, isTemporary } from "@/api/problem";
 
 export type Me = Schema<"Me">;
@@ -28,10 +38,19 @@ export type Query<Data> = {
   readonly refetch: () => unknown;
 };
 
+export type PagedQuery = {
+  readonly data: { readonly pages: readonly unknown[] } | undefined;
+  readonly error: Error | null;
+  readonly fetchNextPage: () => unknown;
+  readonly hasNextPage: boolean;
+  readonly isFetchingNextPage: boolean;
+  readonly isFetchNextPageError: boolean;
+};
+
 const PAGE_SIZE = 100;
 const MOST_PAGES = 10;
-const OFTEN = 2_000;
-const SOMETIMES = 10_000;
+export const OFTEN = 2_000;
+export const SOMETIMES = 10_000;
 const EAGER_FOR = 120_000;
 
 let eagerUntil = Date.now() + EAGER_FOR;
@@ -44,27 +63,42 @@ const retry = (failures: number, error: Error) => failures < 2 && isTemporary(er
 
 const SESSION = "session";
 
-export const demoQuery = queryOptions({
-  queryKey: [SESSION],
-  queryFn: demo.restore,
-  staleTime: Number.POSITIVE_INFINITY,
-});
+const sessionQuery = (name: string, { restore }: Session) =>
+  queryOptions({
+    queryKey: [SESSION, name],
+    queryFn: restore,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
 
-function changeSession(client: QueryClient, isOpen: boolean) {
+export const demoQuery = sessionQuery("demo", demo);
+export const operatorQuery = sessionQuery("operator", operator);
+
+export function changeSession(
+  client: QueryClient,
+  { queryKey }: typeof demoQuery,
+  isOpen: boolean,
+) {
   client.removeQueries({ predicate: ({ queryKey: [name] }) => name !== SESSION });
-  client.setQueryData(demoQuery.queryKey, isOpen);
+  client.setQueryData(queryKey, isOpen);
 }
 
-function closeSession(client: QueryClient) {
-  if (client.getQueryData(demoQuery.queryKey) && !demo.isOpen()) {
-    changeSession(client, false);
+function closeSessions(client: QueryClient) {
+  const sessions = [
+    [demoQuery, demo],
+    [operatorQuery, operator],
+  ] as const;
+  for (const [query, session] of sessions) {
+    if (client.getQueryData(query.queryKey) && !session.isOpen()) {
+      changeSession(client, query, false);
+    }
   }
 }
 
 export const isRunning = (experiment: Experiment | null) =>
   experiment !== null && experiment.handled < experiment.sent;
 
-const isBusy = ({ experiment, moving_to }: Me) => moving_to !== null || isRunning(experiment);
+export const isBusy = ({ experiment, moving_to }: Me) =>
+  moving_to !== null || isRunning(experiment);
 
 export const meQuery = queryOptions({
   queryKey: ["me"],
@@ -90,7 +124,7 @@ async function everyPage<Item>(load: (position: Position) => Promise<Page<Item>>
   return items;
 }
 
-const listQuery = <Item>(
+export const listQuery = <Item>(
   name: string,
   version: number,
   load: (position: Position) => Promise<Page<Item>>,
@@ -114,7 +148,7 @@ export const inboxQuery = (version: number) =>
 export function makeQueryClient(): QueryClient {
   const onError = (error: Error) => {
     if (isSignedOut(error)) {
-      closeSession(client);
+      closeSessions(client);
     }
   };
   const client = new QueryClient({
@@ -122,19 +156,22 @@ export function makeQueryClient(): QueryClient {
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
   });
-  window.addEventListener("storage", () => closeSession(client));
+  window.addEventListener("storage", () => closeSessions(client));
   return client;
 }
 
 type Request<Input> = { input: Input; key: string };
 
-function useAction<Input, Output>(run: (request: Request<Input>) => Promise<Output>) {
+export function useAction<Input, Output>(
+  run: (request: Request<Input>) => Promise<Output>,
+  changes: QueryKey = meQuery.queryKey,
+) {
   const client = useQueryClient();
   const { data, error, isPending, isSuccess, mutate, reset, variables } = useMutation({
     mutationFn: run,
     onSuccess: () => {
       expectNews();
-      return client.invalidateQueries({ queryKey: meQuery.queryKey });
+      return client.invalidateQueries({ queryKey: changes });
     },
   });
   const start = (input: Input, onSuccess?: (output: Output) => void) =>
@@ -148,7 +185,7 @@ export function useStartDemo() {
   const router = useRouter();
   return useAction<void, void>(async ({ key }) => {
     await startDemo(key);
-    changeSession(client, true);
+    changeSession(client, demoQuery, true);
     await router.push("/account");
   });
 }

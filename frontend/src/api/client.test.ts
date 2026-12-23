@@ -1,43 +1,63 @@
 import { delay } from "msw";
 import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, demo, read, startDemo } from "@/api/client";
-import { demoVisit } from "@/api/visit";
+import { admin, api, demo, finishLogin, logOut, operator, read, startDemo } from "@/api/client";
+import { demoVisit, operatorVisit } from "@/api/visit";
+import { LOGOUT_PAGE } from "@/testing/fake-api";
 import { makeMe, TOMORROW } from "@/testing/fixtures";
 import { server } from "@/testing/server";
 
 const OVER = { type: "errors.md#session-over", title: "The session is over" };
+const CAME_BACK = { code: "code-1", state: "state-1" };
 
 let tokens = 0;
-let refreshes = 0;
+let refreshes: string[] = [];
 let sent: (string | null)[] = [];
 
-const newToken = () => {
+const newToken = (owner: string) => {
   tokens += 1;
-  return { access_token: `demo-${tokens}`, token_type: "Bearer", expires_in: 900 };
+  return { access_token: `${owner}-${tokens}`, token_type: "Bearer", expires_in: 900 };
 };
 
-beforeEach(() => {
+const refresh = (path: string, owner: string) =>
+  http.post(`*${path}`, () => {
+    refreshes.push(owner);
+    return HttpResponse.json(newToken(owner));
+  });
+
+const signedOut = (path: string) =>
+  http.post(`*${path}`, () => HttpResponse.json(OVER, { status: 401 }));
+
+const newestOf = (owners: string[], answer: object) => (request: Request) => {
+  const token = request.headers.get("Authorization");
+  sent.push(token);
+  return owners.some((owner) => token === `Bearer ${owner}-${tokens}`)
+    ? HttpResponse.json(answer)
+    : HttpResponse.json({ message: "Unauthorized" }, { status: 401 });
+};
+
+beforeEach(async () => {
   demo.end();
+  operator.end();
   demoVisit.remember(TOMORROW);
-  [tokens, refreshes, sent] = [0, 0, []];
+  [tokens, refreshes, sent] = [0, [], []];
   server.resetHandlers(
-    http.post("*/v1/session/refresh", () => {
-      refreshes += 1;
-      return HttpResponse.json(newToken());
-    }),
+    refresh("/v1/session/refresh", "demo"),
+    refresh("/v1/session/operator/refresh", "operator"),
     http.post("*/v1/demo/session", ({ request }) => {
       sent.push(request.headers.get("Idempotency-Key"));
       const session = { customer_id: "cus-1", expires_at: TOMORROW };
-      return HttpResponse.json({ ...newToken(), ...session }, { status: 201 });
+      return HttpResponse.json({ ...newToken("demo"), ...session }, { status: 201 });
     }),
-    http.get("*/v1/me", ({ request }) => {
-      const token = request.headers.get("Authorization");
-      sent.push(token);
-      return token === `Bearer demo-${tokens}`
-        ? HttpResponse.json(makeMe())
-        : HttpResponse.json({ message: "Unauthorized" }, { status: 401 });
+    http.post("*/v1/session/operator", async ({ request }) => {
+      expect(await request.json()).toEqual(CAME_BACK);
+      return HttpResponse.json({ ...newToken("operator"), expires_at: TOMORROW });
     }),
+    http.delete("*/v1/session/operator", () => HttpResponse.json({ url: LOGOUT_PAGE })),
+    http.get("*/v1/me", ({ request }) => newestOf(["demo"], makeMe())(request)),
+    http.get("*/v1/admin/customers", ({ request }) =>
+      newestOf(["demo", "operator"], { items: [], next_cursor: null })(request),
+    ),
   );
 });
 
@@ -57,7 +77,7 @@ describe("the login of a demo", () => {
 
   it("gets a new token when the old one is too old, and asks again", async () => {
     await startDemo("key-1");
-    newToken();
+    newToken("demo");
     const me = await read(api.GET("/v1/me"));
     expect(me.id).toBe("cus-1");
     expect(sent.slice(1)).toEqual(["Bearer demo-1", "Bearer demo-3"]);
@@ -65,11 +85,11 @@ describe("the login of a demo", () => {
 
   it("refreshes once for requests that run at the same time", async () => {
     await Promise.all([1, 2, 3].map(() => read(api.GET("/v1/me"))));
-    expect(refreshes).toBe(1);
+    expect(refreshes).toEqual(["demo"]);
   });
 
   it("gives up when the refresh token is too old", async () => {
-    server.use(http.post("*/v1/session/refresh", () => HttpResponse.json(OVER, { status: 401 })));
+    server.use(signedOut("/v1/session/refresh"));
     expect(await demo.restore()).toBe(false);
     expect(demoVisit.ends()).toBeNull();
     await expect(read(api.GET("/v1/me"))).rejects.toMatchObject({ code: "login-needed" });
@@ -78,7 +98,7 @@ describe("the login of a demo", () => {
   it("isn't asked for when it never existed", async () => {
     localStorage.clear();
     expect(await demo.restore()).toBe(false);
-    expect(refreshes).toBe(0);
+    expect(refreshes).toEqual([]);
   });
 
   it("stays when the API has a problem", async () => {
@@ -115,6 +135,86 @@ describe("the login of a demo", () => {
     resolve();
     await otherTab;
     expect(await demo.restore()).toBe(true);
+  });
+});
+
+describe("the login of an operator", () => {
+  it("is only used for the operator's routes", async () => {
+    await startDemo("key-1");
+    await finishLogin(CAME_BACK);
+    await read(admin.GET("/v1/admin/customers"));
+    await read(api.GET("/v1/me"));
+    expect(sent.slice(1)).toEqual(["Bearer operator-2", "Bearer demo-1", "Bearer demo-3"]);
+  });
+
+  it("comes back after a reload", async () => {
+    operatorVisit.remember(TOMORROW);
+    expect(await operator.restore()).toBe(true);
+    await read(admin.GET("/v1/admin/customers"));
+    expect(refreshes).toEqual(["operator"]);
+    expect(sent).toEqual(["Bearer operator-1"]);
+  });
+
+  it("isn't replaced by the demo while it gets a new token", async () => {
+    await startDemo("key-1");
+    await finishLogin(CAME_BACK);
+    newToken("operator");
+    await Promise.all([1, 2].map(() => read(admin.GET("/v1/admin/customers"))));
+    expect(refreshes).toEqual(["operator"]);
+    expect(sent.slice(1)).toEqual([
+      "Bearer operator-2",
+      "Bearer operator-2",
+      "Bearer operator-4",
+      "Bearer operator-4",
+    ]);
+  });
+
+  it("leaves the demo alone when it ends", async () => {
+    await startDemo("key-1");
+    await finishLogin(CAME_BACK);
+    expect(await logOut()).toBe(LOGOUT_PAGE);
+    expect(operator.isOpen()).toBe(false);
+    expect(operatorVisit.ends()).toBeNull();
+    expect(demo.isOpen()).toBe(true);
+  });
+
+  it("also ends when a new token is on its way", async () => {
+    await finishLogin(CAME_BACK);
+    const { promise: aMoment, resolve } = Promise.withResolvers<void>();
+    const answers: string[] = [];
+    server.use(
+      http.post("*/v1/session/operator/refresh", async () => {
+        await aMoment;
+        answers.push("a new token");
+        return HttpResponse.json(newToken("operator"));
+      }),
+      http.delete("*/v1/session/operator", () => {
+        answers.push("logged out");
+        return HttpResponse.json({ url: LOGOUT_PAGE });
+      }),
+    );
+    const restoring = operator.restore();
+    const loggingOut = logOut();
+    setTimeout(resolve, 50);
+    await Promise.all([restoring, loggingOut]);
+    expect(answers).toEqual(["a new token", "logged out"]);
+    expect(operator.isOpen()).toBe(false);
+  });
+
+  it("gets no new token after the logout that it waited for", async () => {
+    await finishLogin(CAME_BACK);
+    const [, isOpen] = await Promise.all([logOut(), operator.restore()]);
+    expect(isOpen).toBe(false);
+    expect(refreshes).toEqual([]);
+  });
+
+  it("isn't over when logging out didn't work", async () => {
+    await finishLogin(CAME_BACK);
+    server.use(http.delete("*/v1/session/operator", () => HttpResponse.error()));
+    await expect(logOut()).rejects.toMatchObject({ code: "offline" });
+    server.use(http.delete("*/v1/session/operator", () => HttpResponse.json({}, { status: 500 })));
+    await expect(logOut()).rejects.toMatchObject({ code: "server-error" });
+    expect(operator.isOpen()).toBe(true);
   });
 });
 

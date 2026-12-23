@@ -38,12 +38,24 @@ class WaitTable:
             if "token" in row
         ]
 
+    def steps(self, customer_id: str) -> dict[str, Step]:
+        found = self._client.query(
+            TableName=self._table,
+            KeyConditionExpression="pk = :pk",
+            ExpressionAttributeValues=to_row({":pk": f"WAIT#{customer_id}"}),
+            FilterExpression="attribute_exists(step)",
+            Select="SPECIFIC_ATTRIBUTES",
+            ProjectionExpression="pk, sk, step",
+            ConsistentRead=True,
+        )
+        return {row["sk"]: Step(row["step"]) for row in map(from_row, found["Items"])}
+
     def finish(self, wait: Wait) -> None:
         with suppress(self._client.exceptions.ConditionalCheckFailedException):
             self._client.update_item(
                 TableName=self._table,
                 Key=key(f"WAIT#{wait.customer_id}", wait.invoice_id),
-                UpdateExpression="REMOVE #token",
+                UpdateExpression="REMOVE #token, step",
                 ConditionExpression="#token = :token",
                 ExpressionAttributeNames={"#token": "token"},
                 ExpressionAttributeValues=to_row({":token": wait.token}),

@@ -13,9 +13,13 @@ from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
+from evergreen.adapters.dead_letters import DeadLetterQueue
 from evergreen.adapters.demo_limits import DemoLimits
 from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.lists import Lists
+from evergreen.adapters.login_page import LoginPage
 from evergreen.adapters.sqs import SqsEventQueue
+from evergreen.adapters.step_functions import LatePayments
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_cards import StripeCards
 from evergreen.adapters.stripe_clocks import StripeClocks
@@ -23,6 +27,7 @@ from evergreen.adapters.stripe_customers import StripeDemoCustomers
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.adapters.stripe_pages import StripePages
 from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
+from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
@@ -55,6 +60,7 @@ def now() -> datetime:
 
 def connect_services() -> Services:
     dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
+    sqs = boto3.client("sqs", config=FAIL_FAST)
     table = os.environ["TABLE_NAME"]
     store, demo = BillingTable(dynamodb, table), DemoTable(dynamodb, table)
     billing, changes = StripeSubscriptions(stripe_client), ChangeTable(dynamodb, table)
@@ -83,7 +89,7 @@ def connect_services() -> Services:
         experiments=Experiments(
             timeline=store,
             store=demo,
-            queue=SqsEventQueue(boto3.client("sqs", config=FAIL_FAST), os.environ["QUEUE_URL"]),
+            queue=SqsEventQueue(sqs, os.environ["QUEUE_URL"]),
             marks=customers,
             clock=now,
         ),
@@ -94,7 +100,20 @@ def connect_services() -> Services:
             clock=now,
         ),
         store=store,
+        lists=Lists(dynamodb, table),
+        waits=WaitTable(dynamodb, table),
+        late_payments=LatePayments(
+            boto3.client("stepfunctions", config=FAIL_FAST), os.environ["LATE_PAYMENTS_ARN"]
+        ),
+        dead_letters=DeadLetterQueue(
+            sqs, os.environ["DEAD_LETTERS_URL"], os.environ["DEAD_LETTERS_ARN"]
+        ),
         users=users,
+        login_page=LoginPage(
+            os.environ["LOGIN_URL"],
+            os.environ["OPERATOR_CLIENT_ID"],
+            os.environ["OPERATOR_PAGE_URL"],
+        ),
         answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
         visitor_secret=visitor_secret,
         clock=now,

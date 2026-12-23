@@ -65,11 +65,15 @@ locals {
       "dynamodb:ListTagsOfResource",
     ]
     user_pools = [
+      "cognito-idp:DescribeManagedLoginBranding",
+      "cognito-idp:DescribeManagedLoginBrandingByClient",
+      "cognito-idp:DescribeResourceServer",
       "cognito-idp:DescribeUserPool",
       "cognito-idp:DescribeUserPoolClient",
       "cognito-idp:GetGroup",
       "cognito-idp:GetUserPoolMfaConfig",
       "cognito-idp:ListTagsForResource",
+      "cognito-idp:ListUserPoolClients",
     ]
     workflows = [
       "states:DescribeStateMachine",
@@ -314,12 +318,22 @@ data "aws_iam_policy_document" "deploy" {
     sid = "UserPoolsHaveRandomIdsSoTheTagDecides"
     actions = concat(each.key == "preview" ? ["cognito-idp:DeleteUserPool"] : [], [
       "cognito-idp:CreateGroup",
+      "cognito-idp:CreateManagedLoginBranding",
+      "cognito-idp:CreateResourceServer",
       "cognito-idp:CreateUserPoolClient",
+      "cognito-idp:CreateUserPoolDomain",
       "cognito-idp:DeleteGroup",
+      "cognito-idp:DeleteManagedLoginBranding",
+      "cognito-idp:DeleteResourceServer",
       "cognito-idp:DeleteUserPoolClient",
+      "cognito-idp:DeleteUserPoolDomain",
+      "cognito-idp:SetUserPoolMfaConfig",
       "cognito-idp:UpdateGroup",
+      "cognito-idp:UpdateManagedLoginBranding",
+      "cognito-idp:UpdateResourceServer",
       "cognito-idp:UpdateUserPool",
       "cognito-idp:UpdateUserPoolClient",
+      "cognito-idp:UpdateUserPoolDomain",
     ])
     resources = [local.user_pools]
 
@@ -451,6 +465,7 @@ data "aws_iam_policy_document" "deploy" {
     sid = "TheseOnlyAcceptAllResources"
     actions = [
       "access-analyzer:ValidatePolicy",
+      "cognito-idp:DescribeUserPoolDomain",
       "logs:CreateLogDelivery",
       "logs:DeleteLogDelivery",
       "logs:DescribeLogGroups",
@@ -567,6 +582,12 @@ data "aws_iam_policy_document" "drift" {
     sid       = "ReadUserPoolsWithRandomIds"
     actions   = local.read_actions.user_pools
     resources = [local.user_pools]
+  }
+
+  statement {
+    sid       = "ReadingALoginAddressOnlyAcceptsAllResources"
+    actions   = ["cognito-idp:DescribeUserPoolDomain"]
+    resources = ["*"]
   }
 
   statement {

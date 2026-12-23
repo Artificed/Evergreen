@@ -4,7 +4,7 @@ import { HttpResponse, http } from "msw/http";
 import { createApp, nextTick } from "vue";
 import { createMemoryHistory } from "vue-router";
 import { makeQueryClient } from "@/api/queries";
-import { demoVisit } from "@/api/visit";
+import { demoVisit, operatorVisit } from "@/api/visit";
 import App from "@/app.vue";
 import { makeRouter } from "@/router";
 import { FakeApi } from "@/testing/fake-api";
@@ -17,12 +17,19 @@ export function openPage(address: string, changes: Partial<FakeApi> = {}) {
   server.use(
     http.all("*/v1/*", async ({ request }) => {
       const text = await request.text();
-      const { body, status } = api.answer(request.method, request.url, text && JSON.parse(text));
-      return HttpResponse.json(body as object, { status });
+      const login = request.headers.get("Authorization");
+      const { method, url } = request;
+      const { body, status } = api.answer(method, url, text && JSON.parse(text), login);
+      return body === null
+        ? new HttpResponse(null, { status })
+        : HttpResponse.json(body as object, { status });
     }),
   );
   if (api.signedIn) {
     demoVisit.remember(TOMORROW);
+  }
+  if (api.isOperator) {
+    operatorVisit.remember(TOMORROW);
   }
   const queryClient = makeQueryClient();
   const history = createMemoryHistory();
@@ -31,9 +38,9 @@ export function openPage(address: string, changes: Partial<FakeApi> = {}) {
   return {
     api,
     user: userEvent.setup(),
-    look: async (news: Partial<FakeApi>) => {
+    look: async (news: Partial<FakeApi>, at = "me") => {
       Object.assign(api, news);
-      await queryClient.refetchQueries({ queryKey: ["me"] });
+      await queryClient.refetchQueries({ queryKey: [at] });
       await nextTick();
     },
   };

@@ -59,6 +59,33 @@ run "a_table_can_do_without_a_sort_key_and_a_stream" {
   }
 }
 
+run "a_list_only_copies_the_values_it_shows" {
+  command = apply
+
+  variables {
+    listed_values = ["group", "type"]
+  }
+
+  assert {
+    condition     = one(aws_dynamodb_table.this.global_secondary_index[*].projection_type) == "INCLUDE" && toset(one(aws_dynamodb_table.this.global_secondary_index[*].non_key_attributes)) == toset(["group", "type"])
+    error_message = "Whoever may read the lists can't see anything else of a row."
+  }
+
+  assert {
+    condition     = output.lists_arn == "${output.arn}/index/${one(aws_dynamodb_table.this.global_secondary_index[*].name)}"
+    error_message = "The ARN in the policies has to be the ARN of the index."
+  }
+}
+
+run "a_table_without_lists_has_no_index" {
+  command = apply
+
+  assert {
+    condition     = length(aws_dynamodb_table.this.global_secondary_index) == 0 && toset(aws_dynamodb_table.this.attribute[*].name) == toset(["pk", "sk"])
+    error_message = "Nobody reads this index, but every row in it has a price."
+  }
+}
+
 run "the_data_is_encrypted_with_our_key_and_expires" {
   command = apply
 

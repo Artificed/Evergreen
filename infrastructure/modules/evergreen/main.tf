@@ -6,6 +6,8 @@ locals {
   openapi    = jsondecode(file("${var.artifacts}/openapi.json"))
   runbooks   = "https://github.com/Artificed/Evergreen/blob/main/docs/runbooks"
 
+  operator_page = "${module.site.url}/operator"
+
   alarm_topic_arns = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
 
   operations = merge([
@@ -14,14 +16,20 @@ locals {
     }
   ]...)
 
-  public_routes = [for route, operation in local.operations : route if try(length(operation.security) == 0, false)]
+  roles = {
+    for route, operation in local.operations :
+    route => try(flatten([for allowed in operation.security : keys(allowed)]), ["operator"])
+  }
+
+  limits = {
+    strict = { requests_per_second = 5, burst = 10 }
+    usual  = { requests_per_second = 20, burst = 40 }
+  }
 
   api_routes = {
-    for route in keys(local.operations) : route => merge(
-      { public = contains(local.public_routes, route) },
-      contains(local.public_routes, route) && startswith(route, "POST ")
-      ? { requests_per_second = 5, burst = 10 }
-      : { requests_per_second = 20, burst = 40 },
+    for route, roles in local.roles : route => merge(
+      { roles = roles },
+      local.limits[length(roles) == 0 && !startswith(route, "GET ") ? "strict" : "usual"],
     )
   }
 }
@@ -41,12 +49,13 @@ resource "aws_lambda_layer_version" "libraries" {
 module "table" {
   source = "../table"
 
-  account_id = var.account_id
-  name       = "${local.name}-app"
-  key_arn    = data.aws_kms_key.data.arn
-  protected  = !local.is_preview
-  sort_key   = true
-  stream     = true
+  account_id    = var.account_id
+  name          = "${local.name}-app"
+  key_arn       = data.aws_kms_key.data.arn
+  protected     = !local.is_preview
+  sort_key      = true
+  listed_values = jsondecode(file("${path.module}/listed-values.json"))
+  stream        = true
 }
 
 module "answers" {
@@ -63,8 +72,9 @@ module "answers" {
 module "login" {
   source = "../login"
 
-  name      = "${local.name}-users"
-  protected = !local.is_preview
+  name          = "${local.name}-users"
+  protected     = !local.is_preview
+  operator_page = local.operator_page
 }
 
 module "events" {
@@ -100,7 +110,7 @@ module "http_api" {
       name       = module.webhook.name
       invoke_arn = module.webhook.invoke_arn
       routes = {
-        "POST /webhooks/stripe" = { public = true, requests_per_second = 50, burst = 100 }
+        "POST /webhooks/stripe" = { roles = [], requests_per_second = 50, burst = 100 }
       }
     }
   }

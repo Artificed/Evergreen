@@ -9,6 +9,11 @@ resource "aws_cognito_user_pool" "this" {
   name                = var.name
   user_pool_tier      = "ESSENTIALS"
   deletion_protection = var.protected ? "ACTIVE" : "INACTIVE"
+  mfa_configuration   = "OPTIONAL"
+
+  software_token_mfa_configuration {
+    enabled = true
+  }
 
   admin_create_user_config {
     allow_admin_create_user_only = true
@@ -63,4 +68,53 @@ resource "aws_cognito_user_pool_client" "api" {
     feature                    = "ENABLED"
     retry_grace_period_seconds = 60
   }
+}
+
+resource "aws_cognito_resource_server" "api" {
+  identifier   = "evergreen"
+  name         = "Evergreen"
+  user_pool_id = aws_cognito_user_pool.this.id
+
+  scope {
+    scope_name        = "operate"
+    scope_description = "Use the operator page."
+  }
+}
+
+resource "aws_cognito_user_pool_client" "operator" {
+  name                                 = "operator"
+  user_pool_id                         = aws_cognito_user_pool.this.id
+  explicit_auth_flows                  = ["ALLOW_ADMIN_USER_PASSWORD_AUTH"]
+  allowed_oauth_flows_user_pool_client = true
+  allowed_oauth_flows                  = ["code"]
+  allowed_oauth_scopes                 = concat(["openid"], aws_cognito_resource_server.api.scope_identifiers)
+  callback_urls                        = [var.operator_page]
+  logout_urls                          = [var.operator_page]
+  supported_identity_providers         = ["COGNITO"]
+  enable_token_revocation              = true
+  prevent_user_existence_errors        = "ENABLED"
+  access_token_validity                = 15
+  id_token_validity                    = 15
+  refresh_token_validity               = 8
+
+  token_validity_units {
+    access_token  = "minutes"
+    id_token      = "minutes"
+    refresh_token = "hours"
+  }
+
+  refresh_token_rotation {
+    feature                    = "ENABLED"
+    retry_grace_period_seconds = 60
+  }
+}
+
+resource "random_id" "domain" {
+  byte_length = 4
+}
+
+resource "aws_cognito_user_pool_domain" "this" {
+  domain                = "${var.name}-${random_id.domain.hex}"
+  user_pool_id          = aws_cognito_user_pool.this.id
+  managed_login_version = 2
 }

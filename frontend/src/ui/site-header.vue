@@ -2,20 +2,26 @@
 import { useQuery } from "@tanstack/vue-query";
 import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import { demoQuery } from "@/api/queries";
+import { demoQuery, operatorQuery } from "@/api/queries";
 import { demoVisit } from "@/api/visit";
 import { formatTimeLeft } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
+import LogOut from "@/operator/log-out.vue";
 import { CODE } from "@/ui/site-links";
 
-const ACCOUNT = "/account";
+const ACCOUNT = { name: "Your account", to: "/account" };
+const OPERATOR = { name: "Operator page", to: "/operator" };
 
 const route = useRoute();
 const now = useNow();
 
 const isStart = computed(() => route.path === "/");
+const isOperatorPage = computed(() => route.path.startsWith(OPERATOR.to));
+const pages = computed(() => (isStart.value ? [OPERATOR] : [ACCOUNT, OPERATOR]));
 
 const { data: isSignedIn } = useQuery({ ...demoQuery, enabled: false });
+const { data: isOperator } = useQuery({ ...operatorQuery, enabled: () => isOperatorPage.value });
+const isLoggedIn = computed(() => isOperatorPage.value && isOperator.value === true);
 
 const demoEnds = computed(() => {
   const ends = isSignedIn.value === false ? null : demoVisit.ends();
@@ -39,13 +45,23 @@ function placeOf(address: string) {
       <RouterLink class="mr-auto text-name font-semibold no-underline hover:underline" to="/">
         Evergreen
       </RouterLink>
-      <a v-if="isStart" :href="CODE" class="nav-item">Code on GitHub</a>
-      <div v-else class="max-sm:order-1 max-sm:basis-full">
-        <RouterLink :aria-current="placeOf(ACCOUNT)" :to="ACCOUNT" class="nav-item">
-          Your account
+      <div
+        :class="{ 'max-sm:order-1 max-sm:basis-full': !isStart }"
+        class="flex flex-wrap gap-x-5.5 sm:gap-x-7.5"
+      >
+        <RouterLink
+          v-for="{ name, to } in pages"
+          :key="to"
+          :aria-current="placeOf(to)"
+          :to="to"
+          class="nav-item"
+        >
+          {{ name }}
         </RouterLink>
+        <a v-if="isStart" :href="CODE" class="nav-item max-sm:hidden">Code on GitHub</a>
+        <LogOut v-else-if="isLoggedIn" />
       </div>
-      <span v-if="demoEnds && !isStart" class="text-soft max-sm:text-small">
+      <span v-if="demoEnds && !isStart && !isLoggedIn" class="text-soft max-sm:text-small">
         Demo ends in {{ demoEnds }}
       </span>
     </nav>

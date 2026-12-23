@@ -6,6 +6,7 @@ from typing import Annotated, Protocol
 from fastapi import Depends, Header, Request
 
 from evergreen.adapters.cognito_users import Tokens
+from evergreen.adapters.login_page import LoginTry
 from evergreen.api.auth import Guest
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
@@ -14,19 +15,39 @@ from evergreen.api.experiments import Experiments
 from evergreen.api.log import logger
 from evergreen.api.once import Answers, Once
 from evergreen.api.subscriptions import Subscriptions
+from evergreen.api.views import Customers, DeadLetters, Lists
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import day_of, visitor
-from evergreen.domain.records import Page
+from evergreen.domain.late_payments import Step
+from evergreen.domain.records import Page, Record
+from evergreen.domain.workflows import Run
 
 
-class Store(Protocol):
-    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
-    def newest(self, customer_id: str, kind: str, limit: int, after: str | None = None) -> Page: ...
+class Store(Customers, Protocol):
+    def newest(
+        self, customer_id: str, kind: str, limit: int, after: str | None = None
+    ) -> Page[Record]: ...
 
 
 class Users(Protocol):
     def sign_in(self, customer_id: str) -> Tokens: ...
     def refresh(self, token: str) -> Tokens: ...
+
+
+class Logins(Protocol):
+    def address(self, login: LoginTry) -> str: ...
+    def logout_address(self) -> str: ...
+    def finish(self, code: str, login: LoginTry) -> Tokens: ...
+    def refresh(self, token: str) -> Tokens: ...
+    def end(self, token: str) -> None: ...
+
+
+class Waits(Protocol):
+    def steps(self, customer_id: str) -> dict[str, Step]: ...
+
+
+class Runs(Protocol):
+    def find(self, invoice_id: str) -> Run | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +57,12 @@ class Services:
     experiments: Experiments
     subscriptions: Subscriptions
     store: Store
+    lists: Lists
+    waits: Waits
+    late_payments: Runs
+    dead_letters: DeadLetters
     users: Users
+    login_page: Logins
     answers: Answers
     visitor_secret: Callable[[], str]
     clock: Callable[[], datetime]

@@ -7,13 +7,17 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import Customer, access_now
+from evergreen.domain.dead_letters import MoveStatus, QueueState
 from evergreen.domain.emails import EmailKind
 from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import InvoiceStatus
+from evergreen.domain.late_payments import Step
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
 from evergreen.domain.plans import FREE, PLANS, Feature
+from evergreen.domain.records import Record
 from evergreen.domain.subscriptions import Status, Subscription
 from evergreen.domain.time_travel import Skip
+from evergreen.domain.workflows import RunStatus, Workflow
 
 MOST_SEATS = 500
 
@@ -45,6 +49,15 @@ class AccessToken(Answer):
     expires_in: int = Field(description="Seconds until the access token ends")
 
 
+class NextPage(Answer):
+    url: str = Field(repr=False, description="Where the browser that asked goes next")
+
+
+class LoginCode(Request):
+    code: str = Field(min_length=1, max_length=2048, repr=False)
+    state: str = Field(max_length=255, repr=False, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class DemoAccount(Answer):
     customer_id: str
     expires_at: datetime
@@ -53,6 +66,10 @@ class DemoAccount(Answer):
 class DemoSession(AccessToken):
     customer_id: str
     expires_at: datetime = Field(description="When the demo account ends")
+
+
+class OperatorSession(AccessToken):
+    expires_at: datetime = Field(description="When the operator has to log in again")
 
 
 class FeatureAccess(Answer):
@@ -352,3 +369,110 @@ class CancelResult(Answer):
     @classmethod
     def of(cls, subscription: Subscription) -> Self:
         return cls(ends_at=subscription.cancel_at)
+
+
+class CustomerSummary(Answer):
+    id: str
+    stripe_id: str
+    clock_id: str | None
+    created_at: datetime
+    expires_at: datetime | None = Field(description="When the demo account ends")
+    plan: PlanName
+    status: Status | None
+    read_only: bool
+    banner: Banner | None
+
+    @classmethod
+    def of(cls, customer: Customer, now: datetime) -> Self:
+        access, subscription = access_now(customer.state, now), customer.state.subscription
+        return cls.model_validate(
+            {
+                "id": customer.id,
+                "stripe_id": customer.stripe_id,
+                "clock_id": customer.clock_id,
+                "created_at": customer.created_at,
+                "expires_at": customer.expires_at,
+                "plan": access.plan.id,
+                "status": subscription and subscription.status,
+                "read_only": access.read_only,
+                "banner": access.banner,
+            }
+        )
+
+
+class CustomerPage(Answer):
+    items: list[CustomerSummary]
+    next_cursor: str | None
+
+
+class WorkflowState(Answer):
+    invoice_id: str
+    status: RunStatus
+    started_at: datetime
+    ended_at: datetime | None
+    next_step: Step | None = Field(description="What the workflow does next")
+    due_at: datetime | None = Field(description="When it does that, in the time of the customer")
+
+    @classmethod
+    def of(cls, workflow: Workflow) -> Self:
+        steps = {"next_step": workflow.next_step, "due_at": workflow.due_at}
+        return cls.read(asdict(workflow.run) | steps)
+
+
+class CustomerDetails(Answer):
+    stripe_id: str
+    clock_id: str | None
+    created_at: datetime
+    account: Me
+    workflows: list[WorkflowState] = Field(
+        description="The workflows that wait for a late payment, and the one of the unpaid invoice"
+    )
+
+    @classmethod
+    def of(cls, customer: Customer, workflows: list[Workflow], now: datetime) -> Self:
+        return cls.model_validate(
+            {
+                "stripe_id": customer.stripe_id,
+                "clock_id": customer.clock_id,
+                "created_at": customer.created_at,
+                "account": Me.of(customer, now),
+                "workflows": [WorkflowState.of(workflow) for workflow in workflows],
+            }
+        )
+
+
+class FailedEvent(Answer):
+    id: str
+    type: str
+    customer_id: str | None = Field(description="Our ID of the customer, or null if we have none")
+    received_at: datetime
+    failed_at: datetime
+    failed_with: str = Field(description="The name of the error that the last try ended with")
+    tries: int
+
+
+class MoveState(Answer):
+    status: MoveStatus
+    started_at: datetime
+    moved: int = Field(description="About how many events it has sent back")
+
+
+class DeadLetters(Answer):
+    waiting: int = Field(description="About how many events are in the dead-letter queue")
+    last_move: MoveState | None = Field(description="The last time that events were sent back")
+
+
+class FailedEventPage(Answer):
+    items: list[FailedEvent]
+    next_cursor: str | None
+    queue: DeadLetters | None = Field(description="Only for operators")
+
+    @classmethod
+    def of(cls, rows: list[Record], next_cursor: str | None, queue: QueueState | None) -> Self:
+        return cls.read(
+            {"items": rows, "next_cursor": next_cursor, "queue": queue and asdict(queue)}
+        )
+
+
+class Redrive(Answer):
+    events: int = Field(description="About how many events are on their way back")

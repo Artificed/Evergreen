@@ -31,6 +31,8 @@ def test_a_wait_is_saved_until_it_is_finished(waits: WaitTable) -> None:
     assert waits.waiting("demo-1") == [replace(WAIT, invoice_id="in_3")]
     assert waits.waiting("demo-2") == [replace(WAIT, customer_id="demo-2")]
     assert waits.waiting("demo-3") == []
+    assert waits.steps("demo-1") == {"in_3": Step.REMINDER}
+    assert waits.steps("demo-3") == {}
 
 
 def test_an_older_token_never_removes_a_newer_one(waits: WaitTable) -> None:

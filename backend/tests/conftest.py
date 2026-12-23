@@ -1,11 +1,14 @@
 import logging
 from collections.abc import Iterator
+from threading import RLock
+from typing import Any
 
 import pytest
 from api_tools import Api, environment_of_the_api
 from fake_stripe import FakeStripe
 from hypothesis import settings
 from moto import mock_aws
+from moto.dynamodb.responses import DynamoHandler
 from shop import Shop
 
 from evergreen.adapters import stripe_key
@@ -15,6 +18,19 @@ settings.register_profile(
 )
 settings.register_profile("full", settings.get_profile("quick"), max_examples=10_000)
 settings.load_profile("quick")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def dynamodb_handles_one_request_at_a_time() -> Iterator[None]:
+    lock, handle = RLock(), DynamoHandler.call_action
+
+    def handle_alone(handler: DynamoHandler) -> Any:  # noqa: ANN401
+        with lock:
+            return handle(handler)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(DynamoHandler, "call_action", handle_alone)
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -53,7 +69,7 @@ def api(
     with mock_aws():
         for name, value in environment_of_the_api().items():
             monkeypatch.setenv(name, value)
-        api = Api(stripe)
+        api = Api(stripe, monkeypatch)
         for handler in api.module.logger.handlers:
             monkeypatch.setattr(handler, "stream", api.output)
         yield api

@@ -2,7 +2,9 @@
   "paths": {
     "/v1/hello": { "get": { "security": [] } },
     "/v1/demo/session": { "post": { "security": [] } },
+    "/v1/session/operator": { "delete": { "security": [] } },
     "/v1/invoices": { "get": {} },
-    "/v1/portal": { "post": { "security": [{ "HTTPBearer": [] }] } }
+    "/v1/portal": { "post": { "security": [{ "guest": [] }] } },
+    "/v1/admin/customers": { "get": { "security": [{ "guest": [] }, { "operator": [] }] } }
   }
 }

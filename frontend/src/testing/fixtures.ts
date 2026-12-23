@@ -1,5 +1,6 @@
 import type { Schema } from "@/api/client";
 import type { Experiment, ExperimentKind, Invoice, Me, TimelineEntry } from "@/api/queries";
+import type { CustomerSummary, FailedEvent, Workflow } from "@/operator/queries";
 import { FEATURES, planOf } from "@/plans/plans";
 
 type State = Schema<"CustomerState">;
@@ -181,3 +182,40 @@ export function makeOwnStep(type: string, state: State, at: string): TimelineEnt
     event: { source: "evergreen", type, resource_id: "in_1" },
   });
 }
+
+export const STRIPE_ID = "cus_Tn3kQ8Zx1LrW5c";
+export const CLOCK_ID = "clock_1UpWZbFFNWjs9DojQn4tKx2e";
+
+export const summaryOf = (me: Me, changes: Partial<CustomerSummary> = {}): CustomerSummary => ({
+  id: me.id,
+  stripe_id: STRIPE_ID,
+  clock_id: CLOCK_ID,
+  created_at: new Date(Date.now() - 7_500_000).toISOString(),
+  expires_at: me.expires_at,
+  plan: me.plan,
+  status: me.status,
+  read_only: me.read_only,
+  banner: me.banner,
+  ...changes,
+});
+
+export const makeFailedEvent = (changes: Partial<FailedEvent> = {}): FailedEvent => ({
+  id: "evt_1UpX2aFFNWjs9DojT7vYb0qK",
+  type: "customer.subscription.updated",
+  customer_id: "cus-1",
+  received_at: TODAY,
+  failed_at: "2026-12-22T13:53:31Z",
+  failed_with: "StripeFailedError",
+  tries: 3,
+  ...changes,
+});
+
+export const makeWorkflow = (changes: Partial<Workflow> = {}): Workflow => ({
+  invoice_id: "in_1UpXbKFFNWjs9DojH2mPq9Zd",
+  status: "running",
+  started_at: "2026-12-22T14:00:00Z",
+  ended_at: null,
+  next_step: "read_only",
+  due_at: GRACE_ENDS,
+  ...changes,
+});

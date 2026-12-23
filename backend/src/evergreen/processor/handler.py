@@ -16,9 +16,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
+from evergreen.adapters.failed_events import FailedEvents
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import saved_key
+from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
 from evergreen.processor.process import (
     Billing,
@@ -29,6 +31,8 @@ from evergreen.processor.process import (
     process,
 )
 
+MOST_TRIES = int(os.environ["MOST_TRIES"])
+FIRST_RETRY_SECONDS = 10
 TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
 
 
@@ -41,7 +45,9 @@ batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=F
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"])
 stripe_client()
-store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
+dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
+store: Store = BillingTable(dynamodb, os.environ["TABLE_NAME"])
+failures = FailedEvents(dynamodb, os.environ["TABLE_NAME"])
 billing: Billing = StripeBilling(stripe_client)
 queue = SqsEventQueue(boto3.client("sqs", config=FAIL_FAST), os.environ["QUEUE_URL"])
 
@@ -68,11 +74,27 @@ def facts(result: Result) -> dict[str, Any]:
     }
 
 
-def try_again_soon(record: SQSRecord) -> None:
+def hide_for(seconds: int, record: SQSRecord) -> None:
     try:
-        queue.try_again_soon(record.receipt_handle)
+        queue.hide_for(seconds, record.receipt_handle)
     except BotoCoreError, ClientError:
-        logger.warning("Could not shorten the wait until the next try", exc_info=True)
+        logger.warning("Could not shorten the wait of a failed event", exc_info=True)
+
+
+def note(failure: Failure) -> None:
+    try:
+        failures.note(failure)
+    except BotoCoreError, ClientError:
+        logger.warning("Could not note why an event failed", exc_info=True)
+
+
+def after_failing(record: SQSRecord, tries: int, error: Exception) -> None:
+    if tries == 1:
+        hide_for(FIRST_RETRY_SECONDS, record)
+    elif tries >= MOST_TRIES:
+        event_id, group = record.json_body["event_id"], str(record.attributes.message_group_id)
+        note(Failure(event_id, group, type(error).__name__, tries, now()))
+        hide_for(0, record)
 
 
 def read_delivery(record: SQSRecord) -> Delivery:
@@ -92,8 +114,7 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
                 logger.warning("Crashed on purpose")
             else:
                 logger.exception("Could not apply an event")
-            if delivery.tries == 1:
-                try_again_soon(record)
+            after_failing(record, delivery.tries, error)
             raise
         logger.info("Handled an event", extra=facts(result))
 

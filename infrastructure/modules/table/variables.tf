@@ -23,6 +23,12 @@ variable "sort_key" {
   type        = bool
 }
 
+variable "listed_values" {
+  description = "What the index with the lists copies from a row. Only rows with listed_in and listed_by are in it, and a table without these values has no index."
+  type        = list(string)
+  default     = []
+}
+
 variable "stream" {
   description = "Whether every saved row also goes to a stream."
   type        = bool

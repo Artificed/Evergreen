@@ -30,7 +30,7 @@ data "aws_iam_policy_document" "environment_boundary" {
 
   statement {
     sid       = "UseTables"
-    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "dynamodb:UpdateItem"]
+    actions   = ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "dynamodb:UpdateItem"]
     resources = ["arn:aws:dynamodb:${local.regional}:table/${local.name_patterns[each.key]}"]
   }
 
@@ -52,8 +52,10 @@ data "aws_iam_policy_document" "environment_boundary" {
       "sqs:ChangeMessageVisibility",
       "sqs:DeleteMessage",
       "sqs:GetQueueAttributes",
+      "sqs:ListMessageMoveTasks",
       "sqs:ReceiveMessage",
       "sqs:SendMessage",
+      "sqs:StartMessageMoveTask",
     ]
     resources = ["arn:aws:sqs:${local.regional}:${local.name_patterns[each.key]}"]
   }
@@ -77,6 +79,12 @@ data "aws_iam_policy_document" "environment_boundary" {
     sid       = "StartWorkflows"
     actions   = ["states:StartExecution"]
     resources = ["arn:aws:states:${local.regional}:stateMachine:${local.name_patterns[each.key]}late-payments"]
+  }
+
+  statement {
+    sid       = "LookAtWorkflows"
+    actions   = ["states:DescribeExecution"]
+    resources = ["arn:aws:states:${local.regional}:execution:${local.name_patterns[each.key]}late-payments:*"]
   }
 
   statement {

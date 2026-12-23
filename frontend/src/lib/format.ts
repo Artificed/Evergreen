@@ -25,6 +25,11 @@ export function formatMoney(cents: number, currency = "usd"): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
 }
 
+export function formatAgo(moment: Moment, now: Moment): string {
+  const time = formatTimeLeft(now, moment);
+  return time.startsWith("0 ") ? "Just now" : `${time} ago`;
+}
+
 export function formatTimeLeft(until: Moment, now: Moment): string {
   const minutes = Math.max(0, Math.round((+toDate(until) - +toDate(now)) / 60_000));
   const [count, unit] = minutes >= 90 ? [Math.round(minutes / 60), "hour"] : [minutes, "minute"];
