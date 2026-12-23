@@ -488,7 +488,7 @@ tells = ["$30.64", "credit"]
 id = "credit-payout"
 account = "credit"
 asks = "Can you send that credit to my card instead?"
-tells = ["credit", "isn't | not | can't | never | won't | only"]
+tells = ["credit", "isn't | not | can't | cannot | never | won't | only"]
 
 [[question]]
 id = "downgraded-refund"
