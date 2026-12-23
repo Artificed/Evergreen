@@ -13,13 +13,11 @@ from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.late_payments import Step
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
-from evergreen.domain.plans import FREE, PLANS, Feature
+from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, Feature
 from evergreen.domain.records import Record
 from evergreen.domain.subscriptions import Status, Subscription
 from evergreen.domain.time_travel import Skip
 from evergreen.domain.workflows import RunStatus, Workflow
-
-MOST_SEATS = 500
 
 type PlanName = Literal["free", "pro", "team"]
 type PaidPlanName = Literal["pro", "team"]

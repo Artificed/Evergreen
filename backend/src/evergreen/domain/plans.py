@@ -37,3 +37,4 @@ TEAM = Plan(
 
 PLANS = {plan.id: plan for plan in (FREE, PRO, TEAM)}
 PAID_PLANS = (PRO, TEAM)
+MOST_SEATS = 500
