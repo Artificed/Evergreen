@@ -52,7 +52,7 @@ const isBusy = computed(
       </li>
     </ul>
     <p
-      class="font-semibold wrap-anywhere not-empty:mt-5 not-empty:border-t not-empty:border-rule not-empty:pt-4"
+      class="font-semibold not-empty:mt-5 not-empty:border-t not-empty:border-rule not-empty:pt-4"
       role="status"
     >
       <template v-if="me.experiment">{{ describeExperiment(me.experiment) }}</template>

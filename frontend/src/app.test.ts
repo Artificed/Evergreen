@@ -282,7 +282,7 @@ describe("trying to break it", () => {
       expect(await button(name)).toHaveAttribute("aria-disabled", "true");
     }
     await look({ me: trial("resend", { handled: 10 }) });
-    expect(await screen.findByText(/^invoice\.paid arrived 10 more times/)).toBeVisible();
+    expect(await screen.findByText(/^The last event arrived 10 more times/)).toBeVisible();
     expect(await button("Shuffle")).not.toHaveAttribute("aria-disabled", "true");
   });
 
