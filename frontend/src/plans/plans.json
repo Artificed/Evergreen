@@ -1,0 +1,29 @@
+{
+  "trial_days": 7,
+  "plans": [
+    {
+      "id": "free",
+      "name": "Free",
+      "projects": 3,
+      "features": [],
+      "monthly_cents": 0,
+      "seats_per_price": 1
+    },
+    {
+      "id": "pro",
+      "name": "Pro",
+      "projects": 50,
+      "features": ["analytics", "export"],
+      "monthly_cents": 1000,
+      "seats_per_price": 1
+    },
+    {
+      "id": "team",
+      "name": "Team",
+      "projects": null,
+      "features": ["analytics", "api_access", "export"],
+      "monthly_cents": 3000,
+      "seats_per_price": 5
+    }
+  ]
+}
