@@ -1,0 +1,174 @@
+from dataclasses import replace
+from datetime import timedelta
+
+import pytest
+
+from accounts import ACCOUNTS, PRO_MONTH, STARTED, TRIAL, account, changed, on, paid, plan, sent
+from evergreen.domain.facts import MOST_EVENTS, MOST_INVOICES, Account, facts
+from evergreen.domain.invoices import InvoiceStatus
+from evergreen.domain.plans import PRO, TEAM
+from evergreen.domain.refunds import RefundState
+from evergreen.domain.subscriptions import Status, Subscription
+
+ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
+
+
+@pytest.mark.parametrize(
+    ("name", "sentence"),
+    [
+        ("new", "The plan is Free. It costs nothing and has 3 projects."),
+        ("new", "There was never a paid plan."),
+        ("new", "Nothing was charged so far."),
+        ("new", "There are no invoices."),
+        ("new", "Nothing happened yet."),
+        ("trial", "It's in the free trial until 16 January 2027, so nothing was paid for it yet."),
+        ("trial", "The first payment of $10.00 is on 16 January 2027."),
+        ("pro", "Today is 20 January 2027."),
+        ("pro", "The plan is Pro with 1 seat for $10.00 a month."),
+        ("pro", "The next payment of $10.00 is on 12 February 2027."),
+        ("pro", "All payments so far are $30.00 in total."),
+        ("pro", "A refund of up to $10.00 is possible until 26 January 2027."),
+        ("pro", "A refund was possible until 26 December 2026 and isn't anymore."),
+        ("upgraded", "The last payment was $13.55 on 13 January 2027, for invoice BIRCH2KD-0003."),
+        ("upgraded", "  - Unused time on Pro after 13 Jan 2027: -$6.77"),
+        ("upgraded", "- 13 January 2027: The plan changed from Pro to Team"),
+        ("cancelled", "The plan was cancelled. Everything still works until 28 January 2027."),
+        ("cancelled", '- Stay on Pro: the button "Keep Pro" on the account page.'),
+        ("cancelled", "- 14 January 2027: The plan was set to end on 28 January 2027"),
+        ("late", "The payment of $60.00 for invoice CEDAR5TW-0003 failed on 10 January 2027"),
+        ("late", "Everything works until 17 January 2027. After that the account is read only"),
+        ("late", '- Pay with another card: the button "Fix your card" on the account page.'),
+        ("late", "- 10 January 2027: A payment failed"),
+        ("read_only", "The account is read only since 9 January 2027, until the payment arrives."),
+        ("credit", "A credit of $30.64 is left from an earlier change."),
+        ("credit", "With that credit, the next payment on 8 February 2027 is $0.00."),
+        ("credit", "a credit of $30.64 for the next payments"),
+        ("ended", "Pro ended on 18 December 2026, because it wasn't paid."),
+        ("ended", "$10.00, never paid, and it won't be charged anymore"),
+        ("refund_waiting", "A refund of $10.00 was asked for on 10 January 2027. A person still"),
+        ("refund_rejected", "A person rejected it on 11 January 2027. They didn't write why."),
+        ("refund_refunded", "A person approved it on 11 January 2027, and the money went back"),
+        ("refund_refunded", "are $10.00 in total, and $10.00 of it was given back."),
+    ],
+)
+def test_the_facts_say_what_customers_ask_about(name: str, sentence: str) -> None:
+    assert sentence in facts(ACCOUNTS[name])
+
+
+@pytest.mark.parametrize(
+    ("subscription", "sentence"),
+    [
+        (
+            replace(TRIAL, cancel_at=TRIAL.trial_end),
+            "The trial was cancelled. Everything still works until 16 January 2027.",
+        ),
+        (
+            replace(ACTIVE, status=Status.INCOMPLETE_EXPIRED),
+            "The first payment for Pro failed, so that plan never started.",
+        ),
+        (
+            replace(ACTIVE, status=Status.CANCELED, ended_at=on("2027-01-13")),
+            "Pro ended on 13 January 2027, because it was cancelled.",
+        ),
+        (
+            replace(ACTIVE, status=Status.PAST_DUE),
+            "The last payment failed and is still open.",
+        ),
+    ],
+)
+def test_other_plans(subscription: Subscription, sentence: str) -> None:
+    assert sentence in facts(account("2027-01-13", subscription, [], []))
+
+
+def test_a_plan_without_access_is_free() -> None:
+    told = facts(account("2027-01-13", replace(ACTIVE, status=Status.PAUSED), [], []))
+    assert "The plan is Free. It costs nothing and has 3 projects.\nNothing was charged" in told
+
+
+@pytest.mark.parametrize(
+    ("state", "note", "sentence"),
+    [
+        (RefundState.REJECTED, "The plan was used.", "They wrote: The plan was used."),
+        (RefundState.APPROVED, None, "and the money is on its way to the card."),
+        (RefundState.FAILED, None, "but sending the money back didn't work yet."),
+    ],
+)
+def test_other_decisions(state: RefundState, note: str | None, sentence: str) -> None:
+    waiting = ACCOUNTS["refund_waiting"]
+    decided = replace(waiting.refunds[0], state=state, note=note, decided_at=on("2027-01-11"))
+    assert sentence in facts(replace(waiting, refunds=(decided,)))
+
+
+@pytest.mark.parametrize(
+    ("status", "sentence"),
+    [
+        (InvoiceStatus.VOID, "$10.00, cancelled and never charged"),
+        (InvoiceStatus.UNCOLLECTIBLE, "$10.00, never paid"),
+    ],
+)
+def test_other_invoices(status: InvoiceStatus, sentence: str) -> None:
+    whole = paid("OAKTR9P2-0001", "2027-01-12", STARTED, PRO_MONTH)
+    invoice = replace(whole, status=status, amount_paid=0, paid_at=None)
+    assert sentence in facts(account("2027-01-13", ACTIVE, [invoice], []))
+
+
+def test_a_payment_that_used_a_credit() -> None:
+    invoice = replace(
+        paid("OAKTR9P2-0001", "2027-01-12", STARTED, PRO_MONTH), amount_due=400, amount_paid=400
+    )
+    told = facts(account("2027-01-13", ACTIVE, [invoice], []))
+    assert "$4.00 paid on 12 January 2027, after a credit of $6.00" in told
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "sentence"),
+    [
+        (
+            plan(TEAM, "2027-01-12", "2027-02-12", seats=5),
+            plan(TEAM, "2027-01-12", "2027-02-12", seats=15),
+            "The seats changed from 5 to 15",
+        ),
+        (
+            replace(ACTIVE, cancel_at=on("2027-02-12")),
+            ACTIVE,
+            "The cancellation was undone",
+        ),
+        (
+            TRIAL,
+            replace(TRIAL, status=Status.ACTIVE),
+            "The trial ended and the first month was paid",
+        ),
+    ],
+)
+def test_other_changes(before: Subscription, after: Subscription, sentence: str) -> None:
+    told = facts(account("2027-01-13", after, [], [changed("2027-01-13", before, after)]))
+    assert f"- 13 January 2027: {sentence}" in told
+
+
+def test_an_account_that_became_read_only() -> None:
+    late = replace(ACTIVE, status=Status.PAST_DUE)
+    entry = changed("2027-01-19", late, late)
+    entry["before"]["access"]["read_only"] = False
+    told = facts(account("2027-01-19", late, [], [entry]))
+    assert "- 19 January 2027: The account became read only" in told
+
+
+def test_steps_that_customers_do_not_know_are_left_out() -> None:
+    entries = [sent("2027-01-12", "demo.time_travel"), changed("2027-01-12", None, None)]
+    assert "Nothing happened yet." in facts(account("2027-01-13", None, [], entries))
+
+
+def test_a_long_history_is_cut() -> None:
+    invoices = [paid(f"OAKTR9P2-{n:04}", "2027-01-12", STARTED, PRO_MONTH) for n in range(30)]
+    entries = [sent("2027-01-12", "email.payment_received")] * 30
+    told = facts(account("2027-01-13", ACTIVE, invoices, entries))
+    assert told.count("- Invoice OAKTR9P2-") == MOST_INVOICES
+    assert told.count("Evergreen sent a receipt") == MOST_EVENTS
+    assert "All payments so far are $300.00 in total." in told
+
+
+def test_every_day_is_counted_from_the_time_of_the_account() -> None:
+    before: Account = ACCOUNTS["pro"]
+    later = replace(before, time=before.time + timedelta(days=6))
+    assert "A refund of up to $10.00 is possible until 26 January 2027." in facts(before)
+    assert "A refund was possible until 26 January 2027 and isn't anymore." in facts(later)
