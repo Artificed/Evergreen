@@ -45,6 +45,8 @@ ACTIONS: dict[str, Action] = {
 SUBSCRIBE = ("subscribe to pro", "subscribe to team", "start a trial")
 OFTEN = ("fail the next payment", "skip a week") * 3
 
+CUSTOMER_1 = Customer("customer-1", CUSTOMER)
+
 histories = st.builds(
     lambda first, rest: [first, *rest],
     st.sampled_from(SUBSCRIBE),
@@ -162,11 +164,15 @@ def check(ordered: Run, shuffled: Run, random: Random) -> None:
     shuffled.in_any_order(random)
 
     stripe = ordered.stripe
-    truth = next_state(stripe.latest(Customer("customer-1", CUSTOMER)), stripe.clock())
+    latest = stripe.latest(CUSTOMER_1)
+    truth = next_state(latest, stripe.clock())
     access = shuffled.access()
     event(f"plan at the end: {access.plan.name}, banner: {access.banner}")
     assert access == ordered.access() == truth.access
     assert access.features <= access.plan.features
+
+    invoices = {invoice.id: invoice.status.value for invoice in latest.invoices}
+    assert shuffled.store.invoice_statuses == ordered.store.invoice_statuses == invoices
 
     timeline = shuffled.store.timeline
     ids = [sent.id for sent in shuffled.stripe.events]

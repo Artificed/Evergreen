@@ -57,7 +57,7 @@ def apply(event: StoredEvent, store: Store, billing: Billing, clock: Clock) -> R
             return Result(Outcome.UNKNOWN_CUSTOMER)
         latest = billing.latest(customer)
         now = clock()
-        change = Change(event, customer, next_state(latest, now), saved_at=now)
+        change = Change(event, customer, next_state(latest, now), now, latest.invoices)
         with suppress(OldVersionError):
             store.save(change)
             return Result(Outcome.APPLIED, change)

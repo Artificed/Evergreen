@@ -101,6 +101,20 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
                 "valid_until": None,
             },
         },
+        "invoices": [
+            {
+                "id": "in_1",
+                "number": "EVER-0001",
+                "status": "paid",
+                "finalized_at": START.isoformat(),
+                "reason": "subscription_cycle",
+                "currency": "usd",
+                "total": 1000,
+                "amount_due": 1000,
+                "amount_paid": 1000,
+                "lines": [{"description": "Pro (at $10.00 / month)", "amount": 1000}],
+            }
+        ],
     }
 
 

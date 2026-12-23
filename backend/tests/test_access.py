@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from simulated_stripe import make_invoice
 
 from evergreen.domain.access import (
     FREE_ACCESS,
@@ -14,8 +15,9 @@ from evergreen.domain.access import (
     decide,
     editable_projects,
 )
+from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, first_unpaid
 from evergreen.domain.plans import FREE, PLANS, PRO, TEAM, Feature, Plan
-from evergreen.domain.subscriptions import Invoice, Status, Subscription, first_unpaid
+from evergreen.domain.subscriptions import Status, Subscription
 
 START = datetime(2026, 12, 1, tzinfo=UTC)
 FAILED = START + timedelta(days=31, hours=1)
@@ -41,8 +43,7 @@ def subscription(
 
 
 def late(**more: Any) -> Subscription:  # noqa: ANN401
-    unpaid = Invoice("in_2", finalized_at=FAILED, unpaid=True)
-    return subscription(Status.PAST_DUE, late_invoice=unpaid, **more)
+    return subscription(Status.PAST_DUE, late_invoice=LateInvoice("in_2", FAILED), **more)
 
 
 @pytest.mark.parametrize("status", [Status.TRIALING, Status.ACTIVE])
@@ -132,21 +133,33 @@ def test_the_period_counts_when_a_late_subscription_has_no_unpaid_invoice() -> N
     assert decide(paid_a_moment_ago, ENTITLED, START).valid_until == START + GRACE
 
 
-def invoice(number: int, *, unpaid: bool) -> Invoice:
-    return Invoice(f"in_{number}", START + timedelta(days=31 * number), unpaid=unpaid)
+def invoice(number: int, status: InvoiceStatus) -> Invoice:
+    return make_invoice(number, START + timedelta(days=31 * number), status)
+
+
+OPEN, PAID, VOID = InvoiceStatus.OPEN, InvoiceStatus.PAID, InvoiceStatus.VOID
 
 
 @pytest.mark.parametrize(
     ("newest_first", "first"),
     [
         ([], None),
-        ([invoice(2, unpaid=False), invoice(1, unpaid=True)], None),
-        ([invoice(2, unpaid=True), invoice(1, unpaid=False)], "in_2"),
-        ([invoice(3, unpaid=True), invoice(2, unpaid=True), invoice(1, unpaid=False)], "in_2"),
-        ([invoice(3, unpaid=True), invoice(2, unpaid=False), invoice(1, unpaid=True)], "in_3"),
-        ([invoice(2, unpaid=True), invoice(1, unpaid=True)], "in_1"),
+        ([invoice(2, PAID), invoice(1, OPEN)], None),
+        ([invoice(2, OPEN), invoice(1, PAID)], "in_2"),
+        ([invoice(3, OPEN), invoice(2, OPEN), invoice(1, PAID)], "in_2"),
+        ([invoice(3, OPEN), invoice(2, PAID), invoice(1, OPEN)], "in_3"),
+        ([invoice(3, OPEN), invoice(2, VOID), invoice(1, OPEN)], "in_1"),
+        ([invoice(2, OPEN), invoice(1, OPEN)], "in_1"),
     ],
-    ids=["none", "newest is paid", "one", "two in a row", "an old one was skipped", "all"],
+    ids=[
+        "none",
+        "newest is paid",
+        "one",
+        "two in a row",
+        "an old one was skipped",
+        "one was voided",
+        "all",
+    ],
 )
 def test_the_seven_days_start_at_the_first_of_the_invoices_that_are_unpaid_in_a_row(
     newest_first: list[Invoice], first: str | None

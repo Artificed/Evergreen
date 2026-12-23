@@ -18,6 +18,7 @@ from evergreen.domain.plans import Feature
 from evergreen.domain.records import (
     Record,
     access_record,
+    invoice_record,
     read_access,
     read_subscription,
     subscription_record,
@@ -161,6 +162,7 @@ class BillingTable:
         return replace(
             customer,
             version=int(saved["version"]),
+            invoices=saved.get("invoices", {}),
             state=State(
                 subscription=saved["subscription"] and read_subscription(saved["subscription"]),
                 entitled=frozenset(map(Feature, saved["entitled"])),
@@ -185,6 +187,7 @@ class BillingTable:
                 "subscription": after.subscription and subscription_record(after.subscription),
                 "entitled": sorted(after.entitled),
                 "clock": to_text(after.clock),
+                "invoices": change.fingerprints,
             },
         )
         if customer.version:
@@ -197,6 +200,18 @@ class BillingTable:
             "message": record,
             **expiry(customer.expires_at or change.saved_at + KEEP_MESSAGES),
         }
+        invoices = [
+            self._put(
+                key(partition, f"INVOICE#{sortable(invoice.finalized_at)}#{invoice.id}"),
+                {
+                    **invoice_record(invoice),
+                    **expires,
+                    "page_url": invoice.page_url,
+                    "pdf_url": invoice.pdf_url,
+                },
+            )
+            for invoice in change.invoices
+        ]
         try:
             self._client.transact_write_items(
                 TransactItems=[
@@ -211,6 +226,7 @@ class BillingTable:
                         {**record, **expires},
                     ),
                     self._put(outbox_key(change.saved_at, change.event.id), message),
+                    *invoices,
                 ]
             )
         except self._client.exceptions.TransactionCanceledException as error:

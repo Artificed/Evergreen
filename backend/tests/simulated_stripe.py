@@ -5,8 +5,10 @@ from typing import Any
 
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer, Latest
+from evergreen.domain.events import HANDLED_EVENTS
+from evergreen.domain.invoices import Invoice, InvoiceStatus, Line, first_unpaid
 from evergreen.domain.plans import PRO, Feature, Plan
-from evergreen.domain.subscriptions import Invoice, Status, Subscription, first_unpaid
+from evergreen.domain.subscriptions import Status, Subscription
 
 START = datetime(2027, 1, 1, tzinfo=UTC)
 MONTH = timedelta(days=30)
@@ -14,10 +16,36 @@ TRIAL = timedelta(days=7)
 DRAFT = timedelta(hours=1)
 FIRST_PAYMENT = timedelta(hours=23)
 RETRIES = timedelta(days=14)
+UNPAID_CHANGE = timedelta(hours=23)
 
 LIVE = {Status.ACTIVE, Status.PAST_DUE, Status.TRIALING}
 CUSTOMER = "cus_1"
 CLOCK = "clock_1"
+
+
+def make_invoice(
+    number: int,
+    finalized_at: datetime,
+    status: InvoiceStatus = InvoiceStatus.OPEN,
+    subscription_id: str = "sub_1",
+) -> Invoice:
+    paid = status is InvoiceStatus.PAID
+    return Invoice(
+        id=f"in_{number}",
+        number=f"EVER-{number:04}",
+        subscription_id=subscription_id,
+        status=status,
+        unpaid=status is InvoiceStatus.OPEN,
+        finalized_at=finalized_at,
+        reason="subscription_cycle",
+        currency="usd",
+        total=1000,
+        amount_due=1000,
+        amount_paid=1000 if paid else 0,
+        lines=(Line("Pro (at $10.00 / month)", 1000),),
+        page_url=f"https://invoice.stripe.com/i/in_{number}",
+        pdf_url=f"https://pay.stripe.com/invoice/in_{number}/pdf",
+    )
 
 
 @dataclass
@@ -26,8 +54,19 @@ class Simulated:
     invoices: list[Invoice] = field(default_factory=list)
     charge_at: datetime | None = None
     features_stay: bool = False
+    unpaid_change: str | None = None
 
     def next_step(self) -> datetime | None:
+        steps = (self.end_of_unpaid_change(), self.next_status())
+        return min((step for step in steps if step), default=None)
+
+    def end_of_unpaid_change(self) -> datetime | None:
+        for invoice in self.invoices:
+            if invoice.id == self.unpaid_change:
+                return invoice.finalized_at + UNPAID_CHANGE
+        return None
+
+    def next_status(self) -> datetime | None:
         match self.now.status:
             case Status.INCOMPLETE:
                 return self.now.created + FIRST_PAYMENT
@@ -62,17 +101,24 @@ class SimulatedStripe:
             else subscription
             for each, subscription in listed
         )
+        invoices = [invoice for each in self.subscriptions for invoice in each.invoices]
         self.interrupt()
-        return Latest(found, self.entitled, clock)
+        return Latest(
+            found,
+            self.entitled,
+            clock,
+            tuple(sorted(invoices, key=lambda invoice: int(invoice.id[3:]), reverse=True)),
+        )
 
     def customer_of_charge(self, charge_id: str) -> str | None:
         return CUSTOMER if charge_id == "ch_1" else None
 
     def send(self, kind: str, group: str = CUSTOMER, charge_id: str | None = None) -> None:
         number = len(self.events) + 1
-        self.events.append(
-            StoredEvent(f"evt_{number}", kind, group, self.clock(), charge_id=charge_id)
-        )
+        if kind in HANDLED_EVENTS:
+            self.events.append(
+                StoredEvent(f"evt_{number}", kind, group, self.clock(), charge_id=charge_id)
+            )
 
     @property
     def live(self) -> Simulated | None:
@@ -97,7 +143,8 @@ class SimulatedStripe:
 
     def bill(self, each: Simulated, *, paid: bool) -> None:
         number = sum(len(other.invoices) for other in self.subscriptions) + 1
-        each.invoices.insert(0, Invoice(f"in_{number}", self.time, unpaid=not paid))
+        status = InvoiceStatus.PAID if paid else InvoiceStatus.OPEN
+        each.invoices.insert(0, make_invoice(number, self.time, status, each.now.id))
         self.send("invoice.paid" if paid else "invoice.payment_failed")
 
     def subscribe(self, plan: Plan, *, trial: bool = False) -> None:
@@ -132,8 +179,24 @@ class SimulatedStripe:
         self.send(f"customer.subscription.{kind}")
 
     def change_plan(self, plan: Plan, seats: int = 1) -> None:
-        if self.live and self.live.now.plan is not plan:
-            self.set(self.live, plan=plan, seats=seats)
+        each = self.live
+        if each is None or each.now.plan is plan or each.now.status is Status.PAST_DUE:
+            return
+        self.void_unpaid_change(each)
+        paid = plan.monthly_cents < each.now.plan.monthly_cents or self.card_works is True
+        self.bill(each, paid=paid)
+        if paid:
+            self.set(each, plan=plan, seats=seats)
+        else:
+            each.unpaid_change = each.invoices[0].id
+            self.set(each)
+
+    def void_unpaid_change(self, each: Simulated) -> None:
+        for number, invoice in enumerate(each.invoices):
+            if invoice.id == each.unpaid_change:
+                each.unpaid_change = None
+                each.invoices[number] = replace(invoice, status=InvoiceStatus.VOID, unpaid=False)
+                self.send("invoice.voided")
 
     def cancel_at_the_end(self) -> None:
         if self.live and not self.live.now.cancel_at:
@@ -163,7 +226,9 @@ class SimulatedStripe:
             return
         if each.now.status not in {Status.PAST_DUE, Status.INCOMPLETE}:
             return
-        each.invoices[0] = replace(each.invoices[0], unpaid=False)
+        each.invoices[0] = replace(
+            each.invoices[0], status=InvoiceStatus.PAID, unpaid=False, amount_paid=1000
+        )
         self.send("invoice.paid")
         self.set(each, status=Status.ACTIVE)
 
@@ -198,7 +263,10 @@ class SimulatedStripe:
                 yield step, each
 
     def step(self, each: Simulated) -> None:
-        if each.now.status is Status.INCOMPLETE:
+        ends = each.end_of_unpaid_change()
+        if ends and ends <= self.time:
+            self.void_unpaid_change(each)
+        elif each.now.status is Status.INCOMPLETE:
             self.set(each, status=Status.INCOMPLETE_EXPIRED)
         elif each.now.status is Status.PAST_DUE:
             each.features_stay = True

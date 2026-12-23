@@ -1,10 +1,13 @@
+import json
 from datetime import datetime
+from hashlib import sha256
 from typing import Any
 
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import State
+from evergreen.domain.invoices import Invoice, LateInvoice
 from evergreen.domain.plans import PLANS, Feature
-from evergreen.domain.subscriptions import Invoice, Status, Subscription
+from evergreen.domain.subscriptions import Status, Subscription
 
 type Record = dict[str, Any]
 
@@ -45,8 +48,7 @@ def read_subscription(record: Record) -> Subscription:
         period_end=datetime.fromisoformat(record["period_end"]),
         trial_end=to_moment(record["trial_end"]),
         cancel_at=to_moment(record["cancel_at"]),
-        late_invoice=late
-        and Invoice(late["id"], datetime.fromisoformat(late["finalized_at"]), unpaid=True),
+        late_invoice=late and LateInvoice(late["id"], datetime.fromisoformat(late["finalized_at"])),
     )
 
 
@@ -76,3 +78,24 @@ def state_record(state: State) -> Record:
         "subscription": state.subscription and subscription_record(state.subscription),
         "access": access_record(state.access),
     }
+
+
+def invoice_record(invoice: Invoice) -> Record:
+    return {
+        "id": invoice.id,
+        "number": invoice.number,
+        "status": invoice.status.value,
+        "finalized_at": invoice.finalized_at.isoformat(),
+        "reason": invoice.reason,
+        "currency": invoice.currency,
+        "total": invoice.total,
+        "amount_due": invoice.amount_due,
+        "amount_paid": invoice.amount_paid,
+        "lines": [
+            {"description": line.description, "amount": line.amount} for line in invoice.lines
+        ],
+    }
+
+
+def fingerprint(record: Record) -> str:
+    return sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()[:16]

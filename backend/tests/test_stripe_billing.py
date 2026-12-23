@@ -15,8 +15,9 @@ from evergreen.adapters.stripe_billing import (
     UnknownProductError,
 )
 from evergreen.domain.customers import Customer, Latest, State
+from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plans import PRO, TEAM, Feature
-from evergreen.domain.subscriptions import Invoice, Status, Subscription
+from evergreen.domain.subscriptions import Status, Subscription
 
 CUSTOMER = Customer("customer-1", stripe_id="cus_1")
 ON_A_CLOCK = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
@@ -55,13 +56,33 @@ def subscription(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
     }
 
 
-def invoice(number: int, status: str, reason: str | None = None) -> dict[str, Any]:
+def invoice(
+    number: int, status: str, reason: str | None = None, subscription_id: str | None = "sub_1"
+) -> dict[str, Any]:
+    details = {"subscription": subscription_id}
     return {
         "id": f"in_{number}",
         "object": "invoice",
+        "number": f"EVER-{number}",
+        "parent": {"subscription_details": details} if subscription_id else None,
         "status": status,
         "status_details": {"uncollectible": {"reason": reason}} if reason else None,
         "status_transitions": {"finalized_at": None if status == "draft" else CREATED + number},
+        "billing_reason": "subscription_cycle",
+        "currency": "usd",
+        "total": 1000,
+        "amount_due": 1000,
+        "amount_paid": 1000 if status == "paid" else 0,
+        "lines": {
+            "object": "list",
+            "has_more": False,
+            "data": [
+                {"object": "line_item", "amount": 1500, "description": "Seven seats of Team"},
+                {"object": "line_item", "amount": -500, "description": None},
+            ],
+        },
+        "hosted_invoice_url": f"https://invoice.stripe.com/i/in_{number}",
+        "invoice_pdf": f"https://pay.stripe.com/invoice/in_{number}/pdf",
     }
 
 
@@ -113,7 +134,7 @@ def test_a_customer_without_anything_in_stripe() -> None:
     server = FakeStripe()
 
     assert latest(server) == Latest()
-    assert server.asked == [
+    assert sorted(server.asked, key=lambda asked: asked[0], reverse=True) == [
         (
             "subscriptions",
             {
@@ -123,6 +144,7 @@ def test_a_customer_without_anything_in_stripe() -> None:
                 "expand[0]": "data.test_clock",
             },
         ),
+        ("invoices", {"customer": "cus_1", "limit": "50"}),
         ("entitlements/active_entitlements", {"customer": "cus_1", "limit": "100"}),
     ]
 
@@ -172,9 +194,20 @@ def test_every_subscription_is_read_with_its_plan_and_dates() -> None:
         ([invoice(3, "open"), invoice(2, "void"), invoice(1, "open")], 1),
         ([invoice(2, "uncollectible", "max_payment_attempts"), invoice(1, "paid")], 2),
         ([invoice(3, "open"), invoice(2, "uncollectible", "user_forgiven")], 3),
+        ([invoice(3, "open", subscription_id="sub_2"), invoice(2, "open")], 2),
+        ([invoice(3, "open", subscription_id=None), invoice(2, "open")], 2),
         ([invoice(2, "paid"), invoice(1, "open")], None),
     ],
-    ids=["one", "two and a draft", "one was voided", "given up", "forgiven", "just paid"],
+    ids=[
+        "one",
+        "two and a draft",
+        "one was voided",
+        "given up",
+        "forgiven",
+        "another subscription",
+        "without a subscription",
+        "just paid",
+    ],
 )
 def test_a_late_subscription_knows_its_first_unpaid_invoice(
     newest_first: list[dict[str, Any]], number: int | None
@@ -183,17 +216,38 @@ def test_a_late_subscription_knows_its_first_unpaid_invoice(
 
     [late] = latest(server).subscriptions
 
-    assert late.late_invoice == (
-        number and Invoice(f"in_{number}", at(CREATED + number), unpaid=True)
+    assert late.late_invoice == (number and LateInvoice(f"in_{number}", at(CREATED + number)))
+
+
+def test_every_invoice_that_is_final_is_read() -> None:
+    server = FakeStripe(invoices=[invoice(3, "draft"), invoice(2, "open"), invoice(1, "void")])
+
+    newest, voided = latest(server).invoices
+
+    assert newest == Invoice(
+        id="in_2",
+        number="EVER-2",
+        subscription_id="sub_1",
+        status=InvoiceStatus.OPEN,
+        unpaid=True,
+        finalized_at=at(CREATED + 2),
+        reason="subscription_cycle",
+        currency="usd",
+        total=1000,
+        amount_due=1000,
+        amount_paid=0,
+        lines=(Line("Seven seats of Team", 1500), Line("", -500)),
+        page_url="https://invoice.stripe.com/i/in_2",
+        pdf_url="https://pay.stripe.com/invoice/in_2/pdf",
     )
-    assert ("invoices", {"subscription": "sub_1"}) in server.asked
+    assert (voided.id, voided.status, voided.unpaid) == ("in_1", InvoiceStatus.VOID, False)
 
 
 def test_the_time_of_a_test_clock_comes_with_the_subscription() -> None:
     server = FakeStripe(subscriptions=[subscription(test_clock=CLOCK)])
 
     assert latest(server, ON_A_CLOCK).clock == at(NOW)
-    assert len(server.asked) == 2
+    assert ("test_helpers/test_clocks/clock_1", {}) not in server.asked
 
 
 def test_the_clock_is_asked_when_there_is_no_subscription_yet() -> None:

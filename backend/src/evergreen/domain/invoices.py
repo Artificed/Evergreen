@@ -1,0 +1,52 @@
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+
+
+class InvoiceStatus(StrEnum):
+    OPEN = "open"
+    PAID = "paid"
+    UNCOLLECTIBLE = "uncollectible"
+    VOID = "void"
+
+
+@dataclass(frozen=True, slots=True)
+class Line:
+    description: str
+    amount: int
+
+
+@dataclass(frozen=True, slots=True)
+class Invoice:
+    id: str
+    number: str | None
+    subscription_id: str | None
+    status: InvoiceStatus
+    unpaid: bool
+    finalized_at: datetime
+    reason: str
+    currency: str
+    total: int
+    amount_due: int
+    amount_paid: int
+    lines: tuple[Line, ...] = ()
+    page_url: str | None = None
+    pdf_url: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LateInvoice:
+    id: str
+    finalized_at: datetime
+
+
+def first_unpaid(newest_first: Iterable[Invoice]) -> LateInvoice | None:
+    first = None
+    for invoice in newest_first:
+        if invoice.status is InvoiceStatus.VOID:
+            continue
+        if not invoice.unpaid:
+            break
+        first = LateInvoice(invoice.id, invoice.finalized_at)
+    return first

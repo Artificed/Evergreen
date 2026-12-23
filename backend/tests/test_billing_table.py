@@ -9,6 +9,7 @@ import pytest
 from botocore.exceptions import ClientError
 from memory_store import MemoryStore
 from moto import mock_aws
+from simulated_stripe import make_invoice
 from tables import Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
@@ -21,8 +22,9 @@ from evergreen.domain.changes import (
     change_record,
 )
 from evergreen.domain.customers import Customer, State
+from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice
 from evergreen.domain.plans import PRO, TEAM
-from evergreen.domain.subscriptions import Invoice, Status, Subscription
+from evergreen.domain.subscriptions import Status, Subscription
 
 NOW = datetime(2026, 12, 22, 10, 30, 0, 123456, tzinfo=UTC)
 CUSTOMER = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
@@ -39,7 +41,7 @@ LATE = Subscription(
     period_end=NOW + timedelta(days=28),
     trial_end=NOW - timedelta(days=53),
     cancel_at=NOW + timedelta(days=28),
-    late_invoice=Invoice("in_2", NOW - timedelta(days=2), unpaid=True),
+    late_invoice=LateInvoice("in_2", NOW - timedelta(days=2)),
 )
 
 
@@ -182,18 +184,58 @@ def test_a_change_is_one_row_for_each_thing_that_has_to_know(table: Table) -> No
     assert (event["outcome"], event["done_at"]) == ("applied", NOW.isoformat())
 
 
+def invoice_rows() -> dict[str, str]:
+    return {row["sk"]: row["status"] for row in rows("CUSTOMER#customer-1/INVOICE#")}
+
+
+def test_only_the_invoices_that_changed_are_written_again(table: Table) -> None:
+    def save(number: int, *invoices: Invoice) -> list[str]:
+        event = replace(EVENT, id=f"evt_{number}")
+        table.receive([event])
+        customer = table.customer("cus_1", NOW)
+        assert customer
+        table.save(change(customer, event, latest_invoices=invoices))
+        [entry] = rows(f"CUSTOMER#customer-1/TIMELINE#{NOW.isoformat()}#evt_{number}")
+        return [each["id"] for each in entry["invoices"]]
+
+    first = make_invoice(1, NOW - timedelta(days=30), InvoiceStatus.PAID)
+    second = make_invoice(2, NOW)
+    with_new_link = replace(first, page_url="https://invoice.stripe.com/i/later")
+    paid = replace(second, status=InvoiceStatus.PAID, unpaid=False)
+
+    assert save(1, second, first) == ["in_2", "in_1"]
+    assert save(2, second, with_new_link) == []
+    assert save(3, paid, first) == ["in_2"]
+    assert invoice_rows() == {
+        "INVOICE#2026-11-22T10:30:00.123456+00:00#in_1": "paid",
+        "INVOICE#2026-12-22T10:30:00.123456+00:00#in_2": "paid",
+    }
+
+
+def test_the_links_of_an_invoice_stay_out_of_the_timeline_and_the_message(table: Table) -> None:
+    table.save(change(latest_invoices=(make_invoice(1, NOW),)))
+
+    [invoice] = rows("CUSTOMER#customer-1/INVOICE#")
+    assert invoice["page_url"] == "https://invoice.stripe.com/i/in_1"
+    assert invoice["pdf_url"] == "https://pay.stripe.com/invoice/in_1/pdf"
+    for row in rows("CUSTOMER#customer-1/TIMELINE#") + rows("OUTBOX#"):
+        assert "stripe.com" not in json.dumps(row, default=str)
+
+
 def test_every_row_of_a_demo_customer_expires_with_the_customer(table: Table) -> None:
     expires = NOW.replace(microsecond=0) + timedelta(hours=24)
     demo = Customer("customer-2", stripe_id="cus_2", clock_id="clock_2", expires_at=expires)
     table.register(demo, NOW)
 
-    table.save(change(demo))
+    table.save(change(demo, latest_invoices=(make_invoice(1, NOW),)))
 
     written = rows("CUSTOMER#customer-2") + rows("STRIPE#cus_2") + rows("OUTBOX#")
     written += rows("STRIPE#clock_2")
-    assert len(written) == 7
+    assert len(written) == 8
     assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}
-    assert table.customer("cus_2", NOW) == replace(demo, version=1, state=state())
+    saved = table.customer("cus_2", NOW)
+    assert saved
+    assert saved == replace(demo, version=1, state=state(), invoices=saved.invoices)
     assert table.customer("cus_2", expires - timedelta(seconds=1)) is not None
     assert table.customer("cus_2", expires) is None
 

@@ -12,6 +12,7 @@ from evergreen.domain.changes import (
     change_record,
 )
 from evergreen.domain.customers import Customer
+from evergreen.domain.invoices import Invoice
 from evergreen.domain.records import Record
 
 
@@ -22,9 +23,14 @@ class MemoryStore:
         self.repeats: Counter[str] = Counter()
         self.customers: dict[str, Customer] = {}
         self.lookup: dict[str, str] = {}
+        self.invoices: dict[str, Invoice] = {}
         self.timeline: list[Record] = []
         self.outbox: list[Record] = []
         self._lock = Lock()
+
+    @property
+    def invoice_statuses(self) -> dict[str, str]:
+        return {invoice.id: invoice.status.value for invoice in self.invoices.values()}
 
     def register(self, customer: Customer, _now: datetime) -> None:
         self.customers[customer.id] = customer
@@ -55,8 +61,12 @@ class MemoryStore:
                 raise OldVersionError
             self.finish(change.event, "applied")
             self.customers[change.customer.id] = replace(
-                change.customer, version=change.version, state=change.after
+                change.customer,
+                version=change.version,
+                state=change.after,
+                invoices=change.fingerprints,
             )
+            self.invoices |= {invoice.id: invoice for invoice in change.invoices}
             self.timeline.append(change_record(change))
             self.outbox.append(change_record(change))
 
