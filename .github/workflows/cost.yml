@@ -9,15 +9,23 @@ concurrency:
   group: cost-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   estimate:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    container: ghcr.io/infracost/ci:2@sha256:0048e6b310fa98a0aa85ca8ea355f219b100bf7d66ac525fb3218035ed444bf4
     permissions:
       contents: read
-      pull-requests: write
+    env:
+      INFRACOST_VERSION: 2.24.0
+      INFRACOST_SHA256: 58324a315882e802f5fd513bda84cac40c82db5004f2dd20dccfc06a5c9ea794
+    outputs:
+      change: ${{ steps.compare.outputs.change }}
+      text: ${{ steps.compare.outputs.text }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,7 +39,35 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           path: head
 
-      - run: infracost-ci diff --base-path base --head-path head
+      - name: Install Infracost
+        run: |
+          curl -sSfL "https://github.com/infracost/cli/releases/download/v$INFRACOST_VERSION/infracost-linux-amd64.tar.gz" -o infracost.tar.gz
+          echo "$INFRACOST_SHA256  infracost.tar.gz" | sha256sum --check
+          tar -xzf infracost.tar.gz infracost
+
+      - name: Compare the monthly cost
+        id: compare
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+        run: |
+          ./infracost scan base --json > base.json
+          ./infracost diff head --compare-to base.json --json > change.json
+          head/tools/describe-cost.sh change.json | tee -a "$GITHUB_OUTPUT" | sed -n 's/^text=//p' >> "$GITHUB_STEP_SUMMARY"
+
+  comment:
+    needs: estimate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      PULL_REQUEST: ${{ github.event.pull_request.number }}
+      TEXT: ${{ needs.estimate.outputs.text }}
+    steps:
+      - if: needs.estimate.outputs.change == 'yes'
+        run: gh pr comment "$PULL_REQUEST" --edit-last --create-if-none --body "$TEXT"
+
+      - if: needs.estimate.outputs.change == 'no'
+        run: gh pr comment "$PULL_REQUEST" --edit-last --body "$TEXT" || echo "There is no comment to correct."
