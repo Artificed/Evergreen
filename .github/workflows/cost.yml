@@ -45,8 +45,7 @@ jobs:
           echo "$INFRACOST_SHA256  infracost.tar.gz" | sha256sum --check
           tar -xzf infracost.tar.gz infracost
 
-      - name: Compare the monthly cost
-        id: compare
+      - name: Estimate the monthly cost
         env:
           INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
         run: |
@@ -54,7 +53,10 @@ jobs:
           cp head/infrastructure/bootstrap/example.tfvars base/infrastructure/bootstrap/
           ./infracost scan base --json > base.json
           ./infracost scan head --json > head.json
-          head/tools/describe-cost.sh base.json head.json | tee -a "$GITHUB_OUTPUT"
+
+      - name: Describe the difference
+        id: compare
+        run: head/tools/describe-cost.sh base.json head.json | tee -a "$GITHUB_OUTPUT"
 
   comment:
     needs: estimate
