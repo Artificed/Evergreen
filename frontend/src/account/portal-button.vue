@@ -17,10 +17,10 @@ const isLeaving = useLeaving(portal);
     <ActionButton
       :busy="isLeaving"
       :look="look"
+      waiting="Opening Stripe…"
       @click="portal.start(undefined, ({ url }) => goTo(url))"
     >
-      <template v-if="isLeaving">Opening Stripe…</template>
-      <slot v-else />
+      <slot />
     </ActionButton>
     <ErrorText :error="portal.error" />
   </div>
