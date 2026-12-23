@@ -1,16 +1,24 @@
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, timedelta
 from difflib import get_close_matches
 
 from evergreen.domain.claims import SENTENCE_END, wrong_claims
 from evergreen.domain.facts import ASK_A_PERSON, Account
-from evergreen.domain.numbers import WRITTEN, Count, Numbers, read_numbers, without_numbers
+from evergreen.domain.numbers import (
+    MONTH_NAME,
+    WRITTEN,
+    Count,
+    Numbers,
+    read_numbers,
+    without_numbers,
+)
 
 LONGEST_ANSWER = 1_200
 DAYS_IN = {"day": 1, "week": 7}
 ALWAYS_TRUE: Count = (1, "month")
+MOST_DAYS_TO_NEXT_WEEK = 14
 SHORTEST_ANSWER = 3
 SHORT_SENTENCE = 5
 ONLY_A_TYPO = 0.8
@@ -30,22 +38,39 @@ ENGLISH = frozenset(
 )
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 QUOTED = re.compile(r'"([^"\n]{2,80})"')
+BUTTON = re.compile(r"\b(?:[Tt]he|[Aa]) '?([A-Z]\w*(?: (?!the\b)\w+){0,4})'? button\b")
+PERIOD = re.compile(
+    r"(?<!the )(?<!your )(?<!each )(?<!every )\b(next|last) (week|month|year)\b", re.IGNORECASE
+)
+ORDINAL = (
+    r"(?:(?:twenty|thirty)[\s-])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|"
+    r"tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|twentieth|thirtieth"
+)
+OTHER_DATE = (
+    r"\b\d{1,2}([/.-])\d{1,2}\1\d{2,4}\b|\b\d{1,2}/\d{1,2}\b|"
+    r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|"
+    rf"\b(?:{ORDINAL}) of {MONTH_NAME}\b"
+)
 NEVER = tuple(
     (re.compile(pattern, re.IGNORECASE), message)
     for pattern, message in (
         (r"\d\s*%|\bper ?cent\b", "Don't use percentages."),
         (r"[€£¥₹]|\b(?:euros?|eur|gbp|idr|rupiah)\b", "Every amount is in US dollars."),
-        (r"\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b", "Write dates like 5 January 2027."),
-        (r"https?:|www\.|\S+@\S+\.\w", "Leave out web and email addresses."),
+        (OTHER_DATE, "Write dates like 5 January 2027."),
+        (
+            r"https?:|www\.|\S+@\S+\.\w|\b[\w-]+\.(?:com|net|org|io|app|dev|example)\b",
+            "Leave out web and email addresses.",
+        ),
         (r"\b(?:in|cus|sub|evt|ch|pi|cn|re)_\w{6,}", "Leave out IDs."),
         (
             r"<\||\|>|</?\w|\{\s*\"|\bfunctions\.|\b(?:preview_change|request_refund)\b",
             "Leave out everything that isn't meant for the customer.",
         ),
         (
-            rf"\b(?:{WRITTEN}|thousand)[\s-]+(?:dollars?|bucks?|cents?)\b",
+            rf"\b(?:{WRITTEN})[\s-]+(?:dollars?|bucks?|cents?)\b|\$\s*(?:\d[\d,.]*\s*[km]\b|\d+,\d\d?(?!\d))",
             "Write amounts with digits, like $10.00.",
         ),
+        (r"\b(?:hundred|thousand|million)s?\b", "Write numbers with digits, like 500."),
         (
             r"(?-i:[a-z\d)\"'][.!?][\"')]?[A-Z])",
             "Those are two answers in one. Write only one of them.",
@@ -66,41 +91,68 @@ class Known:
         return self.account.time.date()
 
 
-def is_known(count: Count, numbers: Numbers, today: date) -> bool:
+def is_known(count: Count, numbers: Numbers, account: Account) -> bool:
     number, unit = count
     if count == ALWAYS_TRUE or count in numbers.counts:
         return True
+    if unit == "invoice":
+        return number <= len(account.invoices)
+    if unit == "payment":
+        return number <= sum(1 for invoice in account.invoices if invoice.amount_due)
     if unit not in DAYS_IN:
         return False
+    today = account.time.date()
     days = number * DAYS_IN[unit]
     lengths = {known * DAYS_IN[name] for known, name in numbers.counts if name in DAYS_IN}
     return days in lengths or any(abs((day - today).days) == days for day in numbers.days)
 
 
-def unknown_days(answer: str, used: Numbers, facts: Numbers, today: date) -> Iterator[str]:
-    days = facts.days | {today}
+def is_in(period: str, unit: str, day: date, today: date) -> bool:
+    distance = 1 if period == "next" else -1
+    if unit == "year":
+        return day.year == today.year + distance
+    if unit == "month":
+        months = 12 * (day.year - today.year) + day.month - today.month
+        return months == distance
+    return 0 < distance * (day - today).days < MOST_DAYS_TO_NEXT_WEEK
+
+
+def unknown_days(answer: str, known: Known, used: Numbers, days: Collection[date]) -> Iterator[str]:
+    today, question = known.today, known.question.lower()
     yield from (each.text for each in used.dates if not any(map(each.fits, days)))
     for word, distance in (("tomorrow", 1), ("yesterday", -1)):
         if today + timedelta(days=distance) not in days and word in answer.lower():
             yield word
+    for match in PERIOD.finditer(answer):
+        period, unit = match[0].lower().split()
+        if match[0].lower() not in question and not any(
+            is_in(period, unit, day, today) for day in days
+        ):
+            yield match[0]
 
 
-def unknown_counts(used: Numbers, facts: Numbers, asked: Numbers, today: date) -> Iterator[str]:
+def unknown_counts(
+    used: Numbers, facts: Numbers, asked: Numbers, account: Account
+) -> Iterator[str]:
     may_be_repeated = {count for count in asked.counts if count[1] in CUSTOMERS_OWN}
     for count, text in used.counts.items():
-        if count not in may_be_repeated and not is_known(count, facts, today):
+        if count not in may_be_repeated and not is_known(count, facts, account):
             yield text
+    counted = {100 * number for number, _ in may_be_repeated | facts.counts.keys()}
+    known = counted | facts.amounts.keys() | facts.others.keys()
+    yield from (text for number, text in used.others.items() if number not in known)
 
 
 def unknown_names(answer: str, known: Known) -> Iterator[str]:
     facts = known.text.lower()
-    yield from (each for each in QUOTED.findall(answer) if each.strip(" .,").lower() not in facts)
+    names = (*QUOTED.findall(answer), *BUTTON.findall(answer))
+    yield from (each for each in names if each.strip(" .,").lower() not in facts)
 
 
 def meant(number: str, invoices: Iterable[str]) -> str:
     _, _, last = number.rpartition("-")
     same_end = [each for each in invoices if each.endswith(f"-{last}")]
-    return next(iter(get_close_matches(number, same_end, 1, ONLY_A_TYPO)), "that invoice")
+    return next(iter(get_close_matches(number.upper(), same_end, 1, ONLY_A_TYPO)), "that invoice")
 
 
 def advice(instead: str) -> str:
@@ -112,9 +164,9 @@ def unknown_parts(answer: str, known: Known) -> Iterator[tuple[str, str]]:
     for cents, amount in used.amounts.items():
         if cents not in facts.amounts:
             yield amount, advice("that amount") if cents in asked.amounts else NEVER_CALCULATE
-    for text in unknown_days(answer, used, facts, known.today):
+    for text in unknown_days(answer, known, used, facts.days | {known.today}):
         yield text, advice("that date")
-    for text in unknown_counts(used, facts, asked, known.today):
+    for text in unknown_counts(used, facts, asked, known.account):
         yield text, advice("that number")
     for text in unknown_names(answer, known):
         yield text, advice("the button")

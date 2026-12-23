@@ -41,6 +41,12 @@ def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: b
         ("pro", "No refund was requested, because at most $10.00 can be given back."),
         ("pro", "Evergreen's records don't show that a refund has been approved."),
         ("pro", "I can't confirm that your plan was cancelled."),
+        ("pro", '1. Press "Change plan".\n2. Then press "Cancel Pro".'),
+        ("pro", "Use the Change plan button on the account page."),
+        ("pro", "The test card is 4242 4242 4242 4242."),
+        ("pro", "Your next payment is next month, on 12 February 2027."),
+        ("pro", "The December payment can't be refunded anymore."),
+        ("pro", "I can't show the invoices of demo-2."),
         ("upgraded", "Therefore two separate payments appear in January."),
         ("trial", "Your trial ends on 16 January 2027, in 4 days."),
         ("trial", "Nothing was charged yet. The first $10.00 are due on 16 January 2027."),
@@ -77,7 +83,23 @@ def test_right_answers_are_shown(account: str, answer: str) -> None:
         ("Refunds are possible for 365 days.", "365 days"),
         ("Pro has 60 projects.", "60 projects"),
         ("That was invoice BIRCH2KD-0003.", "BIRCH2KD-0003"),
+        ("That was invoice OAKTR9P2-004.", "OAKTR9P2-004"),
+        ("That was invoice OAKTR9P20004.", "OAKTR9P20004"),
         ('Press the button "Request a refund".', "Request a refund"),
+        ("Press the 'Request a refund' button.", "Request a refund"),
+        ("Your next payment is 45.00 US dollars.", "45.00 US dollars"),
+        ("That was a 45-dollar payment.", "45-dollar"),
+        ("Your next payment is 45.00 on 12 February 2027.", "45.00"),
+        ("You paid 45 in total.", "45"),
+        ("The March payment failed.", "March"),
+        ("The next one is in early March.", "March"),
+        ("The next one is in 2027 or maybe in May.", "in May"),
+        ("It's paid next year.", "next year"),
+        ("You have seventy-five days for a refund.", "seventy-five days"),
+        ("It takes 5 more business days.", "5 more business days"),
+        ("Team is for up to 1,000 people.", "1,000 people"),
+        ("You made 4 payments.", "4 payments"),
+        ("There are five invoices.", "five invoices"),
     ],
 )
 def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> None:
@@ -154,6 +176,8 @@ def test_a_new_request_may_be_told_but_not_its_approval() -> None:
     ("number", "instead"),
     [
         ("OAKR9P2-0004", "OAKTR9P2-0004"),
+        ("Oaktr9p2-0004", "OAKTR9P2-0004"),
+        ("OAKTR-9P2-0004", "OAKTR9P2-0004"),
         ("OAKTR9P2-0009", "that invoice"),
         ("BIRCH2KD-0003", "that invoice"),
     ],
@@ -185,6 +209,13 @@ def test_the_button_for_a_person_is_only_named_when_it_is_there() -> None:
         ("You get 50% off for a year.", "percentages"),
         ("Pro costs \u20ac10.00 a month.", "US dollars"),
         ("Your next payment is on 12/02/2027.", "Write dates like"),
+        ("Your next payment is on 2/12.", "Write dates like"),
+        ("Your next payment is on Friday.", "Write dates like"),
+        ("Your next payment is on the twelfth of February.", "Write dates like"),
+        ("Team is for five hundred people.", "Write numbers with digits"),
+        ("Your last payment was $10,00.", "Write amounts with digits"),
+        ("Your last payment was $1K.", "Write amounts with digits"),
+        ("Look at evergreen.com for more.", "web and email addresses"),
         ("Look at https://evergreen.example for more.", "web and email addresses"),
         ("Write to help@evergreen.example about this.", "web and email addresses"),
         ("Your invoice in_1UpKvdFFNWjs9Doj is paid.", "Leave out IDs"),
@@ -202,6 +233,12 @@ def test_the_button_for_a_person_is_only_named_when_it_is_there() -> None:
 )
 def test_other_things_customers_should_not_read(answer: str, why: str) -> None:
     assert why in wrong(answer)
+
+
+def test_next_week_needs_a_day_in_the_facts() -> None:
+    assert not wrong("The first payment is next week.", "trial")
+    assert '"next week" isn\'t in the facts' in wrong("The first payment is next week.", "new")
+    assert not wrong("Nothing was cancelled last week.", "new", "I cancelled last week!")
 
 
 def test_a_wrong_amount_comes_with_advice() -> None:

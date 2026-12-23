@@ -7,21 +7,25 @@ MONTHS = (
     *("january", "february", "march", "april", "may", "june"),
     *("july", "august", "september", "october", "november", "december"),
 )
-WORDS = {
-    word: number
-    for number, word in enumerate(
-        (
-            *("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"),
-            *("ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen"),
-            *("seventeen", "eighteen", "nineteen", "twenty"),
-        )
-    )
-} | {"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "ninety": 90, "hundred": 100}
-WRITTEN = "|".join(WORDS)
+ONES = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+TEENS = (
+    *("ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen"),
+    *("seventeen", "eighteen", "nineteen"),
+)
+TENS = ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+WORDS = {word: number for number, word in enumerate(("zero", *ONES, *TEENS))} | {
+    word: 10 * number for number, word in enumerate(TENS, 2)
+}
+WRITTEN = rf"(?:{'|'.join(TENS)})[\s-](?:{'|'.join(ONES)})|{'|'.join(WORDS)}"
 
-MONTH = (
-    r"(?P<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
-    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?"
+MONTH_NAME = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+)
+MONTH = rf"(?P<month>{MONTH_NAME})\b\.?"
+OWN_NAME = (
+    r"(?-i:(?P<month>(?:Jan|Febr)uary|March|April|June|July|August|(?:Septem|Octo|Novem|Decem)ber|"
+    r"(?<=[a-z,] )May))\b"
 )
 DAY = r"(?P<day>\d{1,2})(?:st|nd|rd|th)?"
 YEAR = r"(?P<year>20\d{2})"
@@ -37,6 +41,7 @@ DATES = tuple(
         rf"\b{MONTH},?\s+{YEAR}\b",
         r"\b(?P<day>\d{1,2})(?:st|nd|rd|th)\b",
         rf"\b(?:{BEFORE_A_MONTH})\s+{MONTH}",
+        rf"\b{OWN_NAME}",
         rf"\b{YEAR}\b",
     )
 )
@@ -44,18 +49,33 @@ AMOUNT = r"(?P<amount>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
 AMOUNTS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
-        rf"\$\s*{AMOUNT}(?:\s*(?:usd|dollars?)\b)?",
+        rf"\$\s*{AMOUNT}(?:\s*(?:usd|(?:us )?dollars?)\b)?",
         rf"\b(?:usd|us\$)\s*{AMOUNT}",
-        rf"\b{AMOUNT}\s*(?:\$|(?:usd|dollars?|bucks?)\b)",
+        rf"\b{AMOUNT}[\s-]*(?:\$|(?:usd|(?:us )?dollars?|bucks?)\b)",
     )
 )
 CENTS = re.compile(r"\b(?P<cents>\d+)\s*(?:cents?\b|¢)", re.IGNORECASE)
-INVOICE_NUMBER = re.compile(r"\b[A-Z0-9]{4,12}-\d{4}\b")
+INVOICE_NUMBER = re.compile(
+    r"\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4,12}(?:-[A-Z0-9]{1,8})?-\d+\b|"
+    r"\b(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{6,16}(?:-\d+)?\b"
+)
+SAME_UNIT = dict.fromkeys(
+    ("person", "people", "user", "member", "colleague", "teammate"), "seat"
+) | {"charge": "payment"}
+UNIT = "|".join(
+    (
+        *("minute", "hour", "day", "week", "month", "year", "percent"),
+        *("seat", "project", "payment", "invoice", *SAME_UNIT),
+    )
+)
+ADDED = "more|other|further|additional|extra|full|whole|separate|different|business|working"
 COUNT = re.compile(
-    rf"\b(?P<count>\d+|{WRITTEN})[\s-]+(?:\w+\s+)?"
-    r"(?P<unit>minute|hour|day|week|month|year|seat|project|percent)s?\b",
+    rf"\b(?P<count>\d{{1,3}}(?:,\d{{3}})+|\d+|{WRITTEN})[\s-]+"
+    rf"(?:(?:{ADDED})\s+)*(?:\w+\s+)?(?P<unit>{UNIT})s?\b",
     re.IGNORECASE,
 )
+LIST_MARK = re.compile(r"^[ \t]*\d{1,2}[.)](?=\s)", re.MULTILINE)
+LOOSE = re.compile(rf"(?<![A-Za-z])(?<![A-Za-z]-){AMOUNT}")
 
 type Count = tuple[int, str]
 
@@ -87,6 +107,7 @@ class Numbers:
     amounts: dict[int, str]
     dates: tuple[PartOfDate, ...]
     counts: dict[Count, str]
+    others: dict[int, str]
 
     @property
     def days(self) -> frozenset[date]:
@@ -122,20 +143,28 @@ def read_amount(text: str) -> int:
 
 
 def read_count(text: str) -> int:
-    return int(text) if text.isdigit() else WORDS[text.lower()]
+    number = text.replace(",", "")
+    if number.isdigit():
+        return int(number)
+    return sum(WORDS[word] for word in re.split(r"[\s-]", number.lower()))
+
+
+def read_unit(name: str) -> str:
+    return SAME_UNIT.get(name.lower(), name.lower())
 
 
 def read_numbers(text: str) -> Numbers:
-    reader = Reader(text)
+    reader = Reader(LIST_MARK.sub("", text))
     invoices = frozenset(match[0] for match in reader.take(INVOICE_NUMBER))
     amounts = {read_amount(match["amount"]): match[0].strip() for match in reader.take(*AMOUNTS)}
     amounts |= {int(match["cents"]): match[0] for match in reader.take(CENTS)}
     dates = tuple(map(read_date, reader.take(*DATES)))
     counts = {
-        (read_count(match["count"]), match["unit"].lower()): match[0]
+        (read_count(match["count"]), read_unit(match["unit"])): match[0]
         for match in reader.take(COUNT)
     }
-    return Numbers(invoices, amounts, dates, counts)
+    others = {read_amount(match["amount"]): match[0] for match in reader.take(LOOSE)}
+    return Numbers(invoices, amounts, dates, counts, others)
 
 
 def without_numbers(text: str) -> str:
