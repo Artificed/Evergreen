@@ -202,6 +202,33 @@ def test_the_portal_uses_our_own_settings(shop: Shop) -> None:
     }
 
 
+def test_a_new_card_from_the_portal_also_pays_for_the_subscription(shop: Shop) -> None:
+    old = shop.stripe.subscribe("cus_1", status="canceled", default_payment_method="pm_old")
+    current = shop.stripe.subscribe("cus_1", default_payment_method="pm_checkout")
+
+    for _ in range(2):
+        assert shop.post("/v1/portal").status == 200
+
+    assert shop.stripe.customers["cus_1"]["card"] == "pm_checkout"
+    assert current["default_payment_method"] is None
+    assert old["default_payment_method"] == "pm_old"
+    assert len(shop.asked("post", "customers/cus_1")) == len(shop.updates) == 1
+
+
+def test_a_subscription_never_loses_its_only_card(shop: Shop) -> None:
+    def fail(asked: Asked) -> None:
+        if asked.path == "customers/cus_1":
+            raise RefusedError(500, type="api_error")
+
+    subscription = shop.stripe.subscribe("cus_1", default_payment_method="pm_checkout")
+    shop.stripe.before = fail
+
+    answer = shop.post("/v1/portal")
+
+    assert refused(answer) == (503, "billing-unavailable")
+    assert subscription["default_payment_method"] == "pm_checkout"
+
+
 def test_a_sandbox_without_the_plans_is_our_own_error(shop: Shop) -> None:
     shop.stripe.portals = []
 

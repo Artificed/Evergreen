@@ -82,7 +82,8 @@ class FakeStripe(HTTPClient):
         **_: object,
     ) -> tuple[str, int, Mapping[str, str]]:
         parts = urlsplit(url)
-        fields = dict(parse_qsl(parts.query if method == "get" else post_data or ""))
+        form = parts.query if method == "get" else post_data or ""
+        fields = dict(parse_qsl(form, keep_blank_values=True))
         key = {name.lower(): value for name, value in (headers or {}).items()}.get(
             "idempotency-key"
         )
@@ -121,8 +122,12 @@ class FakeStripe(HTTPClient):
     def answer_entitlements(self, *_: object) -> Row:
         return listed([])
 
-    def answer_customers(self, _method: str, _path: list[str], fields: dict[str, str]) -> Row:
-        return self.add(self.customers, "cus", "customer", fields)
+    def answer_customers(self, _method: str, path: list[str], fields: dict[str, str]) -> Row:
+        if not path:
+            return self.add(self.customers, "cus", "customer", fields)
+        customer = self.customers[path[0]]
+        customer["card"] = fields["invoice_settings[default_payment_method]"]
+        return {"id": path[0], "object": "customer"}
 
     def answer_billing_portal(self, method: str, _path: list[str], fields: dict[str, str]) -> Row:
         if method == "get":
@@ -200,6 +205,7 @@ class FakeStripe(HTTPClient):
             "test_clock": self.clocks.get(clock or ""),
             "latest_invoice": f"in_{len(self.subscriptions)}",
             "pending_update": None,
+            "default_payment_method": None,
             "items": listed(
                 [
                     {
@@ -227,6 +233,8 @@ class FakeStripe(HTTPClient):
         [item] = row["items"]["data"]
         if cancel := fields.get("cancel_at_period_end"):
             row["cancel_at"] = item["current_period_end"] if cancel == "true" else None
+        if "default_payment_method" in fields:
+            row["default_payment_method"] = fields["default_payment_method"] or None
         if "items[0][price]" not in fields:
             return row
         assert fields["items[0][id]"] == item["id"]

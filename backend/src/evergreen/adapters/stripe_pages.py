@@ -5,16 +5,28 @@ from typing import TYPE_CHECKING
 import stripe
 from stripe import StripeClient
 
+from evergreen.adapters.stripe_billing import subscriptions_of
 from evergreen.adapters.stripe_catalog import portal_id, price_id
 from evergreen.adapters.stripe_errors import without_details
 from evergreen.adapters.stripe_objects import moment
 from evergreen.domain.customers import Customer
-from evergreen.domain.plan_changes import CheckoutPage, Choice
+from evergreen.domain.plan_changes import ENDED, CheckoutPage, Choice
 
 if TYPE_CHECKING:
     from stripe.params.checkout import SessionCreateParams
 
 CHECKOUT_LASTS = timedelta(hours=1)
+
+
+def move_card_to_customer(client: StripeClient, customer: Customer) -> None:
+    for subscription in subscriptions_of(client, customer):
+        card = subscription.default_payment_method
+        if card is None or subscription.status in ENDED:
+            continue
+        client.v1.customers.update(
+            customer.stripe_id, {"invoice_settings": {"default_payment_method": str(card)}}
+        )
+        client.v1.subscriptions.update(subscription.id, {"default_payment_method": ""})
 
 
 class StripePages:
@@ -56,6 +68,7 @@ class StripePages:
     @without_details()
     def open_portal(self, customer: Customer) -> str:
         client = self._client()
+        move_card_to_customer(client, customer)
         session = client.v1.billing_portal.sessions.create(
             {
                 "customer": customer.stripe_id,
