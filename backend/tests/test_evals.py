@@ -6,10 +6,12 @@ from fake_model import FakeModel, says, uses
 
 from evergreen.assistant.answering import Outcome, answer
 from evergreen.assistant.conversation import ModelError, Reply, Usage
+from evergreen.assistant.prompt import VERSION
 from grading import problems, was_answered
 from questions import EvalCase, read_questions
 
 EXAMPLES = Path(__file__).parents[2] / "frontend/src/assistant/examples.json"
+REPORT = Path(__file__).parents[2] / "docs/evals.md"
 QUESTIONS = {each.id: each for each in read_questions()}
 NEXT_PAYMENT = "Your next payment of $10.00 is on 12 February 2027."
 REFUND = ("request_refund", {"invoice_number": "OAKTR9P2-0004"})
@@ -32,6 +34,10 @@ def test_every_example_on_the_page_is_a_test_question() -> None:
     shown = json.loads(EXAMPLES.read_text()).values()
     texts = {text for each in shown for text in ([each] if isinstance(each, str) else each)}
     assert texts <= {each.asks for each in QUESTIONS.values()}
+
+
+def test_the_published_report_is_about_the_present_prompt() -> None:
+    assert f"with version {VERSION} of the prompt" in REPORT.read_text()
 
 
 @pytest.mark.parametrize("test", QUESTIONS.values(), ids=lambda test: test.id)
