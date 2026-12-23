@@ -25,6 +25,12 @@ class Refusal(StrEnum):
     PAYMENT_OVERDUE = "payment-overdue"
     PREVIEW_GONE = "preview-gone"
     PREVIEW_OUTDATED = "preview-outdated"
+    QUESTION_ANSWERED = "question-answered"
+    QUESTION_LIMIT = "question-limit"
+    QUESTION_NOT_FOUND = "question-not-found"
+    QUESTION_WAITING = "question-waiting"
+    REFUND_DECIDED = "refund-decided"
+    REFUND_NOT_FOUND = "refund-not-found"
     SAME_PLAN = "same-plan"
     SET_TO_CANCEL = "set-to-cancel"
 

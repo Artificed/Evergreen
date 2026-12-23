@@ -144,10 +144,40 @@ KINDS = {
         "The subscription changed after the preview",
         "The price could be different now. Ask for a new preview.",
     ),
+    "question-answered": Kind(
+        HTTPStatus.CONFLICT,
+        "The question doesn't wait for a person",
+        "Somebody answered it already. GET /v1/admin/requests shows what still waits.",
+    ),
+    "question-limit": Kind(
+        HTTPStatus.TOO_MANY_REQUESTS,
+        "This demo account has no questions left",
+        "Every demo account has 20. A new one starts with POST /v1/demo/session.",
+    ),
+    "question-not-found": Kind(
+        HTTPStatus.NOT_FOUND,
+        "There is no question with this ID",
+        "GET /v1/assistant/questions shows all questions of the account.",
+    ),
+    "question-waiting": Kind(
+        HTTPStatus.CONFLICT,
+        "Another question still waits for its answer",
+        "GET /v1/assistant/questions shows when the answer is there.",
+    ),
     "redrive-running": Kind(
         HTTPStatus.CONFLICT,
         "The failed events are already on their way back",
         "GET /v1/admin/dead-letters shows how far that is. Try again when it's finished.",
+    ),
+    "refund-decided": Kind(
+        HTTPStatus.CONFLICT,
+        "Somebody already decided about this refund",
+        "GET /v1/assistant/questions and GET /v1/admin/requests show how it went on.",
+    ),
+    "refund-not-found": Kind(
+        HTTPStatus.NOT_FOUND,
+        "Nobody asked for a refund of this invoice",
+        "GET /v1/admin/requests shows the refunds that wait for a decision.",
     ),
     "request-in-progress": Kind(
         HTTPStatus.CONFLICT,
