@@ -22,7 +22,7 @@ source_profile = default
 region = us-east-1
 ```
 
-Every command in this guide that logs in to AWS uses the account of `AWS_PROFILE`, so run `export AWS_PROFILE=evergreen-production` first for anything about production.
+Every command in this guide that logs in to AWS uses the account of `AWS_PROFILE`. For anything about production, open a new terminal and run `export AWS_PROFILE=evergreen-production` first, because a terminal that has already logged in to the other account stays in it.
 
 Log in to AWS in the terminal, then open a shell that has the right version of every tool:
 
@@ -50,6 +50,12 @@ rm terraform.tfstate*
 For a later change, run `terraform init -reconfigure -backend-config="bucket=$bucket"` and then the same `plan`, check and `apply`. The pipeline can't change this folder, so a pull request that needs a new permission only gets its preview after that.
 
 After a key has been created, wait five minutes before the next deployment. AWS needs that long to accept its alias in permissions.
+
+A new account can only run 10 functions at the same time. Evergreen works with that, but some requests fail when many visitors come at once. This asks AWS for 1,000, which can take a few hours:
+
+```sh
+aws service-quotas request-service-quota-increase --region us-east-1 --service-code lambda --quota-code L-B99A9384 --desired-value 1000
+```
 
 ## 2. GitHub
 

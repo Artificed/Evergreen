@@ -2,6 +2,8 @@
 
 The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
 
+**[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. All payments are tests, and the card 4242 4242 4242 4242 works.
+
 It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An operator can look at every customer, see which events are stuck and why, and send them back.
 
 ## From a change to production
@@ -17,6 +19,7 @@ every night            staging and production compared with the code
                        forgotten previews removed
 ```
 
+- A merge that only changes the docs doesn't start a release.
 - GitHub Actions logs in to AWS with OIDC, so no AWS keys are saved anywhere. Every environment has its own role, which can only manage the resources of that environment.
 - IAM Access Analyzer checks every IAM policy before it gets applied.
 - Each route has its own rate limit, and the routes in API Gateway come from FastAPI's OpenAPI file.
