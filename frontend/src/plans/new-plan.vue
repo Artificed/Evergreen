@@ -17,14 +17,11 @@ const seats = ref(plan.seats_per_price);
 const checkout = useCheckout();
 const isLeaving = useLeaving(checkout);
 
-const label = computed(() => {
-  if (isLeaving.value) {
-    return "Opening Stripe…";
-  }
-  return plan.id === "pro" && NO_TRIAL_YET.has(me.status)
+const label = computed(() =>
+  plan.id === "pro" && NO_TRIAL_YET.has(me.status)
     ? `Try ${TRIAL_DAYS} days for free`
-    : `Choose ${plan.name}`;
-});
+    : `Choose ${plan.name}`,
+);
 
 const choose = () => checkout.start({ plan: plan.id, seats: seats.value }, ({ url }) => goTo(url));
 </script>
@@ -33,7 +30,9 @@ const choose = () => checkout.start({ plan: plan.id, seats: seats.value }, ({ ur
   <PlanRow :plan="plan" :seats="seats">
     <template #controls>
       <SeatField v-if="plan.seats_per_price > 1" v-model="seats" :step="plan.seats_per_price" />
-      <ActionButton :busy="isLeaving" @click="choose">{{ label }}</ActionButton>
+      <ActionButton :busy="isLeaving" waiting="Opening Stripe…" @click="choose">
+        {{ label }}
+      </ActionButton>
     </template>
     <ErrorText :error="checkout.error" />
   </PlanRow>

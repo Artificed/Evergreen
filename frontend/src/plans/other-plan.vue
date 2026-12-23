@@ -19,13 +19,6 @@ const seats = ref((isCurrent.value && me.seats) || plan.seats_per_price);
 const isOpen = computed(() => !preview.data && me.banner === null && me.ends_at === null);
 const isSame = computed(() => isCurrent.value && seats.value === me.seats);
 
-const label = computed(() => {
-  if (preview.isPending) {
-    return "Checking the price…";
-  }
-  return isCurrent.value ? "Change seats" : `Change to ${plan.name}`;
-});
-
 function goBack() {
   preview.reset();
   row.value?.focus();
@@ -40,9 +33,10 @@ function goBack() {
         <ActionButton
           v-if="!isSame"
           :busy="preview.isPending"
+          waiting="Checking the price…"
           @click="preview.start({ plan: plan.id, seats })"
         >
-          {{ label }}
+          {{ isCurrent ? "Change seats" : `Change to ${plan.name}` }}
         </ActionButton>
       </template>
     </template>

@@ -2,7 +2,8 @@ import type { Invoice, Me, SentEmail, TimelineEntry } from "@/api/queries";
 import type { CustomerSummary, FailedEvent, Queue, Workflow } from "@/operator/queries";
 import { CLOCK_ID, makeMe, STRIPE_ID, summaryOf, TOMORROW } from "@/testing/fixtures";
 
-type State = Partial<Omit<FakeApi, "answer" | "forget" | "give" | "refuse" | "sent">>;
+type Tools = "answer" | "forget" | "give" | "hold" | "refuse" | "sent" | "wait";
+type State = Partial<Omit<FakeApi, Tools>>;
 type Answer = { status: number; body: unknown; changes?: State };
 
 const DEMO = "demo-token";
@@ -32,6 +33,7 @@ export class FakeApi {
   isOperator = false;
   readonly sent: { request: string; body: unknown }[] = [];
   private readonly given = new Map<string, Answer>();
+  private readonly held = new Map<string, Promise<void>>();
 
   give(request: string, body: unknown, changes: State = {}) {
     this.given.set(request, { status: 200, body, changes });
@@ -43,6 +45,16 @@ export class FakeApi {
 
   forget() {
     this.given.clear();
+  }
+
+  hold(request: string): () => void {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.held.set(request, promise);
+    return resolve;
+  }
+
+  wait(method: string, url: string) {
+    return this.held.get(`${method} ${new URL(url).pathname}`);
   }
 
   answer(method: string, url: string, body: unknown, login: string | null): Answer {

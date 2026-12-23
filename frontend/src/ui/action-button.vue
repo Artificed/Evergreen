@@ -2,9 +2,21 @@
 import { computed } from "vue";
 import { type ButtonStyle, buttonStyle } from "@/ui/button-style";
 
-type Props = ButtonStyle & { busy?: boolean; disabled?: boolean; type?: "button" | "submit" };
+type Props = ButtonStyle & {
+  busy?: boolean;
+  disabled?: boolean;
+  type?: "button" | "submit";
+  waiting?: string;
+};
 
-const { busy, disabled, look = "solid", size = "normal", type = "button" } = defineProps<Props>();
+const {
+  busy,
+  disabled,
+  look = "solid",
+  size = "normal",
+  type = "button",
+  waiting,
+} = defineProps<Props>();
 
 const isBlocked = computed(() => busy || disabled);
 
@@ -24,6 +36,7 @@ function stopWhenBlocked(event: Event) {
     :type="type"
     @click.capture="stopWhenBlocked"
   >
-    <slot />
+    <template v-if="busy && waiting">{{ waiting }}</template>
+    <slot v-else />
   </button>
 </template>

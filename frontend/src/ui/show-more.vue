@@ -13,6 +13,7 @@ const { query } = defineProps<{ query: PagedQuery }>();
       :disabled="!query.hasNextPage"
       look="plain"
       size="small"
+      waiting="Loading…"
       @click="query.fetchNextPage()"
     >
       {{ query.hasNextPage ? "Show more" : "That's all" }}

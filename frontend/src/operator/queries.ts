@@ -9,6 +9,7 @@ import {
   type Schema,
   startLogin,
 } from "@/api/client";
+import { isMissing } from "@/api/problem";
 import {
   changeSession,
   isBusy,
@@ -66,7 +67,12 @@ export const customerQuery = (id: string) =>
       read(
         admin.GET("/v1/admin/customers/{customer_id}", { params: { path: { customer_id: id } } }),
       ),
-    refetchInterval: ({ state }) => (state.data && isBusy(state.data.account) ? OFTEN : SOMETIMES),
+    refetchInterval: ({ state }) => {
+      if (isMissing(state.error)) {
+        return false;
+      }
+      return state.data && isBusy(state.data.account) ? OFTEN : SOMETIMES;
+    },
   });
 
 export const customerTimelineQuery = (id: string, version: number) =>

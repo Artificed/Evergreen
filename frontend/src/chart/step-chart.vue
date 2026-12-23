@@ -10,7 +10,7 @@ import { useRoom } from "@/chart/use-room";
 import { useShownDay } from "@/chart/use-shown-day";
 
 type Props = {
-  caption: string;
+  caption?: string;
   days: Days;
   label?: string;
   linked?: boolean;
@@ -19,7 +19,18 @@ type Props = {
   fit?: boolean;
 };
 
-const { begins, caption, days, fit, label, linked, movingTo = null } = defineProps<Props>();
+const HOW_TO_READ =
+  "Solid is what happened. Dashed is what comes next if nothing changes. Pull the chart sideways to see other days.";
+
+const {
+  begins,
+  caption = HOW_TO_READ,
+  days,
+  fit,
+  label,
+  linked,
+  movingTo = null,
+} = defineProps<Props>();
 
 const scroller = useTemplateRef<HTMLElement>("scroller");
 const room = useRoom(scroller);

@@ -19,6 +19,7 @@ export function openPage(address: string, changes: Partial<FakeApi> = {}) {
       const text = await request.text();
       const login = request.headers.get("Authorization");
       const { method, url } = request;
+      await api.wait(method, url);
       const { body, status } = api.answer(method, url, text && JSON.parse(text), login);
       return body === null
         ? new HttpResponse(null, { status })

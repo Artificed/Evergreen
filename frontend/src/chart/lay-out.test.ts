@@ -5,6 +5,7 @@ import { FLAG, layOutChart, scaleFor, scaleToFit, topOf, type View } from "@/cha
 const MONDAY = toDay("2027-01-04");
 const FIRST = MONDAY - 40;
 const WIDE = scaleFor(1_000);
+const ROOM = 1_400;
 const LATE_DAYS = 7;
 const FADE = 28;
 
@@ -31,7 +32,7 @@ function layOut(stretches: Stretch[], marks: Mark[], view: Partial<View> = {}) {
   return layOutChart(days, {
     ...WIDE,
     day: today,
-    room: 1_000,
+    room: ROOM,
     widthOf: (text) => text.length * 7,
     ...view,
   });
@@ -74,6 +75,15 @@ describe("the labels", () => {
       expect(marks[0]?.at).toBeLessThan(left + 700);
       expect(marks[0]?.label?.right).toBeLessThanOrEqual(left + 700);
     }
+  });
+
+  it("leave the screen together with their dot", () => {
+    const both = [mark(1, "Trial started"), mark(5, "Paid")];
+    const { left, marks } = layOut([PRO], both, { room: 1_000 });
+    const [gone, seen] = marks;
+    expect(gone?.at).toBeLessThan(left);
+    expect(gone?.label?.right).toBeLessThan(left);
+    expect(seen?.label?.left).toBe((seen?.at ?? 0) - 4);
   });
 
   it("lose their words when there's no room at all, but not their dot", () => {
@@ -141,7 +151,7 @@ describe("the size", () => {
   it("keeps today at the same place on the screen", () => {
     for (const day of [0, 3.4, 20]) {
       const { left, today } = layOut([PRO], [], { day: MONDAY + day });
-      expect(today - left).toBe(300);
+      expect(today - left).toBe(ROOM * 0.3);
     }
   });
 

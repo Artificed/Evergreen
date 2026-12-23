@@ -8,9 +8,13 @@ const demo = useStartDemo();
 
 <template>
   <div>
-    <ActionButton :busy="demo.isPending" size="large" @click="demo.start(undefined)">
-      <template v-if="demo.isPending">Making your account…</template>
-      <slot v-else />
+    <ActionButton
+      :busy="demo.isPending"
+      size="large"
+      waiting="Making your account…"
+      @click="demo.start(undefined)"
+    >
+      <slot />
     </ActionButton>
     <ErrorText :error="demo.error" />
   </div>

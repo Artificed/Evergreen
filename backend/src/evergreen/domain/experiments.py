@@ -45,6 +45,11 @@ class Experiment:
     def is_running(self, now: datetime) -> bool:
         return self.is_recent(now) and self.handled < self.sent
 
+    def was_over_before(self, moment: datetime) -> bool:
+        return (
+            self.handled == self.sent and self.handled_at is not None and self.handled_at < moment
+        )
+
     def wants_a_crash(self, now: datetime) -> bool:
         waits = self.kind is ExperimentKind.CRASH and self.crashed_at is None
         return waits and self.is_running(now)

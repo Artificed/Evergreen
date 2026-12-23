@@ -101,31 +101,31 @@ const emails: [string, SentEmail["kind"], string, string][] = [
     "late_payment.read_only",
     "read_only",
     "Your account is read only now",
-    "We tried for 7 days and couldn't charge your card $10.00 for Evergreen Pro. You can still see everything, but you can't change anything.\n\nChoose a card that works on the billing page. We'll charge it right away and everything works again.",
+    "We tried for 7 days and couldn't charge your card $10.00 for Evergreen Pro. You can still see everything, but you can't change anything.\n\nFix your card on your account page. We'll charge it right away and everything works again.",
   ],
   [
     "late_payment.reminder",
     "payment_reminder",
     "Your payment is still open",
-    "We still couldn't charge your card $10.00 for Evergreen Pro.\n\nYour account only keeps working until 5 February 2027. Choose a card that works on the billing page before then and nothing changes for you.",
+    "We still couldn't charge your card $10.00 for Evergreen Pro.\n\nYour account only keeps working until 5 February 2027. Fix your card on your account page before then and nothing changes for you.",
   ],
   [
     "late_payment.first_email",
     "payment_failed",
     "Your payment didn't go through",
-    "We couldn't charge your card $10.00 for Evergreen Pro.\n\nEverything keeps working until 5 February 2027. Choose a card that works on the billing page before then and we'll charge it right away.",
+    "We couldn't charge your card $10.00 for Evergreen Pro.\n\nEverything keeps working until 5 February 2027. Fix your card on your account page before then and we'll charge it right away.",
   ],
   [
     "email.payment_received",
     "payment_received",
     "Thanks for your payment",
-    "We got your payment of $10.00. You can find invoice EVG-0002 on the billing page.",
+    "We got your payment of $10.00. Invoice EVG-0002 is on your account page.",
   ],
   [
     "email.trial_ending",
     "trial_ending",
     "Your trial ends on 29 December 2026",
-    "Your free trial of Evergreen Pro ends on 29 December 2026. After that it costs $10.00 a month.\n\nIf you don't want to keep it, cancel before then on the billing page and you won't pay anything.",
+    "Your free trial of Evergreen Pro ends on 29 December 2026. After that it costs $10.00 a month.\n\nIf you don't want to keep it, cancel before then on your account page and you won't pay anything.",
   ],
 ];
 

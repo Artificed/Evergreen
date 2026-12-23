@@ -223,9 +223,13 @@ it("says when there is no connection", async () => {
   await expect(read(api.GET("/v1/me"))).rejects.toMatchObject({ code: "offline", status: 0 });
 });
 
-it("doesn't wait forever for an answer", async () => {
-  server.use(http.get("*/v1/me", () => delay("infinite")));
+it.each([
+  ["to load something", 10_000, () => api.GET("/v1/me")],
+  ["when something changes", 35_000, () => api.POST("/v1/portal")],
+])("doesn't wait forever for an answer %s", async (_, longest, ask) => {
+  await startDemo("key-1");
+  server.use(http.all("*/v1/*", () => delay("infinite")));
   const limit = giveUpSoon();
-  await expect(read(api.GET("/v1/me"))).rejects.toMatchObject({ code: "offline" });
-  expect(limit).toHaveBeenCalledWith(35_000);
+  await expect(read<unknown>(ask())).rejects.toMatchObject({ code: "offline" });
+  expect(limit).toHaveBeenCalledExactlyOnceWith(longest);
 });

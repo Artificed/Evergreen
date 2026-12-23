@@ -6,8 +6,8 @@ const at = (seconds: number) => new Date(Date.UTC(2026, 11, 23, 9, 0, seconds)).
 
 describe("sending the last event again", () => {
   it.each([
-    [4, "Stripe's last event, invoice.paid, is on its way again. 4 of 10 arrived."],
-    [10, "invoice.paid arrived 10 more times, and nothing changed."],
+    [4, "The last event is on its way again. 4 of 10 arrived."],
+    [10, "The last event arrived 10 more times and nothing changed, which is how it should be."],
   ])("tells it after %i of 10", (handled, text) => {
     expect(describeExperiment(makeExperiment("resend", { handled }))).toBe(text);
   });
@@ -18,7 +18,7 @@ describe("sending every event again", () => {
     [{ handled: 9 }, "23 events in a random order. 9 of 23 arrived."],
     [
       { handled: 23 },
-      "23 events arrived again in a random order, and everything is still the same.",
+      "23 events arrived again in a random order and everything is still the same, which is how it should be.",
     ],
     [
       { handled: 23, changed: 1 },
@@ -30,7 +30,7 @@ describe("sending every event again", () => {
     ],
     [
       { sent: 1, handled: 1 },
-      "One event arrived again in a random order, and everything is still the same.",
+      "One event arrived again in a random order and everything is still the same, which is how it should be.",
     ],
   ])("tells it for %o", (changes, text) => {
     expect(describeExperiment(makeExperiment("shuffle", { sent: 23, ...changes }))).toBe(text);
@@ -38,8 +38,7 @@ describe("sending every event again", () => {
 });
 
 describe("a crash", () => {
-  const stopped =
-    "The server stopped in the middle of customer.updated, before anything was saved.";
+  const stopped = "The server stopped in the middle of an event, before anything was saved.";
 
   it("waits for an event", () => {
     const waiting = makeExperiment("crash", { event_type: null, sent: 1 });
@@ -48,9 +47,9 @@ describe("a crash", () => {
 
   it.each([
     [null, `${stopped} It tries again after 10 seconds.`],
-    [0, `${stopped} The next try finished it one second later.`],
-    [11, `${stopped} The next try finished it 11 seconds later.`],
-    [190, `${stopped} The next try finished it 3 minutes later.`],
+    [0, `${stopped} The next try finished it one second later, so nothing got lost.`],
+    [11, `${stopped} The next try finished it 11 seconds later, so nothing got lost.`],
+    [190, `${stopped} The next try finished it 3 minutes later, so nothing got lost.`],
   ])("tells when the event was finished, %s seconds later", (seconds, text) => {
     const crashed = makeExperiment("crash", {
       crashed_at: at(0),

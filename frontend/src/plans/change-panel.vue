@@ -16,6 +16,8 @@ const change = useChangePlan();
 const name = computed(() => nameWithSeats(preview.plan, preview.seats));
 const money = (cents: number) => formatMoney(cents, preview.currency);
 
+const isPaid = computed(() => preview.due_today > 0);
+
 const pay = () =>
   change.start(preview, ({ status }) => {
     if (status === "done") {
@@ -29,11 +31,7 @@ onMounted(() => heading.value?.focus());
 <template>
   <section class="mt-5 rounded-panel bg-wash p-5 sm:p-6">
     <h3 ref="heading" class="text-lead" tabindex="-1">
-      {{
-        preview.due_today > 0
-          ? `You pay ${money(preview.due_today)} today`
-          : "You pay nothing today"
-      }}
+      {{ isPaid ? `You pay ${money(preview.due_today)} today` : "You pay nothing today" }}
     </h3>
     <p class="mt-1">
       <template v-if="preview.credit > 0">
@@ -53,7 +51,7 @@ onMounted(() => heading.value?.focus());
           class="border-t border-rule align-top"
         >
           <th class="py-2 pr-6 text-left font-normal" scope="row">{{ description }}</th>
-          <td class="py-2 text-right">{{ money(amount) }}</td>
+          <td class="py-2 text-right whitespace-nowrap">{{ money(amount) }}</td>
         </tr>
       </tbody>
     </table>
@@ -74,10 +72,12 @@ onMounted(() => heading.value?.focus());
       </a>
     </template>
     <div v-else class="mt-6 flex flex-wrap gap-3">
-      <ActionButton :busy="change.isPending" @click="pay">
-        {{
-          preview.due_today > 0 ? `Pay ${money(preview.due_today)} and change` : `Change to ${name}`
-        }}
+      <ActionButton
+        :busy="change.isPending"
+        :waiting="isPaid ? 'Paying…' : 'Changing…'"
+        @click="pay"
+      >
+        {{ isPaid ? `Pay ${money(preview.due_today)} and change` : `Change to ${name}` }}
       </ActionButton>
       <ActionButton look="plain" @click="emit('back')">Go back</ActionButton>
     </div>

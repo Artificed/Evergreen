@@ -21,6 +21,7 @@ export const test = base.extend<Fixtures>({
       const api = Object.assign(new FakeApi(), { signedIn: hasDemo, isOperator });
       await context.route("**/v1/**", async (route) => {
         const request = route.request();
+        await api.wait(request.method(), request.url());
         const { body, status } = api.answer(
           request.method(),
           request.url(),

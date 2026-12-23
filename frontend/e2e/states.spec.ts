@@ -60,6 +60,12 @@ const STATES = {
     invoices: lateInvoices,
     emails: readOnlyEmails,
   },
+  "a plan that ended unpaid": {
+    me: makeMe({ status: "canceled", version: 20 }),
+    entries: readOnlyEntries,
+    invoices: lateInvoices,
+    emails: readOnlyEmails,
+  },
 };
 
 for (const [name, state] of Object.entries(STATES)) {
@@ -184,6 +190,20 @@ test("a problem fits the screen and is accessible", async ({ api, page }) => {
   await expect(mainHeading(page)).toHaveText("Your account couldn't be loaded");
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
+});
+
+test("a page without updates keeps what it has and says so", async ({ api, page }) => {
+  Object.assign(api, STATES["a paid plan"]);
+  await page.goto("/account");
+  await expect(mainHeading(page)).toHaveText("You're on Pro");
+  api.refuse("GET /v1/me", "server-error", 500);
+  const notice = page.getByText("The page can't get updates right now");
+  await expect(notice).toBeInViewport();
+  await expect(mainHeading(page)).toHaveText("You're on Pro");
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
+  api.forget();
+  await expect(notice).toBeHidden();
 });
 
 test("an address that doesn't exist is accessible", async ({ page }) => {

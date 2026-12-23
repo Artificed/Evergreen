@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   MutationCache,
   QueryCache,
   QueryClient,
@@ -8,7 +7,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/vue-query";
-import { computed, reactive } from "vue";
+import { computed, onScopeDispose, reactive } from "vue";
 import { useRouter } from "vue-router";
 import {
   api,
@@ -35,8 +34,11 @@ export type ExperimentKind = Schema<"ExperimentKind">;
 export type Query<Data> = {
   readonly data: Data | undefined;
   readonly error: Error | null;
+  readonly isFetching: boolean;
   readonly refetch: () => unknown;
 };
+
+export type PolledQuery<Data> = Query<Data> & { readonly failureCount: number };
 
 export type PagedQuery = {
   readonly data: { readonly pages: readonly unknown[] } | undefined;
@@ -61,12 +63,16 @@ function expectNews() {
 
 const retry = (failures: number, error: Error) => failures < 2 && isTemporary(error);
 
+const untilItWorks = ({ state }: { state: { status: string } }) =>
+  state.status === "error" && SOMETIMES;
+
 const SESSION = "session";
 
 const sessionQuery = (name: string, { restore }: Session) =>
   queryOptions({
     queryKey: [SESSION, name],
     queryFn: restore,
+    refetchInterval: untilItWorks,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -132,7 +138,7 @@ export const listQuery = <Item>(
   queryOptions({
     queryKey: [name, version],
     queryFn: () => everyPage(load),
-    placeholderData: keepPreviousData,
+    refetchInterval: untilItWorks,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -151,8 +157,9 @@ export function makeQueryClient(): QueryClient {
       closeSessions(client);
     }
   };
+  const always = { networkMode: "always", retry, shallow: true } as const;
   const client = new QueryClient({
-    defaultOptions: { queries: { retry, shallow: true }, mutations: { retry, shallow: true } },
+    defaultOptions: { queries: { ...always, refetchOnReconnect: true }, mutations: always },
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
   });
@@ -161,21 +168,29 @@ export function makeQueryClient(): QueryClient {
 }
 
 type Request<Input> = { input: Input; key: string };
+type OnAnswer<Output> = (output: Output) => void;
 
 export function useAction<Input, Output>(
   run: (request: Request<Input>) => Promise<Output>,
   changes: QueryKey = meQuery.queryKey,
 ) {
   const client = useQueryClient();
+  let isHere = true;
+  onScopeDispose(() => {
+    isHere = false;
+  });
   const { data, error, isPending, isSuccess, mutate, reset, variables } = useMutation({
     mutationFn: run,
-    onSuccess: () => {
+    onSuccess: (output, { onAnswer }: Request<Input> & { onAnswer?: OnAnswer<Output> }) => {
       expectNews();
+      if (isHere) {
+        onAnswer?.(output);
+      }
       return client.invalidateQueries({ queryKey: changes });
     },
   });
-  const start = (input: Input, onSuccess?: (output: Output) => void) =>
-    mutate({ input, key: crypto.randomUUID() }, onSuccess ? { onSuccess } : {});
+  const start = (input: Input, onAnswer?: OnAnswer<Output>) =>
+    mutate({ input, key: crypto.randomUUID(), ...(onAnswer && { onAnswer }) });
   const running = computed(() => (isPending.value ? variables.value?.input : undefined));
   return reactive({ data, error, isPending, isSuccess, reset, running, start });
 }

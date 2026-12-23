@@ -19,6 +19,7 @@ const news = computed(() => describeQueue(queue, events, now.value));
     <ActionButton
       :busy="move.isPending"
       :disabled="isMoving || queue.waiting === 0"
+      waiting="Sending…"
       @click="move.start(undefined)"
     >
       Send everything back

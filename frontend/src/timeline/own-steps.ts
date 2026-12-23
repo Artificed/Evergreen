@@ -18,7 +18,7 @@ export const OWN_STEPS: Readonly<Record<string, Story>> = {
   "email.trial_ending": {
     ...QUIET,
     title: "Evergreen sent an email about the end of the trial",
-    label: "Ends soon",
+    label: "Trial ends soon",
     hasEmail: true,
   },
   "late_payment.first_email": {

@@ -33,10 +33,10 @@ function leave({ url }: Schema<"NextPage">) {
       :busy="isLeaving"
       :look="look"
       :size="size"
+      waiting="Opening the login page…"
       @click="login.start(undefined, leave)"
     >
-      <template v-if="isLeaving">Opening the login page…</template>
-      <slot v-else />
+      <slot />
     </ActionButton>
     <ErrorText :error="login.error" />
   </div>

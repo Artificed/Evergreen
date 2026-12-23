@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
-import { type Invoice, invoicesQuery } from "@/api/queries";
+import { computed } from "vue";
+import { stateOf } from "@/account/account-state";
+import { type Invoice, invoicesQuery, type Me } from "@/api/queries";
+import { useLastLoaded } from "@/api/use-last-loaded";
 import { formatDay, formatMoney } from "@/lib/format";
 import LoadedSection from "@/ui/loaded-section.vue";
 
-const { version } = defineProps<{ version: number }>();
+const { me } = defineProps<{ me: Me }>();
 
 const STATUS: Record<Invoice["status"], string> = {
   open: "Not paid",
@@ -13,7 +16,11 @@ const STATUS: Record<Invoice["status"], string> = {
   void: "Cancelled",
 };
 
-const { state: invoices } = useQuery(() => invoicesQuery(version));
+const invoices = useLastLoaded(useQuery(() => invoicesQuery(me.version)));
+const hasLeftovers = computed(
+  () =>
+    stateOf(me).kind === "ended" && (invoices.data ?? []).some(({ status }) => status === "open"),
+);
 </script>
 
 <template>
@@ -41,12 +48,18 @@ const { state: invoices } = useQuery(() => invoicesQuery(version));
             </a>
             <template v-else>{{ formatDay(finalized_at) }}</template>
           </th>
-          <td class="py-2.5 text-right">{{ formatMoney(total, currency) }}</td>
-          <td :class="{ 'text-alarm': status === 'open' }" class="w-22 py-2.5 text-right">
+          <td class="py-2.5 text-right whitespace-nowrap">{{ formatMoney(total, currency) }}</td>
+          <td
+            :class="{ 'text-alarm': status === 'open' && me.banner }"
+            class="w-22 py-2.5 text-right"
+          >
             {{ STATUS[status] }}
           </td>
         </tr>
       </tbody>
     </table>
+    <p v-if="hasLeftovers" class="mt-3">
+      What isn't paid is from a plan that has ended. Your card won't be charged for it anymore.
+    </p>
   </LoadedSection>
 </template>

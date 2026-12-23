@@ -6,6 +6,7 @@ from evergreen.domain.experiments import Experiment
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.plans import Feature
 from evergreen.domain.subscriptions import Subscription
+from evergreen.domain.time_travel import MOVE_LASTS
 
 
 class ExpiredCustomerError(Exception):
@@ -43,6 +44,10 @@ class ClockMove:
     to: datetime
     given_up_at: datetime
 
+    @property
+    def started_at(self) -> datetime:
+        return self.given_up_at - MOVE_LASTS
+
 
 @dataclass(frozen=True, slots=True)
 class Customer:
@@ -70,6 +75,12 @@ class Customer:
             return None
         clock = self.state.clock
         return self.move.to if clock is None or clock < self.move.to else None
+
+    def shown_experiment(self, now: datetime) -> Experiment | None:
+        last, move = self.experiment, self.move
+        if last is None or not last.is_recent(now):
+            return None
+        return None if move and last.was_over_before(move.started_at) else last
 
 
 def next_state(latest: Latest, now: datetime) -> State:

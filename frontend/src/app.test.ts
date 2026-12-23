@@ -19,6 +19,7 @@ import {
   lateEntries,
   lateInvoices,
   PREVIEW,
+  paidEntries,
   readOnlyEmails,
   readOnlyEntries,
   trialEntries,
@@ -100,12 +101,22 @@ describe("the account", () => {
     expect(day.getByText("Warning on")).toBeVisible();
     await user.click(day.getByText("2 more events arrived and changed nothing"));
     expect(day.getByText("customer.subscription.updated at 14:55")).toBeVisible();
-    expect(await screen.findByRole("cell", { name: "Not paid" })).toBeVisible();
+    expect(await screen.findByRole("cell", { name: "Not paid" })).toHaveClass("text-alarm");
+    expect(screen.queryByText(/Your card won't be charged/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Invoice of 29 January on Stripe's page" }),
     ).toHaveAttribute("href", "https://invoice.stripe.com/i/test");
     expect(screen.getByText("Needs Team")).toBeVisible();
     expect(screen.queryByRole("link", { name: "Change plan" })).not.toBeInTheDocument();
+  });
+
+  it("says that nobody charges the unpaid invoice of a plan that has ended", async () => {
+    openPage("/account", {
+      me: makeMe({ status: "canceled", version: 20 }),
+      invoices: lateInvoices,
+    });
+    expect(await screen.findByText(/Your card won't be charged for it anymore\.$/)).toBeVisible();
+    expect(screen.getByRole("cell", { name: "Not paid" })).not.toHaveClass("text-alarm");
   });
 
   it("says that a late account is read only", async () => {
@@ -148,6 +159,58 @@ describe("the account", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  describe("without a connection", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("says that it can be out of date until the next answer", async () => {
+      const { api, look } = openPage("/account", { me: onPro() });
+      await heading("You're on Pro");
+      api.refuse("GET /v1/me", "server-error", 500);
+      await look({});
+      expect(await screen.findByText(/^The page can't get updates right now/)).toBeVisible();
+      expect(await heading("You're on Pro")).toBeVisible();
+      api.forget();
+      await look({});
+      expect(screen.queryByText(/^The page can't get updates right now/)).not.toBeInTheDocument();
+    });
+
+    it("keeps the old list and loads the new one as soon as it can", async () => {
+      const { api, look } = openPage("/account", { me: onTrial(), entries: trialEntries });
+      const old = "The Pro trial started";
+      expect(await screen.findByRole("heading", { name: old })).toBeVisible();
+      api.refuse("GET /v1/timeline", "server-error", 500);
+      const asked = () => api.sent.filter(({ request }) => request === "GET /v1/timeline").length;
+      const before = asked();
+      await look({ me: onPro({ version: 9 }), entries: paidEntries });
+      await waitFor(() => expect(asked()).toBe(before + 1));
+      expect(screen.getByRole("heading", { name: old })).toBeVisible();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      api.forget();
+      vi.advanceTimersByTime(10_000);
+      const paid = "The trial ended and $10.00 was paid";
+      expect(await screen.findByRole("heading", { name: paid })).toBeVisible();
+    });
+
+    it("tries again by itself when nothing could be loaded", async () => {
+      const { api } = openPage("/account", { invoices: lateInvoices });
+      api.refuse("GET /v1/invoices", "server-error", 500);
+      expect(await screen.findByRole("alert")).toBeVisible();
+      const answer = api.hold("GET /v1/invoices");
+      vi.advanceTimersByTime(10_000);
+      expect(await button("Trying again…")).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByRole("alert")).toBeVisible();
+      api.forget();
+      answer();
+      expect(await screen.findByRole("cell", { name: "Not paid" })).toBeVisible();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
   it("opens Stripe's page to fix the card", async () => {
     const { user, api } = openPage("/account", { me: isLate() });
     api.give("POST /v1/portal", { url: "https://billing.stripe.com/p/session/test" });
@@ -170,6 +233,29 @@ describe("the account", () => {
     fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
     await user.click(await button(name));
     await waitFor(() => expect(goTo).toHaveBeenCalledTimes(2));
+  });
+
+  it("goes to Stripe without waiting for the account", async () => {
+    const { user, api } = openPage("/account", { me: isLate() });
+    api.give("POST /v1/portal", { url: "https://billing.stripe.com/p/session/test" });
+    await button("Fix your card");
+    api.hold("GET /v1/me");
+    await user.click(await button("Fix your card"));
+    await waitFor(() => expect(goTo).toHaveBeenCalledOnce());
+  });
+
+  it("doesn't go to Stripe when the visitor is on another page by then", async () => {
+    const { user, api } = openPage("/account", { me: isLate() });
+    api.give("POST /v1/portal", { url: "https://billing.stripe.com/p/session/test" });
+    const answer = api.hold("POST /v1/portal");
+    await user.click(await button("Fix your card"));
+    await user.click(screen.getByRole("link", { name: "Operator page" }));
+    await heading("The operator page");
+    answer();
+    await user.click(screen.getByRole("link", { name: "Your account" }));
+    expect(await button("Fix your card")).toBeVisible();
+    expect(api.sent.map(({ request }) => request)).toContain("POST /v1/portal");
+    expect(goTo).not.toHaveBeenCalled();
   });
 
   it("undoes a cancellation", async () => {
@@ -203,8 +289,11 @@ describe("the time machine", () => {
     const { user, api, look } = openPage("/account", { me: onTrial() });
     api.give("POST /v1/demo/time", { moving_to: RENEWS });
     const jump = await button(name);
+    const answer = api.hold("POST /v1/demo/time");
     api.me = onTrial({ moving_to: RENEWS });
     await user.click(jump);
+    expect(await screen.findByText("Moving the clock…")).toBeVisible();
+    answer();
     expect(await screen.findByText("Moving to Friday, 29 January")).toBeVisible();
     expect(requests(api)).toEqual([{ request: "POST /v1/demo/time", body: { skip } }]);
     await user.click(jump);
@@ -223,10 +312,13 @@ describe("the time machine", () => {
   });
 
   it("only skips days while a payment is late", async () => {
-    openPage("/account", { me: isLate() });
+    openPage("/account", { me: isLate({ next_payment_fails: true }) });
     expect(await button("Skip 7 days")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^Skip to/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Make the next/ })).not.toBeInTheDocument();
+    expect(await button("Fix your card")).toBeVisible();
+    for (const name of [/^Skip to/, /^Make the next/, "Use a working card"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText("Your card will be declined next time.")).not.toBeInTheDocument();
   });
 
   it("makes the next payment fail and offers a card that works", async () => {
@@ -276,7 +368,7 @@ describe("trying to break it", () => {
       expect(await button(name)).toHaveAttribute("aria-disabled", "true");
     }
     await look({ me: trial("resend", { handled: 10 }) });
-    expect(await screen.findByText(/^invoice\.paid arrived 10 more times/)).toBeVisible();
+    expect(await screen.findByText(/^The last event arrived 10 more times/)).toBeVisible();
     expect(await button("Shuffle")).not.toHaveAttribute("aria-disabled", "true");
   });
 
@@ -390,8 +482,9 @@ describe("a new plan", () => {
   it("has seats for Team, five at a time", async () => {
     const { user, api } = openPage("/account");
     api.refuse("POST /v1/checkout", "already-subscribed", 409);
+    expect(await screen.findByText(/Every 5 seats cost \$30\.00\.$/)).toBeVisible();
     await user.click(await button("More seats"));
-    expect(screen.getByText("$60.00 a month")).toBeVisible();
+    expect(screen.getByText("$60.00 a month for 10 seats")).toBeVisible();
     await user.click(await button("Choose Team"));
     expect(await screen.findByRole("alert")).toHaveTextContent("You already have a plan");
     expect(api.sent).toContainEqual({
@@ -464,7 +557,10 @@ describe("another plan", () => {
     expect(
       screen.getByRole("row", { name: "Unused time on Pro after 01 Jan 2027 -$6.77" }),
     ).toBeVisible();
+    const answer = api.hold("POST /v1/subscription/change");
     await user.click(await button("Pay $53.23 and change"));
+    expect(await button("Paying…")).toHaveAttribute("aria-disabled", "true");
+    answer();
     expect(await screen.findByText(/^Stripe is confirming Team with 10 seats\./)).toBeVisible();
     expect(api.sent).toContainEqual({
       request: "POST /v1/subscription/preview",
@@ -538,6 +634,33 @@ describe("another plan", () => {
     expect(dialog.getByText(/until Friday, 29 January/)).toBeVisible();
     await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
     expect(await screen.findByText(/^Stripe is cancelling Pro\./)).toBeVisible();
+  });
+
+  describe("when Stripe's message is there before the page has looked", () => {
+    it("goes back to the account after a cancellation", async () => {
+      const { user, api } = openPage("/account/plan", { me: onPro() });
+      const me = onPro({ ends_at: RENEWS, version: 9 });
+      api.give("POST /v1/subscription/cancel", { ends_at: RENEWS }, { me });
+      await user.click(await button("Cancel Pro"));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
+      expect(await heading("Your Pro plan ends on 29 January")).toBeVisible();
+      expect(await screen.findByRole("link", { name: "Change plan" })).toBeVisible();
+      expect(screen.queryByText(/^Stripe is cancelling Pro\./)).not.toBeInTheDocument();
+    });
+
+    it("goes back to the account after a change", async () => {
+      const { user, api } = openPage("/account/plan", { me: onPro() });
+      const team = { plan: "team", seats: 10 } as const;
+      const answer = { ...team, status: "done", payment_url: null };
+      api.give("POST /v1/subscription/preview", PREVIEW);
+      api.give("POST /v1/subscription/change", answer, { me: onPro({ ...team, version: 9 }) });
+      await user.click(await button("Change to Team"));
+      await user.click(await button("Pay $53.23 and change"));
+      expect(await heading("You're on Team with 10 seats")).toBeVisible();
+      expect(await screen.findByRole("link", { name: "Change plan" })).toBeVisible();
+      expect(screen.queryByText(/^Stripe is confirming Team/)).not.toBeInTheDocument();
+    });
   });
 
   it("does nothing when the visitor keeps the plan", async () => {
