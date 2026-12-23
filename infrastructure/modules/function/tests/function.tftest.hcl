@@ -69,3 +69,12 @@ run "permissions_are_known_before_they_are_applied" {
     error_message = "A plan has to show the policy in full, so its ARNs can't come from new resources."
   }
 }
+
+run "the_name_and_the_arn_match" {
+  command = apply
+
+  assert {
+    condition     = output.arn == "arn:aws:lambda:us-east-1:123456789012:function:${aws_lambda_function.this.function_name}"
+    error_message = "The ARN in the policies has to be the ARN of the function."
+  }
+}
