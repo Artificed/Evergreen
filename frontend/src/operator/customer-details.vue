@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/vue-query";
 import { computed } from "vue";
 import FeatureList from "@/account/feature-list.vue";
+import { useLastLoaded } from "@/api/use-last-loaded";
 import { layOutDays, toDay } from "@/chart/days";
 import StepChart from "@/chart/step-chart.vue";
 import { formatLongDay } from "@/lib/format";
@@ -18,10 +19,12 @@ import PageTitle from "@/ui/page-title.vue";
 const { customer } = defineProps<{ customer: CustomerDetails }>();
 
 const account = computed(() => customer.account);
-const { state: timeline } = useQuery(() => ({
-  ...customerTimelineQuery(account.value.id, account.value.version),
-  select: inOrder,
-}));
+const timeline = useLastLoaded(
+  useQuery(() => ({
+    ...customerTimelineQuery(account.value.id, account.value.version),
+    select: inOrder,
+  })),
+);
 const days = computed(() => layOutDays(account.value, timeline.data ?? []));
 </script>
 

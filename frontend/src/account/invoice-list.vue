@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
 import { type Invoice, invoicesQuery } from "@/api/queries";
+import { useLastLoaded } from "@/api/use-last-loaded";
 import { formatDay, formatMoney } from "@/lib/format";
 import LoadedSection from "@/ui/loaded-section.vue";
 
@@ -13,7 +14,7 @@ const STATUS: Record<Invoice["status"], string> = {
   void: "Cancelled",
 };
 
-const { state: invoices } = useQuery(() => invoicesQuery(version));
+const invoices = useLastLoaded(useQuery(() => invoicesQuery(version)));
 </script>
 
 <template>

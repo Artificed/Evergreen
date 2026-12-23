@@ -19,6 +19,7 @@ import {
   lateEntries,
   lateInvoices,
   PREVIEW,
+  paidEntries,
   readOnlyEmails,
   readOnlyEntries,
   trialEntries,
@@ -146,6 +147,46 @@ describe("the account", () => {
     await user.click(await button("Try again"));
     expect(await screen.findByText(empty)).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  describe("without a connection", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("keeps the old list and loads the new one as soon as it can", async () => {
+      const { api, look } = openPage("/account", { me: onTrial(), entries: trialEntries });
+      const old = "The Pro trial started";
+      expect(await screen.findByRole("heading", { name: old })).toBeVisible();
+      api.refuse("GET /v1/timeline", "server-error", 500);
+      const asked = () => api.sent.filter(({ request }) => request === "GET /v1/timeline").length;
+      const before = asked();
+      await look({ me: onPro({ version: 9 }), entries: paidEntries });
+      await waitFor(() => expect(asked()).toBe(before + 1));
+      expect(screen.getByRole("heading", { name: old })).toBeVisible();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      api.forget();
+      vi.advanceTimersByTime(10_000);
+      const paid = "The trial ended and $10.00 was paid";
+      expect(await screen.findByRole("heading", { name: paid })).toBeVisible();
+    });
+
+    it("tries again by itself when nothing could be loaded", async () => {
+      const { api } = openPage("/account", { invoices: lateInvoices });
+      api.refuse("GET /v1/invoices", "server-error", 500);
+      expect(await screen.findByRole("alert")).toBeVisible();
+      const answer = api.hold("GET /v1/invoices");
+      vi.advanceTimersByTime(10_000);
+      expect(await button("Trying again…")).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByRole("alert")).toBeVisible();
+      api.forget();
+      answer();
+      expect(await screen.findByRole("cell", { name: "Not paid" })).toBeVisible();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 
   it("opens Stripe's page to fix the card", async () => {

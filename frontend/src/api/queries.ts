@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   MutationCache,
   QueryCache,
   QueryClient,
@@ -35,6 +34,7 @@ export type ExperimentKind = Schema<"ExperimentKind">;
 export type Query<Data> = {
   readonly data: Data | undefined;
   readonly error: Error | null;
+  readonly isFetching: boolean;
   readonly refetch: () => unknown;
 };
 
@@ -61,12 +61,16 @@ function expectNews() {
 
 const retry = (failures: number, error: Error) => failures < 2 && isTemporary(error);
 
+const untilItWorks = ({ state }: { state: { status: string } }) =>
+  state.status === "error" && SOMETIMES;
+
 const SESSION = "session";
 
 const sessionQuery = (name: string, { restore }: Session) =>
   queryOptions({
     queryKey: [SESSION, name],
     queryFn: restore,
+    refetchInterval: untilItWorks,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -132,7 +136,7 @@ export const listQuery = <Item>(
   queryOptions({
     queryKey: [name, version],
     queryFn: () => everyPage(load),
-    placeholderData: keepPreviousData,
+    refetchInterval: untilItWorks,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -151,8 +155,9 @@ export function makeQueryClient(): QueryClient {
       closeSessions(client);
     }
   };
+  const always = { networkMode: "always", retry, shallow: true } as const;
   const client = new QueryClient({
-    defaultOptions: { queries: { retry, shallow: true }, mutations: { retry, shallow: true } },
+    defaultOptions: { queries: { ...always, refetchOnReconnect: true }, mutations: always },
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
   });

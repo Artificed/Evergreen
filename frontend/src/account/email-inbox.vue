@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
 import { inboxQuery } from "@/api/queries";
+import { useLastLoaded } from "@/api/use-last-loaded";
 import { formatDay } from "@/lib/format";
 import { emailAnchor } from "@/timeline/email-anchor";
 import LoadedSection from "@/ui/loaded-section.vue";
 
 const { version } = defineProps<{ version: number }>();
 
-const { state: inbox } = useQuery(() => inboxQuery(version));
+const inbox = useLastLoaded(useQuery(() => inboxQuery(version)));
 </script>
 
 <template>
