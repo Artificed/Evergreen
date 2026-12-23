@@ -1,0 +1,9 @@
+version: "0.3"
+
+projects:
+  - path: infrastructure/bootstrap
+    terraform:
+      vars:
+        environments: [preview, staging, production]
+  - path: infrastructure/environments/staging
+  - path: infrastructure/environments/production

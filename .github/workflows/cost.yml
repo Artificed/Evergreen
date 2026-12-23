@@ -50,6 +50,7 @@ jobs:
         env:
           INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
         run: |
+          cp head/infracost.yml base/infracost.yml
           ./infracost scan base --json > base.json
           ./infracost diff head --compare-to base.json --json > change.json
           head/tools/describe-cost.sh change.json | tee -a "$GITHUB_OUTPUT" | sed -n 's/^text=//p' >> "$GITHUB_STEP_SUMMARY"
