@@ -4,7 +4,7 @@ The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe
 
 **[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. All payments are tests, and the card 4242 4242 4242 4242 works.
 
-It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An operator can look at every customer, see which events are stuck and why, and send them back.
+It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An AI assistant answers questions about the bill and can ask for a refund, which only a person can approve. An operator can look at every customer, see which events are stuck and why, and send them back.
 
 ## From a change to production
 
@@ -52,12 +52,13 @@ Stripe sandbox
   -> processor         asks Stripe for the latest subscription and works out the access
        -> DynamoDB     saves the subscription, access, timeline and a message together
   -> publisher         gets the message from the table's stream
-       -> EventBridge  passes it on to the three functions below
+       -> EventBridge  passes it on to the four functions below
        -> dead-letter queue after an hour of failed tries -> alert
   -> notifier          writes the emails about payments, trials and endings
   -> watcher           starts the workflow of a late payment and ends its waits
   -> collector         pays a late invoice as soon as there is a new card
-       -> one queue for whatever these three can't handle -> alert
+  -> refunder          sends the money of an approved refund back
+       -> one queue for whatever these four can't handle -> alert
 ```
 
 The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. Only sandbox events are accepted.
@@ -75,6 +76,29 @@ The workflow stops early when the payment succeeds or the subscription ends.
 ```
 
 Every unpaid invoice has its own workflow in Step Functions. The days are the customer's own, so in the demo they go by when the test clock moves. Every email is written once, also when a message arrives twice or a function crashes halfway.
+
+## What happens to a question
+
+```text
+"Why was I charged twice?"
+  -> api               saves the question and sets the money for the answer aside,
+                       $0.20 a day for everybody together
+       -> SQS FIFO     a queue of its own, so a slow answer never holds back the billing
+  -> assistant         Bedrock looks for a prompt attack in the question
+       -> Bedrock      gpt-oss-120b gets the question and the facts of this one account
+       -> Python       compares every amount, date and invoice number with the facts
+            -> one more try when something is wrong
+            -> "ask a person" when it's still wrong, or when Bedrock is down
+
+"Please give me my last payment back."
+  -> assistant         asks for the refund, if the invoice and the amount fit the rules
+  -> a person          approves or rejects it on the operator page, next to the same facts
+  -> refunder          the only function with a key that can give money back
+```
+
+- The assistant has two tools, and neither has a field for a customer. The customer ID comes from the login token, so a question can't open another account.
+- Everything that the assistant can do goes through rules in Python. It can show the price of another plan and ask for a refund, and nothing else.
+- Test questions and attacks check the real model [on every pull request that can change an answer](docs/adr/0063-pull-requests-ask-the-test-questions.md).
 
 ## Who gets access
 
@@ -243,3 +267,11 @@ Docker is the only thing to install.
 53. [Operators log in on Cognito's page with a second factor](docs/adr/0053-operators-log-in-on-cognitos-page.md)
 54. [Production has its own AWS account](docs/adr/0054-production-has-its-own-aws-account.md)
 55. [Every environment shares one Stripe sandbox](docs/adr/0055-every-environment-shares-one-stripe-sandbox.md)
+56. [Questions have a queue of their own](docs/adr/0056-questions-have-a-queue-of-their-own.md)
+57. [The assistant gets every fact at once and has two tools](docs/adr/0057-the-assistant-gets-every-fact-at-once.md)
+58. [gpt-oss-120b answers the questions](docs/adr/0058-gpt-oss-120b-answers-the-questions.md)
+59. [Every answer is checked against the facts](docs/adr/0059-every-answer-is-checked-against-the-facts.md)
+60. [A person decides about every refund](docs/adr/0060-a-person-decides-about-every-refund.md)
+61. [The money for an answer is set aside first](docs/adr/0061-the-money-for-an-answer-is-set-aside-first.md)
+62. [The attack check of AWS is only a first filter](docs/adr/0062-the-attack-check-is-only-a-first-filter.md)
+63. [Pull requests ask the test questions](docs/adr/0063-pull-requests-ask-the-test-questions.md)
