@@ -43,9 +43,9 @@ const chart = computed(() =>
   layOutChart(days, { ...scale.value, day: shown.value, room: room.value, widthOf }),
 );
 
-const text = computed(() => {
+const pointedDay = computed(() => {
   if (pointer.value === null) {
-    return caption;
+    return null;
   }
   const day = days.first + Math.floor(pointer.value / scale.value.dayWidth);
   return describeDay(Math.max(days.first, Math.min(day, days.last)), days);
@@ -70,7 +70,10 @@ watch(
 
 <template>
   <figure>
-    <figcaption class="mb-1 min-h-6.5 text-small text-soft">{{ text }}</figcaption>
+    <figcaption class="relative mb-1 min-h-6.5 text-small text-soft">
+      <span :class="{ invisible: pointedDay }">{{ caption }}</span>
+      <span v-if="pointedDay" class="absolute inset-x-0 bottom-0.5">{{ pointedDay }}</span>
+    </figcaption>
     <div class="grid grid-cols-[4.6rem_minmax(0,1fr)]">
       <div aria-hidden="true" class="relative">
         <span
