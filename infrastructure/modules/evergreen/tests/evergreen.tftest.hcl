@@ -121,6 +121,7 @@ run "names_carry_the_environment" {
         module.cleanup_schedule.name,
         module.collector.name,
         module.notifier.name,
+        module.refunder.name,
         module.reminder.name,
         module.timer.name,
         module.watcher.name,
@@ -570,6 +571,15 @@ run "the_assistant_can_only_ask_one_model" {
   }
 }
 
+run "refunds_have_a_key_of_their_own" {
+  command = apply
+
+  assert {
+    condition     = local.refunder_key == "/evergreen/preview/stripe/refunder-key"
+    error_message = "No other function can use the key that gives money back."
+  }
+}
+
 run "the_publisher_can_only_use_its_own_stream_bus_and_queue" {
   command = apply
 
@@ -776,6 +786,11 @@ run "no_listener_hears_what_evergreen_did_itself" {
   assert {
     condition     = local.patterns.collector.detail.event.new_card == [true]
     error_message = "Only a new card is a reason to try a payment again."
+  }
+
+  assert {
+    condition     = local.patterns.refunder.detail.event == { source = ["evergreen"], type = ["refund.approved"] }
+    error_message = "Only the approval of a person sends money back."
   }
 
   assert {

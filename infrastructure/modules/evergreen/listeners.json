@@ -34,6 +34,21 @@
       }
     }
   },
+  "refunder": {
+    "source": [
+      "evergreen.billing"
+    ],
+    "detail": {
+      "event": {
+        "source": [
+          "evergreen"
+        ],
+        "type": [
+          "refund.approved"
+        ]
+      }
+    }
+  },
   "watcher": {
     "source": [
       "evergreen.billing"

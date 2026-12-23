@@ -48,6 +48,7 @@ run "every_role_can_only_do_its_own_work" {
         collector     = data.aws_iam_policy_document.collector.json
         late_payments = data.aws_iam_policy_document.late_payments.json
         notifier      = data.aws_iam_policy_document.notifier.json
+        refunder      = data.aws_iam_policy_document.refunder.json
         reminder      = data.aws_iam_policy_document.save_steps.json
         timer         = data.aws_iam_policy_document.timer.json
         wake_ups      = data.aws_iam_policy_document.wake_ups.json
@@ -86,6 +87,15 @@ run "every_role_can_only_do_its_own_work" {
         "xray:PutTraceSegments",
       ])
       notifier = tolist(["dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage"])
+      refunder = tolist([
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "sqs:SendMessage",
+        "ssm:GetParameter",
+      ])
       reminder = tolist(["dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt"])
       timer = tolist([
         "dynamodb:PutItem",
@@ -118,6 +128,7 @@ run "every_role_can_only_do_its_own_work" {
           data.aws_iam_policy_document.collector.json,
           data.aws_iam_policy_document.late_payments.json,
           data.aws_iam_policy_document.notifier.json,
+          data.aws_iam_policy_document.refunder.json,
           data.aws_iam_policy_document.timer.json,
           data.aws_iam_policy_document.wake_ups.json,
           data.aws_iam_policy_document.watcher.json,
@@ -145,6 +156,7 @@ run "every_policy_is_small_enough_for_aws" {
         data.aws_iam_policy_document.api,
         data.aws_iam_policy_document.assistant,
         data.aws_iam_policy_document.processor,
+        data.aws_iam_policy_document.refunder,
         data.aws_iam_policy_document.timer,
       ] : length(policy.minified_json) <= 9500
     ])
@@ -160,6 +172,7 @@ run "every_role_only_reaches_its_own_rows" {
       for role, policy in {
         assistant = data.aws_iam_policy_document.assistant.json
         notifier  = data.aws_iam_policy_document.notifier.json
+        refunder  = data.aws_iam_policy_document.refunder.json
         reminder  = data.aws_iam_policy_document.save_steps.json
         timer     = data.aws_iam_policy_document.timer.json
         watcher   = data.aws_iam_policy_document.watcher.json
@@ -181,6 +194,7 @@ run "every_role_only_reaches_its_own_rows" {
         "dynamodb:UpdateItem LIMIT#ASSISTANT#*",
       ])
       notifier = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
+      refunder = tolist(["dynamodb:GetItem CUSTOMER#*", "dynamodb:PutItem CUSTOMER#*", "dynamodb:Query CUSTOMER#*"])
       reminder = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
       timer    = tolist(["dynamodb:PutItem WAIT#*", "dynamodb:Query CUSTOMER#*", "dynamodb:UpdateItem WAIT#*"])
       watcher  = tolist(["dynamodb:Query CUSTOMER#*", "dynamodb:Query WAIT#*", "dynamodb:UpdateItem WAIT#*"])
@@ -192,6 +206,7 @@ run "every_role_only_reaches_its_own_rows" {
     condition = alltrue(flatten([
       for policy in [
         data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.refunder.json,
         data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
         data.aws_iam_policy_document.watcher.json,
@@ -208,6 +223,7 @@ run "every_role_only_reaches_its_own_rows" {
     condition = alltrue(flatten([
       for policy in [
         data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.refunder.json,
         data.aws_iam_policy_document.save_steps.json,
         ] : [
         for statement in jsondecode(policy).Statement :
@@ -239,6 +255,7 @@ run "the_queue_for_failures_only_takes_events_of_our_rules" {
             "aws:SourceArn" = [
               "arn:aws:events:us-east-1:123456789012:rule/evergreen-pr-12-billing/evergreen-pr-12-collector",
               "arn:aws:events:us-east-1:123456789012:rule/evergreen-pr-12-billing/evergreen-pr-12-notifier",
+              "arn:aws:events:us-east-1:123456789012:rule/evergreen-pr-12-billing/evergreen-pr-12-refunder",
               "arn:aws:events:us-east-1:123456789012:rule/evergreen-pr-12-billing/evergreen-pr-12-watcher",
               "arn:aws:events:us-east-1:123456789012:rule/evergreen-pr-12-late-payments-failed",
             ]
