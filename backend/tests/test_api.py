@@ -55,15 +55,15 @@ def test_operations_are_named_after_their_function() -> None:
     assert app.openapi()["paths"]["/v1/hello"]["get"]["operationId"] == "hello"
 
 
-def test_every_post_that_changes_something_accepts_an_idempotency_key() -> None:
-    changes_nothing = {"open_portal", "preview_change", "refresh_session"}
+def test_every_post_that_must_not_happen_twice_accepts_an_idempotency_key() -> None:
+    safe_to_repeat = {"open_portal", "preview_change", "refresh_session"}
 
     for operations in app.openapi()["paths"].values():
         if "post" in operations:
             operation = operations["post"]
             names = [each["name"] for each in operation.get("parameters", [])]
             accepts = "Idempotency-Key" in names
-            assert accepts == (operation["operationId"] not in changes_nothing)
+            assert accepts == (operation["operationId"] not in safe_to_repeat)
 
 
 def test_an_unexpected_error_is_logged_and_gives_only_the_request_id(
