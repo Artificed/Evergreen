@@ -60,6 +60,7 @@ class FakeStripe(HTTPClient):
     sessions: dict[str, Row] = field(default_factory=dict)
     subscriptions: dict[str, Row] = field(default_factory=dict)
     answers: dict[str, tuple[Row, Row]] = field(default_factory=dict)
+    prices: list[str] = field(default_factory=lambda: ["pro", "team"])
     portals: list[Row] = field(
         default_factory=lambda: [
             {"id": "bpc_other", "object": "billing_portal.configuration", "metadata": {}},
@@ -116,8 +117,9 @@ class FakeStripe(HTTPClient):
         return answer
 
     def answer_prices(self, _method: str, _path: list[str], fields: dict[str, str]) -> Row:
-        plan = fields["lookup_keys[0]"].split("_")[1]
-        return listed([{"id": f"price_{plan}", "object": "price"}])
+        wanted = fields["lookup_keys[0]"]
+        found = [plan for plan in self.prices if wanted == f"evergreen_{plan}_monthly"]
+        return listed([{"id": f"price_{plan}", "object": "price"} for plan in found])
 
     def answer_entitlements(self, *_: object) -> Row:
         return listed([])

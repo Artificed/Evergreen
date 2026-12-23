@@ -229,11 +229,20 @@ def test_a_subscription_never_loses_its_only_card(shop: Shop) -> None:
     assert subscription["default_payment_method"] == "pm_checkout"
 
 
-def test_a_sandbox_without_the_plans_is_our_own_error(shop: Shop) -> None:
-    shop.stripe.portals = []
+@pytest.mark.parametrize(
+    ("missing", "path", "body", "name"),
+    [
+        ("portals", "/v1/portal", None, "customer portal"),
+        ("prices", "/v1/checkout", {"plan": "pro"}, "evergreen_pro_monthly"),
+    ],
+)
+def test_a_sandbox_without_the_plans_is_our_own_error(
+    shop: Shop, missing: str, path: str, body: dict[str, str] | None, name: str
+) -> None:
+    setattr(shop.stripe, missing, [])
 
-    assert refused(shop.post("/v1/portal")) == (500, "server-error")
-    assert "MissingCatalogError: customer portal" in shop.api.log[0]["exception"]
+    assert refused(shop.post(path, body)) == (500, "server-error")
+    assert f"MissingCatalogError: {name}" in shop.api.log[0]["exception"]
 
 
 def test_an_upgrade_shows_the_price_first_and_then_charges_exactly_that(shop: Shop) -> None:
