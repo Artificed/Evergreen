@@ -74,7 +74,7 @@ Each script below asks for a key of that sandbox without showing it, and refuses
 
 | Script | Permissions of the key |
 | --- | --- |
-| `create-catalog` | Write for Products, Prices, Customer Portal and the features of Entitlements (`product_write`, `plan_write`, `customer_portal_write`, `feature_write`) |
+| `create-catalog` | Write for Products, Prices, Customer Portal, Payment Method Configurations and the features of Entitlements (`product_write`, `plan_write`, `customer_portal_write`, `payment_method_configurations_write`, `feature_write`) |
 | `save-stripe-key` for the processor | Read for Subscriptions, Entitlements, Invoices, Test Clocks, and Charges and Refunds (`subscription_read`, `entitlement_read`, `invoice_read`, `billing_clock_read`, `charge_read`) |
 | `save-stripe-key` for the API | Write for Checkout Sessions, Customer Portal, Customers, Invoices, Payment Methods, Subscriptions and Test Clocks, and Read for Prices (`checkout_session_write`, `customer_portal_write`, `customer_write`, `invoice_write`, `payment_method_write`, `subscription_write`, `billing_clock_write`, `plan_read`) |
 | `connect-stripe` | Write for Webhook Endpoints (`webhook_write`) |
