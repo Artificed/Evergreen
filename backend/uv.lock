@@ -158,6 +158,9 @@ wheels = [
 apigatewayv2 = [
     { name = "mypy-boto3-apigatewayv2" },
 ]
+bedrock-runtime = [
+    { name = "mypy-boto3-bedrock-runtime" },
+]
 cognito-idp = [
     { name = "mypy-boto3-cognito-idp" },
 ]
@@ -471,7 +474,7 @@ api = [
     { name = "mangum" },
 ]
 dev = [
-    { name = "boto3-stubs", extra = ["apigatewayv2", "cognito-idp", "dynamodb", "events", "lambda", "scheduler", "sqs", "ssm", "stepfunctions"] },
+    { name = "boto3-stubs", extra = ["apigatewayv2", "bedrock-runtime", "cognito-idp", "dynamodb", "events", "lambda", "scheduler", "sqs", "ssm", "stepfunctions"] },
     { name = "hypothesis" },
     { name = "jsonata-python" },
     { name = "moto", extra = ["cognitoidp", "dynamodb", "events", "ssm", "stepfunctions"] },
@@ -499,7 +502,7 @@ api = [
     { name = "mangum", specifier = ">=0.22.0" },
 ]
 dev = [
-    { name = "boto3-stubs", extras = ["apigatewayv2", "cognito-idp", "dynamodb", "events", "lambda", "scheduler", "sqs", "ssm", "stepfunctions"], specifier = ">=1.44.23" },
+    { name = "boto3-stubs", extras = ["apigatewayv2", "bedrock-runtime", "cognito-idp", "dynamodb", "events", "lambda", "scheduler", "sqs", "ssm", "stepfunctions"], specifier = ">=1.44.23" },
     { name = "hypothesis", specifier = ">=6.174.1" },
     { name = "jsonata-python", specifier = ">=0.7.2" },
     { name = "moto", extras = ["cognitoidp", "dynamodb", "events", "scheduler", "sqs", "ssm", "stepfunctions"], specifier = ">=5.2.7" },
@@ -838,6 +841,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/53/95/7149e5ac2a997f10be706fb31df5d8792bbe7c0ca5d591f391c03f1bee0e/mypy_boto3_apigatewayv2-1.44.0.tar.gz", hash = "sha256:4b43461497f05ae7ff46fed79e8975b860dc5c80db72448942332dc835f7e24d", size = 41331, upload-time = "2026-11-10T21:49:00.042Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/72/59/65628b7451d7a7863c5c5479eae8998a9dbf6a6e17cc0238dd7b6ca694ce/mypy_boto3_apigatewayv2-1.44.0-py3-none-any.whl", hash = "sha256:2ecea7f84c17bf561a8de4aae23be7e04bf892980916414ed87415402d8935cb", size = 46525, upload-time = "2026-11-10T21:48:57.304Z" },
+]
+
+[[package]]
+name = "mypy-boto3-bedrock-runtime"
+version = "1.44.8"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/51/2a/94f764c7bc1deb4ecccad92510ddff90cd22b74c0e39bcf3d49ef38c8353/mypy_boto3_bedrock_runtime-1.44.8.tar.gz", hash = "sha256:9096147504c87bff54db7b2508ebee74a48dcee2c97ebbb88e6bb48bff501640", size = 31694, upload-time = "2026-11-20T21:38:31.888Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/af/4b/04c50838d8cff08be78e6e51d023a082a36d01f370985f05a256831c8265/mypy_boto3_bedrock_runtime-1.44.8-py3-none-any.whl", hash = "sha256:a9e7f480be733a959cba3ffc0857c453d1687a800c32fbf16c90fe063dca72dc", size = 38097, upload-time = "2026-11-20T21:38:30.542Z" },
 ]
 
 [[package]]
