@@ -21,10 +21,10 @@ if TYPE_CHECKING:
 CHECKOUT_LASTS = timedelta(hours=1)
 LOOK: SessionCreateParamsBrandingSettings = {
     "display_name": "Evergreen",
-    "font_family": "nunito",
+    "font_family": "pt_serif",
     "border_style": "rounded",
     "background_color": "#ffffff",
-    "button_color": "#0d3b2e",
+    "button_color": "#000000",
 }
 
 
