@@ -124,6 +124,7 @@ def change_record(change: Change[StoredEvent] | Change[OwnEvent]) -> Record:
         "version": change.version,
         "at": change.at.isoformat(),
         "tries": change.tries,
+        "again": change.part is not None and change.part.again,
         "event": event_record(change.event),
         "changed": change.changed,
         "before": state_record(change.customer.state),

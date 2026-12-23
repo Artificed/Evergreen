@@ -126,6 +126,8 @@ def test_every_event_again_is_really_applied_and_changes_nothing(lab: Lab) -> No
     again = lab.store.timeline[len(events) :]
     assert [entry["id"] for entry in again] == list(reversed(events))
     assert [(entry["changed"], entry["invoices"]) for entry in again] == [([], [])] * len(events)
+    marks = [entry["again"] for entry in lab.store.timeline]
+    assert marks == [False] * len(events) + [True] * len(events)
 
 
 def test_an_event_that_is_applied_again_is_applied_once_for_every_part(lab: Lab) -> None:

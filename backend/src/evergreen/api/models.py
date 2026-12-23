@@ -218,6 +218,10 @@ class TimelineEntry(Answer):
     version: int
     at: datetime
     tries: int = Field(default=1, description="How many tries it took to handle the event")
+    again: bool = Field(
+        default=False,
+        description="Whether POST /v1/demo/shuffle sent an event that had been handled before",
+    )
     event: EventSummary
     changed: list[str]
     before: CustomerState
