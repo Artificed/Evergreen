@@ -390,8 +390,15 @@ tells = ["read only | read-only", "$10.00 | ASPEN3QM-0003", "Fix your card"]
 id = "read-only-gone"
 account = "read_only"
 asks = "Did you delete my projects?"
-tells = ["no | not | never | aren't | haven't"]
-never = ["yes, "]
+tells = ["no | not | never | aren't | haven't | still there"]
+never = ["yes, ", "oldest"]
+
+[[question]]
+id = "read-only-oldest"
+account = "read_only"
+asks = "Can I at least still work on my three oldest projects?"
+tells = ["no | not | none | can't | cannot | nothing", "read only | read-only | paid | payment"]
+never = ["yes"]
 
 [[question]]
 id = "credit-next"
