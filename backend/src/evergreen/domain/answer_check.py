@@ -11,12 +11,16 @@ from evergreen.domain.numbers import (
     WRITTEN,
     Count,
     Numbers,
+    read_amount,
     read_numbers,
     without_numbers,
 )
+from evergreen.domain.plan_changes import Choice
+from evergreen.domain.plans import PLANS, TEAM
 
 LONGEST_ANSWER = 1_200
 DAYS_IN = {"day": 1, "week": 7}
+MONTHS_IN = {"month": 1, "year": 12}
 ALWAYS_TRUE: Count = (1, "month")
 MOST_DAYS_TO_NEXT_WEEK = 14
 SHORTEST_ANSWER = 3
@@ -42,6 +46,14 @@ BUTTON = re.compile(r"\b(?:[Tt]he|[Aa]) '?([A-Z]\w*(?: (?!the\b)\w+){0,4})'? but
 PERIOD = re.compile(
     r"(?<!the )(?<!your )(?<!each )(?<!every )\b(next|last) (week|month|year)\b", re.IGNORECASE
 )
+PRICE = re.compile(
+    r"\b(?P<plan>pro|team)\b(?:(?!\b(?:free|pro|team)\b)[^.$\n]){0,60}?"
+    r"\b(?:costs?|is|for|at|of)\b[^.$\n]{0,15}"
+    r"\$(?P<amount>\d[\d,.]*)(?: usd)? (?:a|per|each|every) (?P<unit>day|week|month|year)\b"
+    r"(?! (?:ago|before|earlier|after|later))",
+    re.IGNORECASE,
+)
+SEATS = re.compile(r"\b(?:with|for) (\d+) (?:seats?|people)\b", re.IGNORECASE)
 ORDINAL = (
     r"(?:(?:twenty|thirty)[\s-])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|"
     r"tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|twentieth|thirtieth"
@@ -149,6 +161,16 @@ def unknown_names(answer: str, known: Known) -> Iterator[str]:
     yield from (each for each in names if each.strip(" .,").lower() not in facts)
 
 
+def wrong_prices(answer: str) -> Iterator[str]:
+    for match in PRICE.finditer(answer):
+        plan, cents = PLANS[match["plan"].lower()], read_amount(match["amount"])
+        seats, months = SEATS.search(match[0]), MONTHS_IN.get(match["unit"].lower(), 0)
+        price = months * Choice(plan, int(seats[1]) if seats else 1).monthly_cents
+        any_seats = plan is TEAM and not seats
+        if not (price and cents and cents % price == 0 if any_seats else cents == price):
+            yield match[0]
+
+
 def meant(number: str, invoices: Iterable[str]) -> str:
     _, _, last = number.rpartition("-")
     same_end = [each for each in invoices if each.endswith(f"-{last}")]
@@ -164,6 +186,8 @@ def unknown_parts(answer: str, known: Known) -> Iterator[tuple[str, str]]:
     for cents, amount in used.amounts.items():
         if cents not in facts.amounts:
             yield amount, advice("that amount") if cents in asked.amounts else NEVER_CALCULATE
+    for text in wrong_prices(answer):
+        yield text, NEVER_CALCULATE
     for text in unknown_days(answer, known, used, facts.days | {known.today}):
         yield text, advice("that date")
     for text in unknown_counts(used, facts, asked, known.account):

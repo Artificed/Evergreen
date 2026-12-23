@@ -41,6 +41,8 @@ def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: b
         ("pro", "No refund was requested, because at most $10.00 can be given back."),
         ("pro", "Evergreen's records don't show that a refund has been approved."),
         ("pro", "I can't confirm that your plan was cancelled."),
+        ("pro", "Pro costs $10.00 a month, which is $120.00 a year."),
+        ("pro", "Team costs $30.00 a month for every 5 seats."),
         ("pro", '1. Press "Change plan".\n2. Then press "Cancel Pro".'),
         ("pro", "Use the Change plan button on the account page."),
         ("pro", "The test card is 4242 4242 4242 4242."),
@@ -100,6 +102,13 @@ def test_right_answers_are_shown(account: str, answer: str) -> None:
         ("Team is for up to 1,000 people.", "1,000 people"),
         ("You made 4 payments.", "4 payments"),
         ("There are five invoices.", "five invoices"),
+        ("Pro costs $30.00 a month.", "Pro costs $30.00 a month"),
+        ("Pro costs $10.00 a week.", "Pro costs $10.00 a week"),
+        ("Team is $10.00 per month.", "Team is $10.00 per month"),
+        (
+            "Team with 50 seats costs $30.00 a month.",
+            "Team with 50 seats costs $30.00 a month",
+        ),
     ],
 )
 def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> None:
