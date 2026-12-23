@@ -49,6 +49,15 @@ class AccessToken(Answer):
     expires_in: int = Field(description="Seconds until the access token ends")
 
 
+class LoginAddress(Answer):
+    url: str = Field(repr=False, description="The login page, for the browser that asked")
+
+
+class LoginCode(Request):
+    code: str = Field(min_length=1, max_length=2048, repr=False)
+    state: str = Field(max_length=255, repr=False, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class DemoAccount(Answer):
     customer_id: str
     expires_at: datetime
@@ -57,6 +66,10 @@ class DemoAccount(Answer):
 class DemoSession(AccessToken):
     customer_id: str
     expires_at: datetime = Field(description="When the demo account ends")
+
+
+class OperatorSession(AccessToken):
+    expires_at: datetime = Field(description="When the operator has to log in again")
 
 
 class FeatureAccess(Answer):

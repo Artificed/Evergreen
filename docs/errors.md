@@ -58,6 +58,10 @@ Status 422. The list in `errors` has the name of each wrong field and what is wr
 
 Status 422. The `Idempotency-Key` was sent before with another request. Every new request needs a new key.
 
+## login-failed
+
+Status 401. The login of an operator couldn't be finished. It has to come back within 10 minutes to the browser that started it, and the code from the login page works once. `POST /v1/session/operator/start` starts another one.
+
 ## login-needed
 
 Status 401. The request has no access token.
@@ -72,7 +76,7 @@ Status 409. The customer has no subscription that can be changed, cancelled or r
 
 ## not-allowed
 
-Status 403. The account is logged in, but its role can't use this route. The demo controls also need a customer with a test clock.
+Status 403. The account is logged in, but its role can't use this route. An operator also needs to have used a second factor. The demo controls also need a customer with a test clock.
 
 ## not-found
 
@@ -108,7 +112,7 @@ Status 500. Something went wrong on our side. The logs have the details under th
 
 ## session-over
 
-Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` starts a new demo account.
+Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` starts a new demo account, and `POST /v1/session/operator/start` the next login of an operator.
 
 ## set-to-cancel
 

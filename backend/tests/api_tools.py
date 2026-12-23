@@ -23,6 +23,9 @@ KEY = "rk_test_only_for_tests_7xQz"
 STRIPE_KEY = "/evergreen/test/stripe/api-key"
 VISITOR_SECRET = "/evergreen/test/visitor-secret"  # noqa: S105
 VISITOR = "192.0.2.1"
+LOGIN_URL = "https://login.example.com"
+OPERATOR_CLIENT = "the-client-of-operators"
+OPERATOR_PAGE = "https://evergreen.example.com/operator"
 CLOUDFRONT = "198.51.100.7"
 SITE_SECRETS = ("the first secret", "the second secret")
 
@@ -109,6 +112,9 @@ def environment_of_the_api() -> dict[str, str]:
         "STRIPE_KEY_PARAMETER": STRIPE_KEY,
         "VISITOR_SECRET_PARAMETER": VISITOR_SECRET,
         "PAGE_URL": "https://evergreen.example.com",
+        "LOGIN_URL": LOGIN_URL,
+        "OPERATOR_CLIENT_ID": OPERATOR_CLIENT,
+        "OPERATOR_PAGE_URL": OPERATOR_PAGE,
         "LATE_PAYMENTS_ARN": create_late_payments(),
         "ORIGIN_SECRET_HASHES": ",".join(hash_of(secret) for secret in SITE_SECRETS),
         **create_events_queue(),
@@ -202,7 +208,7 @@ class Api:
         return Answer(
             answer["statusCode"],
             answer["headers"],
-            json.loads(answer["body"]),
+            json.loads(answer["body"] or "null"),
             answer.get("cookies", []),
         )
 

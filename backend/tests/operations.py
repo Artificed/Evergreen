@@ -9,6 +9,7 @@ BODIES: dict[str, dict[str, Any]] = {
     "start_checkout": {"plan": "team"},
     "preview_change": {"plan": "team"},
     "change_plan": {"preview_id": str(uuid4())},
+    "finish_login": {"code": "a-code", "state": "a-state"},
 }
 
 

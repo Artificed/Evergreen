@@ -99,6 +99,11 @@ KINDS = {
         "The Idempotency-Key was used for another request",
         "Use a new key for every new request, and the same key only for the same request.",
     ),
+    "login-failed": Kind(
+        HTTPStatus.UNAUTHORIZED,
+        "The login didn't work",
+        "Start again with POST /v1/session/operator/start, in the same browser.",
+    ),
     "login-needed": Kind(
         HTTPStatus.UNAUTHORIZED,
         "This needs an access token",

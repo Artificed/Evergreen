@@ -17,6 +17,7 @@ from evergreen.adapters.dead_letters import DeadLetterQueue
 from evergreen.adapters.demo_limits import DemoLimits
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.adapters.lists import Lists
+from evergreen.adapters.login_page import LoginPage
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.step_functions import LatePayments
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
@@ -108,6 +109,11 @@ def connect_services() -> Services:
             sqs, os.environ["DEAD_LETTERS_URL"], os.environ["DEAD_LETTERS_ARN"]
         ),
         users=users,
+        login_page=LoginPage(
+            os.environ["LOGIN_URL"],
+            os.environ["OPERATOR_CLIENT_ID"],
+            os.environ["OPERATOR_PAGE_URL"],
+        ),
         answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
         visitor_secret=visitor_secret,
         clock=now,

@@ -23,5 +23,14 @@ class SecretCookie:
             samesite="strict",
         )
 
+    def forget(self, response: Response) -> None:
+        response.delete_cookie(
+            self.name, path=self.path, secure=True, httponly=True, samesite="strict"
+        )
+
 
 GUEST_SESSION = SecretCookie("__Secure-evergreen-session", "/v1/session", DEMO_LASTS)
+OPERATOR_SESSION = SecretCookie(
+    "__Secure-evergreen-operator", "/v1/session/operator", timedelta(hours=8)
+)
+LOGIN = SecretCookie("__Secure-evergreen-login", "/v1/session/operator", timedelta(minutes=10))

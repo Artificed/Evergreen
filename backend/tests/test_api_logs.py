@@ -12,7 +12,7 @@ from simulated_stripe import make_invoice
 from stripe_payloads import PERSONAL
 from tables import TABLE
 
-from evergreen.api.cookies import GUEST_SESSION
+from evergreen.api.cookies import GUEST_SESSION, LOGIN, OPERATOR_SESSION
 from evergreen.api.errors import DOCS
 from evergreen.api.log import logger
 
@@ -35,7 +35,8 @@ def strings_in(value: Any) -> Iterator[str]:  # noqa: ANN401
 
 def secrets_in(answer: Answer) -> set[str]:
     links = {text for text in strings_in(answer.body) if text.startswith("https://")}
-    token = {answer.body["access_token"]} if "access_token" in answer.body else set()
+    body = answer.body or {}
+    token = {body["access_token"]} if "access_token" in body else set()
     cookies = {cookie.split(";")[0].split("=", 1)[1] for cookie in answer.cookies}
     return {secret for secret in links | token | cookies if not secret.startswith(DOCS)}
 
@@ -160,11 +161,11 @@ def test_what_a_visitor_types_never_reaches_the_logs(guest: Guest, written: Writ
         guest.api.call(
             operation.method,
             operation.route.replace("{feature}", EMAIL),
-            body={"email": EMAIL, "plan": NAME, "preview_id": PHONE},
+            body={"email": EMAIL, "plan": NAME, "preview_id": PHONE, "code": NAME, "state": EMAIL},
             claims=guest.claims,
             headers={"idempotency-key": EMAIL, "x-name": NAME},
             query=f"cursor={EMAIL}&limit={NAME}",
-            cookies=[f"{GUEST_SESSION.name}={EMAIL}"],
+            cookies=[f"{each.name}={EMAIL}" for each in (GUEST_SESSION, OPERATOR_SESSION, LOGIN)],
         )
     guest.api.call("GET", f"/v1/{EMAIL}", claims=guest.claims)
 

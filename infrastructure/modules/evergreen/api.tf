@@ -220,6 +220,9 @@ module "api" {
     ENVIRONMENT              = var.environment
     IDEMPOTENCY_TABLE_NAME   = module.answers.name
     LATE_PAYMENTS_ARN        = aws_sfn_state_machine.late_payments.arn
+    LOGIN_URL                = module.login.url
+    OPERATOR_CLIENT_ID       = module.login.client_ids.operator
+    OPERATOR_PAGE_URL        = local.operator_page
     ORIGIN_SECRET_HASHES     = join(",", module.site.origin_secret_hashes)
     PAGE_URL                 = "${module.site.url}/account"
     POWERTOOLS_SERVICE_NAME  = "api"

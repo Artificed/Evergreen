@@ -6,6 +6,8 @@ locals {
   openapi    = jsondecode(file("${var.artifacts}/openapi.json"))
   runbooks   = "https://github.com/Artificed/Evergreen/blob/main/docs/runbooks"
 
+  operator_page = "${module.site.url}/operator"
+
   alarm_topic_arns = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
 
   operations = merge([
@@ -22,7 +24,7 @@ locals {
   api_routes = {
     for route, roles in local.roles : route => merge(
       { roles = roles },
-      length(roles) == 0 && startswith(route, "POST ")
+      length(roles) == 0 && !startswith(route, "GET ")
       ? { requests_per_second = 5, burst = 10 }
       : { requests_per_second = 20, burst = 40 },
     )
@@ -69,7 +71,7 @@ module "login" {
 
   name          = "${local.name}-users"
   protected     = !local.is_preview
-  operator_page = "${module.site.url}/operator"
+  operator_page = local.operator_page
 }
 
 module "events" {

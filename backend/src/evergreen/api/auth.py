@@ -1,3 +1,6 @@
+import json
+from base64 import urlsafe_b64decode
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Any
@@ -8,6 +11,7 @@ from fastapi.security import HTTPBearer
 from evergreen.api.errors import Problem
 
 PUBLIC: dict[str, Any] = {"security": []}
+SECOND_FACTOR = "mfa"
 
 
 class Role(StrEnum):
@@ -31,9 +35,22 @@ guest_token = token_of(Role.GUEST, "The access token of a demo account")
 operator_token = token_of(Role.OPERATOR, "The access token of an operator")
 
 
-def read_groups(claim: Any) -> frozenset[str]:  # noqa: ANN401
+def read_names(claim: Any) -> frozenset[str]:  # noqa: ANN401
     names = claim if isinstance(claim, list) else str(claim or "").strip("[]").split()
     return frozenset(names)
+
+
+def read_caller(claims: Mapping[str, Any]) -> Caller:
+    groups, ways = (read_names(claims.get(name)) for name in ("cognito:groups", "amr"))
+    if ways and SECOND_FACTOR not in ways:
+        groups -= {Role.OPERATOR}
+    return Caller(claims["username"], groups)
+
+
+def read_claims(token: str) -> dict[str, Any]:
+    payload = token.split(".")[1]
+    claims: dict[str, Any] = json.loads(urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    return claims
 
 
 def caller(request: Request, *allowed: Role) -> Caller:
@@ -41,7 +58,7 @@ def caller(request: Request, *allowed: Role) -> Caller:
     claims = context.get("authorizer", {}).get("jwt", {}).get("claims", {})
     if claims.get("token_use") != "access":
         raise Problem("login-needed")
-    who = Caller(claims["username"], read_groups(claims.get("cognito:groups")))
+    who = read_caller(claims)
     if who.groups.isdisjoint(allowed):
         raise Problem("not-allowed")
     return who

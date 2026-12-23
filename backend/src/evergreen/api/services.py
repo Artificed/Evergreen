@@ -6,6 +6,7 @@ from typing import Annotated, Protocol
 from fastapi import Depends, Header, Request
 
 from evergreen.adapters.cognito_users import Tokens
+from evergreen.adapters.login_page import LoginTry
 from evergreen.api.auth import Guest
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
@@ -33,6 +34,13 @@ class Users(Protocol):
     def refresh(self, token: str) -> Tokens: ...
 
 
+class Logins(Protocol):
+    def address(self, login: LoginTry) -> str: ...
+    def finish(self, code: str, login: LoginTry) -> Tokens: ...
+    def refresh(self, token: str) -> Tokens: ...
+    def end(self, token: str) -> None: ...
+
+
 class Waits(Protocol):
     def steps(self, customer_id: str) -> dict[str, Step]: ...
 
@@ -53,6 +61,7 @@ class Services:
     late_payments: Runs
     dead_letters: DeadLetters
     users: Users
+    login_page: Logins
     answers: Answers
     visitor_secret: Callable[[], str]
     clock: Callable[[], datetime]

@@ -56,7 +56,14 @@ def test_operations_are_named_after_their_function() -> None:
 
 
 def test_every_post_that_must_not_happen_twice_accepts_an_idempotency_key() -> None:
-    safe_to_repeat = {"open_portal", "preview_change", "refresh_session"}
+    safe_to_repeat = {
+        "finish_login",
+        "open_portal",
+        "preview_change",
+        "refresh_login",
+        "refresh_session",
+        "start_login",
+    }
 
     for operations in app.openapi()["paths"].values():
         if "post" in operations:

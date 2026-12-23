@@ -204,24 +204,35 @@ run "the_openapi_file_says_who_may_use_a_route" {
 
   assert {
     condition = { for route, settings in local.api_routes : route => join(" ", settings.roles) } == {
-      "GET /v1/hello"           = ""
-      "POST /v1/demo/session"   = ""
-      "GET /v1/invoices"        = "operator"
-      "POST /v1/portal"         = "guest"
-      "GET /v1/admin/customers" = "guest operator"
+      "GET /v1/hello"               = ""
+      "POST /v1/demo/session"       = ""
+      "DELETE /v1/session/operator" = ""
+      "GET /v1/invoices"            = "operator"
+      "POST /v1/portal"             = "guest"
+      "GET /v1/admin/customers"     = "guest operator"
     }
     error_message = "A route without a word about its security has to stay closed."
   }
 
   assert {
     condition = { for route, settings in local.api_routes : route => settings.burst } == {
-      "GET /v1/hello"           = 40
-      "POST /v1/demo/session"   = 10
-      "GET /v1/invoices"        = 40
-      "POST /v1/portal"         = 40
-      "GET /v1/admin/customers" = 40
+      "GET /v1/hello"               = 40
+      "POST /v1/demo/session"       = 10
+      "DELETE /v1/session/operator" = 10
+      "GET /v1/invoices"            = 40
+      "POST /v1/portal"             = 40
+      "GET /v1/admin/customers"     = 40
     }
     error_message = "What anybody can start needs a low limit."
+  }
+}
+
+run "operators_come_back_to_their_page" {
+  command = apply
+
+  assert {
+    condition     = local.operator_page == "https://mock.cloudfront.net/operator"
+    error_message = "The login page only sends operators back to this address."
   }
 }
 

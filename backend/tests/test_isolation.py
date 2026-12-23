@@ -16,7 +16,7 @@ from simulated_stripe import make_invoice
 from tables import TABLE, read_rows
 
 from evergreen.adapters.failed_events import FailedEvents
-from evergreen.api.auth import Role, read_groups
+from evergreen.api.auth import Role, read_names
 from evergreen.api.errors import DOCS
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
@@ -24,7 +24,15 @@ from evergreen.domain.events import Failure
 from evergreen.domain.invoices import InvoiceStatus
 
 OTHER_ADDRESS = "198.51.100.7"
-PUBLIC = {"hello", "start_demo", "refresh_session"}
+PUBLIC = {
+    "hello",
+    "start_demo",
+    "refresh_session",
+    "start_login",
+    "finish_login",
+    "refresh_login",
+    "end_login",
+}
 VISITORS_TOO = {"admin_customers", "admin_customer", "admin_timeline", "dead_letters"}
 OPERATORS_ONLY = {"redrive"}
 
@@ -81,7 +89,10 @@ type Tries = list[dict[str, Any]]
 TRIES: dict[str, Callable[[Someone], Tries]] = {
     "hello": lambda _: [{}],
     "start_demo": lambda other: [{}, {"headers": {"idempotency-key": other.key}}],
-    "refresh_session": lambda _: [{}],
+    **dict.fromkeys(
+        ("refresh_session", "start_login", "refresh_login", "end_login"), lambda _: [{}]
+    ),
+    "finish_login": lambda other: [{"body": {"code": other.id, "state": other.id}}],
     "me": lambda _: [{}],
     "access": lambda _: [{}],
     "invoices": lambda other: [
@@ -341,7 +352,7 @@ def test_every_other_route_checks_who_is_asking(
 ) -> None:
     expired = make_customer(1, expires_at=datetime.now(UTC).replace(microsecond=0))
     api.table.register(expired, NOW)
-    roles = read_groups(claims and claims["cognito:groups"])
+    roles = read_names(claims and claims["cognito:groups"])
 
     for name in OPERATIONS.keys() - PUBLIC:
         operation = OPERATIONS[name]
