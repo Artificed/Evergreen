@@ -124,6 +124,7 @@ PRO_LATE = replace(
     status=Status.PAST_DUE,
     late_invoice=LateInvoice("in_ASPEN3QM-0003", on("2027-01-02")),
 )
+TEAM_TRIED = plan(TEAM, "2027-01-08", "2027-02-08", seats=5)
 TEAM_BEFORE = plan(TEAM, "2027-01-08", "2027-02-08", seats=10)
 PRO_WITH_CREDIT = plan(PRO, "2027-01-08", "2027-02-08")
 PRO_UNPAID = replace(
@@ -197,6 +198,36 @@ ACCOUNTS = {
             changed("2027-01-13", PRO_BEFORE, TEAM_AFTER),
             sent("2027-01-03", "email.payment_received"),
             changed("2026-12-27", None, PRO_BEFORE),
+        ],
+    ),
+    "back_on_pro": account(
+        "2027-01-18",
+        PRO_STARTED,
+        [
+            paid(
+                "LARCH4VD-0004",
+                "2027-01-15",
+                CHANGED,
+                Line("Unused time on 5 × Team after 15 Jan 2027", -2323),
+                Line("Remaining time on Pro after 15 Jan 2027", 774),
+            ),
+            paid(
+                "LARCH4VD-0003",
+                "2027-01-12",
+                CHANGED,
+                Line("Unused time on Pro after 12 Jan 2027", -871),
+                Line("Remaining time on 5 × Team after 12 Jan 2027", 2613),
+            ),
+            paid("LARCH4VD-0002", "2027-01-08", RENEWED, PRO_MONTH),
+            paid("LARCH4VD-0001", "2027-01-01", STARTED, FREE_TRIAL),
+        ],
+        [
+            changed("2027-01-15", TEAM_TRIED, PRO_STARTED),
+            sent("2027-01-12", "email.payment_received"),
+            changed("2027-01-12", PRO_STARTED, TEAM_TRIED),
+            sent("2027-01-08", "email.payment_received"),
+            changed("2027-01-08", PRO_TRIED, PRO_STARTED),
+            changed("2027-01-01", None, PRO_TRIED),
         ],
     ),
     "cancelled": account(

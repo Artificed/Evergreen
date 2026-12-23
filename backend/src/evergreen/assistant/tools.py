@@ -1,12 +1,11 @@
 from dataclasses import dataclass, field
-from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evergreen.domain.emails import day, dollars
-from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, about_the_rest, named
+from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, about_the_credit, named
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.numbers import wished_amounts
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
@@ -74,19 +73,19 @@ REQUEST_REFUND = Tool(
 TOOLS = (PREVIEW_CHANGE, REQUEST_REFUND)
 
 
-def why_not(reason: NoRefund, invoice: Invoice, most: int, time: datetime) -> str:
-    number, ends, rest = invoice.number, refund_ends(invoice), ""
+def why_not(reason: NoRefund, account: Account, invoice: Invoice) -> str:
+    number, ends, credit = invoice.number, refund_ends(invoice), ""
     match reason:
         case NoRefund.ALREADY_ASKED:
             why = "one was already asked for. The facts say when that was and what a person decided"
         case NoRefund.NOTHING_PAID:
             why = "there is no payment to give back"
         case NoRefund.TOO_LATE if ends:
-            why = f"that was only possible until {day(ends)} and today is {day(time)}"
+            why = f"that was only possible until {day(ends)} and today is {day(account.time)}"
         case _:
-            why = f"at most {dollars(most)} can be given back"
-            rest = about_the_rest(invoice, most)
-    return f"No refund was requested for invoice {number}, because {why}.{rest}"
+            why = f"at most {dollars(account.refundable(invoice))} can be given back"
+            credit = about_the_credit(account, invoice)
+    return f"No refund was requested for invoice {number}, because {why}.{credit}"
 
 
 def wanted(amount: Decimal | None, question: str, most: int) -> int | None:
@@ -169,7 +168,7 @@ class Toolbox:
         try:
             cents = check_refund(invoice, amount, account.refunds, most, account.time)
         except NoRefundError as error:
-            return Result(why_not(error.reason, invoice, most, account.time), ok=False)
+            return Result(why_not(error.reason, account, invoice), ok=False)
         self.refund = Refund(
             invoice_id=invoice.id,
             number=number,
@@ -184,10 +183,10 @@ class Toolbox:
             f" If they wrote about cancelling, say that {plan.name} isn't cancelled and which "
             "button does that."
         )
-        rest = about_the_rest(invoice, most) if cents == most else ""
+        credit = about_the_credit(account, invoice) if cents == most else ""
         return Result(
             f"Tell the customer: A refund of {dollars(cents)} for invoice {number} is requested."
-            f"{rest} A person at Evergreen decides about it, and the decision shows up right "
+            f"{credit} A person at Evergreen decides about it, and the decision shows up right "
             f"below this answer. Nothing was paid back yet.{cancelling if goes_on else ''} "
             f'Leave out "{ASK_A_PERSON}".'
         )

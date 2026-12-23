@@ -73,7 +73,7 @@ def test_a_refund_is_requested_for_an_own_invoice(amount: float | None, cents: i
             "downgraded",
             "HAZEL6RB-0001",
             60,
-            "$29.36 can be given back. The other $30.64 became credit for the next payments.",
+            "More isn't possible, because the credit of $30.64 stays for the next payments.",
         ),
         ("pro", "OAKTR9P2-0001", None, "there is no payment to give back"),
         ("pro", "OAKTR9P2-0004", -5, "The arguments don't fit"),
@@ -127,7 +127,7 @@ def test_credit_is_not_part_of_a_refund() -> None:
     assert result.ok
     assert toolbox.refund
     assert toolbox.refund.amount == 2936
-    assert "The other $30.64 became credit for the next payments." in result.text
+    assert "because the credit of $30.64 stays for the next payments." in result.text
 
 
 def test_credit_is_only_named_when_it_matters() -> None:

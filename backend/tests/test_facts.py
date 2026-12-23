@@ -61,9 +61,12 @@ ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
         ("credit", "After that payment, $20.64 of the credit is left."),
         ("credit", "a credit of $30.64 for the next payments"),
         ("credit", "  - A refund isn't possible, because nothing was paid for this invoice."),
+        ("back_on_pro", "A refund of up to $11.93 is possible until 26 January 2027. More isn't"),
+        ("back_on_pro", "because the credit of $15.49 stays for the next payments.\n"),
+        ("back_on_pro", "A refund of up to $10.00 is possible until 22 January 2027.\n"),
         (
             "downgraded",
-            "until 22 January 2027. The other $30.64 became credit for the next payments.",
+            "More isn't possible, because the credit of $30.64 stays for the next payments.",
         ),
         ("ended", "Pro ended on 18 December 2026, because it wasn't paid."),
         ("ended", "$10.00, never paid, and it won't be charged anymore"),
