@@ -26,6 +26,9 @@ class State:
     clock: datetime | None = None
     access: Access = FREE_ACCESS
 
+    def time(self, now: datetime) -> datetime:
+        return self.clock or now
+
 
 @dataclass(frozen=True, slots=True)
 class Customer:
@@ -50,4 +53,4 @@ def next_state(latest: Latest, now: datetime) -> State:
 
 
 def access_now(state: State, now: datetime) -> Access:
-    return decide(state.subscription, state.entitled, state.clock or now)
+    return decide(state.subscription, state.entitled, state.time(now))
