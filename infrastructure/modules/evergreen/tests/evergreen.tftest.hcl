@@ -97,6 +97,7 @@ run "names_carry_the_environment" {
         module.notifier.name,
         module.reminder.name,
         module.timer.name,
+        module.watcher.name,
         module.table.name,
         module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
@@ -572,6 +573,11 @@ run "the_workflow_starts_the_real_functions" {
     }
     error_message = "Every step has to start the function of this environment."
   }
+
+  assert {
+    condition     = module.watcher.name == "evergreen-pr-12-watcher" && local.watcher_arn == module.watcher.arn
+    error_message = "A schedule has to wake up the watcher of this environment."
+  }
 }
 
 run "the_workflow_keeps_its_tokens_to_itself" {
@@ -607,5 +613,10 @@ run "no_listener_hears_what_evergreen_did_itself" {
   assert {
     condition     = local.patterns.collector.detail.event.new_card == [true]
     error_message = "Only a new card is a reason to try a payment again."
+  }
+
+  assert {
+    condition     = keys(local.patterns) == keys(local.listeners)
+    error_message = "Every pattern needs its function."
   }
 }

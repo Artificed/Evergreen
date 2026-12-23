@@ -4,6 +4,7 @@ locals {
   listeners = {
     collector = { function = module.collector.name, does = "Pays a late invoice when the customer has a new card." }
     notifier  = { function = module.notifier.name, does = "Writes the emails about payments, trials and endings." }
+    watcher   = { function = module.watcher.name, does = "Starts the workflow of a late invoice and ends its waits." }
   }
 }
 
