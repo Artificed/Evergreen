@@ -321,3 +321,12 @@ def test_the_library_does_not_log_what_it_asks(caplog: pytest.LogCaptureFixture)
         latest(FakeStripe())
 
     assert caplog.records == []
+
+
+def test_an_address_in_a_warning_of_urllib3_stays_out_of_the_logs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO):
+        logging.getLogger("urllib3.connection").warning("/v1/customers/cus_1")
+
+    assert caplog.records == []

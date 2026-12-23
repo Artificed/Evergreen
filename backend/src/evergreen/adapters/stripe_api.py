@@ -7,8 +7,7 @@ SANDBOX_KEYS = ("sk_test_", "rk_test_")
 NOT_SAVED_YET = "not saved yet"
 
 logging.getLogger("stripe").setLevel(logging.WARNING)
-
-logging.getLogger("stripe").setLevel(logging.WARNING)
+logging.getLogger("urllib3").setLevel(logging.ERROR)
 
 
 class NotASandboxKeyError(Exception):
