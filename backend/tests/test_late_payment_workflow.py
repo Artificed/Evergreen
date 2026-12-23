@@ -363,3 +363,18 @@ def test_the_steps_of_the_workflow_have_the_right_days() -> None:
         "Wait for day 7": 7,
         "Last email": 7,
     }
+
+
+def test_a_wait_that_took_too_long_goes_on_and_never_starts_again() -> None:
+    waits = [
+        state
+        for state in json.loads(definition())["States"].values()
+        if "seconds_to_wait" in str(state.get("TimeoutSeconds"))
+    ]
+
+    first_rules = [wait["Retry"][0] for wait in waits]
+    assert [(rule["ErrorEquals"], rule["MaxAttempts"]) for rule in first_rules] == [
+        (["States.Timeout"], 0),
+        (["States.Timeout"], 0),
+    ]
+    assert [wait["Catch"][0]["Next"] for wait in waits] == [wait["Next"] for wait in waits]

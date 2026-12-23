@@ -56,6 +56,12 @@
       "Retry": [
         {
           "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "MaxAttempts": 0
+        },
+        {
+          "ErrorEquals": [
             "States.TaskFailed"
           ],
           "IntervalSeconds": 2,
@@ -126,6 +132,12 @@
       },
       "TimeoutSeconds": "{% $states.input.seconds_to_wait %}",
       "Retry": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "MaxAttempts": 0
+        },
         {
           "ErrorEquals": [
             "States.TaskFailed"
