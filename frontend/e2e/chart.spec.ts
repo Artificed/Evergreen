@@ -33,6 +33,26 @@ test("a mouse can pull the chart without opening a mark", async ({ isMobile, pag
   await expect(page).toHaveURL(/\/account$/);
 });
 
+for (const [name, address] of [
+  ["the start page", "/"],
+  ["the account", "/account"],
+] as const) {
+  test(`a mouse on the chart doesn't move ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 800 });
+    await page.goto(address);
+    const below = page.getByRole("heading", { name: /^What (to do in the demo|happened)$/ });
+    const top = () => below.evaluate((it) => it.getBoundingClientRect().top + window.scrollY);
+    const before = await top();
+    const chart = page.locator("figure section");
+    const day = page.getByText(/^[A-Z][a-z]+day, \d{1,2} [A-Z][a-z]+: /);
+    for (const x of [40, 90, 140, 190, 240]) {
+      await chart.hover({ position: { x, y: 60 } });
+      await expect(day).toBeVisible();
+      expect(await top()).toBe(before);
+    }
+  });
+}
+
 test("a phone names the failed payment next to the skip buttons too", async ({
   isMobile,
   page,
