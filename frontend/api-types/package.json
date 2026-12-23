@@ -1,0 +1,12 @@
+{
+  "name": "api-types",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript ../../dist/openapi.json --output ../src/api/schema.ts --alphabetize"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}
