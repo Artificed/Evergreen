@@ -1,7 +1,7 @@
 import type { Schema } from "@/api/client";
 import type { Experiment, ExperimentKind, Invoice, Me, TimelineEntry } from "@/api/queries";
 import type { Question, Refund } from "@/assistant/queries";
-import type { CustomerSummary, FailedEvent, Workflow } from "@/operator/queries";
+import type { CustomerSummary, FailedEvent, WaitingRequest, Workflow } from "@/operator/queries";
 import { FEATURES, planOf } from "@/plans/plans";
 
 type State = Schema<"CustomerState">;
@@ -234,6 +234,15 @@ export const makeQuestion = (changes: Partial<Question> = {}): Question => ({
   ...changes,
 });
 
+export const forPerson = (changes: Partial<Question> = {}): Question =>
+  makeQuestion({
+    text: "Can you send the invoice to my company?",
+    answer:
+      "Evergreen's records don't show that. Use the \"Ask a person\" button under this answer.",
+    person: { sent_at: TODAY, answer: null, answered_at: null },
+    ...changes,
+  });
+
 export const makeRefund = (changes: Partial<Refund> = {}): Refund => ({
   invoice_id: "in_2",
   number: "EVG-0002",
@@ -254,3 +263,14 @@ export const wantsRefund = (changes: Partial<Refund> = {}, id = "question-2"): Q
       "A refund of $10.00 for invoice EVG-0002 is requested. A person at Evergreen decides about it.",
     refund: makeRefund(changes),
   });
+
+export const makeRequest = (
+  question: Question = wantsRefund(),
+  changes: Partial<WaitingRequest> = {},
+): WaitingRequest => ({
+  customer_id: "cus-1",
+  question,
+  facts:
+    "Today is 29 December 2026.\n\nThe plan is Pro. It costs $10.00 a month.\nThe last payment was $10.00 on 29 December 2026, for invoice EVG-0002.",
+  ...changes,
+});

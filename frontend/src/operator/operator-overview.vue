@@ -5,6 +5,7 @@ import CustomerList from "@/operator/customer-list.vue";
 import { countStuck, describeStuck, type Stuck } from "@/operator/describe-events";
 import LoginButton from "@/operator/login-button.vue";
 import { failedEventsQuery } from "@/operator/queries";
+import RequestList from "@/operator/request-list.vue";
 import StuckEvents from "@/operator/stuck-events.vue";
 import LoadedPage from "@/ui/loaded-page.vue";
 import type { PageNames } from "@/ui/page-names";
@@ -34,6 +35,7 @@ const isVisitor = computed(() => stuck.value.queue === null);
         <StuckEvents v-if="countStuck(stuck) > 0" :stuck="stuck">
           <ShowMore :query="failedEvents" />
         </StuckEvents>
+        <RequestList :only-me="isVisitor" />
         <CustomerList :only-me="isVisitor" />
         <template v-if="isVisitor">
           <section v-if="countStuck(stuck) === 0">

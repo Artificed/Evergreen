@@ -1,6 +1,12 @@
 import type { Invoice, Me, SentEmail, TimelineEntry } from "@/api/queries";
 import type { Question } from "@/assistant/queries";
-import type { CustomerSummary, FailedEvent, Queue, Workflow } from "@/operator/queries";
+import type {
+  CustomerSummary,
+  FailedEvent,
+  Queue,
+  WaitingRequest,
+  Workflow,
+} from "@/operator/queries";
 import { CLOCK_ID, makeMe, STRIPE_ID, summaryOf, TOMORROW } from "@/testing/fixtures";
 
 type Tools = "answer" | "forget" | "give" | "hold" | "refuse" | "sent" | "wait";
@@ -32,6 +38,7 @@ export class FakeApi {
   queue: Queue = { waiting: 0, last_move: null };
   workflows: Workflow[] = [];
   questions: Question[] = [];
+  requests: WaitingRequest[] = [];
   signedIn = true;
   isOperator = false;
   readonly sent: { request: string; body: unknown }[] = [];
@@ -124,6 +131,8 @@ export class FakeApi {
         const { questions: items } = this;
         return { status: 200, body: { items, left: MOST_QUESTIONS - items.length } };
       }
+      case "GET /v1/admin/requests":
+        return page(this.requests);
       case "GET /v1/admin/dead-letters":
         return page(this.failed, { queue: byOperator ? this.queue : null });
       default:
