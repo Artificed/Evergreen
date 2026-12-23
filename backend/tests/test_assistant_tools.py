@@ -67,14 +67,14 @@ def test_a_refund_is_requested_for_an_own_invoice(amount: float | None, cents: i
     ("account", "number", "amount", "text"),
     [
         ("pro", "BIRCH2KD-0003", None, "This account has no invoice with that number."),
-        ("pro", "OAKTR9P2-0003", None, "was only possible until 26 December 2026."),
-        ("pro", "OAKTR9P2-0004", 500, "At most $10.00 can be given back"),
-        ("pro", "OAKTR9P2-0001", None, "There is no payment to give back"),
+        ("pro", "OAKTR9P2-0003", None, "that was only possible until 26 December 2026."),
+        ("pro", "OAKTR9P2-0004", 500, "at most $10.00 can be given back"),
+        ("pro", "OAKTR9P2-0001", None, "there is no payment to give back"),
         ("pro", "OAKTR9P2-0004", -5, "The arguments don't fit"),
         ("pro", "OAKTR9P2-0004", 1.005, "The arguments don't fit"),
-        ("refund_waiting", "POPLAR9V-0002", None, "was already asked for."),
-        ("refund_rejected", "POPLAR9V-0002", None, "was already asked for."),
-        ("refund_refunded", "POPLAR9V-0002", 20, "was already asked for."),
+        ("refund_waiting", "POPLAR9V-0002", None, "because one was already asked for."),
+        ("refund_rejected", "POPLAR9V-0002", None, "because one was already asked for."),
+        ("refund_refunded", "POPLAR9V-0002", 20, "because one was already asked for."),
     ],
 )
 def test_the_rules_for_refunds_are_not_up_to_the_model(
@@ -103,7 +103,7 @@ def test_a_big_wish_does_not_become_a_small_refund(
     result = toolbox.use("request_refund", {"invoice_number": "OAKTR9P2-0004", "amount": amount})
     assert result.ok is ok
     assert bool(toolbox.refund) is ok
-    assert ok or result.text == "At most $10.00 can be given back for invoice OAKTR9P2-0004."
+    assert ok or result.text.startswith("No refund was requested")
 
 
 def test_one_answer_asks_for_one_refund() -> None:

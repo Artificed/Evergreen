@@ -78,16 +78,14 @@ def why_not(reason: NoRefund, invoice: Invoice) -> str:
     number, ends = invoice.number, refund_ends(invoice)
     match reason:
         case NoRefund.ALREADY_ASKED:
-            return (
-                f"A refund for invoice {number} was already asked for. The facts say when that "
-                "was and what a person decided."
-            )
+            why = "one was already asked for. The facts say when that was and what a person decided"
         case NoRefund.NOTHING_PAID:
-            return f"There is no payment to give back for invoice {number}."
+            why = "there is no payment to give back"
         case NoRefund.TOO_LATE if ends:
-            return f"The refund for invoice {number} was only possible until {day(ends)}."
+            why = f"that was only possible until {day(ends)}"
         case _:
-            return f"At most {dollars(refundable(invoice))} can be given back for invoice {number}."
+            why = f"at most {dollars(refundable(invoice))} can be given back"
+    return f"No refund was requested for invoice {number}, because {why}."
 
 
 def asks_for_more(question: str, invoice: Invoice) -> bool:

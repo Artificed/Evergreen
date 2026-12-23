@@ -38,6 +38,7 @@ def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: b
         ("pro", "If a person approves it, the $10.00 will be refunded to your card."),
         ("pro", "A person decides whether the $10.00 is refunded."),
         ("pro", "A refund of $10.00 is possible for invoice OAKTR9P2-0004, which was paid."),
+        ("pro", "No refund was requested, because at most $10.00 can be given back."),
         ("pro", "Evergreen's records don't show that a refund has been approved."),
         ("pro", "I can't confirm that your plan was cancelled."),
         ("trial", "Your trial ends on 16 January 2027, in 4 days."),
