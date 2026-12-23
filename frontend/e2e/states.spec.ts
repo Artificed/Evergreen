@@ -79,7 +79,7 @@ const FAILED = [
   makeFailedEvent({ id: "evt_3", customer_id: null }),
 ];
 const OPERATOR_PAGES = [
-  { name: "a visitor's own list", address: "/operator", title: "Nothing is stuck", state: {} },
+  { name: "a visitor's own list", address: "/operator", title: "The operator page", state: {} },
   {
     name: "a visitor's stuck events",
     address: "/operator",
@@ -102,6 +102,7 @@ const OPERATOR_PAGES = [
     address: "/operator?search=cus_nobody",
     title: "Nothing is stuck",
     state: {},
+    isOperator: true,
   },
   {
     name: "a customer with a late payment",

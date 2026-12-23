@@ -30,18 +30,26 @@ describe("the operator page", () => {
     expect(await heading("The operator page couldn't be loaded")).toBeVisible();
     api.forget();
     await user.click(await button("Try again"));
-    expect(await heading("Nothing is stuck")).toBeVisible();
+    expect(await heading("The operator page")).toBeVisible();
   });
 
   it("shows visitors their own account and says so", async () => {
     const { user } = openPage("/account");
     await heading("You're on the Free plan");
     await user.click(await link("Operator page"));
-    expect(await heading("Nothing is stuck")).toHaveFocus();
+    expect(await heading("The operator page")).toHaveFocus();
     expect(document.title).toBe("Operator page - Evergreen");
     expect(screen.getByText(/You only see your own demo account\.$/)).toBeVisible();
     expect(await screen.findByRole("row", { name: "cus-1 Free 2 hours ago" })).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Stuck events" })).not.toBeInTheDocument();
+    expect(screen.getByText(/None of yours is stuck\.$/)).toBeVisible();
+    expect(screen.getByText(/^Do you run this site\?/)).toBeVisible();
+  });
+
+  it("has nothing to search for a visitor", async () => {
+    const { api } = openPage("/operator?search=cus_nobody");
+    expect(await link("cus-1")).toBeVisible();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(api.sent.map(({ request }) => request)).toContain("GET /v1/admin/customers");
   });
 
   it("finds a customer by an ID and shows everybody again", async () => {
@@ -55,12 +63,9 @@ describe("the operator page", () => {
     expect(await screen.findByRole("link", { name: "other-cu" })).toBeVisible();
   });
 
-  it.each([
-    ["an operator", true, /^There's no customer with this ID\./],
-    ["a visitor", false, "You can only find your own demo account here."],
-  ])("tells %s when an ID finds nobody", async (_, isOperator, text) => {
-    openPage("/operator?search=cus_nobody", { isOperator });
-    expect(await screen.findByText(text)).toBeVisible();
+  it("says when an ID finds nobody", async () => {
+    openPage("/operator?search=cus_nobody", { isOperator: true });
+    expect(await screen.findByText(/^There's no customer with this ID\./)).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
@@ -93,6 +98,7 @@ describe("stuck events", () => {
     openPage("/operator", { failed: failed.slice(0, 1) });
     expect(await heading("1 event is stuck")).toBeVisible();
     expect(screen.getByText(/Only an operator can send it back\.$/)).toBeVisible();
+    expect(screen.queryByText(/None of yours is stuck\.$/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send everything back" })).not.toBeInTheDocument();
   });
 
@@ -152,7 +158,7 @@ describe("the page of a customer", () => {
     expect(screen.getByText(STRIPE_ID)).toBeVisible();
     expect(screen.getByText(CLOCK_ID)).toBeVisible();
     await user.click(await link("Back to the operator page"));
-    expect(await heading("Nothing is stuck")).toHaveFocus();
+    expect(await heading("The operator page")).toHaveFocus();
   });
 
   it("says when nothing has happened yet", async () => {
@@ -168,7 +174,7 @@ describe("the page of a customer", () => {
     const { user } = openPage("/operator/customers/somebody-else");
     expect(await heading("There's no customer with this ID")).toBeVisible();
     await user.click(await link("Back to the operator page"));
-    expect(await heading("Nothing is stuck")).toBeVisible();
+    expect(await heading("The operator page")).toBeVisible();
   });
 
   it("follows the customer's clock", async () => {

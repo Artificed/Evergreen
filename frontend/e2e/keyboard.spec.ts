@@ -83,25 +83,25 @@ test("crashes the server without a mouse and keeps the place", async ({ api, pag
   await expect(button).toBeFocused();
 });
 
-test("finds a customer without a mouse", async ({ api, page }) => {
-  Object.assign(api, { me: isLate(), entries: lateEntries });
-  await page.goto("/operator");
-  const field = page.getByRole("textbox", { name: "Whole ID of a customer or a test clock" });
-  await expect(field).toBeVisible();
-  await tabTo(page, field);
-  await page.keyboard.type("cus-1");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/search=cus-1$/);
-  await tabTo(page, page.getByRole("link", { name: "cus-1" }));
-  await page.keyboard.press("Enter");
-  await expect(mainHeading(page)).toHaveText("The payment failed");
-  await expect(mainHeading(page)).toBeFocused();
-  await page.goBack();
-  await expect(field).toHaveValue("cus-1");
-});
-
 test.describe("an operator", () => {
   test.use({ isOperator: true });
+
+  test("finds a customer without a mouse", async ({ api, page }) => {
+    Object.assign(api, { me: isLate(), entries: lateEntries });
+    await page.goto("/operator");
+    const field = page.getByRole("textbox", { name: "Whole ID of a customer or a test clock" });
+    await expect(field).toBeVisible();
+    await tabTo(page, field);
+    await page.keyboard.type("cus-1");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/search=cus-1$/);
+    await tabTo(page, page.getByRole("link", { name: "cus-1" }));
+    await page.keyboard.press("Enter");
+    await expect(mainHeading(page)).toHaveText("The payment failed");
+    await expect(mainHeading(page)).toBeFocused();
+    await page.goBack();
+    await expect(field).toHaveValue("cus-1");
+  });
 
   test("sends events back without a mouse and keeps the place", async ({ api, page }) => {
     Object.assign(api, { failed: [makeFailedEvent()], queue: { waiting: 1, last_move: null } });
@@ -130,7 +130,7 @@ test.describe("an operator", () => {
     await page.keyboard.press("Enter");
     await logoutPage;
     await page.waitForURL("/operator");
-    await expect(mainHeading(page)).toHaveText("Nothing is stuck");
+    await expect(mainHeading(page)).toHaveText("The operator page");
     await expect(page.getByText("You only see your own demo account.")).toBeVisible();
   });
 });

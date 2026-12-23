@@ -80,13 +80,13 @@ describe("the login of an operator", () => {
     expect(await heading("The login didn't work")).toBeVisible();
     expect(api.sent).toEqual([]);
     await user.click(await link("Go on without a login"));
-    expect(await heading("Nothing is stuck")).toHaveFocus();
+    expect(await heading("The operator page")).toHaveFocus();
     expect(await button(LOG_IN)).toBeVisible();
   });
 
   it("isn't asked for when nobody logged in here", async () => {
     const { api } = openPage("/operator");
-    expect(await heading("Nothing is stuck")).toBeVisible();
+    expect(await heading("The operator page")).toBeVisible();
     const sessions = api.sent.filter(({ request }) => request.includes("/session"));
     expect(sessions).toMatchObject([{ request: "POST /v1/session/refresh" }]);
   });
@@ -98,7 +98,7 @@ describe("logging out", () => {
     expect(await link("other-cu")).toBeVisible();
     await user.click(await button("Log out"));
     expect(await screen.findByText(/You only see your own demo account\.$/)).toBeVisible();
-    expect(await heading("Nothing is stuck")).toHaveFocus();
+    expect(await heading("The operator page")).toHaveFocus();
     expect(await link("cus-1")).toBeVisible();
     expect(screen.queryByRole("link", { name: "other-cu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();

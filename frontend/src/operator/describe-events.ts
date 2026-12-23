@@ -19,16 +19,18 @@ export const countStuck = ({ events, queue }: Stuck) =>
   Math.max(events.length, queue?.waiting ?? 0);
 
 const VISITOR =
-  "An operator looks up customers here and sends failed events back. You only see your own demo account.";
+  "Operators are the people who run Evergreen. They look up customers here, see what happened, and repeat what failed. You only see your own demo account.";
 
 export function describeStuck(stuck: Stuck): Summary {
   const count = countStuck(stuck);
   if (count === 0) {
-    return {
-      tone: "good",
-      title: "Nothing is stuck",
-      text: stuck.queue ? "Every event from Stripe went through." : VISITOR,
-    };
+    return stuck.queue
+      ? {
+          tone: "good",
+          title: "Nothing is stuck",
+          text: "Every event from Stripe went through.",
+        }
+      : { tone: "good", title: "The operator page", text: VISITOR };
   }
   const events = count === 1 ? "event is" : "events are";
   return {
