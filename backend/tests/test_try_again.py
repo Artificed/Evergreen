@@ -15,6 +15,7 @@ import try_again
 ACCOUNT = "us-east-1:123456789012"
 MESSAGE = {"source": "evergreen.billing", "detail": {"id": "evt_1", "customer_id": "customer-1"}}
 WAKE_UP = {"detail": {"id": "in_1-reminder", "customer_id": "customer-1"}}
+SCHEDULE = f"arn:aws:scheduler:{ACCOUNT}:schedule/evergreen-test-wake-ups/in_1-reminder"
 EXECUTION = f"arn:aws:states:{ACCOUNT}:execution:evergreen-test-late-payments:in_1"
 ENDED = {
     "source": "aws.states",
@@ -30,8 +31,10 @@ class Aws:
     sqs: Any
     queue: str
 
-    def fail(self, body: dict[str, Any], target: str | None = None) -> None:
-        attributes = {"TARGET_ARN": {"DataType": "String", "StringValue": target}} if target else {}
+    def fail(self, body: dict[str, Any], **known: str) -> None:
+        attributes = {
+            name: {"DataType": "String", "StringValue": value} for name, value in known.items()
+        }
         self.sqs.send_message(
             QueueUrl=self.queue, MessageBody=json.dumps(body), MessageAttributes=attributes
         )
@@ -84,8 +87,8 @@ def test_everything_that_failed_is_tried_again(
             "responsePayload": {"errorType": "ClientError"},
         }
     )
-    aws.fail(MESSAGE, target=function("collector"))
-    aws.fail(WAKE_UP, target=function("watcher"))
+    aws.fail(MESSAGE, TARGET_ARN=function("collector"))
+    aws.fail(WAKE_UP, SCHEDULE_ARN=SCHEDULE, TARGET_ARN="arn:aws:scheduler:::aws-sdk:lambda:invoke")
     aws.fail(ENDED)
     aws.expect("notifier", MESSAGE)
     aws.expect("collector", MESSAGE)
@@ -119,7 +122,7 @@ def test_a_workflow_that_already_runs_again_is_left_alone(
 
 
 def test_a_failure_stays_in_the_queue_when_it_can_not_be_tried_again(aws: Aws) -> None:
-    aws.fail(MESSAGE, target=function("collector"))
+    aws.fail(MESSAGE, TARGET_ARN=function("collector"))
     aws.functions.add_client_error("invoke", "AccessDeniedException")
 
     with pytest.raises(ClientError):

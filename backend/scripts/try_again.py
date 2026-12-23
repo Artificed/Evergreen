@@ -1,7 +1,7 @@
 import argparse
 import json
 from collections.abc import Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import boto3
 
@@ -17,12 +17,23 @@ def failures(sqs: SQSClient, queue: str) -> Iterator[MessageTypeDef]:
         QueueUrl=queue,
         MaxNumberOfMessages=10,
         WaitTimeSeconds=1,
-        MessageAttributeNames=["TARGET_ARN"],
+        MessageAttributeNames=["SCHEDULE_ARN", "TARGET_ARN"],
     ).get("Messages"):
         yield from messages
 
 
-def try_again(message: MessageTypeDef, functions: LambdaClient, workflows: SFNClient) -> str:
+def function_and_event(message: MessageTypeDef, environment: str) -> tuple[str, dict[str, Any]]:
+    body = json.loads(message["Body"])
+    if "requestContext" in body:
+        return body["requestContext"]["functionArn"].split(":")[6], body["requestPayload"]
+    if "SCHEDULE_ARN" in message["MessageAttributes"]:
+        return f"evergreen-{environment}-watcher", body
+    return message["MessageAttributes"]["TARGET_ARN"]["StringValue"].split(":")[6], body
+
+
+def try_again(
+    message: MessageTypeDef, environment: str, functions: LambdaClient, workflows: SFNClient
+) -> str:
     body = json.loads(message["Body"])
     if body.get("source") == "aws.states":
         execution = body["detail"]
@@ -32,15 +43,11 @@ def try_again(message: MessageTypeDef, functions: LambdaClient, workflows: SFNCl
             return f"The workflow of {execution['name']} already runs again or is too old."
         return f"The workflow of {execution['name']} goes on."
 
-    if "requestContext" in body:
-        arn, payload = body["requestContext"]["functionArn"], body["requestPayload"]
-    else:
-        arn, payload = message["MessageAttributes"]["TARGET_ARN"]["StringValue"], body
-    function = arn.split(":")[6]
+    function, event = function_and_event(message, environment)
     functions.invoke(
-        FunctionName=function, InvocationType="Event", Payload=json.dumps(payload).encode()
+        FunctionName=function, InvocationType="Event", Payload=json.dumps(event).encode()
     )
-    return f"{function} gets {payload['detail']['id']} again."
+    return f"{function} gets {event['detail']['id']} again."
 
 
 def main() -> None:
@@ -55,7 +62,7 @@ def main() -> None:
     queue = sqs.get_queue_url(QueueName=f"evergreen-{chosen.environment}-failures")["QueueUrl"]
     found = 0
     for message in failures(sqs, queue):
-        print(try_again(message, functions, workflows))
+        print(try_again(message, chosen.environment, functions, workflows))
         sqs.delete_message(QueueUrl=queue, ReceiptHandle=message["ReceiptHandle"])
         found += 1
     print(f"{found} failures were in the queue.")
