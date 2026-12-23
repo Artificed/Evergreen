@@ -41,6 +41,8 @@ describe("the sentence about the account", () => {
       "It costs $60.00 a month. The next payment is on Friday, 29 January.",
     );
     expect(describeAccount(onPro({ next_payment_at: null })).text).toBe("It costs $10.00 a month.");
-    expect(describeAccount(isLate()).text).toContain("until Friday, 5 February");
+    expect(describeAccount(isLate()).text).toBe(
+      "You keep everything in Pro until Friday, 5 February. If your card isn't fixed by then, you can still see everything but not change it.",
+    );
   });
 });

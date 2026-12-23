@@ -25,7 +25,7 @@ const tell = ({ day, label, more }: Mark) =>
         :style="placeOf(placed)"
       >
         <span class="sr-only">{{ tell(placed.mark) }}</span>
-        <span v-if="placed.label" aria-hidden="true">{{ placed.mark.label }}</span>
+        <span v-if="placed.label" aria-hidden="true" class="name">{{ placed.mark.label }}</span>
       </a>
     </li>
   </ol>
@@ -33,22 +33,12 @@ const tell = ({ day, label, more }: Mark) =>
 
 <style scoped>
 a {
-  --halo: var(--color-paper);
   position: absolute;
   min-width: 24px;
   height: 24px;
   font-size: 14px;
   line-height: 24px;
   text-decoration: none;
-  text-shadow:
-    2px 0 var(--halo),
-    -2px 0 var(--halo),
-    0 2px var(--halo),
-    0 -2px var(--halo),
-    2px 2px var(--halo),
-    -2px 2px var(--halo),
-    2px -2px var(--halo),
-    -2px -2px var(--halo);
   white-space: nowrap;
 
   &.late {
@@ -59,5 +49,11 @@ a {
   &:any-link:hover {
     text-decoration: underline 1px;
   }
+}
+
+.name {
+  margin-inline: -3px;
+  padding-inline: 3px;
+  background: var(--color-paper);
 }
 </style>

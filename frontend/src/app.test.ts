@@ -315,6 +315,7 @@ describe("the time machine", () => {
     openPage("/account", { me: isLate({ next_payment_fails: true }) });
     expect(await button("Skip 7 days")).toBeVisible();
     expect(await button("Fix your card")).toBeVisible();
+    expect(screen.getByText(/^Your payment failed\. You can fix your card/)).toBeVisible();
     for (const name of [/^Skip to/, /^Make the next/, "Use a working card"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }

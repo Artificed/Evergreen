@@ -101,14 +101,19 @@ function layStretches(me: Me, happenings: readonly Happening[], first: number, l
   return stretches;
 }
 
-function placeMarks(me: Me, happenings: readonly Happening[]): Mark[] {
+function placeMarks(
+  me: Me,
+  happenings: readonly Happening[],
+  stretches: readonly Stretch[],
+): Mark[] {
   const marks = new Map<number, Mark>();
   for (const { at, summary } of happenings) {
     if (summary?.label) {
       const { tone, label } = summary;
       const day = toDay(at);
       const known = marks.get(day);
-      const louder = !known || TONES.indexOf(tone) < TONES.indexOf(known.tone);
+      const solved = known?.tone === "good" && !stretchOn(day, stretches)?.late;
+      const louder = !known || (!solved && TONES.indexOf(tone) < TONES.indexOf(known.tone));
       const more = known ? known.more + 1 : 0;
       marks.set(day, { ...(louder ? { day, tone, label, planned: false } : known), more });
     }
@@ -129,13 +134,8 @@ export function layOutDays(me: Me, happenings: readonly Happening[]): Days {
   const start = Math.min(today, toDay(created), toDay(happenings.at(-1)?.at ?? me.now));
   const first = start - DAYS_BEFORE;
   const last = today + DAYS_AFTER;
-  return {
-    first,
-    last,
-    today,
-    stretches: layStretches(me, happenings, first, last),
-    marks: placeMarks(me, happenings),
-  };
+  const stretches = layStretches(me, happenings, first, last);
+  return { first, last, today, stretches, marks: placeMarks(me, happenings, stretches) };
 }
 
 export const nameOf = (level: Level) => (level === "read_only" ? "Read only" : planOf(level).name);

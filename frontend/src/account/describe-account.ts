@@ -36,7 +36,7 @@ function tell(me: Me, state: AccountState): Words {
     case "late":
       return {
         title: "Your payment failed",
-        text: `You keep everything in ${name} until ${formatLongDay(state.until)}. Fix your card before then and nothing changes.`,
+        text: `You keep everything in ${name} until ${formatLongDay(state.until)}. If your card isn't fixed by then, you can still see everything but not change it.`,
       };
     case "ending":
       return {

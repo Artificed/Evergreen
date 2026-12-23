@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { describeAccount } from "@/account/describe-account";
 import PortalButton from "@/account/portal-button.vue";
 import { type Me, type Skip, useSkip } from "@/api/queries";
 import { formatLongDay } from "@/lib/format";
@@ -41,6 +42,9 @@ const jumps = computed(() => {
       <template v-else>
         <p class="text-lead font-semibold">Today is {{ formatLongDay(me.now) }}</p>
         <p v-if="willFail">Your card will be declined next time.</p>
+        <p v-else-if="me.banner" class="sm:hidden">
+          {{ describeAccount(me).title }}. You can fix your card at the top of the page.
+        </p>
       </template>
     </div>
     <div class="mt-3.5 flex flex-wrap items-start gap-3">
