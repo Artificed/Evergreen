@@ -143,7 +143,7 @@ def test_a_page_that_can_not_be_closed_stops_the_checkout(
     assert len(shop.stripe.sessions) == 1
 
 
-def test_the_portal_uses_our_own_settings(shop: Shop) -> None:
+def test_the_portal_opens_the_page_for_a_new_card(shop: Shop) -> None:
     answer = shop.post("/v1/portal")
 
     assert (answer.status, answer.body) == (
@@ -155,6 +155,9 @@ def test_the_portal_uses_our_own_settings(shop: Shop) -> None:
         "customer": "cus_1",
         "configuration": "bpc_ours",
         "return_url": "https://evergreen.example.com",
+        "flow_data[type]": "payment_method_update",
+        "flow_data[after_completion][type]": "redirect",
+        "flow_data[after_completion][redirect][return_url]": "https://evergreen.example.com?card=new",
     }
 
 

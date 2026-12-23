@@ -87,6 +87,13 @@ class StripePages:
                 "customer": customer.stripe_id,
                 "configuration": portal_id(client),
                 "return_url": self._page_url,
+                "flow_data": {
+                    "type": "payment_method_update",
+                    "after_completion": {
+                        "type": "redirect",
+                        "redirect": {"return_url": f"{self._page_url}?card=new"},
+                    },
+                },
             }
         )
         return session.url
