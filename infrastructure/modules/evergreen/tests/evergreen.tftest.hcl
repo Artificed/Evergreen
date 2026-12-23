@@ -23,6 +23,12 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_cloudwatch_event_rule" {
+    defaults = {
+      arn = "arn:aws:events:us-east-1:123456789012:rule/mock"
+    }
+  }
+
   mock_resource "aws_iam_role" {
     defaults = {
       arn = "arn:aws:iam::123456789012:role/mock"
@@ -81,9 +87,12 @@ run "names_carry_the_environment" {
         module.publisher.name,
         module.cleanup.name,
         module.cleanup_schedule.name,
+        module.collector.name,
+        module.notifier.name,
         module.table.name,
         module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
+        aws_sqs_queue.failures.name,
         aws_sqs_queue.unpublished.name,
       ] : startswith(name, "evergreen-pr-12-")
     ])
@@ -494,7 +503,7 @@ run "a_preview_has_no_alarms" {
   command = apply
 
   assert {
-    condition     = length(concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.unpublished)) == 0
+    condition     = length(concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished)) == 0
     error_message = "Every alarm after the tenth has a price, and nobody gets the alerts of a preview."
   }
 
@@ -514,7 +523,7 @@ run "staging_sends_alerts" {
 
   assert {
     condition = alltrue([
-      for alarm in concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.unpublished) :
+      for alarm in concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished) :
       alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
     ])
     error_message = "Every alarm has to send an alert."
@@ -522,8 +531,9 @@ run "staging_sends_alerts" {
 
   assert {
     condition = {
-      for alarm in aws_cloudwatch_metric_alarm.unpublished : alarm.dimensions.QueueName => alarm.threshold
+      for alarm in concat(aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished) : alarm.dimensions.QueueName => alarm.threshold
       } == {
+      (aws_sqs_queue.failures.name)    = 0
       (aws_sqs_queue.unpublished.name) = 0
     }
     error_message = "One message is enough."
@@ -532,5 +542,21 @@ run "staging_sends_alerts" {
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].threshold) == 3 && one(aws_cloudwatch_metric_alarm.cleanup[*].dimensions).FunctionName == module.cleanup.name
     error_message = "Lambda tries a failed run two more times, so the third failure is the last one."
+  }
+}
+
+run "no_listener_hears_what_evergreen_did_itself" {
+  command = apply
+
+  assert {
+    condition = alltrue([
+      for listener in ["notifier", "watcher"] : local.patterns[listener].detail.event.source == ["stripe"]
+    ])
+    error_message = "A step of the workflow would start the function that made it again."
+  }
+
+  assert {
+    condition     = local.patterns.collector.detail.event.new_card == [true]
+    error_message = "Only a new card is a reason to try a payment again."
   }
 }
