@@ -90,7 +90,6 @@ def test_a_plan_without_access_is_free() -> None:
     [
         (RefundState.REJECTED, "The plan was used.", "They wrote: The plan was used."),
         (RefundState.APPROVED, None, "and the money is on its way to the card."),
-        (RefundState.FAILED, None, "but sending the money back didn't work yet."),
     ],
 )
 def test_other_decisions(state: RefundState, note: str | None, sentence: str) -> None:

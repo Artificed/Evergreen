@@ -143,18 +143,13 @@ def about_plan(account: Account) -> Iterator[str]:
 
 def about_decision(refund: Refund) -> str:
     when = f" on {day(refund.decided_at)}" if refund.decided_at else ""
-    match refund.state:
-        case RefundState.WAITING:
-            return "A person still has to decide about it."
-        case RefundState.REJECTED:
-            why = f"They wrote: {refund.note}" if refund.note else "They didn't write why."
-            return f"A person rejected it{when}. {why}"
-        case RefundState.APPROVED:
-            return f"A person approved it{when}, and the money is on its way to the card."
-        case RefundState.REFUNDED:
-            return f"A person approved it{when}, and the money went back to the card."
-        case _:
-            return f"A person approved it{when}, but sending the money back didn't work yet."
+    if refund.state is RefundState.WAITING:
+        return "A person still has to decide about it."
+    if refund.state is RefundState.REJECTED:
+        why = f"They wrote: {refund.note}" if refund.note else "They didn't write why."
+        return f"A person rejected it{when}. {why}"
+    money = "is on its way" if refund.state is RefundState.APPROVED else "went back"
+    return f"A person approved it{when}, and the money {money} to the card."
 
 
 def about_refund(account: Account, invoice: Invoice) -> str | None:

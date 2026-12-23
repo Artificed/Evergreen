@@ -13,7 +13,6 @@ class RefundState(StrEnum):
     APPROVED = "approved"
     REJECTED = "rejected"
     REFUNDED = "refunded"
-    FAILED = "failed"
 
 
 class NoRefund(StrEnum):
