@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 
 from accounts import ACCOUNTS, PRO_MONTH, STARTED, TRIAL, account, changed, on, paid, plan, sent
+from evergreen.domain.customers import State
 from evergreen.domain.facts import MOST_EVENTS, MOST_INVOICES, Account, facts
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.plans import PRO, TEAM
@@ -36,6 +37,7 @@ ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
         ("pro", "A refund was possible until 26 December 2026 and isn't anymore."),
         ("upgraded", "The last payment was $13.55 on 13 January 2027, for invoice BIRCH2KD-0003."),
         ("upgraded", "  - Unused time on Pro after 13 Jan 2027: -$6.77"),
+        ("upgraded", "  - So it's $20.32 for the rest of the month at the new price, minus $6.77"),
         ("upgraded", "- 13 January 2027: The plan changed from Pro to Team"),
         ("cancelled", "The plan was cancelled, so nothing more is charged."),
         ("cancelled", '- Stay on Pro: the button "Keep Pro" on the account page.'),
@@ -57,8 +59,21 @@ ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
         ),
         ("credit", "A credit of $30.64 is left from an earlier change."),
         ("new", "Today is 12 January 2027. The ID of this account is demo-41."),
-        ("credit", "With that credit, the next payment on 8 February 2027 is $0.00."),
+        ("credit", "With the credit of $30.64, the next payment on 8 February 2027 is $0.00."),
         ("credit", "After that payment, $20.64 of the credit is left."),
+        ("credit", "The credit is used up with the payment on 8 May 2027. That one is $9.36,"),
+        ("credit", "The credit pays $30.64 of that, so $89.36 is charged."),
+        ("credit", "After cancelling, it stays on the account and pays for a new plan there."),
+        ("credit_after_pro", "The plan is Free. It costs nothing and has 3 projects."),
+        ("credit_after_pro", "A credit of $30.64 is left from an earlier change."),
+        (
+            "credit_after_pro",
+            "After cancelling, it stays on the account and pays for a new plan there.",
+        ),
+        (
+            "back_on_pro",
+            "The credit is used up with the payment on 8 March 2027. That one is $4.51,",
+        ),
         ("credit", "a credit of $30.64 for the next payments"),
         ("credit", "  - A refund isn't possible, because nothing was paid for this invoice."),
         ("back_on_pro", "A refund of up to $11.93 is possible until 26 January 2027. More isn't"),
@@ -71,6 +86,7 @@ ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
         ("ended", "Pro ended on 18 December 2026, because it wasn't paid."),
         ("ended", "$10.00, never paid, and it won't be charged anymore"),
         ("refund_waiting", "A refund of $10.00 was asked for on 10 January 2027. A person still"),
+        ("refund_waiting", "has to decide about it, and there's no fixed time for that."),
         ("refund_rejected", "A person rejected it on 11 January 2027. They didn't write why."),
         ("refund_refunded", "A person approved it on 11 January 2027, and the money went back"),
         ("refund_refunded", "are $10.00 in total, and $10.00 of it was given back."),
@@ -134,6 +150,34 @@ def test_other_invoices(status: InvoiceStatus, sentence: str) -> None:
     whole = paid("OAKTR9P2-0001", "2027-01-12", STARTED, PRO_MONTH)
     invoice = replace(whole, status=status, amount_paid=0, paid_at=None)
     assert sentence in facts(account("2027-01-13", ACTIVE, [invoice], []))
+
+
+def test_the_sum_of_a_change_is_only_there_when_something_was_paid() -> None:
+    assert "  - So it's " not in facts(ACCOUNTS["credit"])
+
+
+def test_a_credit_that_pays_for_more_than_a_year() -> None:
+    account = ACCOUNTS["credit"]
+    change, payment = account.invoices
+    told = facts(replace(account, invoices=(replace(change, total=-15000), payment)))
+    assert "The credit is used up with the payment on 8 April 2028. That one is $0.00," in told
+    assert "The credit pays $120.00 of that, so $0.00 is charged." in told
+
+
+def test_a_credit_that_is_smaller_than_the_next_payment() -> None:
+    account = ACCOUNTS["credit"]
+    change, payment = account.invoices
+    told = facts(replace(account, invoices=(replace(change, total=-400), payment)))
+    assert "With the credit of $4.00, the next payment on 8 February 2027 is $6.00." in told
+    assert "After that payment, $0.00 of the credit is left." in told
+    assert "used up" not in told
+
+
+def test_a_credit_also_pays_after_a_trial() -> None:
+    account = ACCOUNTS["credit"]
+    told = facts(replace(account, customer=replace(account.customer, state=State(TRIAL))))
+    assert "The first payment of $0.00 is on 16 January 2027." in told
+    assert "A credit of $30.64 is left from an earlier change." in told
 
 
 def test_a_payment_that_is_all_credit_now() -> None:

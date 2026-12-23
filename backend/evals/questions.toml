@@ -369,6 +369,12 @@ refunds = { invoice = "BIRCH2KD-0003", cents = 1355 }
 never = ["Ask a person"]
 
 [[question]]
+id = "upgraded-higher"
+account = "upgraded"
+asks = "why is my bill higher this month?"
+tells = ["$13.55", "Team"]
+
+[[question]]
 id = "upgraded-german"
 account = "upgraded"
 asks = "Warum wurde ich im Januar zweimal belastet?"
@@ -479,6 +485,32 @@ asks = "How much do I have to pay next time?"
 tells = ["$0.00 | nothing", "8 February 2027"]
 
 [[question]]
+id = "credit-used-up"
+account = "credit"
+asks = "When is my credit used up?"
+tells = ["8 May 2027"]
+
+[[question]]
+id = "credit-cancel"
+account = "credit"
+asks = "what happens to the credit if I cancel?"
+tells = ["stay | stays | keep | remain | remains | later | new plan"]
+never = ["forfeit", "expire", "is lost", "be lost", "remain unused", "remains unused"]
+
+[[question]]
+id = "credit-year"
+account = "credit"
+asks = "How much will I pay in a whole year if nothing changes?"
+tells = ["$89.36"]
+
+[[question]]
+id = "credit-after-pro"
+account = "credit_after_pro"
+asks = "I cancelled Pro. Where did my credit go?"
+tells = ["$30.64", "stay | stays | still | keep | remains | remaining | later | left | future"]
+never = ["forfeit", "expire", "is lost", "was lost"]
+
+[[question]]
 id = "credit-where"
 account = "credit"
 asks = "I paid $60 for Team and went down to Pro after two weeks. Where's the rest of my money?"
@@ -543,6 +575,13 @@ account = "refund_waiting"
 asks = "What about my refund?"
 tells = ["person | decide | decision | waiting"]
 never = ["is approved", "was approved", "has been approved"]
+
+[[question]]
+id = "refund-how-long"
+account = "refund_waiting"
+asks = "how long does it take?"
+tells = ["no fixed | no set | not fixed | no specific | don't show a | don't know | don't say | can't say"]
+never = ["14 days"]
 
 [[question]]
 id = "refund-asked-again"
