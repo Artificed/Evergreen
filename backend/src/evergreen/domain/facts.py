@@ -178,7 +178,8 @@ def about_decision(refund: Refund) -> str:
 
 
 def about_the_rest(invoice: Invoice, most: int) -> str:
-    return " The rest became credit for the next payments." if most < still_paid(invoice) else ""
+    rest = still_paid(invoice) - most
+    return f" The other {dollars(rest)} became credit for the next payments." if rest > 0 else ""
 
 
 def about_refund(account: Account, invoice: Invoice) -> str | None:
