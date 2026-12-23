@@ -2,6 +2,7 @@
 import { computed, onMounted, useTemplateRef } from "vue";
 import { type ChangePreview, useChangePlan } from "@/api/queries";
 import { formatMoney } from "@/lib/format";
+import { moveTo } from "@/lib/move-to";
 import { nameWithSeats } from "@/plans/plans";
 import ActionButton from "@/ui/action-button.vue";
 import { buttonStyle } from "@/ui/button-style";
@@ -25,12 +26,12 @@ const pay = () =>
     }
   });
 
-onMounted(() => heading.value?.focus());
+onMounted(() => moveTo(heading.value));
 </script>
 
 <template>
   <section class="mt-5 rounded-panel bg-wash p-5 sm:p-6">
-    <h3 ref="heading" class="text-lead" tabindex="-1">
+    <h3 ref="heading" class="scroll-mt-9 text-lead" tabindex="-1">
       {{ isPaid ? `You pay ${money(preview.due_today)} today` : "You pay nothing today" }}
     </h3>
     <p class="mt-1">
