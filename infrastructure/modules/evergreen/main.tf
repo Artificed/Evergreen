@@ -21,12 +21,15 @@ locals {
     route => try(flatten([for allowed in operation.security : keys(allowed)]), ["operator"])
   }
 
+  limits = {
+    strict = { requests_per_second = 5, burst = 10 }
+    usual  = { requests_per_second = 20, burst = 40 }
+  }
+
   api_routes = {
     for route, roles in local.roles : route => merge(
       { roles = roles },
-      length(roles) == 0 && !startswith(route, "GET ")
-      ? { requests_per_second = 5, burst = 10 }
-      : { requests_per_second = 20, burst = 40 },
+      local.limits[length(roles) == 0 && !startswith(route, "GET ") ? "strict" : "usual"],
     )
   }
 }
