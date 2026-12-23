@@ -1,0 +1,78 @@
+import re
+from collections.abc import Iterator
+
+from evergreen.domain.facts import Account
+from evergreen.domain.refunds import RefundState
+
+SENTENCE_END = re.compile(r"(?<=[.!?:])\s+|\n+")
+PAID_BACK = frozenset({RefundState.APPROVED, RefundState.REFUNDED})
+
+QUICKLY = r"(?: just| already| now| also| only| fully| happily| gladly| successfully)*"
+IS = r"(?:has been|have been|was|is|are|were|will be|is being|got|gets)"
+DO = (
+    r"(?:cancel|refund|change|upgrade|downgrade|switch|move|process|issue|credit|waive|remove|"
+    r"delete|update|apply|charge|approve|give|send)"
+)
+DONE = (
+    r"(?:cancell?ed|refunded|changed|upgraded|downgraded|switched|moved|processed|issued|"
+    r"credited|waived|removed|deleted|updated|applied|charged|approved|confirmed|given)"
+)
+ASKED = r"(?:requested|submitted|asked|sent|prepared|forwarded|created|started|filed|made|passed)"
+GRANTED = r"(?:approved|processed|issued|completed|granted|accepted|confirmed|on (?:its|the) way)"
+RETURNED = r"(?:sent|returned|transferred|refunded|paid|credited)(?! to a person| for )"
+
+
+def pattern(text: str) -> re.Pattern[str]:
+    return re.compile(text, re.IGNORECASE)
+
+
+ONLY_IF = r"\b(?:once|if|when|whether|after|until|unless|before)\b"
+DENIED = (
+    r"\b(?:don't|doesn't|can't|cannot|(?:do|does|can) not) (?:show|say|confirm|mention)\b"
+    r"(?! (?:when|why|how|who))"
+    r"(?!.*\b(?:but|however|though|although|yet)\b)"
+)
+IF_ALLOWED = pattern(rf"{ONLY_IF}.*\b(?:approv|decid|decision|accept|agree|review)|{DENIED}")
+IF_A_REQUEST = pattern(rf"\brequest (?:for|of|to)\b.*\brefund\b|{IF_ALLOWED.pattern}")
+IF_CANCELLED = pattern(rf"{ONLY_IF}|{DENIED}")
+
+I_DID = pattern(rf"\bI(?:'ve| have)?{QUICKLY} {DONE}\b")
+I_WILL = pattern(rf"\bI(?:'ll| will| can| could|'m going to| am going to){QUICKLY} {DO}\b")
+I_ASKED = pattern(rf"\bI(?:'ve| have)?{QUICKLY} {ASKED}\b")
+REFUND_ASKED = pattern(rf"(?<!no )\brefund\b.*\b{IS}{QUICKLY} {ASKED}\b")
+REFUND_GRANTED = pattern(
+    rf"(?<!no )\brefund(?: request)?\b.*\b{IS}{QUICKLY} {GRANTED}\b|"
+    r"\byou(?:'ll| will)(?: be| get| receive)\b.*\b(?:refund(?:ed)?|money back)\b|"
+    r"\byou(?:'ve| have) been refunded\b"
+)
+MONEY_RETURNED = pattern(rf"(?<!no )\b(?:refund|money)\b(?! request).*\b{IS}{QUICKLY} {RETURNED}\b")
+PLAN_CANCELLED = pattern(
+    rf"\b(?:plan|trial|subscription|account|pro|team)\b.*\b{IS}{QUICKLY} (?:cancell?ed|deleted)\b"
+)
+
+
+def is_paid_back(account: Account) -> bool:
+    return any(each.state in PAID_BACK for each in account.refunds) or any(
+        each.refunded for each in account.invoices
+    )
+
+
+def is_cancelled(account: Account) -> bool:
+    subscription = account.subscription
+    return bool(subscription and (subscription.cancel_at or subscription.ended_at))
+
+
+def wrong_claims(sentence: str, account: Account, *, asked_now: bool) -> Iterator[str]:
+    claims: list[tuple[re.Pattern[str], re.Pattern[str] | None, bool]] = [
+        (I_DID, None, False),
+        (I_WILL, None, False),
+        (I_ASKED, None, asked_now),
+        (REFUND_ASKED, IF_ALLOWED, asked_now or bool(account.refunds)),
+        (REFUND_GRANTED, IF_ALLOWED, is_paid_back(account)),
+        (MONEY_RETURNED, IF_A_REQUEST, is_paid_back(account)),
+        (PLAN_CANCELLED, IF_CANCELLED, is_cancelled(account)),
+    ]
+    for claim, condition, is_true in claims:
+        found = claim.search(sentence)
+        if found and not is_true and not (condition and condition.search(sentence)):
+            yield found[0]

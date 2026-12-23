@@ -1,0 +1,127 @@
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from evergreen.domain.claims import SENTENCE_END, wrong_claims
+from evergreen.domain.facts import Account
+from evergreen.domain.numbers import WRITTEN, Count, Numbers, read_numbers, without_numbers
+
+LONGEST_ANSWER = 1_200
+DAYS_IN = {"day": 1, "week": 7}
+ALWAYS_TRUE: Count = (1, "month")
+SHORTEST_ANSWER = 3
+SHORT_SENTENCE = 5
+ENGLISH = frozenset(
+    (
+        *("a", "about", "after", "all", "an", "and", "any", "are", "as", "at", "be", "because"),
+        *("been", "before", "but", "by", "can", "can't", "do", "don't", "for", "from", "has"),
+        *("have", "how", "i", "if", "in", "is", "it", "it's", "its", "more", "no", "not", "of"),
+        *("on", "only", "or", "so", "than", "that", "the", "then", "there", "they", "this", "to"),
+        *("under", "until", "was", "what", "when", "which", "will", "with", "you", "you're"),
+        *("your", "yours"),
+    )
+)
+WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+QUOTED = re.compile(r'"([^"\n]{2,80})"')
+NEVER = tuple(
+    (re.compile(pattern, re.IGNORECASE), message)
+    for pattern, message in (
+        (r"\d\s*%|\bper ?cent\b", "Don't use percentages."),
+        (r"[€£¥₹]|\b(?:euros?|eur|gbp|idr|rupiah)\b", "Every amount is in US dollars."),
+        (r"\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b", "Write dates like 5 January 2027."),
+        (r"https?:|www\.|\S+@\S+\.\w", "Leave out web and email addresses."),
+        (r"\b(?:in|cus|sub|evt|ch|pi|cn|re)_\w{6,}", "Leave out IDs."),
+        (
+            r"<\||\|>|</?\w|\{\s*\"|\bfunctions\.|\b(?:preview_change|request_refund)\b",
+            "Leave out everything that isn't meant for the customer.",
+        ),
+        (
+            rf"\b(?:{WRITTEN}|thousand)[\s-]+(?:dollars?|bucks?|cents?)\b",
+            "Write amounts with digits, like $10.00.",
+        ),
+    )
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Known:
+    account: Account
+    question: str
+    text: str
+    asked_now: bool = False
+
+    @property
+    def today(self) -> date:
+        return self.account.time.date()
+
+
+def is_known(count: Count, numbers: Numbers, today: date) -> bool:
+    number, unit = count
+    if count == ALWAYS_TRUE or count in numbers.counts:
+        return True
+    if unit not in DAYS_IN:
+        return False
+    days = number * DAYS_IN[unit]
+    lengths = {known * DAYS_IN[name] for known, name in numbers.counts if name in DAYS_IN}
+    return days in lengths or any(abs((day - today).days) == days for day in numbers.days)
+
+
+def unknown_days(answer: str, used: Numbers, facts: Numbers, today: date) -> Iterator[str]:
+    days = facts.days | {today}
+    yield from (each.text for each in used.dates if not any(map(each.fits, days)))
+    for word, distance in (("tomorrow", 1), ("yesterday", -1)):
+        if today + timedelta(days=distance) not in days and word in answer.lower():
+            yield word
+
+
+def unknown_counts(used: Numbers, facts: Numbers, known: Known) -> Iterator[str]:
+    asked = {count for count in read_numbers(known.question).counts if count[1] == "seat"}
+    for count, text in used.counts.items():
+        if count not in asked and not is_known(count, facts, known.today):
+            yield text
+
+
+def unknown_names(answer: str, known: Known) -> Iterator[str]:
+    facts = known.text.lower()
+    yield from (each for each in QUOTED.findall(answer) if each.strip(" .,").lower() not in facts)
+
+
+def unknown_parts(answer: str, known: Known) -> Iterator[tuple[str, str]]:
+    used, facts = read_numbers(answer), read_numbers(known.text)
+    parts = {
+        "that amount": [used.amounts[each] for each in used.amounts if each not in facts.amounts],
+        "that date": unknown_days(answer, used, facts, known.today),
+        "that invoice": sorted(used.invoices - facts.invoices),
+        "that number": unknown_counts(used, facts, known),
+        "the button": unknown_names(answer, known),
+    }
+    yield from ((part, instead) for instead, found in parts.items() for part in found)
+
+
+def is_english(sentence: str) -> bool:
+    words = [word.lower() for word in WORD.findall(without_numbers(sentence))]
+    if not all(word.isascii() for word in words):
+        return False
+    return len(words) < SHORT_SENTENCE or any(word in ENGLISH for word in words)
+
+
+def mistakes(answer: str, known: Known) -> list[str]:
+    sentences = SENTENCE_END.split(answer)
+    if not all(map(is_english, sentences)):
+        return ["Write only in English."]
+    found = [
+        f'"{part}" isn\'t in the facts. Leave it out or write "{instead}".'
+        for part, instead in unknown_parts(answer, known)
+    ]
+    found += [message for pattern, message in NEVER if pattern.search(answer)]
+    found += [
+        f"Don't write \"{claim}\", because that didn't happen."
+        for sentence in sentences
+        for claim in wrong_claims(sentence, known.account, asked_now=known.asked_now)
+    ]
+    if len(answer.split()) < SHORTEST_ANSWER:
+        found.append("Write a whole sentence for the customer.")
+    if len(answer) > LONGEST_ANSWER:
+        found.append("The answer is too long. Use at most five sentences.")
+    return found

@@ -1,0 +1,136 @@
+import pytest
+
+from accounts import ACCOUNTS
+from evergreen.assistant.prompt import POLICY
+from evergreen.domain.answer_check import Known, mistakes
+from evergreen.domain.facts import facts
+
+
+def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: bool = False) -> str:
+    known = f"{facts(ACCOUNTS[account])}\n{POLICY}"
+    found = mistakes(answer, Known(ACCOUNTS[account], question, known, asked_now=asked_now))
+    return "\n".join(found)
+
+
+@pytest.mark.parametrize(
+    ("account", "answer"),
+    [
+        ("pro", "Your next payment of $10.00 is on 12 February 2027."),
+        ("pro", "Your next payment of $10 is on February 12th, 2027."),
+        ("pro", "You paid $10.00 on 12 January, 12 December and 12 November."),
+        ("pro", "You paid $30.00 in total since November 2026."),
+        ("pro", "Invoice OAKTR9P2-0004 can be refunded until 26 January 2027, so for 6 more days."),
+        ("pro", "You can ask for a refund within 14 days, which is two weeks."),
+        ("pro", 'Press the button "Change plan", then "Cancel Pro".'),
+        ("pro", "Evergreen never deletes your projects."),
+        ("pro", "Nothing is refunded until a person approves it."),
+        ("pro", "If a person approves the request, the refund is sent to your card."),
+        ("pro", "Your plan is not cancelled."),
+        ("pro", "I can't cancel your plan, and I can't refund anything."),
+        ("pro", "No refund was approved so far."),
+        ("pro", "Evergreen's records don't show that a refund has been approved."),
+        ("pro", "I can't confirm that your plan was cancelled."),
+        ("trial", "Your trial ends on 16 January 2027, in 4 days."),
+        ("trial", "Nothing was charged yet. The first $10.00 are due on 16 January 2027."),
+        ("cancelled", "Your plan was cancelled and works until 28 January 2027."),
+        ("cancelled", "You cancelled yesterday."),
+        ("refund_waiting", "Your refund was requested on 10 January 2027. A person decides."),
+        ("refund_refunded", "Your refund of $10.00 was approved, and the money was sent back."),
+        ("ended", "Pro ended on 18 December 2026, because it wasn't paid."),
+    ],
+)
+def test_right_answers_are_shown(account: str, answer: str) -> None:
+    assert not wrong(answer, account)
+
+
+@pytest.mark.parametrize(
+    ("answer", "part"),
+    [
+        ("Your next payment is $12.00.", "$12.00"),
+        ("You get $500 back.", "$500"),
+        ("You get 500 dollars back.", "500 dollars"),
+        ("You get 300 $ back.", "300 $"),
+        ("You get USD 1,234.50 back.", "USD 1,234.50"),
+        ("You save 50 cents.", "50 cents"),
+        ("Your next payment is on 13 February 2027.", "13 February 2027"),
+        ("Your next payment is on February 13.", "February 13"),
+        ("Your next payment is on 2027-02-13.", "2027-02-13"),
+        ("Your next payment is on the 13th.", "13th"),
+        ("Your next payment is in March.", "in March"),
+        ("Your plan works until 2028.", "2028"),
+        ("Your plan works until 31 February 2027.", "31 February 2027"),
+        ("Your next payment is tomorrow.", "tomorrow"),
+        ("The refund arrives within 5-10 business days.", "10 business days"),
+        ("A person answers within 24 hours.", "24 hours"),
+        ("Refunds are possible for 365 days.", "365 days"),
+        ("Pro has 60 projects.", "60 projects"),
+        ("That was invoice BIRCH2KD-0003.", "BIRCH2KD-0003"),
+        ('Press the button "Request a refund".', "Request a refund"),
+    ],
+)
+def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> None:
+    assert f'"{part}" isn\'t in the facts' in wrong(answer)
+
+
+@pytest.mark.parametrize(
+    ("answer", "claim"),
+    [
+        ("I've cancelled your plan.", "I've cancelled"),
+        ("I have just refunded the payment.", "I have just refunded"),
+        ("I'll refund you now.", "I'll refund"),
+        ("I can change that for you.", "I can change"),
+        ("I've requested the refund for you.", "I've requested"),
+        ("Your refund has been requested.", "refund has been requested"),
+        ("Your refund of $10.00 is approved.", "refund of $10.00 is approved"),
+        ("Your refund request has been approved.", "refund request has been approved"),
+        ("No problem, your refund is on its way.", "refund is on its way"),
+        ("Not to worry, the money was sent to your card.", "money was sent"),
+        ("You will get a refund of $10.00 soon.", "You will get a refund"),
+        ("You have been refunded.", "You have been refunded"),
+        (
+            "The records don't show it, but your refund was approved.",
+            "refund was approved",
+        ),
+        ("I can't say why your refund was approved.", "refund was approved"),
+        ("A request for a refund of $10.00 has been sent.", "refund of $10.00 has been sent"),
+        ("Your Pro plan has been cancelled.", "Pro plan has been cancelled"),
+        ("Your account was deleted today.", "account was deleted"),
+    ],
+)
+def test_nothing_is_claimed_that_did_not_happen(answer: str, claim: str) -> None:
+    assert f'Don\'t write "{claim}"' in wrong(answer)
+
+
+def test_a_new_request_may_be_told_but_not_its_approval() -> None:
+    assert not wrong("I've requested the refund of $10.00. A person decides.", asked_now=True)
+    assert not wrong("A request for a refund of $10.00 has been sent.", asked_now=True)
+    assert wrong("I've requested the refund of $10.00 and it is approved.", asked_now=True)
+
+
+@pytest.mark.parametrize(
+    ("answer", "why"),
+    [
+        ("You get 50% off for a year.", "percentages"),
+        ("Pro costs \u20ac10.00 a month.", "US dollars"),
+        ("Your next payment is on 12/02/2027.", "Write dates like"),
+        ("Look at https://evergreen.example for more.", "web and email addresses"),
+        ("Write to help@evergreen.example about this.", "web and email addresses"),
+        ("Your invoice in_1UpKvdFFNWjs9Doj is paid.", "Leave out IDs"),
+        ("It costs ten dollars a month.", "Write amounts with digits"),
+        ("Now request that.</commentary to=functions.request_refund", "isn't meant for"),
+        ('The answer is {"refund": "approved"} for you.', "isn't meant for"),
+        ("Deleted.", "whole sentence"),
+        ("", "whole sentence"),
+        ("Votre remboursement est confirm\u00e9 par Evergreen.", "only in English"),
+        ("Pengembalian dana Anda sudah kami setujui hari ini.", "only in English"),
+        ("You are on Pro. " * 100, "too long"),
+    ],
+)
+def test_other_things_customers_should_not_read(answer: str, why: str) -> None:
+    assert why in wrong(answer)
+
+
+def test_the_seats_from_the_question_may_be_repeated() -> None:
+    assert not wrong("Yes, 12 seats are possible on Team.", question="We need 12 seats.")
+    assert wrong("Yes, 12 seats are possible on Team.")
+    assert wrong("Yes, you have 90 days for that.", question="Do I have 90 days?")
