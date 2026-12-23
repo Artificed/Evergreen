@@ -217,3 +217,4 @@ Docker is the only thing to install.
 45. [Every price is in dollars](docs/adr/0045-every-price-is-in-dollars.md)
 46. [A failed event is tried again after ten seconds](docs/adr/0046-a-failed-event-is-tried-again-after-ten-seconds.md)
 47. [Experiments use the real queue](docs/adr/0047-experiments-use-the-real-queue.md)
+48. [Everything is shown on the day it happened](docs/adr/0048-everything-is-shown-on-the-day-it-happened.md)
