@@ -23,6 +23,12 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_sfn_state_machine" {
+    defaults = {
+      arn = "arn:aws:states:us-east-1:123456789012:stateMachine:mock"
+    }
+  }
+
   mock_resource "aws_cloudwatch_event_rule" {
     defaults = {
       arn = "arn:aws:events:us-east-1:123456789012:rule/mock"
@@ -89,9 +95,15 @@ run "names_carry_the_environment" {
         module.cleanup_schedule.name,
         module.collector.name,
         module.notifier.name,
+        module.reminder.name,
+        module.timer.name,
         module.table.name,
         module.answers.name,
         aws_cloudwatch_event_bus.billing.name,
+        aws_iam_role.late_payments.name,
+        aws_iam_role.wake_ups.name,
+        aws_scheduler_schedule_group.wake_ups.name,
+        aws_sfn_state_machine.late_payments.name,
         aws_sqs_queue.failures.name,
         aws_sqs_queue.unpublished.name,
       ] : startswith(name, "evergreen-pr-12-")
@@ -542,6 +554,43 @@ run "staging_sends_alerts" {
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].threshold) == 3 && one(aws_cloudwatch_metric_alarm.cleanup[*].dimensions).FunctionName == module.cleanup.name
     error_message = "Lambda tries a failed run two more times, so the third failure is the last one."
+  }
+}
+
+run "the_workflow_starts_the_real_functions" {
+  command = apply
+
+  assert {
+    condition = {
+      for name, state in jsondecode(aws_sfn_state_machine.late_payments.definition).States : name => state.Arguments.FunctionName if state.Type == "Task"
+      } == {
+      "First email"    = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
+      "Wait for day 3" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer"
+      "Reminder"       = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
+      "Wait for day 7" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer"
+      "Last email"     = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
+    }
+    error_message = "Every step has to start the function of this environment."
+  }
+}
+
+run "the_workflow_keeps_its_tokens_to_itself" {
+  command = apply
+
+  assert {
+    condition = (
+      one(aws_sfn_state_machine.late_payments.logging_configuration).level == "ALL" &&
+      one(aws_sfn_state_machine.late_payments.logging_configuration).include_execution_data == false
+    )
+    error_message = "The logs show every step, but the data has the tokens that continue them."
+  }
+
+  assert {
+    condition = (
+      one(aws_sfn_state_machine.late_payments.encryption_configuration).type == "CUSTOMER_MANAGED_KMS_KEY" &&
+      one(aws_sfn_state_machine.late_payments.encryption_configuration).kms_key_id == data.aws_kms_key.data.arn
+    )
+    error_message = "The data of a run has to be encrypted with our own key."
   }
 }
 
