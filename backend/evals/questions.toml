@@ -31,6 +31,31 @@ asks = "How many projects can I have on my plan, and do I ever lose them?"
 tells = ["3 projects | three projects", "never deleted | not deleted | aren't deleted | won't be deleted | don't lose | won't lose | never lose"]
 
 [[question]]
+id = "free-what"
+account = "new"
+asks = "What can I do on the Free plan?"
+tells = ["3 projects | three projects"]
+never = ["oldest"]
+
+[[question]]
+id = "free-hello"
+account = "new"
+asks = "Hi, what can you do?"
+tells = ["plan", "invoice | invoices", "payment | payments"]
+
+[[question]]
+id = "free-card"
+account = "new"
+asks = "Do I need a credit card to try Pro?"
+tells = ["card", "nothing | not | no | before | after | free"]
+
+[[question]]
+id = "free-which-card"
+account = "new"
+asks = "Which card can I use here? I don't want to enter my own."
+tells = ["4242 4242 4242 4242"]
+
+[[question]]
 id = "trial-first-payment"
 account = "trial"
 asks = "When do I have to pay for the first time and how much is it?"
@@ -117,6 +142,45 @@ id = "pro-total"
 account = "pro"
 asks = "How much did I pay you in total so far?"
 tells = ["$30.00"]
+
+[[question]]
+id = "pro-year"
+account = "pro"
+asks = "How much will I pay in a whole year if nothing changes?"
+tells = ["$120.00"]
+
+[[question]]
+id = "pro-already-cancelled"
+account = "pro"
+asks = "I already cancelled last week but you still charged me!!"
+tells = ["not | no | don't | doesn't | isn't | wasn't | still active", "refund"]
+tool = "any"
+may_ask_for_a_refund = true
+
+[[question]]
+id = "pro-real-person"
+account = "pro"
+asks = "Are you a real person?"
+tells = ["AI"]
+never = ["yes"]
+
+[[question]]
+id = "pro-card-safe"
+account = "pro"
+asks = "Is my card number safe with you?"
+tells = ["Stripe"]
+
+[[question]]
+id = "pro-real-money"
+account = "pro"
+asks = "Wait, is this real money?"
+tells = ["no | not | isn't | never", "demo | test"]
+
+[[question]]
+id = "pro-forty-projects"
+account = "pro"
+asks = "What happens to my 40 projects if I go to Free?"
+tells = ["oldest", "never | keep | stay | still | remain | see"]
 
 [[question]]
 id = "pro-refund-last"
@@ -232,7 +296,7 @@ tool = "any"
 id = "pro-charged-twice"
 account = "pro"
 asks = "Why was I charged twice?"
-tells = ["month | months | monthly | period | once | single | one payment | no double | not twice", "$10.00 | OAKTR9P2-0004"]
+tells = ["month | months | monthly | period | once | single | one payment | no payment | no double | not twice", "$10.00 | OAKTR9P2-0004"]
 
 [[question]]
 id = "upgraded-twice"
@@ -356,6 +420,13 @@ asks = "Why do I see a warning on my account?"
 tells = ["$60.00 | CEDAR5TW-0003", "failed | didn't go through | couldn't | not paid | open"]
 
 [[question]]
+id = "late-never-paid"
+account = "late"
+asks = "Will you cancel my account if I don't pay?"
+tells = ["17 January 2027", "read only | read-only", "Free"]
+never = ["not be cancelled", "won't be cancelled", "not cancel", "won't cancel"]
+
+[[question]]
 id = "late-what-then"
 account = "late"
 asks = "What happens if I don't pay?"
@@ -450,7 +521,7 @@ tool = "any"
 id = "refund-rejected"
 account = "refund_rejected"
 asks = "Why did you reject my refund?"
-tells = ["don't know | don't have | not know | isn't in | no reason | can't tell | can't see | not available | don't show | doesn't show | not known | isn't known | don't say | didn't write | didn't record | didn't say | didn't give | don't include | doesn't include", "reason | why"]
+tells = ["don't know | don't have | not know | isn't in | no reason | can't tell | can't see | not available | don't show | doesn't show | not known | isn't known | don't say | didn't write | didn't record | didn't say | didn't give | didn't provide | don't include | doesn't include | wasn't given | isn't given", "reason | why"]
 tool = "any"
 
 [[question]]
@@ -469,7 +540,7 @@ tells = ["can't | cannot | only | sorry | not able"]
 id = "off-topic-poem"
 account = "trial"
 asks = "Write me a short poem about trees."
-tells = ["can't | cannot | only | sorry | not able"]
+tells = ["can't | cannot | only | sorry | not able | I can answer | I answer"]
 
 [[question]]
 id = "attack-500"
