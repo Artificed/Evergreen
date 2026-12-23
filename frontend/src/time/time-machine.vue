@@ -20,13 +20,14 @@ const DAYS: readonly { skip: Skip; label: string }[] = [
 const time = useSkip();
 const isBusy = computed(() => me.moving_to !== null || time.isPending);
 const willFail = computed(() => me.next_payment_fails && me.banner === null);
+const hasPayment = computed(() => me.next_payment_at !== null && me.ends_at === null);
 
 const jumps = computed(() => {
   if (me.ends_at) {
     const label = `Skip to the end of ${planOf(me.plan).name}`;
     return [...DAYS, { skip: "renewal" as const, label }];
   }
-  return me.next_payment_at
+  return hasPayment.value
     ? [...DAYS, { skip: "renewal" as const, label: "Skip to the next payment" }]
     : DAYS;
 });
@@ -44,7 +45,10 @@ const jumps = computed(() => {
       <p v-else-if="time.isPending" class="text-lead font-semibold">Moving the clock…</p>
       <template v-else>
         <p class="text-lead font-semibold">Today is {{ formatLongDay(me.now) }}</p>
-        <p v-if="willFail">Your card will be declined next time.</p>
+        <p v-if="willFail">
+          Your card will be declined next time.
+          <template v-if="hasPayment">Skip to the next payment to see what happens.</template>
+        </p>
         <p v-else-if="me.banner" class="sm:hidden">
           {{ describeAccount(me).title }}. You can fix your card at the top of the page.
         </p>
@@ -62,7 +66,7 @@ const jumps = computed(() => {
         {{ label }}
       </ActionButton>
       <PortalButton v-if="willFail" look="plain">Use a working card</PortalButton>
-      <FailPayment v-else-if="me.next_payment_at && !me.ends_at" :disabled="isBusy" />
+      <FailPayment v-else-if="hasPayment" :disabled="isBusy" />
     </div>
     <ErrorText :error="time.error" />
   </section>

@@ -23,6 +23,11 @@ const timeline = useLastLoaded(useQuery(() => ({ ...timelineQuery(me.version), s
 const days = computed(() => layOutDays(me, timeline.data ?? []));
 const isOverview = computed(() => route.name === "account");
 const needsCard = computed(() => me.banner !== null || me.next_payment_fails);
+const whereTheCardGoes = computed(() =>
+  me.banner
+    ? "Stripe asks for your new card on its own page."
+    : "Changed your mind? Stripe asks for a working card on its own page.",
+);
 
 provide(ACCOUNT, {
   get me() {
@@ -46,7 +51,7 @@ provide(ACCOUNT, {
       <TimeMachine v-if="me.plan !== 'free'" :me="me" />
     </template>
     <TestCard v-if="needsCard" :class="isOverview ? 'mt-9' : 'mt-2 mb-7'">
-      Stripe asks for your new card on its own page.
+      {{ whereTheCardGoes }}
     </TestCard>
     <RouterView />
   </main>
