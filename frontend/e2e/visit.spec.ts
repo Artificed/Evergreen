@@ -4,8 +4,12 @@ import {
   isReadOnly,
   makeExperiment,
   makeInvoice,
+  makeQuestion,
+  makeRequest,
   onPro,
   onTrial,
+  TRIAL_ENDS,
+  wantsRefund,
 } from "../src/testing/fixtures";
 import {
   lateEmails,
@@ -13,8 +17,11 @@ import {
   lateInvoices,
   PREVIEW,
   paidEntries,
+  paidInvoices,
   readOnlyEmails,
   readOnlyEntries,
+  refundEntry,
+  refundedInvoices,
   trialEntries,
   trialInvoices,
   upgradeEntry,
@@ -125,6 +132,41 @@ test("lets a payment fail and fixes the card after the 7 days", async ({ api, ba
   await expect(page).toHaveURL(/\/account$/);
   api.me = onPro({ version: 20 });
   await expect(mainHeading(page)).toHaveText("You're on Pro");
+});
+
+test("asks for a refund, approves it and gets the money back", async ({ api, page }) => {
+  Object.assign(api, { me: onPro(), entries: paidEntries, invoices: paidInvoices });
+  const { text } = wantsRefund();
+  const asked = makeQuestion({ text, state: "waiting", answer: null });
+  api.give("POST /v1/assistant/questions", asked, { questions: [asked] });
+  await page.goto("/account");
+  await page.getByRole("button", { name: text }).click();
+  await expect(page.getByText("Looking at your account")).toBeInViewport();
+  Object.assign(api, { questions: [wantsRefund()], requests: [makeRequest()] });
+  await page.getByRole("link", { name: "Decide on the operator page" }).click();
+  await expect(mainHeading(page)).toHaveText("The operator page");
+
+  const decided = { decided_at: TRIAL_ENDS };
+  const approved = wantsRefund({ ...decided, state: "approved" });
+  api.give("POST /v1/demo/refunds/in_2/decision", approved.refund, {
+    me: onPro({ version: 8 }),
+    questions: [approved],
+    requests: [],
+  });
+  await page.getByRole("button", { name: "Give $10.00 back" }).click();
+  await expect(page.getByText(/^You approved the refund\./)).toBeInViewport();
+  await page.getByRole("link", { name: "Your account" }).click();
+  await expect(page.getByText(/Stripe is sending the money back\.$/)).toBeVisible();
+
+  Object.assign(api, {
+    me: onPro({ version: 9 }),
+    entries: [refundEntry, ...paidEntries],
+    invoices: refundedInvoices,
+    questions: [wantsRefund({ ...decided, state: "refunded" })],
+  });
+  await expect(page.getByText(/, and the money went back to your card\.$/)).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Refunded", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "$10.00 went back to the card" })).toBeVisible();
 });
 
 test("sends everything again and nothing changes", async ({ api, page }) => {

@@ -1,7 +1,17 @@
 import type { Locator, Page } from "@playwright/test";
 import { LOGOUT_PAGE } from "../src/testing/fake-api";
-import { isLate, makeExperiment, makeFailedEvent, onPro, RENEWS } from "../src/testing/fixtures";
-import { lateEntries, paidEntries } from "../src/testing/story";
+import {
+  forPerson,
+  isLate,
+  makeExperiment,
+  makeFailedEvent,
+  makeQuestion,
+  makeRequest,
+  onPro,
+  RENEWS,
+  wantsRefund,
+} from "../src/testing/fixtures";
+import { lateEntries, paidEntries, paidInvoices } from "../src/testing/story";
 import { expect, mainHeading, test } from "./test";
 
 const BUTTON_HEIGHT = 44;
@@ -82,6 +92,61 @@ test("crashes the server without a mouse and keeps the place", async ({ api, pag
   });
   await expect(page.getByText("The next try finished it 11 seconds later, so")).toBeVisible();
   await expect(button).toBeFocused();
+});
+
+test("asks the assistant and a person without a mouse", async ({ api, page }) => {
+  Object.assign(api, { me: onPro(), invoices: paidInvoices });
+  const text = "What did I pay?";
+  const asked = makeQuestion({ text, state: "waiting", answer: null });
+  api.give("POST /v1/assistant/questions", asked, { questions: [asked] });
+  await page.goto("/account");
+  const field = page.getByRole("textbox", { name: "Your question" });
+  await expect(field).toBeVisible();
+  await tabTo(page, field);
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Looking at your account")).toBeVisible();
+  await expect(field).toHaveValue("");
+
+  api.questions = [makeQuestion({ text, answer: "You paid $10.00 with invoice EVG-0002." })];
+  await expect(page.getByRole("link", { name: "EVG-0002" })).toBeVisible();
+  const person = page.getByRole("button", { name: "Ask a person" });
+  await tabTo(page, person);
+  const sent = forPerson({ text });
+  api.give("POST /v1/assistant/questions/question-1/person", sent, { questions: [sent] });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Sent to a person" })).toBeFocused();
+});
+
+test("asks an example without a mouse and keeps the place", async ({ api, page }) => {
+  Object.assign(api, { me: onPro(), invoices: paidInvoices });
+  const { text } = wantsRefund();
+  const asked = makeQuestion({ text, state: "waiting", answer: null });
+  api.give("POST /v1/assistant/questions", asked, { questions: [asked] });
+  await page.goto("/account");
+  const example = page.getByRole("button", { name: text });
+  await expect(example).toBeVisible();
+  await tabTo(page, example);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Looking at your account")).toBeVisible();
+  await expect(example).toBeFocused();
+  api.questions = [wantsRefund()];
+  const decide = page.getByRole("link", { name: "Decide on the operator page" });
+  await expect(decide).toBeVisible();
+  await expect(example).toBeFocused();
+});
+
+test("decides about a refund without a mouse", async ({ api, page }) => {
+  Object.assign(api, { me: onPro(), requests: [makeRequest()] });
+  api.give("POST /v1/demo/refunds/in_2/decision", wantsRefund().refund, { requests: [] });
+  await page.goto("/operator");
+  const approve = page.getByRole("button", { name: "Give $10.00 back" });
+  await expect(approve).toBeVisible();
+  await tabTo(page, approve);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("None of yours is waiting right now.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Requests" })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "You approved" })).toBeVisible();
 });
 
 test.describe("an operator", () => {
