@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from api_tools import Api, claims_of
-from saved_customers import DAY, NOW, make_subscription, save
+from saved_customers import DAY, NOW, make_subscription, save, send_receipt
 from simulated_stripe import make_invoice
 
 from evergreen.api.errors import DOCS
@@ -203,7 +203,7 @@ def test_the_timeline_says_what_every_event_changed(api: Api) -> None:
     newest, oldest = page["items"]
     assert page["next_cursor"] is None
     assert (oldest["version"], newest["version"]) == (1, 2)
-    assert newest["event"] == {"type": "invoice.paid", "resource_id": "in_1"}
+    assert newest["event"] == {"source": "stripe", "type": "invoice.paid", "resource_id": "in_1"}
     assert newest["changed"] == [
         "access.features",
         "access.plan",
@@ -215,6 +215,23 @@ def test_the_timeline_says_what_every_event_changed(api: Api) -> None:
     assert newest["after"]["access"]["plan"] == "team"
     assert [each["id"] for each in oldest["invoices"]] == ["in_1"]
     assert newest["invoices"] == []
+
+
+def test_the_timeline_also_shows_what_evergreen_did(api: Api) -> None:
+    invoice = make_invoice(1, NOW, InvoiceStatus.PAID)
+    save(api.table, make_subscription(), invoices=[invoice])
+    send_receipt(api.table, "demo-1", invoice)
+
+    [newest, _] = api.call("GET", "/v1/timeline", claims=GUEST).body["items"]
+
+    assert newest["id"] == "email_payment_received_in_1"
+    assert newest["event"] == {
+        "source": "evergreen",
+        "type": "email.payment_received",
+        "resource_id": "in_1",
+    }
+    assert (newest["version"], newest["changed"]) == (2, [])
+    assert me(api)["version"] == 2
 
 
 def cursor(position: str) -> str:

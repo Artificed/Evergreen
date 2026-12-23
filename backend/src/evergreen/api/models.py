@@ -176,6 +176,9 @@ class CustomerState(Answer):
 
 
 class EventSummary(Answer):
+    source: Literal["stripe", "evergreen"] = Field(
+        default="stripe", description="Who did it, an event from Stripe or a step of Evergreen"
+    )
     type: str
     resource_id: str | None
 
