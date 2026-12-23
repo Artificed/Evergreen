@@ -69,6 +69,13 @@ describe("the operator page", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
+  it("says when there are no customers at all", async () => {
+    const { api } = openPage("/operator", { isOperator: true });
+    api.give("GET /v1/admin/customers", { items: [], next_cursor: null });
+    expect(await screen.findByText(/^There are no customers right now\./)).toBeVisible();
+    expect(screen.queryByText(/^There's no customer with this ID\./)).not.toBeInTheDocument();
+  });
+
   it("shows more customers and says when that's all", async () => {
     const others = Array.from({ length: 24 }, (_, index) =>
       summaryOf(onPro({ id: `${index}`.padStart(8, "0") })),
