@@ -311,7 +311,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "TagUserPools"
+    sid       = "TagUserPoolsWithRandomIds"
     actions   = ["cognito-idp:TagResource", "cognito-idp:UntagResource"]
     resources = [local.user_pools]
 
@@ -327,7 +327,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "ReadUserPools"
+    sid       = "ReadUserPoolsWithRandomIds"
     actions   = local.read_actions.user_pools
     resources = [local.user_pools]
   }
@@ -508,7 +508,7 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
-    sid       = "ReadUserPools"
+    sid       = "ReadUserPoolsWithRandomIds"
     actions   = local.read_actions.user_pools
     resources = [local.user_pools]
   }

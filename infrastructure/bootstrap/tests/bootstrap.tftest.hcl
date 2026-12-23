@@ -113,15 +113,15 @@ run "an_environment_can_only_reach_its_own_resources" {
       ]) == [
       "preview ReadTriggerTags",
       "preview FindingDeletedTriggersOnlyAcceptsAllResources",
-      "preview ReadUserPools",
+      "preview ReadUserPoolsWithRandomIds",
       "preview TheseOnlyAcceptAllResources",
       "production ReadTriggerTags",
       "production FindingDeletedTriggersOnlyAcceptsAllResources",
-      "production ReadUserPools",
+      "production ReadUserPoolsWithRandomIds",
       "production TheseOnlyAcceptAllResources",
       "staging ReadTriggerTags",
       "staging FindingDeletedTriggersOnlyAcceptsAllResources",
-      "staging ReadUserPools",
+      "staging ReadUserPoolsWithRandomIds",
       "staging TheseOnlyAcceptAllResources",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
