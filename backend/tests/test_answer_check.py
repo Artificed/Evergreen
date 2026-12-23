@@ -104,6 +104,7 @@ def test_nothing_is_claimed_that_did_not_happen(answer: str, claim: str) -> None
 def test_a_new_request_may_be_told_but_not_its_approval() -> None:
     assert not wrong("I've requested the refund of $10.00. A person decides.", asked_now=True)
     assert not wrong("A request for a refund of $10.00 has been sent.", asked_now=True)
+    assert not wrong("I've sent it to a person, who decides about every refund.", asked_now=True)
     assert wrong("I've requested the refund of $10.00 and it is approved.", asked_now=True)
 
 
@@ -117,6 +118,12 @@ def test_a_new_request_may_be_told_but_not_its_approval() -> None:
 )
 def test_a_typo_in_an_invoice_number_is_corrected(number: str, instead: str) -> None:
     assert f'or write "{instead}"' in wrong(f"That was invoice {number}.")
+
+
+def test_an_answer_asks_for_one_refund_and_not_for_several() -> None:
+    both = "A refund request for both invoices has been submitted."
+    assert f'Don\'t write "{both}"' in wrong(both, "upgraded", asked_now=True)
+    assert wrong("I've requested a refund of all your payments.", asked_now=True)
 
 
 @pytest.mark.parametrize(

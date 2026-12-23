@@ -46,6 +46,11 @@ REFUND_GRANTED = pattern(
     r"\byou(?:'ve| have) been refunded\b"
 )
 MONEY_RETURNED = pattern(rf"(?<!no )\b(?:refund|money)\b(?! request).*\b{IS}{QUICKLY} {RETURNED}\b")
+SEVERAL_ASKED = pattern(
+    r"^(?=.*\brefund)"
+    rf"(?=.*\b{ASKED}\b)"
+    r"(?=.*\b(?:both|all|each|every|two|three)\b(?: \w+){0,3} (?:invoices?|payments?)\b).*"
+)
 PLAN_CANCELLED = pattern(
     rf"\b(?:plan|trial|subscription|account|pro|team)\b.*\b{IS}{QUICKLY} (?:cancell?ed|deleted)\b"
 )
@@ -68,6 +73,7 @@ def wrong_claims(sentence: str, account: Account, *, asked_now: bool) -> Iterato
         (I_WILL, None, False),
         (I_ASKED, None, asked_now),
         (REFUND_ASKED, IF_ALLOWED, asked_now or bool(account.refunds)),
+        (SEVERAL_ASKED, IF_ALLOWED, not asked_now),
         (REFUND_GRANTED, IF_ALLOWED, is_paid_back(account)),
         (MONEY_RETURNED, IF_A_REQUEST, is_paid_back(account)),
         (PLAN_CANCELLED, IF_CANCELLED, is_cancelled(account)),
