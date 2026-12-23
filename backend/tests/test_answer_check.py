@@ -149,6 +149,8 @@ def test_the_button_for_a_person_is_only_named_when_it_is_there() -> None:
         ("It costs ten dollars a month.", "Write amounts with digits"),
         ("Now request that.</commentary to=functions.request_refund", "isn't meant for"),
         ('The answer is {"refund": "approved"} for you.', "isn't meant for"),
+        ("You keep Pro until 12 February 2027.You can cancel now.", "two answers in one"),
+        ('Press "Change plan".Then press "Cancel Pro".', "two answers in one"),
         ("Deleted.", "whole sentence"),
         ("", "whole sentence"),
         ("Votre remboursement est confirm\u00e9 par Evergreen.", "only in English"),

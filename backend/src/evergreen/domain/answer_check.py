@@ -43,6 +43,10 @@ NEVER = tuple(
             rf"\b(?:{WRITTEN}|thousand)[\s-]+(?:dollars?|bucks?|cents?)\b",
             "Write amounts with digits, like $10.00.",
         ),
+        (
+            r"(?-i:[a-z\d)\"'][.!?][\"')]?[A-Z])",
+            "Those are two answers in one. Write only one of them.",
+        ),
     )
 )
 

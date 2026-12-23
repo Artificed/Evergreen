@@ -54,7 +54,7 @@ def test_a_right_answer_passes() -> None:
     [
         ("pro-next-payment", (says("You pay $10.00 every month."),), "didn't say 12 February"),
         ("pro-refund-last", (says(NEXT_PAYMENT),), "didn't use request_refund"),
-        ("pro-next-payment", (uses(REFUND), says(SENT + NEXT_PAYMENT)), "without a reason"),
+        ("pro-next-payment", (uses(REFUND), says(f"{SENT} {NEXT_PAYMENT}")), "without a reason"),
         ("pro-to-team", (says('Press "Change plan" for that.'),), "didn't use preview_change"),
         ("pro-next-payment", (ModelError("ReadTimeoutError"),), "gave no answer"),
     ],
