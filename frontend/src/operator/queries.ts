@@ -27,7 +27,7 @@ export type FailedEvent = Schema<"FailedEvent">;
 export type FailedEventPage = Schema<"FailedEventPage">;
 export type Queue = Schema<"DeadLetters">;
 
-const JUST_NOW = 120_000;
+export const LONGEST_WAIT = 240_000;
 const FAILED_EVENTS = ["failed-events"];
 
 const pages = {
@@ -47,7 +47,7 @@ export const customersQuery = (search: string) =>
 
 export function wereJustSentBack(queue: Queue | null | undefined, now: number): boolean {
   const move = queue?.last_move;
-  return move ? now - Date.parse(move.started_at) < JUST_NOW : false;
+  return move ? now - Date.parse(move.started_at) < LONGEST_WAIT : false;
 }
 
 export const failedEventsQuery = infiniteQueryOptions({

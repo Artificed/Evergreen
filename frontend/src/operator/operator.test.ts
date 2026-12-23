@@ -118,7 +118,7 @@ describe("stuck events", () => {
     api.give("POST /v1/admin/dead-letters/redrive", { events: 2 }, { queue: sentBack() });
     const back = await button("Send everything back");
     await user.click(back);
-    expect(await screen.findByText(/^Everything went back and is tried again\./)).toBeVisible();
+    expect(await screen.findByText(/^Everything went back and is tried again/)).toBeVisible();
     expect(back).toHaveAttribute("aria-disabled", "true");
     await look({ failed: [] }, "failed-events");
     expect(await heading("Nothing is stuck")).toBeVisible();

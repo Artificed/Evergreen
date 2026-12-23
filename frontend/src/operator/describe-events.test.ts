@@ -45,7 +45,7 @@ describe("the sentence about stuck events", () => {
 it.each([
   [{ ...EMPTY, waiting: 1 }, 1, null],
   [moved("running", 9), 9, "Everything is on its way back to the queue."],
-  [moved("completed", 1), 3, "Everything went back and is tried again."],
+  [moved("completed", 3), 3, "Everything went back and is tried again, which can take 3 minutes."],
   [moved("completed", 9), 3, "It can take 3 minutes"],
   [EMPTY, 3, "It can take 3 minutes"],
   [EMPTY, 5, "The dead-letter queue is empty"],
