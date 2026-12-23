@@ -62,6 +62,9 @@ SEVERAL_ASKED = pattern(
     rf"(?=.*\b{ASKED}\b)"
     r"(?=.*\b(?:both|all|each|every|two|three)\b(?: \w+){0,3} (?:invoices?|payments?)\b).*"
 )
+PAID_INVOICE = pattern(
+    r"(?<=-\d{4}),? (?:which|that) (?:was|is|has been)(?: already)? paid\b(?! back)"
+)
 PLAN_CANCELLED = pattern(
     rf"\b(?:plan|trial|subscription|account|pro|team)\b.*\b{IS}{QUICKLY} (?:cancell?ed|deleted)\b"
 )
@@ -83,6 +86,7 @@ def is_cancelled(account: Account) -> bool:
 
 
 def wrong_claims(sentence: str, account: Account, *, asked_now: bool) -> Iterator[str]:
+    sentence = PAID_INVOICE.sub("", sentence)
     on_its_way, paid_back = is_on_its_way(account), was_paid_back(account)
     claims: list[tuple[re.Pattern[str], re.Pattern[str] | None, bool]] = [
         (I_DID, None, False),

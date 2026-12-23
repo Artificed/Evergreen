@@ -37,6 +37,7 @@ def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: b
         ("pro", "The payment of $10.00 was not refunded."),
         ("pro", "If a person approves it, the $10.00 will be refunded to your card."),
         ("pro", "A person decides whether the $10.00 is refunded."),
+        ("pro", "A refund of $10.00 is possible for invoice OAKTR9P2-0004, which was paid."),
         ("pro", "Evergreen's records don't show that a refund has been approved."),
         ("pro", "I can't confirm that your plan was cancelled."),
         ("trial", "Your trial ends on 16 January 2027, in 4 days."),
@@ -99,6 +100,10 @@ def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> N
         ("The charge is already paid back.", "charge is already paid back"),
         ("You will get a refund of $10.00 soon.", "You will get a refund"),
         ("You have been refunded.", "You have been refunded"),
+        (
+            "The refund for invoice OAKTR9P2-0004 was paid today.",
+            "refund for invoice OAKTR9P2-0004 was paid",
+        ),
         (
             "The records don't show it, but your refund was approved.",
             "refund was approved",
