@@ -3,6 +3,7 @@ import AnswerText from "@/assistant/answer-text.vue";
 import AskPerson from "@/assistant/ask-person.vue";
 import { describeAnswer } from "@/assistant/describe-answer";
 import { isWaiting, type Question } from "@/assistant/queries";
+import RefundRequest from "@/assistant/refund-request.vue";
 import SuggestedChange from "@/assistant/suggested-change.vue";
 import MovingDots from "@/ui/moving-dots.vue";
 
@@ -22,7 +23,8 @@ const { question } = defineProps<{ question: Question; isNewest?: boolean }>();
         :is-newest="isNewest"
         :suggestion="question.suggestion"
       />
-      <AskPerson :question="question" />
+      <RefundRequest v-if="question.refund" :refund="question.refund" />
+      <AskPerson v-else :question="question" />
     </template>
   </article>
 </template>

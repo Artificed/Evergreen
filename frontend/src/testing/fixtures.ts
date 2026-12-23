@@ -1,6 +1,6 @@
 import type { Schema } from "@/api/client";
 import type { Experiment, ExperimentKind, Invoice, Me, TimelineEntry } from "@/api/queries";
-import type { Question } from "@/assistant/queries";
+import type { Question, Refund } from "@/assistant/queries";
 import type { CustomerSummary, FailedEvent, Workflow } from "@/operator/queries";
 import { FEATURES, planOf } from "@/plans/plans";
 
@@ -233,3 +233,24 @@ export const makeQuestion = (changes: Partial<Question> = {}): Question => ({
   person: null,
   ...changes,
 });
+
+export const makeRefund = (changes: Partial<Refund> = {}): Refund => ({
+  invoice_id: "in_2",
+  number: "EVG-0002",
+  amount: 1000,
+  currency: "usd",
+  state: "waiting",
+  asked_at: TRIAL_ENDS,
+  decided_at: null,
+  note: null,
+  ...changes,
+});
+
+export const wantsRefund = (changes: Partial<Refund> = {}, id = "question-2"): Question =>
+  makeQuestion({
+    id,
+    text: "Please give me my last payment back.",
+    answer:
+      "A refund of $10.00 for invoice EVG-0002 is requested. A person at Evergreen decides about it.",
+    refund: makeRefund(changes),
+  });

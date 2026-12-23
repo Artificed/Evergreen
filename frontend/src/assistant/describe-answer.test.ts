@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { describeAnswer, linkInvoices } from "@/assistant/describe-answer";
-import { makeInvoice, makeQuestion } from "@/testing/fixtures";
+import {
+  describeAnswer,
+  describeRefund,
+  linkInvoices,
+  nameRefund,
+} from "@/assistant/describe-answer";
+import { makeInvoice, makeQuestion, makeRefund, TRIAL_ENDS } from "@/testing/fixtures";
 
 const PAGE = "https://invoice.stripe.com/i/2";
 
@@ -44,5 +49,30 @@ describe("an answer", () => {
     ],
   ])("%s", (_, question, text) => {
     expect(describeAnswer(question)).toBe(text);
+  });
+});
+
+describe("a refund", () => {
+  it("has the amount and the invoice in its name", () => {
+    expect(nameRefund(makeRefund({ amount: 5323 }))).toBe("Refund of $53.23 for invoice EVG-0002");
+    expect(nameRefund(makeRefund({ number: null }))).toBe("Refund of $10.00");
+  });
+
+  it.each([
+    ["waiting", null, "Only a person can approve it. In this demo, that can be you."],
+    [
+      "approved",
+      TRIAL_ENDS,
+      "A person approved it on 29 December. Stripe is sending the money back.",
+    ],
+    [
+      "refunded",
+      TRIAL_ENDS,
+      "A person approved it on 29 December, and the money went back to your card.",
+    ],
+    ["rejected", TRIAL_ENDS, "A person rejected it on 29 December."],
+    ["rejected", null, "A person rejected it."],
+  ] as const)("that is %s says so (decided at %s)", (state, decided_at, text) => {
+    expect(describeRefund(makeRefund({ state, decided_at }))).toBe(text);
   });
 });

@@ -1,5 +1,6 @@
 import type { Invoice } from "@/api/queries";
-import type { Question } from "@/assistant/queries";
+import type { Question, Refund } from "@/assistant/queries";
+import { formatDay, formatMoney } from "@/lib/format";
 
 const INVOICE_NUMBER = /\b([A-Z0-9]+-\d{4,})\b/;
 
@@ -18,4 +19,23 @@ export function describeAnswer({ answer, state }: Question): string {
     return "I can only help with questions about your plan, invoices and payments.";
   }
   return answer ?? "The assistant couldn't answer this. Try it again in a moment, or ask a person.";
+}
+
+export function nameRefund({ amount, currency, number }: Refund): string {
+  const money = formatMoney(amount, currency);
+  return number ? `Refund of ${money} for invoice ${number}` : `Refund of ${money}`;
+}
+
+export function describeRefund({ decided_at, state }: Refund): string {
+  const day = decided_at ? ` on ${formatDay(decided_at)}` : "";
+  switch (state) {
+    case "waiting":
+      return "Only a person can approve it. In this demo, that can be you.";
+    case "approved":
+      return `A person approved it${day}. Stripe is sending the money back.`;
+    case "refunded":
+      return `A person approved it${day}, and the money went back to your card.`;
+    case "rejected":
+      return `A person rejected it${day}.`;
+  }
 }

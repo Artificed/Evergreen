@@ -4,6 +4,7 @@ import { SOMETIMES, useAction } from "@/api/queries";
 
 export type Question = Schema<"AssistantQuestion">;
 export type Questions = Schema<"AssistantQuestions">;
+export type Refund = Schema<"RefundRequest">;
 export type Suggestion = Schema<"SuggestedChange">;
 
 const QUESTIONS = ["questions"];
@@ -15,6 +16,9 @@ export const isWaiting = ({ state }: Question) => state === "waiting";
 function nextLook({ items }: Questions) {
   if (items.some(isWaiting)) {
     return WHILE_IT_THINKS;
+  }
+  if (items.some(({ refund }) => refund?.state === "approved")) {
+    return SOMETIMES;
   }
   return items.some(({ person }) => person && !person.answer) && WHILE_A_PERSON_THINKS;
 }

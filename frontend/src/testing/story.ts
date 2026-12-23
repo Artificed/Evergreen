@@ -150,6 +150,13 @@ export const upgradeEntry = makeEntry(
   },
 );
 
+export const refundedInvoices = [{ ...first, refunded: 1000 }, free];
+
+export const refundEntry = makeEntry("charge.refunded", paid, paid, {
+  at: "2026-12-30T09:00:00Z",
+  invoices: [{ ...first, refunded: 1000 }],
+});
+
 export const PREVIEW: ChangePreview = {
   id: "0e0d2f3e-6f1c-4a0a-9a35-0d5f0a1b2c3d",
   plan: "team",

@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Question } from "@/assistant/queries";
-import { button, link } from "@/testing/find";
-import { isLate, makeQuestion, onPro, TRIAL_ENDS } from "@/testing/fixtures";
+import { button, heading, link } from "@/testing/find";
+import { isLate, makeQuestion, onPro, TRIAL_ENDS, wantsRefund } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
-import { PREVIEW, paidInvoices } from "@/testing/story";
+import { PREVIEW, paidInvoices, refundEntry, refundedInvoices } from "@/testing/story";
 
 const ASK = "POST /v1/assistant/questions";
 const PRICE = "POST /v1/subscription/preview";
@@ -172,6 +172,41 @@ describe("an answer about another plan", () => {
     api.give(PRICE, PREVIEW);
     await user.click(await button("See what you'd pay today"));
     expect(await screen.findByRole("heading", { name: "You pay $53.23 today" })).toBeVisible();
+  });
+});
+
+describe("an answer about a refund", () => {
+  it("leads to the operator page, where a person decides", async () => {
+    const { user } = openPage("/account", { me: onPro(), questions: [wantsRefund()] });
+    expect(
+      await screen.findByRole("heading", { name: "Refund of $10.00 for invoice EVG-0002" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Ask a person" })).not.toBeInTheDocument();
+    await user.click(await link("Decide on the operator page"));
+    expect(await heading("The operator page")).toHaveFocus();
+  });
+
+  it("shows the decision, the note and the money that came back", async () => {
+    const decided = { decided_at: TRIAL_ENDS, note: "Sorry about that." };
+    const { look } = openPage("/account", {
+      me: onPro(),
+      invoices: paidInvoices,
+      questions: [wantsRefund({ ...decided, state: "approved" })],
+    });
+    expect(await screen.findByText(/Stripe is sending the money back\.$/)).toBeVisible();
+    expect(screen.getByText("They wrote: “Sorry about that.”")).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Decide on the operator page" }),
+    ).not.toBeInTheDocument();
+    await look({
+      me: onPro({ version: 9 }),
+      entries: [refundEntry],
+      invoices: refundedInvoices,
+      questions: [wantsRefund({ ...decided, state: "refunded" })],
+    });
+    expect(await screen.findByText(/, and the money went back to your card\.$/)).toBeVisible();
+    expect(await screen.findByRole("cell", { name: "Refunded" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "$10.00 went back to the card" })).toBeVisible();
   });
 });
 
