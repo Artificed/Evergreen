@@ -64,7 +64,7 @@
 @layer base {
   :root {
     color-scheme: light;
-    scroll-padding-top: 1.5rem;
+    scroll-padding-block: 1.5rem 7rem;
   }
 
   body {

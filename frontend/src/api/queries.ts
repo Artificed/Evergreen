@@ -38,6 +38,8 @@ export type Query<Data> = {
   readonly refetch: () => unknown;
 };
 
+export type PolledQuery<Data> = Query<Data> & { readonly failureCount: number };
+
 export type PagedQuery = {
   readonly data: { readonly pages: readonly unknown[] } | undefined;
   readonly error: Error | null;

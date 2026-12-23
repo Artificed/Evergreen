@@ -157,6 +157,18 @@ describe("the account", () => {
       vi.useRealTimers();
     });
 
+    it("says that it can be out of date until the next answer", async () => {
+      const { api, look } = openPage("/account", { me: onPro() });
+      await heading("You're on Pro");
+      api.refuse("GET /v1/me", "server-error", 500);
+      await look({});
+      expect(await screen.findByText(/^The page can't get updates right now/)).toBeVisible();
+      expect(await heading("You're on Pro")).toBeVisible();
+      api.forget();
+      await look({});
+      expect(screen.queryByText(/^The page can't get updates right now/)).not.toBeInTheDocument();
+    });
+
     it("keeps the old list and loads the new one as soon as it can", async () => {
       const { api, look } = openPage("/account", { me: onTrial(), entries: trialEntries });
       const old = "The Pro trial started";

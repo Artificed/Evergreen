@@ -1,19 +1,23 @@
 <script setup lang="ts" generic="Data">
 import { explain } from "@/api/problem";
-import type { Query } from "@/api/queries";
+import type { PolledQuery } from "@/api/queries";
 import ActionButton from "@/ui/action-button.vue";
+import ConnectionNotice from "@/ui/connection-notice.vue";
 import MessagePage from "@/ui/message-page.vue";
 import type { PageNames } from "@/ui/page-names";
 import { useTrouble } from "@/ui/use-trouble";
 
-const { names, query } = defineProps<{ names: PageNames; query: Query<Data> }>();
+const { names, query } = defineProps<{ names: PageNames; query: PolledQuery<Data> }>();
 defineSlots<{ default: (loaded: { data: Data }) => unknown }>();
 
 const trouble = useTrouble(() => query);
 </script>
 
 <template>
-  <slot v-if="query.data !== undefined" :data="query.data" />
+  <template v-if="query.data !== undefined">
+    <slot :data="query.data" />
+    <ConnectionNotice :query="query" />
+  </template>
   <MessagePage v-else-if="trouble" :text="explain(trouble)" :title="names.trouble" tone="bad">
     <ActionButton :busy="query.isFetching" waiting="Trying again…" @click="query.refetch()">
       Try again

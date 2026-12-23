@@ -4,6 +4,7 @@ import { isLate, makeExperiment, makeFailedEvent, onPro, RENEWS } from "../src/t
 import { lateEntries, paidEntries } from "../src/testing/story";
 import { expect, mainHeading, test } from "./test";
 
+const BUTTON_HEIGHT = 44;
 const MOST_STEPS = 30;
 
 async function tabTo(page: Page, target: Locator) {
@@ -156,4 +157,29 @@ test("scrolls the chart with the arrow keys", async ({ api, page }) => {
   await tabTo(page, chart);
   await page.keyboard.press("ArrowRight");
   await expect.poll(position).toBeGreaterThan(before);
+});
+
+test("the notice about missing updates never covers what has the focus", async ({ api, page }) => {
+  Object.assign(api, { me: onPro(), entries: paidEntries });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/account");
+  await expect(mainHeading(page)).toHaveText("You're on Pro");
+  api.refuse("GET /v1/me", "server-error", 500);
+  const notice = page.getByText("The page can't get updates right now");
+  await expect(notice).toBeInViewport();
+  const edge = await notice.evaluate((element) => element.getBoundingClientRect().top);
+
+  const roomOfFocused = () =>
+    page.locator(":focus").evaluate(
+      (element, { edge, most }) => {
+        const { height, top } = element.getBoundingClientRect();
+        return edge - top - Math.min(height, most);
+      },
+      { edge, most: BUTTON_HEIGHT },
+    );
+  const last = page.locator("summary").last();
+  while (!(await last.evaluate((element) => element === document.activeElement))) {
+    await page.keyboard.press("Tab");
+    await expect.poll(roomOfFocused).toBeGreaterThanOrEqual(0);
+  }
 });
