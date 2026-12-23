@@ -51,6 +51,7 @@ def read_invoice(invoice: stripe.Invoice, finalized_at: int) -> Invoice:
         total=invoice.total,
         amount_due=invoice.amount_due,
         amount_paid=invoice.amount_paid,
+        refunded=invoice.post_payment_credit_notes_amount,
         paid_at=maybe_moment(invoice.status_transitions.paid_at),
         lines=read_lines(invoice),
         page_url=invoice.hosted_invoice_url,

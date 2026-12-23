@@ -30,6 +30,7 @@ class Invoice:
     total: int
     amount_due: int
     amount_paid: int
+    refunded: int = 0
     paid_at: datetime | None = None
     lines: tuple[Line, ...] = ()
     page_url: str | None = None
