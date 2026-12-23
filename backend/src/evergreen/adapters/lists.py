@@ -43,11 +43,19 @@ class Lists:
         page = self._newest(List.CUSTOMERS, now, limit, after)
         return Page([id_in(row) for row in page.items], page.next_position)
 
-    def failed_events(
-        self, group: str, now: datetime, limit: int, after: str | None = None
-    ) -> Page[str]:
-        page = self._newest(List.FAILED_EVENTS, now, limit, after, f"{group}#")
-        return Page([id_in(row) for row in page.items], page.next_position)
+    def failed_events(self, now: datetime, limit: int, after: str | None = None) -> Page[Record]:
+        return self._failed(now, limit, after)
+
+    def failed_events_of(
+        self, customer_id: str, now: datetime, limit: int, after: str | None = None
+    ) -> Page[Record]:
+        return self._failed(now, limit, after, f"{customer_id}#")
+
+    def _failed(
+        self, now: datetime, limit: int, after: str | None, start: str | None = None
+    ) -> Page[Record]:
+        page = self._newest(List.FAILED_EVENTS, now, limit, after, start)
+        return Page([row | {"id": id_in(row)} for row in page.items], page.next_position)
 
     def _newest(
         self, which: List, now: datetime, limit: int, after: str | None, start: str | None = None

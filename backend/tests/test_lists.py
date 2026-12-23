@@ -6,7 +6,7 @@ from typing import Any
 import boto3
 import pytest
 from moto import mock_aws
-from tables import TABLE, Table, create_table
+from tables import LISTED_VALUES, TABLE, Table, create_table
 
 from evergreen.adapters.failed_events import FailedEvents
 from evergreen.adapters.lists import Lists
@@ -64,6 +64,7 @@ def test_customers_whose_account_ended_leave_no_gaps(table: Table, lists: Lists)
 
 def test_a_list_can_be_empty(lists: Lists) -> None:
     assert every_page(lists.customer_ids) == [[]]
+    assert every_page(lists.failed_events) == [[]]
 
 
 def fail(table: Table, event_id: str, group: str, at: datetime) -> None:
@@ -73,25 +74,44 @@ def fail(table: Table, event_id: str, group: str, at: datetime) -> None:
 
 
 def test_failed_events_are_together_for_each_customer(table: Table, lists: Lists) -> None:
+    table.register(Customer("demo-1", "cus_1", clock_id="clock_1"), NOW)
+    table.register(Customer("demo-10", "cus_10"), NOW)
     fail(table, "evt_1", "cus_1", NOW)
     fail(table, "evt_2", "cus_10", NOW + HOUR)
-    fail(table, "evt_3", "cus_1", NOW + 2 * HOUR)
+    fail(table, "evt_3", "clock_1", NOW + 2 * HOUR)
+    fail(table, "evt_4", "cus_2", NOW + 3 * HOUR)
 
-    first = partial(lists.failed_events, "cus_1")
-    assert every_page(first) == [["evt_3", "evt_1"]]
-    assert every_page(first, limit=1) == [["evt_3"], ["evt_1"]]
-    assert every_page(partial(lists.failed_events, "cus_2")) == [[]]
+    mine = partial(lists.failed_events_of, "demo-1")
+    assert every_page(lists.failed_events) == [["evt_2", "evt_3"], ["evt_1", "evt_4"]]
+    assert every_page(mine) == [["evt_3", "evt_1"]]
+    assert every_page(mine, limit=1) == [["evt_3"], ["evt_1"]]
+    assert every_page(partial(lists.failed_events_of, "demo-2")) == [[]]
+    assert every_page(partial(lists.failed_events_of, "")) == [[]]
 
 
-def test_an_event_that_fails_again_is_listed_once(table: Table, lists: Lists) -> None:
+def test_a_failed_event_only_shows_a_few_values(table: Table, lists: Lists) -> None:
+    table.register(Customer("demo-1", "cus_1"), NOW)
     fail(table, "evt_1", "cus_1", NOW)
     fail(table, "evt_1", "cus_1", NOW + HOUR)
 
-    assert every_page(partial(lists.failed_events, "cus_1")) == [["evt_1"]]
+    [row] = lists.failed_events(NOW, 10).items
+
+    assert row.keys() == {*LISTED_VALUES, "pk", "sk", "id", "listed_in", "listed_by"}
+    assert (row["type"], row["customer_id"], row["tries"]) == ("invoice.paid", "demo-1", 3)
+    assert row["failed_at"] == (NOW + HOUR).isoformat()
+    assert "body" not in LISTED_VALUES
+
+
+def test_an_event_of_somebody_unknown_is_listed_too(table: Table, lists: Lists) -> None:
+    fail(table, "evt_1", "cus_1", NOW)
+
+    [row] = lists.failed_events(NOW, 10).items
+
+    assert (row["id"], row["customer_id"]) == ("evt_1", None)
 
 
 def test_an_event_that_nobody_stored_is_not_listed(lists: Lists) -> None:
     failures = FailedEvents(boto3.client("dynamodb"), TABLE)
     failures.note(Failure("evt_1", "cus_1", "MissingEventError", 3, NOW))
 
-    assert every_page(partial(lists.failed_events, "cus_1")) == [[]]
+    assert every_page(lists.failed_events) == [[]]

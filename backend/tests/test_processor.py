@@ -285,7 +285,7 @@ def test_an_event_that_failed_three_times_is_listed_until_it_works(
         processor.run()
 
     row, now = row_of(event), processor.stripe.clock().isoformat(timespec="microseconds")
-    assert (row["listed_in"], row["listed_by"]) == ("FAILED_EVENTS", f"{CUSTOMER}#{now}#{event.id}")
+    assert (row["listed_in"], row["listed_by"]) == ("FAILED_EVENTS", f"customer-1#{now}#{event.id}")
     assert (row["failed_with"], row["tries"]) == ("StripeFailedError", 3)
 
     processor.send_back()
