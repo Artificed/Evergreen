@@ -13,15 +13,18 @@ from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
-from evergreen.domain.access import decide
+from evergreen.domain.access import Banner, decide
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
     OldVersionError,
+    OwnEvent,
     StoredEvent,
     change_record,
+    own_change,
 )
 from evergreen.domain.customers import Customer, ExpiredCustomerError, State
+from evergreen.domain.emails import Email, EmailKind
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.subscriptions import Status, Subscription
@@ -83,7 +86,11 @@ def state(subscription: Subscription | None = LATE, clock: datetime | None = NOW
     return State(subscription, entitled, clock, decide(subscription, entitled, NOW))
 
 
-def change(customer: Customer = CUSTOMER, event: StoredEvent = EVENT, **more: Any) -> Change:  # noqa: ANN401
+def change(
+    customer: Customer = CUSTOMER,
+    event: StoredEvent = EVENT,
+    **more: Any,  # noqa: ANN401
+) -> Change[StoredEvent]:
     return Change(event, customer, **{"after": state(), "saved_at": NOW, **more})
 
 
@@ -358,3 +365,108 @@ def test_a_refused_transaction_says_why(
 
     with pytest.raises(expected):
         table.save(change())
+
+
+REMINDER = OwnEvent(
+    "late_payment.reminder",
+    "in_2",
+    at=NOW + timedelta(days=1),
+    email=Email(EmailKind.PAYMENT_REMINDER, "Your payment is still open", "Choose a card."),
+)
+
+
+def save_late_customer(store: AnyStore) -> Customer:
+    invoice = make_invoice(2, NOW - timedelta(days=2))
+    store.save(change(latest_invoices=(invoice,)))
+    saved = store.account("customer-1", NOW)
+    assert saved
+    return saved
+
+
+def test_a_step_of_our_own_is_the_next_version_of_the_customer(store: AnyStore) -> None:
+    late = save_late_customer(store)
+    a_week_later = replace(late, state=replace(late.state, clock=NOW + timedelta(days=6)))
+
+    store.save_own(own_change(REMINDER, a_week_later, NOW))
+
+    saved = store.account("customer-1", NOW)
+    assert saved
+    assert (saved.version, saved.invoices) == (2, late.invoices)
+    assert saved.state.access.banner is Banner.READ_ONLY
+    entry = store.timeline[-1]
+    assert (entry["id"], entry["version"]) == ("late_payment_reminder_in_2", 2)
+    assert entry["at"] == (NOW + timedelta(days=1)).isoformat()
+    assert entry["event"] == {
+        "source": "evergreen",
+        "type": "late_payment.reminder",
+        "resource_id": "in_2",
+        "new_card": False,
+    }
+    assert entry["invoices"] == []
+    assert store.outbox[-1] == entry
+
+
+def test_a_step_of_our_own_is_only_taken_once(store: AnyStore) -> None:
+    store.save_own(own_change(REMINDER, save_late_customer(store), NOW))
+    saved = store.account("customer-1", NOW)
+    assert saved
+
+    with pytest.raises(AlreadyDoneError):
+        store.save_own(own_change(replace(REMINDER, at=NOW), saved, NOW))
+
+    assert store.account("customer-1", NOW) == saved
+
+
+def test_a_step_of_our_own_needs_the_latest_version(store: AnyStore) -> None:
+    late = save_late_customer(store)
+    second = replace(EVENT, id="evt_2")
+    store.receive([second])
+    store.save(change(late, second))
+
+    with pytest.raises(OldVersionError):
+        store.save_own(own_change(REMINDER, late, NOW))
+
+    assert [entry["version"] for entry in store.timeline] == [1, 2]
+    latest = store.account("customer-1", NOW)
+    assert latest
+    store.save_own(own_change(REMINDER, latest, NOW))
+
+
+def test_an_email_is_one_row_in_the_inbox(table: Table) -> None:
+    late = save_late_customer(table)
+    first = replace(REMINDER, type="late_payment.first_email", at=NOW - timedelta(days=2))
+    table.save_own(own_change(REMINDER, late, NOW))
+    saved = table.account("customer-1", NOW)
+    assert saved
+    table.save_own(own_change(first, saved, NOW))
+    saved = table.account("customer-1", NOW)
+    assert saved
+    table.save_own(own_change(OwnEvent("late_payment.paid", "in_2", NOW), saved, NOW))
+
+    page = table.newest("customer-1", "INBOX", limit=5)
+
+    assert [email["id"] for email in page.items] == [
+        "late_payment_reminder_in_2",
+        "late_payment_first_email_in_2",
+    ]
+    assert page.items[0] == {
+        "pk": "CUSTOMER#customer-1",
+        "sk": "INBOX#2026-12-23T10:30:00.123456+00:00#late_payment_reminder_in_2",
+        "id": "late_payment_reminder_in_2",
+        "at": (NOW + timedelta(days=1)).isoformat(),
+        "kind": "payment_reminder",
+        "subject": "Your payment is still open",
+        "text": "Choose a card.",
+    }
+
+
+def test_the_rows_of_a_step_expire_with_the_demo_customer(table: Table) -> None:
+    expires = NOW.replace(microsecond=0) + timedelta(hours=24)
+    demo = Customer("customer-2", stripe_id="cus_2", clock_id="clock_2", expires_at=expires)
+    table.register(demo, NOW)
+
+    table.save_own(own_change(REMINDER, demo, NOW))
+
+    written = rows("CUSTOMER#customer-2") + rows("OUTBOX#")
+    assert len(written) == 7
+    assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}

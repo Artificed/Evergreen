@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from evergreen.adapters.table_rows import Row, expiry, key, sortable
-from evergreen.domain.changes import Change, change_record
+from evergreen.domain.changes import Change, OwnEvent, StoredEvent, change_record
 from evergreen.domain.customers import Customer
 from evergreen.domain.records import (
     Record,
@@ -36,7 +36,7 @@ def customer_row(
     return NewRow(row_key, record | expiry(customer.expires_at), only_if, values or {})
 
 
-def change_rows(change: Change) -> Iterator[NewRow]:
+def change_rows(change: Change[StoredEvent] | Change[OwnEvent]) -> Iterator[NewRow]:
     customer, after, event_id = change.customer, change.after, change.event.id
     moment, record = sortable(change.saved_at), change_record(change)
     saved = {"version": change.version, "saved_at": moment, "event_id": event_id}
@@ -58,8 +58,26 @@ def change_rows(change: Change) -> Iterator[NewRow]:
     yield NewRow(outbox_key(change.saved_at, event_id), {"message": record, **expiry(kept_until)})
 
 
-def invoice_rows(change: Change) -> Iterator[NewRow]:
+def invoice_rows(change: Change[StoredEvent]) -> Iterator[NewRow]:
     for invoice in change.invoices:
         links = {"page_url": invoice.page_url, "pdf_url": invoice.pdf_url}
         sort = f"INVOICE#{sortable(invoice.finalized_at)}#{invoice.id}"
         yield customer_row(change.customer, sort, invoice_record(invoice) | links)
+
+
+def done_row(change: Change[OwnEvent]) -> NewRow:
+    done = {"done_at": change.saved_at.isoformat()}
+    return customer_row(change.customer, f"DONE#{change.event.id}", done, IS_NEW)
+
+
+def email_rows(change: Change[OwnEvent]) -> Iterator[NewRow]:
+    event = change.event
+    if event.email:
+        email = {
+            "id": event.id,
+            "at": event.at.isoformat(),
+            "kind": event.email.kind.value,
+            "subject": event.email.subject,
+            "text": event.email.text,
+        }
+        yield customer_row(change.customer, f"INBOX#{sortable(event.at)}#{event.id}", email)

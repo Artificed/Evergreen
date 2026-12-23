@@ -8,12 +8,13 @@ from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
     OldVersionError,
+    OwnEvent,
     StoredEvent,
     change_record,
 )
 from evergreen.domain.customers import Customer, ExpiredCustomerError
 from evergreen.domain.invoices import Invoice
-from evergreen.domain.records import Record
+from evergreen.domain.records import Page, Record, invoice_record
 
 
 class MemoryStore:
@@ -26,6 +27,7 @@ class MemoryStore:
         self.invoices: dict[str, Invoice] = {}
         self.timeline: list[Record] = []
         self.outbox: list[Record] = []
+        self.own_events: dict[str, OwnEvent] = {}
         self._lock = Lock()
 
     @property
@@ -58,22 +60,46 @@ class MemoryStore:
             raise AlreadyDoneError
         self.outcomes[event.id] = outcome
 
-    def save(self, change: Change) -> None:
+    def account(self, customer_id: str, now: datetime) -> Customer | None:
+        customer = self.customers.get(customer_id)
+        if customer and customer.expires_at and customer.expires_at <= now:
+            return None
+        return customer
+
+    def newest(self, _customer_id: str, kind: str, limit: int, _after: str | None = None) -> Page:
+        assert kind == "INVOICE"
+        newest_first = sorted(
+            self.invoices.values(), key=lambda each: each.finalized_at, reverse=True
+        )
+        return Page([invoice_record(invoice) for invoice in newest_first[:limit]])
+
+    def save(self, change: Change[StoredEvent]) -> None:
         with self._lock:
             if change.event.id in self.outcomes:
                 raise AlreadyDoneError
-            if self.customers[change.customer.id].version != change.customer.version:
-                raise OldVersionError
+            self._apply(change)
             self.finish(change.event, "applied")
-            self.customers[change.customer.id] = replace(
-                change.customer,
-                version=change.version,
-                state=change.after,
-                invoices=change.fingerprints,
-            )
             self.invoices |= {invoice.id: invoice for invoice in change.invoices}
-            self.timeline.append(change_record(change))
-            self.outbox.append(change_record(change))
+
+    def save_own(self, change: Change[OwnEvent]) -> None:
+        with self._lock:
+            if change.event.id in self.own_events:
+                raise AlreadyDoneError
+            self._apply(change)
+            self.own_events[change.event.id] = change.event
+
+    def _apply(self, change: Change[StoredEvent] | Change[OwnEvent]) -> None:
+        customer = self.customers[change.customer.id]
+        if customer.version != change.customer.version:
+            raise OldVersionError
+        self.customers[customer.id] = replace(
+            customer,
+            version=change.version,
+            state=change.after,
+            invoices=change.fingerprints,
+        )
+        self.timeline.append(change_record(change))
+        self.outbox.append(change_record(change))
 
     def skip(self, event: StoredEvent, reason: str, _now: datetime) -> None:
         with self._lock:

@@ -9,6 +9,8 @@ from evergreen.adapters.change_rows import (
     IS_NEW,
     NewRow,
     change_rows,
+    done_row,
+    email_rows,
     invoice_rows,
 )
 from evergreen.adapters.stored_events import read_stored_event
@@ -17,6 +19,7 @@ from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
     OldVersionError,
+    OwnEvent,
     StoredEvent,
 )
 from evergreen.domain.customers import Customer, ExpiredCustomerError, State
@@ -159,12 +162,15 @@ class BillingTable:
         more = len(found["Items"]) > limit or "LastEvaluatedKey" in found
         return Page(rows, rows[-1]["sk"].removeprefix(prefix) if more else None)
 
-    def save(self, change: Change) -> None:
+    def save(self, change: Change[StoredEvent]) -> None:
         self._write(
             {"Update": self._finish(change.event, "applied", change.saved_at)},
             *change_rows(change),
             *invoice_rows(change),
         )
+
+    def save_own(self, change: Change[OwnEvent]) -> None:
+        self._write(self._put(done_row(change)), *change_rows(change), *email_rows(change))
 
     def _write(self, done: TransactWriteItemTypeDef, *rows: NewRow) -> None:
         try:
