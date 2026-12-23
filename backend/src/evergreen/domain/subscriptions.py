@@ -1,3 +1,4 @@
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -31,3 +32,10 @@ class Subscription:
     cancel_reason: str | None = None
     ended_at: datetime | None = None
     late_invoice: LateInvoice | None = None
+
+    def renewal(self, months_later: int) -> datetime:
+        years, month = divmod(self.period_end.month - 1 + months_later, 12)
+        year, month = self.period_end.year + years, month + 1
+        same_day = max(self.period_start.day, self.period_end.day)
+        longest = monthrange(year, month)[1]
+        return self.period_end.replace(year=year, month=month, day=min(same_day, longest))
