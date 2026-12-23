@@ -45,7 +45,7 @@ def save(
     saved = table.account(customer.id, NOW)
     assert saved
     event_id = f"evt_{customer.stripe_id}_{saved.version + 1}"
-    event = StoredEvent(event_id, "invoice.paid", customer.stripe_id, NOW, "in_1")
+    event = StoredEvent(event_id, "invoice.paid", customer.stripe_id, NOW, NOW, "in_1")
     table.receive([event])
     features = frozenset(each for one in subscriptions for each in one.plan.features)
     latest = Latest(subscriptions, features, clock, tuple(invoices))

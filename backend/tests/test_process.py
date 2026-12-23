@@ -55,7 +55,12 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
         "customer_id": "customer-1",
         "version": 1,
         "at": START.isoformat(),
-        "event": {"type": "customer.subscription.created", "resource_id": None},
+        "event": {
+            "source": "stripe",
+            "type": "customer.subscription.created",
+            "resource_id": None,
+            "new_card": False,
+        },
         "changed": [
             "access.features",
             "access.plan",

@@ -20,8 +20,10 @@ class StoredEvent:
     type: str
     group: str
     received_at: datetime
+    created: datetime
     resource_id: str | None = None
     charge_id: str | None = None
+    new_card: str | None = None
     done: bool = False
 
 
@@ -66,13 +68,22 @@ def changed_fields(before: Record, after: Record) -> list[str]:
     return sorted(name for name in old | new if old.get(name) != new.get(name))
 
 
+def event_record(event: StoredEvent) -> Record:
+    return {
+        "source": "stripe",
+        "type": event.type,
+        "resource_id": event.resource_id,
+        "new_card": event.new_card is not None,
+    }
+
+
 def change_record(change: Change) -> Record:
     return {
         "id": change.event.id,
         "customer_id": change.customer.id,
         "version": change.version,
         "at": (change.after.clock or change.saved_at).isoformat(),
-        "event": {"type": change.event.type, "resource_id": change.event.resource_id},
+        "event": event_record(change.event),
         "changed": change.changed,
         "before": state_record(change.customer.state),
         "after": state_record(change.after),

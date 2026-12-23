@@ -45,16 +45,18 @@ class Table(BillingTable):
                 "id": event.resource_id,
                 "object": "dispute" if event.charge_id else "subscription",
                 "charge": event.charge_id,
+                "default_payment_method": event.new_card,
             }
+            before = {"default_payment_method": None} if event.new_card else {}
             store.save(
                 StripeEvent(
                     id=event.id,
                     type=event.type,
                     customer_id=None,
                     group=event.group,
-                    created=1766380000,
+                    created=int(event.created.timestamp()),
                     api_version=None,
-                    body=json.dumps({"data": {"object": resource}}),
+                    body=json.dumps({"data": {"object": resource, "previous_attributes": before}}),
                 ),
                 event.received_at,
             )

@@ -36,7 +36,7 @@ def queue() -> Iterator[str]:
         table = Table()
         for minutes in (-60, -2, 3, 60):
             moment = MIDNIGHT + timedelta(minutes=minutes)
-            event = StoredEvent(f"evt_{minutes}", "customer.updated", "cus_1", moment)
+            event = StoredEvent(f"evt_{minutes}", "customer.updated", "cus_1", moment, moment)
             customer = Customer(f"customer-{minutes}", stripe_id=f"cus_{minutes}")
             table.receive([event])
             table.save(Change(event, customer, State(), saved_at=moment))

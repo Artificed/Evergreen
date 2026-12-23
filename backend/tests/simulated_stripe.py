@@ -84,6 +84,7 @@ class SimulatedStripe:
         self.on_a_test_clock = on_a_test_clock
         self.time = START
         self.card_works: bool | None = True
+        self.cards = 1
         self.subscriptions: list[Simulated] = []
         self.entitled: frozenset[Feature] = frozenset()
         self.events: list[StoredEvent] = []
@@ -114,12 +115,11 @@ class SimulatedStripe:
     def customer_of_charge(self, charge_id: str) -> str | None:
         return CUSTOMER if charge_id == "ch_1" else None
 
-    def send(self, kind: str, group: str = CUSTOMER, charge_id: str | None = None) -> None:
-        number = len(self.events) + 1
+    def send(self, kind: str, group: str = CUSTOMER, **more: Any) -> None:  # noqa: ANN401
+        number, now = len(self.events) + 1, self.clock()
         if kind in HANDLED_EVENTS:
-            self.events.append(
-                StoredEvent(f"evt_{number}", kind, group, self.clock(), charge_id=charge_id)
-            )
+            created = START + timedelta(seconds=number)
+            self.events.append(StoredEvent(f"evt_{number}", kind, group, now, created, **more))
 
     @property
     def live(self) -> Simulated | None:
@@ -221,9 +221,14 @@ class SimulatedStripe:
             ended_at=self.time,
         )
 
+    @property
+    def card(self) -> str | None:
+        return None if self.card_works is None else f"pm_{self.cards}"
+
     def use_card(self, *, works: bool | None) -> None:
         self.card_works = works
-        self.send("customer.updated")
+        self.cards += 1
+        self.send("customer.updated", new_card=self.card)
 
     def fail_the_next_payment(self) -> None:
         if self.live:

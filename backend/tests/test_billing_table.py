@@ -29,7 +29,12 @@ from evergreen.domain.subscriptions import Status, Subscription
 NOW = datetime(2026, 12, 22, 10, 30, 0, 123456, tzinfo=UTC)
 CUSTOMER = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
 EVENT = StoredEvent(
-    "evt_1", "customer.subscription.updated", "cus_1", received_at=NOW, resource_id="sub_1"
+    "evt_1",
+    "customer.subscription.updated",
+    "cus_1",
+    received_at=NOW,
+    created=NOW.replace(microsecond=0),
+    resource_id="sub_1",
 )
 LATE = Subscription(
     id="sub_1",
@@ -313,8 +318,8 @@ def test_an_event_that_was_never_stored_is_an_error(table: Table) -> None:
 
 
 def test_a_dispute_leads_to_its_charge(table: Table) -> None:
-    dispute = StoredEvent(
-        "evt_2", "charge.dispute.created", "dp_1", NOW, resource_id="dp_1", charge_id="ch_1"
+    dispute = replace(
+        EVENT, id="evt_2", type="charge.dispute.created", resource_id="dp_1", charge_id="ch_1"
     )
     table.receive([dispute])
 

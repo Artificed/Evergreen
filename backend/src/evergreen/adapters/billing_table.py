@@ -1,4 +1,3 @@
-import json
 import math
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -6,6 +5,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from botocore.exceptions import ClientError
 
+from evergreen.adapters.stored_events import read_stored_event
 from evergreen.adapters.table_rows import (
     Row,
     expiry,
@@ -85,16 +85,7 @@ class BillingTable:
         row = self._get(f"EVENT#{event_id}", "EVENT")
         if row is None:
             raise MissingEventError(event_id)
-        resource = json.loads(row["body"])["data"]["object"]
-        return StoredEvent(
-            id=event_id,
-            type=row["type"],
-            group=row["group"],
-            received_at=datetime.fromisoformat(row["received_at"]),
-            resource_id=resource.get("id"),
-            charge_id=resource["charge"] if resource["object"] == "dispute" else None,
-            done="done_at" in row,
-        )
+        return read_stored_event(event_id, row)
 
     def register(self, customer: Customer, now: datetime) -> None:
         expires = expiry(customer.expires_at)
