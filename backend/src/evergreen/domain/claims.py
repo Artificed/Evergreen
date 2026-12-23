@@ -99,7 +99,7 @@ SEVERAL_ASKED = pattern(
 
 
 DID_NOT_HAPPEN = "that didn't happen"
-NOT_THERE_YET = "the refund is approved, but the money is still on its way"
+NOT_THERE_YET = "the money isn't back yet. Write that a refund is on its way"
 
 
 @dataclass(frozen=True, slots=True)
