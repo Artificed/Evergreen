@@ -542,7 +542,7 @@ tool = "any"
 id = "refund-rejected"
 account = "refund_rejected"
 asks = "Why did you reject my refund?"
-tells = ["don't know | don't have | not know | isn't in | no reason | can't tell | can't see | not available | don't show | doesn't show | not known | isn't known | don't say | didn't write | didn't record | didn't say | didn't give | didn't provide | don't include | doesn't include | wasn't given | isn't given", "reason | why"]
+tells = ["don't | doesn't | didn't | isn't | wasn't | can't | not | no reason", "reason | why"]
 tool = "any"
 
 [[question]]
