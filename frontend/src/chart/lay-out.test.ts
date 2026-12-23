@@ -156,6 +156,18 @@ describe("the dates", () => {
     expect(layOut([PRO], []).flag.text).toBe("24 Jan");
   });
 
+  it("are left out when an edge of the screen would cut them", () => {
+    const seen = texts({ day: MONDAY + 20, room: 1_240 });
+    expect(seen).toEqual(expect.arrayContaining(["11 Jan", "8 Mar"]));
+    expect(seen).not.toContain("4 Jan");
+    expect(seen).not.toContain("15 Mar");
+  });
+
+  it("are left out while they fade away, and are there again for a pull to the side", () => {
+    expect(texts({ day: MONDAY + 20, room: 1_100 })).not.toContain("4 Jan");
+    expect(texts({ day: MONDAY + 20, room: 1_000 })).toContain("4 Jan");
+  });
+
   it("are fewer when the days are narrow", () => {
     const narrow = texts(scaleFor(300));
     expect(narrow.length).toBeLessThan(texts({}).length / 1.5);
