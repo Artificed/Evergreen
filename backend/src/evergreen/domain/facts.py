@@ -109,6 +109,7 @@ def about_next_payment(account: Account, subscription: Subscription) -> Iterator
         yield f"After that payment, {dollars(left)} of the credit is left."
     else:
         yield f"It's paid until {ends}. The next payment of {dollars(monthly)} is on {ends}."
+    yield f"If nothing changes, 12 months cost {dollars(12 * monthly)}."
     yield f"If the customer cancels today, nothing {'' if trial else 'more '}is charged."
     yield f"Everything still works until {ends} then, and after that the account is on {FREE.name}."
 
@@ -145,6 +146,7 @@ def about_plan(account: Account) -> Iterator[str]:
         yield f"The {what} was cancelled, so nothing more is charged."
         yield f"Everything still works until {ends}. After that the account moves to {FREE.name}."
     else:
+        yield "It isn't cancelled."
         yield from about_next_payment(account, subscription)
 
 
