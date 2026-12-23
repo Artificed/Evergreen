@@ -59,6 +59,10 @@ ACTIVE = plan(PRO, "2027-01-12", "2027-02-12")
         ("credit", "With that credit, the next payment on 8 February 2027 is $0.00."),
         ("credit", "After that payment, $20.64 of the credit is left."),
         ("credit", "a credit of $30.64 for the next payments"),
+        (
+            "downgraded",
+            "A refund of up to $29.36 is possible until 22 January 2027, because the credit isn't",
+        ),
         ("ended", "Pro ended on 18 December 2026, because it wasn't paid."),
         ("ended", "$10.00, never paid, and it won't be charged anymore"),
         ("refund_waiting", "A refund of $10.00 was asked for on 10 January 2027. A person still"),
@@ -125,6 +129,14 @@ def test_other_invoices(status: InvoiceStatus, sentence: str) -> None:
     whole = paid("OAKTR9P2-0001", "2027-01-12", STARTED, PRO_MONTH)
     invoice = replace(whole, status=status, amount_paid=0, paid_at=None)
     assert sentence in facts(account("2027-01-13", ACTIVE, [invoice], []))
+
+
+def test_a_payment_that_is_all_credit_now() -> None:
+    account = ACCOUNTS["downgraded"]
+    change, payment = account.invoices
+    whole = replace(change, total=-6000)
+    told = facts(replace(account, invoices=(whole, payment)))
+    assert "  - A refund isn't possible, because the credit isn't paid back." in told
 
 
 def test_a_payment_that_used_a_credit() -> None:

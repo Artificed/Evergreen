@@ -69,6 +69,7 @@ def test_a_refund_is_requested_for_an_own_invoice(amount: float | None, cents: i
         ("pro", "BIRCH2KD-0003", None, "This account has no invoice with that number."),
         ("pro", "OAKTR9P2-0003", None, "that was only possible until 26 December 2026."),
         ("pro", "OAKTR9P2-0004", 500, "at most $10.00 can be given back"),
+        ("downgraded", "HAZEL6RB-0001", 60, "at most $29.36 can be given back"),
         ("pro", "OAKTR9P2-0001", None, "there is no payment to give back"),
         ("pro", "OAKTR9P2-0004", -5, "The arguments don't fit"),
         ("pro", "OAKTR9P2-0004", 1.005, "The arguments don't fit"),
@@ -104,6 +105,13 @@ def test_a_big_wish_does_not_become_a_small_refund(
     assert result.ok is ok
     assert bool(toolbox.refund) is ok
     assert ok or result.text.startswith("No refund was requested")
+
+
+def test_credit_is_not_part_of_a_refund() -> None:
+    toolbox, result = use("downgraded", "request_refund", invoice_number="HAZEL6RB-0001")
+    assert result.ok
+    assert toolbox.refund
+    assert toolbox.refund.amount == 2936
 
 
 def test_one_answer_asks_for_one_refund() -> None:

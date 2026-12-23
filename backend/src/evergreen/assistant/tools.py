@@ -16,7 +16,6 @@ from evergreen.domain.refunds import (
     Refund,
     check_refund,
     refund_ends,
-    refundable,
 )
 from evergreen.domain.subscriptions import Status
 
@@ -74,7 +73,7 @@ REQUEST_REFUND = Tool(
 TOOLS = (PREVIEW_CHANGE, REQUEST_REFUND)
 
 
-def why_not(reason: NoRefund, invoice: Invoice) -> str:
+def why_not(reason: NoRefund, invoice: Invoice, most: int) -> str:
     number, ends = invoice.number, refund_ends(invoice)
     match reason:
         case NoRefund.ALREADY_ASKED:
@@ -84,13 +83,15 @@ def why_not(reason: NoRefund, invoice: Invoice) -> str:
         case NoRefund.TOO_LATE if ends:
             why = f"that was only possible until {day(ends)}"
         case _:
-            why = f"at most {dollars(refundable(invoice))} can be given back"
+            why = f"at most {dollars(most)} can be given back"
     return f"No refund was requested for invoice {number}, because {why}."
 
 
-def asks_for_more(question: str, invoice: Invoice) -> bool:
-    amounts = read_numbers(question).amounts
-    return bool(amounts) and min(amounts) > refundable(invoice)
+def wanted(amount: Decimal | None, question: str, most: int) -> int | None:
+    named = min(read_numbers(question).amounts, default=0)
+    if named > most:
+        return named
+    return None if amount is None else int(amount * 100)
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,13 +161,12 @@ class Toolbox:
         invoice = self.account.invoice(number)
         if invoice is None:
             return Result("This account has no invoice with that number.", ok=False)
-        amount = None if wish.amount is None else int(wish.amount * 100)
+        account, most = self.account, self.account.refundable(invoice)
+        amount = wanted(wish.amount, self.question, most)
         try:
-            cents = check_refund(invoice, amount, self.account.refunds, self.account.time)
+            cents = check_refund(invoice, amount, account.refunds, most, account.time)
         except NoRefundError as error:
-            return Result(why_not(error.reason, invoice), ok=False)
-        if asks_for_more(self.question, invoice):
-            return Result(why_not(NoRefund.TOO_MUCH, invoice), ok=False)
+            return Result(why_not(error.reason, invoice, most), ok=False)
         self.refund = Refund(
             invoice_id=invoice.id,
             number=number,

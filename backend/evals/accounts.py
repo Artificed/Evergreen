@@ -301,3 +301,4 @@ ACCOUNTS = {
         for which in (RefundState.WAITING, RefundState.REJECTED, RefundState.REFUNDED)
     },
 }
+ACCOUNTS["downgraded"] = replace(ACCOUNTS["credit"], time=on("2027-01-21"))

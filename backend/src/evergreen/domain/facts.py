@@ -10,7 +10,15 @@ from evergreen.domain.invoices import Invoice, InvoiceStatus
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import FREE, PLANS, Plan
 from evergreen.domain.records import Record, to_moment
-from evergreen.domain.refunds import Refund, RefundState, refund_ends, refundable
+from evergreen.domain.refunds import (
+    Refund,
+    RefundState,
+    credit_left,
+    money_left,
+    refund_ends,
+    refundable,
+    still_paid,
+)
 from evergreen.domain.subscriptions import Status, Subscription
 
 ASK_A_PERSON = "Ask a person"
@@ -61,7 +69,14 @@ class Account:
 
     @property
     def credit(self) -> int:
-        return sum(invoice.amount_due - invoice.total for invoice in self.invoices)
+        return credit_left(self.invoices)
+
+    @property
+    def money_left(self) -> int:
+        return money_left(self.invoices, self.refunds)
+
+    def refundable(self, invoice: Invoice) -> int:
+        return refundable(invoice, self.money_left)
 
     def invoice(self, number: str) -> Invoice | None:
         return next((each for each in self.invoices if each.number == number), None)
@@ -171,7 +186,11 @@ def about_refund(account: Account, invoice: Invoice) -> str | None:
         return None
     if account.time >= ends:
         return f"A refund was possible until {day(ends)} and isn't anymore."
-    return f"A refund of up to {dollars(refundable(invoice))} is possible until {day(ends)}."
+    most = account.refundable(invoice)
+    if not most:
+        return "A refund isn't possible, because the credit isn't paid back."
+    why = ", because the credit isn't paid back" if most < still_paid(invoice) else ""
+    return f"A refund of up to {dollars(most)} is possible until {day(ends)}{why}."
 
 
 def about_payment(account: Account, invoice: Invoice) -> str:

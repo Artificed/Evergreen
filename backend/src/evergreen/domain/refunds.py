@@ -41,16 +41,32 @@ class Refund:
     note: str | None = None
 
 
-def refundable(invoice: Invoice) -> int:
+def credit_left(invoices: Iterable[Invoice]) -> int:
+    return sum(each.amount_due - each.total for each in invoices)
+
+
+def money_left(invoices: tuple[Invoice, ...], refunds: Iterable[Refund]) -> int:
+    promised = {
+        each.invoice_id: each.amount for each in refunds if each.state is not RefundState.REJECTED
+    }
+    paid = sum(each.amount_paid - max(each.refunded, promised.get(each.id, 0)) for each in invoices)
+    return paid - max(credit_left(invoices), 0)
+
+
+def still_paid(invoice: Invoice) -> int:
     return invoice.amount_paid - invoice.refunded if invoice.paid_at else 0
 
 
+def refundable(invoice: Invoice, left: int) -> int:
+    return max(min(still_paid(invoice), left), 0)
+
+
 def refund_ends(invoice: Invoice) -> datetime | None:
-    return invoice.paid_at + REFUND_WINDOW if invoice.paid_at and refundable(invoice) else None
+    return invoice.paid_at + REFUND_WINDOW if invoice.paid_at and still_paid(invoice) else None
 
 
 def check_refund(
-    invoice: Invoice, amount: int | None, asked_before: Iterable[Refund], time: datetime
+    invoice: Invoice, amount: int | None, asked_before: Iterable[Refund], most: int, time: datetime
 ) -> int:
     if any(each.invoice_id == invoice.id for each in asked_before):
         raise NoRefundError(NoRefund.ALREADY_ASKED)
@@ -59,7 +75,7 @@ def check_refund(
         raise NoRefundError(NoRefund.NOTHING_PAID)
     if time >= ends:
         raise NoRefundError(NoRefund.TOO_LATE)
-    wanted = refundable(invoice) if amount is None else amount
-    if not 0 < wanted <= refundable(invoice):
+    wanted = most if amount is None else amount
+    if not 0 < wanted <= most:
         raise NoRefundError(NoRefund.TOO_MUCH)
     return wanted

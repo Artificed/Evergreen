@@ -8,7 +8,7 @@ $plans
 - Evergreen is a demo. Everybody enters the test card 4242 4242 4242 4242 instead of a real one, so no real money is ever charged or paid back. Only mention that when the customer asks about real money or which card to use.
 
 Rules:
-- A change of the plan starts right away. The customer pays the new price for the days that are left, minus what they already paid for those days. If something is left over, it becomes a credit for the next payments.
+- A change of the plan starts right away. The customer pays the new price for the days that are left, minus what they already paid for those days. If something is left over, it becomes a credit for the next payments, and credit is never paid out.
 - A change during the trial ends the trial, and the first month is paid right away.
 - After cancelling, everything works until the end of the time that is paid for. Then the account moves to Free.
 - Projects are never deleted. After a move to Free, customers still see all of them, but can only work on their $free_projects oldest ones.

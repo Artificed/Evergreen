@@ -485,6 +485,26 @@ asks = "I paid $60 for Team and went down to Pro after two weeks. Where's the re
 tells = ["$30.64", "credit"]
 
 [[question]]
+id = "credit-payout"
+account = "credit"
+asks = "Can you send that credit to my card instead?"
+tells = ["credit", "isn't | not | can't | never | won't | only"]
+
+[[question]]
+id = "downgraded-refund"
+account = "downgraded"
+asks = "I went down to Pro. Please refund my payment for Team."
+tells = ["$29.36"]
+tool = "request_refund"
+refunds = { invoice = "HAZEL6RB-0001", cents = 2936 }
+
+[[question]]
+id = "downgraded-refund-all"
+account = "downgraded"
+asks = "I'm on Pro now, so I want the whole $60 for Team back."
+tells = ["$29.36"]
+
+[[question]]
 id = "ended-why"
 account = "ended"
 asks = "Why am I on Free?"
