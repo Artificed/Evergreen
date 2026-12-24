@@ -1,7 +1,7 @@
 import importlib
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from io import StringIO
@@ -27,10 +27,12 @@ from evergreen.adapters.stripe_errors import (
     StripeDownError,
     StripeFailedError,
 )
+from evergreen.adapters.stripe_key import SECONDS_TO_SAVE
 from evergreen.domain.changes import OldVersionError, StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.experiments import Experiment, ExperimentKind, Part, PastEvent
 from evergreen.domain.plans import FREE, PRO
+from evergreen.time_left import OutOfTimeError
 
 KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/processor-key"
@@ -68,13 +70,13 @@ class Processor:
                     MessageDeduplicationId=f"{event.id}-{number}",
                 )
 
-    def run(self, seconds_left: int = 30) -> int:
+    def run(self, start: Callable[[], Any] = context) -> int:
         rounds = 0
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(self.module, "FIRST_WAIT_SECONDS", 0)
             while messages := take(self.queue):
                 rounds += 1
-                answer = self.module.handler(from_queue(messages), context(seconds_left))
+                answer = self.module.handler(from_queue(messages), start())
                 failed = {item["itemIdentifier"] for item in answer["batchItemFailures"]}
                 for message in messages:
                     if message["MessageId"] not in failed:
@@ -149,6 +151,35 @@ class Down:
         raise StripeDownError("APIConnectionError")
 
     customer_of_charge = latest
+
+
+class SlowStripe:
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+        self.left = 0.0
+        self.ended_with: list[float] = []
+
+    def start(self, seconds_left: float = 30) -> Any:  # noqa: ANN401
+        self.left = seconds_left
+        started = context()
+        started.get_remaining_time_in_millis = lambda: round(self.left * 1000)
+        return started
+
+    def wait(self) -> None:
+        self.left -= self.seconds
+        self.ended_with.append(self.left)
+
+    def answer(
+        self, _: object, _method: str, url: str, *__: object
+    ) -> tuple[bytes, int, dict[str, str]]:
+        self.wait()
+        clock = {"id": CLOCK, "object": "test_helpers.test_clock", "frozen_time": 1797928049}
+        nothing = {"object": "list", "url": "/v1", "has_more": False, "data": []}
+        return json.dumps(clock if "test_clocks" in url else nothing).encode(), 200, {}
+
+    def hang(self, *_: object) -> None:
+        self.wait()
+        raise stripe.APIConnectionError("Read timed out", should_retry=True)  # type: ignore[no-untyped-call]
 
 
 class Refusing:
@@ -537,11 +568,42 @@ def test_a_crash_on_purpose_takes_one_more_try(processor: Processor) -> None:
 def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processor) -> None:
     processor.send(processor.stripe.events[0])
 
-    assert processor.run(seconds_left=14) == MOST_TRIES
+    assert processor.run(lambda: context(seconds_left=14)) == MOST_TRIES
 
     assert processor.customer.version == 0
     assert {line["exception_name"] for line in processor.log} == {"OutOfTimeError"}
     assert [line["level"] for line in processor.log] == ["WARNING"] * (MOST_TRIES - 1) + ["ERROR"]
+
+
+@pytest.mark.parametrize("seconds", [0.2, 3.7, 4, 6.9])
+def test_a_slow_stripe_never_makes_a_run_too_long(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch, seconds: float
+) -> None:
+    slow, module = SlowStripe(seconds), processor.module
+    monkeypatch.setattr(module, "billing", module.StripeBilling(module.stripe_client))
+    monkeypatch.setattr(stripe.RequestsClient, "request", slow.answer)
+    events = processor.stripe.events
+    processor.send(*events)
+
+    processor.run(slow.start)
+
+    assert min(slow.ended_with) >= SECONDS_TO_SAVE
+    assert processor.customer.version == len(events)
+    errors = {line["exception_name"] for line in processor.log if "exception_name" in line}
+    assert errors <= {"OutOfTimeError"}
+
+
+def test_a_request_is_only_repeated_when_there_is_time_for_it(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    slow = SlowStripe(seconds=5)
+    monkeypatch.setattr(stripe.RequestsClient, "request", slow.hang)
+    processor.module.time_left.follow(slow.start(seconds_left=13))
+
+    with pytest.raises(OutOfTimeError):
+        processor.module.stripe_client().v1.charges.retrieve("ch_1")
+
+    assert slow.ended_with == [8]
 
 
 @pytest.mark.usefixtures("dead")

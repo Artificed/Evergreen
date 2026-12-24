@@ -30,6 +30,7 @@ from evergreen.domain.customers import Customer, Latest, next_state
 from evergreen.domain.events import HANDLED_EVENTS, StripeEvent
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.processor.process import Outcome, process
+from evergreen.time_left import TimeLeft
 
 ADDRESS = "https://stand-in.example.com"
 DEAD = "evergreen-test-events-dead-letters.fifo"
@@ -184,7 +185,7 @@ def test_a_drill_never_asks_the_real_stripe(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr("evergreen.adapters.stripe_key.RequestsClient", lambda **_: http)
     settings = {"STRIPE_KEY_PARAMETER": "a/real/key", "STRIPE_STAND_IN_URL": ADDRESS}
 
-    client = stripe_or_stand_in(settings, parameters=None)()  # type: ignore[arg-type]
+    client = stripe_or_stand_in(settings, None, TimeLeft())()  # type: ignore[arg-type]
     client.v1.invoices.list({"customer": Shopper(RUN, 1).stripe_id})
 
     assert set(http.asked) == {ADDRESS}
