@@ -101,7 +101,7 @@ describe("the labels", () => {
     expect(seen?.label?.left).toBe((seen?.at ?? 0) - 4);
   });
 
-  it("lose their words when there's no room at all, the oldest first, but not their dot", () => {
+  it("are hidden when there's no room, the oldest first, but their dots stay", () => {
     const crowd = Array.from({ length: 8 }, (_, day) => mark(day, "Changed to Team"));
     const { marks } = layOut([stretch(-40, 120, "team", null)], crowd);
     expect(marks.map(({ label }) => label !== null)).toEqual([
@@ -127,7 +127,7 @@ describe("the labels", () => {
 });
 
 describe("the notes", () => {
-  it("make way for the line of today", () => {
+  it("move to the right of the line for today", () => {
     const { notes, today } = layOut([FREE, PRO], [], { day: MONDAY + 2 });
     expect(notes).toMatchObject([{ left: today + 8, text: "$10.00 a month" }]);
     expect(layOut([FREE, PRO], []).notes).toMatchObject([{ left: 40 * 17 + 9 }]);

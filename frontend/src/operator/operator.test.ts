@@ -175,7 +175,7 @@ describe("the page of a customer", () => {
     expect(screen.getByText(/^None is running\./)).toBeVisible();
   });
 
-  it("knows nobody else", async () => {
+  it("shows not found for an unknown customer", async () => {
     const { user } = openPage("/operator/customers/somebody-else");
     expect(await heading("There's no customer with this ID")).toBeVisible();
     await user.click(await link("Back to the operator page"));

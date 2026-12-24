@@ -69,7 +69,7 @@ describe("requests on the operator page", () => {
     );
   });
 
-  it("say when somebody else was faster", async () => {
+  it("say when the refund is already decided", async () => {
     const { api, user } = openPage("/operator", { me: onPro(), requests: [makeRequest(refund)] });
     api.refuse(OWN, "refund-decided", 409);
     await user.click(await button("Give $10.00 back"));
