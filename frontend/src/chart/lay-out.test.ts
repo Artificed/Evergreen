@@ -52,10 +52,14 @@ describe("the labels", () => {
     expect(rowsOf(close)).toEqual([2, 1, 0]);
   });
 
-  it("are never crossed by the line that leads to another one", () => {
+  it.each([0, 13])("are never crossed by the line that leads to another one", (first) => {
     const { marks } = layOut(
       [FREE, PRO],
-      [mark(0, "Trial started"), mark(4, "Trial ends soon"), mark(7, "Paid late")],
+      [
+        mark(first, "Trial started"),
+        mark(first + 4, "Trial ends soon"),
+        mark(first + 7, "Paid late"),
+      ],
     );
     const crossed = marks.flatMap(({ at, label, line }) =>
       marks.filter(({ label: other }) => {
@@ -98,6 +102,20 @@ describe("the labels", () => {
     expect(far?.label?.left).toBe((far?.at ?? 0) - 4);
     expect(near?.label?.right).toBeLessThanOrEqual((near?.at ?? 0) + 4);
     expect(layOut([PRO], [mark(20, "Paid $10.00")]).marks[0]?.label?.right).toBeLessThan(today);
+  });
+
+  it("move up towards today when they turn to the left", () => {
+    const marks = [mark(13, "Trial started"), mark(17, "Trial ends soon"), mark(20, "Not paid")];
+    const chart = layOut([PRO], marks);
+    expect(rowsOf(chart)).toEqual([0, 1, 2]);
+    expect(chart.marks.every(({ label }) => label && label.right < chart.today)).toBe(true);
+  });
+
+  it("stay on the right when there's no room to move up", () => {
+    const marks = [mark(17, "Changed to Team"), mark(19, "Paid $25.00"), mark(20, "Reminder")];
+    const chart = layOut([stretch(-40, 120, "team", null)], marks);
+    expect(rowsOf(chart)).toEqual([null, 1, 0]);
+    expect(chart.marks[2]?.label?.left).toBe((chart.marks[2]?.at ?? 0) - 4);
   });
 
   it("cross the line for today when the screen has no room on the left", () => {
