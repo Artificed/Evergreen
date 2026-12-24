@@ -15,6 +15,7 @@ DAY = 86400
 PRICES = {"price_pro": PRO, "price_team": TEAM}
 
 type Row = dict[str, Any]
+type Lines = list[tuple[str, int]]
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,12 @@ def pairs(row: Row) -> Iterator[tuple[str, str]]:
 
 def monthly(plan: Plan, quantity: int) -> int:
     return plan.monthly_cents * -(-quantity // plan.seats_per_price)
+
+
+def line_items(lines: Lines) -> Row:
+    return listed(
+        {"object": "line_item", "description": text, "amount": amount} for text, amount in lines
+    )
 
 
 @dataclass
@@ -180,6 +187,8 @@ class FakeStripe(HTTPClient):
             raise RefusedError(400, type="invalid_request_error")
         note = self.add(self.credit_notes, "cn", "credit_note", fields)
         note["metadata"] = {"question_id": fields["metadata[question_id]"]}
+        back = given_back + int(fields["amount"])
+        self.invoices[invoice]["post_payment_credit_notes_amount"] = back
         return note
 
     def answer_invoices(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
@@ -307,45 +316,74 @@ class FakeStripe(HTTPClient):
         if "items[0][price]" not in fields:
             return row
         assert fields["items[0][id]"] == item["id"]
-        invoice = {
-            "id": f"in_change_{len(self.asked)}",
-            "object": "invoice",
-            "hosted_invoice_url": "https://invoice.stripe.com/i/pay-the-change",
-        }
-        row["latest_invoice"] = invoice["id"]
+        price, seats = fields["items[0][price]"], int(fields["items[0][quantity]"])
+        lines = self.lines_of_a_change(row, price, seats, fields.get("trial_end"))
+        invoice = self.bill(row, lines, "subscription_update")
         if not self.card_works:
             row["pending_update"] = {"expires_at": int(time.time()) + 23 * 3600}
             return {**row, "latest_invoice": invoice}
-        price = fields["items[0][price]"]
         product = f"evergreen_{PRICES[price].id}"
-        item |= {
-            "price": {"id": price, "object": "price", "product": product},
-            "quantity": int(fields["items[0][quantity]"]),
-        }
+        item |= {"price": {"id": price, "object": "price", "product": product}, "quantity": seats}
         if fields.get("trial_end") == "now":
             row |= {"status": "active", "trial_end": None}
         return {**row, "latest_invoice": invoice}
 
+    def credit(self, customer: str) -> int:
+        rows = (row for row in self.invoices.values() if row.get("customer") == customer)
+        return sum(row["amount_due"] - row["total"] for row in rows)
+
+    def bill(self, subscription: Row, lines: Lines, reason: str = "subscription_create") -> Row:
+        customer, number = subscription["customer"], len(self.invoices) + 1
+        total = sum(amount for _, amount in lines)
+        due = max(total - self.credit(customer), 0)
+        paid, now = self.card_works or not due, int(time.time())
+        invoice = {
+            "id": f"in_{number}",
+            "object": "invoice",
+            "customer": customer,
+            "number": f"EVER-{number:04}",
+            "parent": {"subscription_details": {"subscription": subscription["id"]}},
+            "status": "paid" if paid else "open",
+            "status_details": None,
+            "status_transitions": {"finalized_at": now, "paid_at": now if paid else None},
+            "billing_reason": reason,
+            "currency": "usd",
+            "total": total,
+            "amount_due": due,
+            "amount_paid": due if paid else 0,
+            "post_payment_credit_notes_amount": 0,
+            "lines": line_items(lines),
+            "hosted_invoice_url": "https://invoice.stripe.com/i/pay-the-change",
+            "invoice_pdf": f"https://pay.stripe.com/invoice/in_{number}/pdf",
+        }
+        self.invoices[invoice["id"]] = invoice
+        subscription["latest_invoice"] = invoice["id"]
+        return invoice
+
+    def lines_of_a_change(
+        self, subscription: Row, price: str, seats: int, trial_end: str | None
+    ) -> Lines:
+        [item] = subscription["items"]["data"]
+        old = 0 if trial_end == "now" else monthly(PRICES[item["price"]["id"]], item["quantity"])
+        lines = [("Unused time", -old), ("Remaining time", monthly(PRICES[price], seats))]
+        return [line for line in lines if line[1]]
+
     def preview(self, fields: dict[str, str]) -> Row:
         row = self.subscriptions[fields["subscription"]]
         assert row["customer"] == fields["customer"]
-        [item] = row["items"]["data"]
         details = "subscription_details"
-        new = PRICES[fields[f"{details}[items][0][price]"]]
-        price = monthly(new, int(fields[f"{details}[items][0][quantity]"]))
-        old = 0
-        if fields.get(f"{details}[trial_end]") != "now":
-            old = monthly(PRICES[item["price"]["id"]], item["quantity"])
-        lines = [("Unused time", -old), ("Remaining time", price)]
+        lines = self.lines_of_a_change(
+            row,
+            fields[f"{details}[items][0][price]"],
+            int(fields[f"{details}[items][0][quantity]"]),
+            fields.get(f"{details}[trial_end]"),
+        )
+        total = sum(amount for _, amount in lines)
         return {
             "id": "upcoming_in_1",
             "object": "invoice",
             "currency": "usd",
-            "total": price - old,
-            "amount_due": max(price - old, 0),
-            "lines": listed(
-                {"object": "line_item", "description": text, "amount": amount}
-                for text, amount in lines
-                if amount
-            ),
+            "total": total,
+            "amount_due": max(total - self.credit(fields["customer"]), 0),
+            "lines": line_items(lines),
         }
