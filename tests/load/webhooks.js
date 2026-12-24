@@ -6,7 +6,8 @@ import { Counter } from "k6/metrics";
 
 const RATE = Number(__ENV.RATE);
 const SECONDS = Number(__ENV.SECONDS);
-const MOST_TRIES = 5;
+const MOST_TRIES = 10;
+const LONGEST_WAIT_SECONDS = 20;
 const SENT_TWICE = 100;
 
 const events = JSON.parse(open("./events.json")).map((event) =>
@@ -26,9 +27,9 @@ export const options = {
       rate: RATE,
       timeUnit: "1s",
       duration: `${SECONDS}s`,
-      preAllocatedVUs: Math.max(50, 2 * RATE),
-      maxVUs: Math.max(100, 5 * RATE),
-      gracefulStop: "90s",
+      preAllocatedVUs: Math.max(200, 2 * RATE),
+      maxVUs: Math.max(200, 5 * RATE),
+      gracefulStop: "180s",
     },
   },
   summaryTrendStats: ["med", "p(95)", "p(99)", "max"],
@@ -79,7 +80,7 @@ export default function () {
       }
       return;
     }
-    sleep(5 * tries);
+    sleep(Math.min(5 * tries, LONGEST_WAIT_SECONDS));
   }
   lost.add(1);
 }

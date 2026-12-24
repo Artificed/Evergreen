@@ -1,8 +1,11 @@
+import json
 import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from zlib import crc32
 
+from evergreen.adapters.packed import pack
 from evergreen.adapters.table_rows import Row, expiry, key, sortable
 from evergreen.domain.changes import (
     AnyChange,
@@ -16,6 +19,7 @@ from evergreen.domain.customers import Customer
 from evergreen.domain.records import Record, access_record, facts_record, invoice_record
 
 KEEP_MESSAGES = timedelta(days=30)
+OUTBOX_PARTS = 10
 IS_NEW = "attribute_not_exists(pk)"
 NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
 
@@ -45,8 +49,16 @@ def finished(event: StoredEvent, outcome: str, now: datetime) -> RowUpdate:
     )
 
 
-def outbox_key(moment: datetime, event_id: str) -> Row:
-    return key(f"OUTBOX#{moment.astimezone(UTC).date()}", f"{sortable(moment)}#{event_id}")
+def outbox(day: date, part: int) -> str:
+    return f"OUTBOX#{day}#{part}"
+
+
+def outbox_part(customer_id: str) -> int:
+    return crc32(customer_id.encode()) % OUTBOX_PARTS
+
+
+def outbox_key(moment: datetime, part: int, event_id: str) -> Row:
+    return key(outbox(moment.astimezone(UTC).date(), part), f"{sortable(moment)}#{event_id}")
 
 
 def trace_now() -> Record:
@@ -74,8 +86,8 @@ def change_rows(change: AnyChange) -> Iterator[NewRow]:
     yield customer_row(customer, "NOW#ACCESS", saved | access_record(after.access))
     yield customer_row(customer, f"TIMELINE#{moment}#{event_id}", record)
     kept_until = customer.expires_at or change.saved_at + KEEP_MESSAGES
-    message = {"message": record, **trace_now(), **expiry(kept_until)}
-    yield NewRow(outbox_key(change.saved_at, event_id), message)
+    message = {"message": pack(json.dumps(record)), **trace_now(), **expiry(kept_until)}
+    yield NewRow(outbox_key(change.saved_at, outbox_part(customer.id), event_id), message)
 
 
 def invoice_rows(change: Change[StoredEvent] | Change[Correction]) -> Iterator[NewRow]:

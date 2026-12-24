@@ -8,9 +8,12 @@ from typing import Any
 
 import boto3
 import pytest
+from botocore.awsrequest import AWSPreparedRequest, AWSResponse
+from botocore.compat import HTTPHeaders
 from botocore.exceptions import EndpointConnectionError
 from lambda_tools import context, load
 from moto import mock_aws
+from moto.core.botocore_stubber import MockRawResponse
 from stripe import WebhookSignature
 from stripe_payloads import CUSTOMER, PERSONAL, as_body, stripe_event
 from tables import TABLE, create_table, read_rows
@@ -183,6 +186,29 @@ def test_a_retry_finishes_an_event_that_was_stored_but_not_queued(webhook: Webho
 
     assert [row["deliveries"] for row in webhook.stored()] == [2]
     assert len(webhook.queued()) == 1
+
+
+@pytest.mark.parametrize(("refused", "status"), [(3, 200), (4, 500)])
+def test_a_table_that_is_too_busy_is_asked_again(
+    webhook: Webhook, monkeypatch: pytest.MonkeyPatch, refused: int, status: int
+) -> None:
+    answers = [json.dumps({"__type": "ThrottlingException"}).encode()] * refused
+
+    def refuse(request: AWSPreparedRequest, **_: object) -> Any:  # noqa: ANN401
+        if answers:
+            return AWSResponse(request.url, 400, HTTPHeaders(), MockRawResponse(answers.pop()))
+        return None
+
+    session = boto3.Session()
+    session.events.register_first("before-send.dynamodb.UpdateItem", refuse)
+    monkeypatch.setattr(boto3, "DEFAULT_SESSION", session)
+    monkeypatch.setattr("botocore.endpoint.time.sleep", lambda _: None)
+    webhook.module = load("webhook")
+
+    assert webhook.deliver(stripe_event()) == status
+
+    assert answers == []
+    assert len(webhook.queued()) == int(status == 200)
 
 
 def test_an_unreadable_secret_is_a_500(webhook: Webhook, monkeypatch: pytest.MonkeyPatch) -> None:

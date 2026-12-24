@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+from evergreen.adapters.packed import pack
 from evergreen.domain.events import StripeEvent
 
 if TYPE_CHECKING:
@@ -23,7 +24,7 @@ class DynamoEventStore:
             "api_version": {"S": event.api_version or "unknown"},
             "received_at": {"S": received_at.isoformat()},
             "expires_at": {"N": str(int((received_at + KEEP_EVENTS).timestamp()))},
-            "body": {"S": event.body},
+            "body": {"B": pack(event.body)},
         }
         keep_first = ", ".join(f"#{name} = if_not_exists(#{name}, :{name})" for name in fields)
         saved = self._client.update_item(
