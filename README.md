@@ -162,6 +162,9 @@ A customer who moves to a smaller plan keeps every project, and the ones above t
 
 ## What the API does
 
+<details>
+<summary>The routes for customers</summary>
+
 ```text
 POST /v1/demo/session                      starts a demo account that lasts 24 hours and logs in
 POST /v1/session/refresh                   a new access token for the same session
@@ -187,7 +190,10 @@ POST /v1/demo/shuffle                      sends the events of the last month ag
 POST /v1/demo/crash                        stops the processor in the middle of the next event
 ```
 
-The operator page has its own routes. A visitor can use the first six, but only sees their own demo account there.
+</details>
+
+<details>
+<summary>The routes for the operator page. A visitor can use the first six, but only sees their own demo account there</summary>
 
 ```text
 GET    /v1/admin/customers                                    the customers, newest first, or the one with an ID
@@ -204,6 +210,8 @@ POST   /v1/session/operator                                   an access token fo
 POST   /v1/session/operator/refresh                           a new access token for the same login
 DELETE /v1/session/operator                                   logs the operator out
 ```
+
+</details>
 
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
 - Every POST that must not happen twice accepts an `Idempotency-Key`, so a request that is sent again only counts once.
