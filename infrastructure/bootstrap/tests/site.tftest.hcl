@@ -112,9 +112,11 @@ run "the_pipeline_cant_start_a_plan_with_a_monthly_price" {
       for policy in data.aws_iam_policy_document.deploy_firewall : toset(flatten([
         for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
         ])) == toset([
+        "cloudwatch:GetMetricData",
         "pricingplanmanager:CancelSubscription",
         "pricingplanmanager:CreateSubscription",
         "pricingplanmanager:GetSubscription",
+        "shield:ListProtections",
       ])
     ])
     error_message = "Only the owner can approve a paid plan or change to one."
