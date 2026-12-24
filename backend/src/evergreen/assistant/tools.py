@@ -82,7 +82,7 @@ def why_not(reason: NoRefund, account: Account, invoice: Invoice) -> str:
     return f"No refund was requested for invoice {number}, because {why}.{credit}"
 
 
-def wanted(amount: Decimal | None, question: str, limit: int) -> int | None:
+def requested_amount(amount: Decimal | None, question: str, limit: int) -> int | None:
     named = min(wished_amounts(question), default=0)
     if named > limit:
         return named
@@ -158,7 +158,7 @@ class Toolbox:
             return Result("This account has no invoice with that number.", ok=False)
         account, limit = self.account, self.account.refundable(invoice)
         subscription = account.subscription
-        amount = wanted(wish.amount, self.question, limit)
+        amount = requested_amount(wish.amount, self.question, limit)
         try:
             cents = check_refund(invoice, amount, account.refunds, limit, account.time)
         except NoRefundError as error:

@@ -89,7 +89,7 @@ def client_for(
     return connect(key, client, address)
 
 
-def saved_key(
+def client_from_parameter(
     parameters: SSMProvider,
     name: str,
     read_seconds: int = READ_SECONDS,
@@ -107,10 +107,10 @@ def stripe_or_stand_in(
     if address := settings.get("STRIPE_STAND_IN_URL"):
         stripe.ca_bundle_path = certifi.where()
         return lambda: client_for(STAND_IN_KEY, READ_SECONDS, address, time_left)
-    return saved_key(parameters, settings["STRIPE_KEY_PARAMETER"], time_left=time_left)
+    return client_from_parameter(parameters, settings["STRIPE_KEY_PARAMETER"], time_left=time_left)
 
 
-def kind_of(error: stripe.StripeError) -> type[StripeFailedError]:
+def error_class(error: stripe.StripeError) -> type[StripeFailedError]:
     if isinstance(error, stripe.RateLimitError):
         return StripeBusyError
     if isinstance(error, stripe.APIConnectionError | stripe.APIError):
@@ -124,7 +124,7 @@ def without_details() -> Iterator[None]:
         yield
     except stripe.StripeError as error:
         facts = (type(error).__name__, error.http_status, error.code, error.request_id)
-        raise kind_of(error)(" ".join(str(fact) for fact in facts if fact)) from None
+        raise error_class(error)(" ".join(str(fact) for fact in facts if fact)) from None
 
 
 def unless_missing[T](ask: Callable[[], T]) -> T | None:

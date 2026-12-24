@@ -379,14 +379,14 @@ class CancelResult(Answer):
         return cls(ends_at=subscription.cancel_at)
 
 
-def written(text: str) -> str:
+def not_blank(text: str) -> str:
     if not (shown := visible(text)):
         raise ValueError("It needs some text.")
     return shown
 
 
 class QuestionRequest(Request):
-    text: Annotated[str, Field(max_length=MAX_QUESTION_LENGTH), AfterValidator(written)]
+    text: Annotated[str, Field(max_length=MAX_QUESTION_LENGTH), AfterValidator(not_blank)]
 
 
 class RefundDecision(Request):
@@ -394,13 +394,13 @@ class RefundDecision(Request):
 
 
 class OperatorDecision(RefundDecision):
-    note: Annotated[str, Field(max_length=MAX_NOTE_LENGTH), AfterValidator(written)] | None = Field(
-        default=None, description="Why, for the customer and for the assistant"
+    note: Annotated[str, Field(max_length=MAX_NOTE_LENGTH), AfterValidator(not_blank)] | None = (
+        Field(default=None, description="Why, for the customer and for the assistant")
     )
 
 
 class PersonAnswer(Request):
-    text: Annotated[str, Field(max_length=MAX_PERSON_ANSWER_LENGTH), AfterValidator(written)]
+    text: Annotated[str, Field(max_length=MAX_PERSON_ANSWER_LENGTH), AfterValidator(not_blank)]
 
 
 class SuggestedChange(Answer):

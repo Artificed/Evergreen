@@ -7,7 +7,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.question_table import QuestionTable
-from evergreen.adapters.stripe_client import saved_key
+from evergreen.adapters.stripe_client import client_from_parameter
 from evergreen.adapters.stripe_payments import StripeRefunds
 from evergreen.clock import now
 from evergreen.domain.refunds import RefundState
@@ -19,7 +19,7 @@ STRIPE_READ_SECONDS = 20
 store = QuestionTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 refunds = StripeRefunds(
-    saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS), now
+    client_from_parameter(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS), now
 )
 
 

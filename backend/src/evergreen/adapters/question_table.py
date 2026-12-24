@@ -12,15 +12,15 @@ from evergreen.adapters.question_rows import (
     QUESTION,
     REFUND,
     STILL_WAITS,
-    answered_by_a_person,
-    closed,
-    counted,
-    for_a_person,
-    next_one_allowed,
-    off_the_list,
+    allow_next_question,
+    count_question,
+    mark_question_failed,
     question_row,
     refund_row,
-    sent_to_a_person,
+    remove_from_list,
+    request_index_keys,
+    save_person_answer,
+    send_to_person,
 )
 from evergreen.adapters.table_rows import IS_NEW, NewRow, Row, RowUpdate, read_batch
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, OwnEvent
@@ -34,7 +34,7 @@ from evergreen.domain.refunds import Refund, RefundState
 MAX_INVOICES = 100
 MAX_TIMELINE_ENTRIES = 50
 MAX_REFUNDS = 100
-WHILE_BUSY = (0.05, 0.1, 0.2)
+RETRY_DELAYS = (0.05, 0.1, 0.2)
 
 
 def is_listed(row: Record) -> bool:
@@ -56,7 +56,9 @@ class SavedTogether:
 class QuestionTable(BillingTable):
     def ask(self, customer: Customer, question: Question) -> None:
         try:
-            self._write(counted(customer, question), question_row(customer, question, IS_NEW))
+            self._write(
+                count_question(customer, question), question_row(customer, question, IS_NEW)
+            )
         except (AlreadyDoneError, OldVersionError) as error:
             left = self.questions_left(customer.id)
             reason = Refusal.QUESTION_WAITING if left else Refusal.QUESTION_LIMIT
@@ -109,16 +111,16 @@ class QuestionTable(BillingTable):
 
     def save_answer(self, customer: Customer, question: Question, details: Record) -> None:
         answered = question_row(customer, question, STILL_WAITS, details)
-        for wait in WHILE_BUSY:
+        for wait in RETRY_DELAYS:
             with suppress(OldVersionError):
-                self._write(answered, next_one_allowed(customer))
+                self._write(answered, allow_next_question(customer))
                 return
             time.sleep(wait)
-        self._write(answered, next_one_allowed(customer))
+        self._write(answered, allow_next_question(customer))
 
     def close(self, customer: Customer, question: Question) -> bool:
         try:
-            self._write(closed(customer, question))
+            self._write(mark_question_failed(customer, question))
         except AlreadyDoneError:
             return False
         return True
@@ -127,19 +129,19 @@ class QuestionTable(BillingTable):
         self, customer: Customer, question: Question, details: Record, refund: Refund
     ) -> SavedTogether:
         asked_for = {"refund": refund_record(refund)}
-        record = details | asked_for | for_a_person(customer, question)
+        record = details | asked_for | request_index_keys(customer, question)
         return SavedTogether(
             self,
             (
                 question_row(customer, question, STILL_WAITS, record),
-                next_one_allowed(customer),
+                allow_next_question(customer),
                 refund_row(customer, refund, before=None),
             ),
         )
 
     def with_decision(self, customer: Customer, refund: Refund) -> SavedTogether:
         decided = refund_row(customer, refund, before=RefundState.WAITING)
-        return SavedTogether(self, (decided, off_the_list(customer, refund.question_id)))
+        return SavedTogether(self, (decided, remove_from_list(customer, refund.question_id)))
 
     def finish_refund(self, customer: Customer, refund: Refund) -> None:
         refunded = replace(refund, state=RefundState.REFUNDED)
@@ -148,13 +150,13 @@ class QuestionTable(BillingTable):
 
     def send_to_a_person(self, customer: Customer, question: Question, now: datetime) -> None:
         with suppress(AlreadyDoneError):
-            self._write(sent_to_a_person(customer, question, now))
+            self._write(send_to_person(customer, question, now))
 
     def answer_as_a_person(
         self, customer: Customer, question_id: str, text: str, now: datetime
     ) -> None:
         try:
-            self._write(answered_by_a_person(customer, question_id, text, now))
+            self._write(save_person_answer(customer, question_id, text, now))
         except AlreadyDoneError as error:
             raise RefusedError(Refusal.QUESTION_ANSWERED) from error
 

@@ -32,7 +32,7 @@ def outbox_key(moment: datetime, part: int, event_id: str) -> Row:
     return key(outbox(moment.astimezone(UTC).date(), part), f"{sortable(moment)}#{event_id}")
 
 
-def trace_now() -> Record:
+def current_trace() -> Record:
     header = os.environ.get("_X_AMZN_TRACE_ID")
     return {"trace": header} if header else {}
 
@@ -50,7 +50,7 @@ def change_rows(change: AnyChange) -> Iterator[NewRow]:
     yield customer_row(customer, ACCESS, saved | access_record(after.access))
     yield customer_row(customer, f"TIMELINE#{moment}#{event_id}", record)
     kept_until = customer.expires_at or change.saved_at + KEEP_MESSAGES
-    message = {"message": pack(json.dumps(record)), **trace_now(), **expiry(kept_until)}
+    message = {"message": pack(json.dumps(record)), **current_trace(), **expiry(kept_until)}
     yield NewRow(outbox_key(change.saved_at, outbox_part(customer.id), event_id), message)
 
 

@@ -1,7 +1,7 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from evergreen.adapters.lists import List, listed
+from evergreen.adapters.lists import List, index_keys
 from evergreen.adapters.table_rows import (
     IS_NEW,
     NewRow,
@@ -81,7 +81,7 @@ def profile_record(customer: Customer, created_at: datetime) -> Record:
         "stripe_id": customer.stripe_id,
         "clock_id": customer.clock_id,
         "created_at": created_at.isoformat(),
-        **listed(List.CUSTOMERS, sortable(created_at), customer.id),
+        **index_keys(List.CUSTOMERS, sortable(created_at), customer.id),
     }
 
 
@@ -121,17 +121,17 @@ def update_experiment(part: Part, changes: str, only_if: str, values: Record) ->
     )
 
 
-def handled_part(part: Part, now: datetime, *, news: bool) -> RowUpdate:
+def mark_part_handled(part: Part, now: datetime, *, changed: bool) -> RowUpdate:
     changes = "SET handled_at = :now ADD handled :part"
     return update_experiment(
         part,
-        f"{changes}, changed :part" if news else changes,
+        f"{changes}, changed :part" if changed else changes,
         "NOT contains(handled, :number)",
         {":now": now.isoformat(), ":part": {part.number}, ":number": part.number},
     )
 
 
-def crashed(part: Part, event: StoredEvent, now: datetime) -> RowUpdate:
+def mark_crashed(part: Part, event: StoredEvent, now: datetime) -> RowUpdate:
     return update_experiment(
         part,
         "SET crashed_at = :now, crashed_event_id = :event, event_type = :type",

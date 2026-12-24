@@ -106,18 +106,18 @@ def own_change(event: OwnEvent, customer: Customer, now: datetime) -> Change[Own
     return Change(event, customer, after, now)
 
 
-def flat(record: Record, prefix: str = "") -> Record:
+def flatten(record: Record, prefix: str = "") -> Record:
     fields: Record = {}
     for name, value in record.items():
         if isinstance(value, dict):
-            fields |= flat(value, f"{prefix}{name}.")
+            fields |= flatten(value, f"{prefix}{name}.")
         else:
             fields[prefix + name] = value
     return fields
 
 
 def changed_fields(before: Record, after: Record) -> list[str]:
-    old, new = flat(before), flat(after)
+    old, new = flatten(before), flatten(after)
     return sorted(name for name in old | new if old.get(name) != new.get(name))
 
 

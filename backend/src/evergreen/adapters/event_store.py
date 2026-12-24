@@ -3,7 +3,7 @@ from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from evergreen.adapters.lists import List, listed
+from evergreen.adapters.lists import List, index_keys
 from evergreen.adapters.table_rows import RowUpdate, from_row, key, pack, sortable, to_row, unpack
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.events import Failure, StripeEvent
@@ -73,7 +73,7 @@ def read_stored_event(event_id: str, row: Record) -> StoredEvent:
     )
 
 
-def finished(event: StoredEvent, outcome: str, now: datetime) -> RowUpdate:
+def mark_event_done(event: StoredEvent, outcome: str, now: datetime) -> RowUpdate:
     return RowUpdate(
         key(f"EVENT#{event.id}", "EVENT"),
         "SET done_at = :now, outcome = :outcome REMOVE listed_in, listed_by",
@@ -94,7 +94,9 @@ class FailedEvents:
             "failed_at": failure.at.isoformat(),
             "failed_with": failure.error,
             "tries": failure.tries,
-            **listed(List.FAILED_EVENTS, customer_id or failure.group, moment, failure.event_id),
+            **index_keys(
+                List.FAILED_EVENTS, customer_id or failure.group, moment, failure.event_id
+            ),
         }
         with suppress(self._client.exceptions.ConditionalCheckFailedException):
             self._client.update_item(

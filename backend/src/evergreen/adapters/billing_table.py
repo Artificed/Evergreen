@@ -14,12 +14,12 @@ from evergreen.adapters.change_rows import (
 )
 from evergreen.adapters.customer_rows import (
     CUSTOMER_ROWS,
-    crashed,
-    handled_part,
+    mark_crashed,
+    mark_part_handled,
     profile_rows,
     read_customer,
 )
-from evergreen.adapters.event_store import finished, read_stored_event
+from evergreen.adapters.event_store import mark_event_done, read_stored_event
 from evergreen.adapters.lists import id_in
 from evergreen.adapters.table_rows import (
     NewRow,
@@ -143,10 +143,10 @@ class BillingTable:
     def save(self, change: Change[StoredEvent]) -> None:
         first: list[RowUpdate] = []
         if change.part is None or not change.part.again:
-            first.append(finished(change.event, "applied", change.saved_at))
+            first.append(mark_event_done(change.event, "applied", change.saved_at))
         if change.part:
-            news = bool(change.changed or change.invoices)
-            first.append(handled_part(change.part, change.saved_at, news=news))
+            changed = bool(change.changed or change.invoices)
+            first.append(mark_part_handled(change.part, change.saved_at, changed=changed))
         self._write(*first, *change_rows(change), *invoice_rows(change), *fixed_card_rows(change))
 
     def save_own(self, change: Change[OwnEvent], *more: NewRow | RowUpdate) -> None:
@@ -154,11 +154,11 @@ class BillingTable:
 
     def count_part(self, part: Part, now: datetime) -> None:
         with suppress(AlreadyDoneError):
-            self._write(handled_part(part, now, news=False))
+            self._write(mark_part_handled(part, now, changed=False))
 
     def note_crash(self, part: Part, event: StoredEvent, now: datetime) -> bool:
         try:
-            self._write(crashed(part, event, now))
+            self._write(mark_crashed(part, event, now))
         except AlreadyDoneError:
             return False
         return True
@@ -175,7 +175,7 @@ class BillingTable:
             raise
 
     def skip(self, event: StoredEvent, reason: str, now: datetime) -> None:
-        update: Any = self._update(finished(event, reason, now))
+        update: Any = self._update(mark_event_done(event, reason, now))
         try:
             self._client.update_item(**update)
         except self._client.exceptions.ConditionalCheckFailedException as error:
