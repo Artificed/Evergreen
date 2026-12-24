@@ -48,9 +48,7 @@ describe("requests on the operator page", () => {
     expect(await button("Rejecting…")).toHaveAttribute("aria-disabled", "true");
     expect(await button("Give $10.00 back")).toHaveAttribute("aria-disabled", "true");
     answer();
-    expect(
-      await screen.findByText("You rejected the refund, so the $10.00 stay paid."),
-    ).toBeVisible();
+    expect(await screen.findByText("You rejected the refund.")).toBeVisible();
     expect(await screen.findByText("Nobody is waiting right now.")).toBeVisible();
     expect(sentTo(api, DECIDE)).toEqual([
       { request: DECIDE, body: { approved: false, note: "You used it all month." } },

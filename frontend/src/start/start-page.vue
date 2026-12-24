@@ -18,7 +18,7 @@ const STEPS = [
   },
   {
     title: "2. Skip ahead",
-    text: "Skip a day, a week or a whole month. Trials end, payments come in and plans renew while you watch.",
+    text: "Skip a day, a week or a whole month and watch trials end, payments come in and plans renew.",
   },
   {
     title: "3. Make it go wrong",
@@ -26,7 +26,7 @@ const STEPS = [
   },
   {
     title: "4. Ask about your bill",
-    text: "An AI assistant answers from your own invoices. It can ask for a refund, but only a person can approve one.",
+    text: "An AI assistant answers from your invoices and can ask for a refund.",
   },
 ];
 
@@ -50,7 +50,7 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
         </RouterLink>
         <TryButton v-else>Try the demo</TryButton>
         <p class="max-w-[24em] text-small text-soft">
-          No sign-up and no real money. Your account is private and gets deleted after 24 hours.
+          It works without a sign-up or real money, and your account gets deleted after 24 hours.
         </p>
       </div>
     </div>

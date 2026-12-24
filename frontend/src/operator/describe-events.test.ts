@@ -22,14 +22,14 @@ describe("the sentence about stuck events", () => {
     expect(describeStuck({ events: [], more: false, queue: EMPTY })).toEqual({
       tone: "good",
       title: "Nothing is stuck",
-      text: "Every event from Stripe went through.",
+      text: "An event from Stripe that fails three times stops here until an operator sends it back.",
     });
   });
 
   it("tells a visitor what the page is for", () => {
     const nothing = describeStuck({ events: [], more: false, queue: null });
     expect(nothing).toMatchObject({ tone: "good", title: "The operator page" });
-    expect(nothing.text).toMatch(/^Operators are the people who run Evergreen\./);
+    expect(nothing.text).toMatch(/^The people who run Evergreen look up customers here/);
     expect(nothing.text).toContain("You only see your own demo account.");
     const one = describeStuck({ events: [event], more: false, queue: null });
     expect(one).toMatchObject({ tone: "bad", title: "1 event is stuck", text: nothing.text });

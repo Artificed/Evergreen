@@ -44,7 +44,7 @@ export function describeRefund({ decided_at, state }: Refund): string {
   const day = decided_at ? ` on ${formatDay(decided_at)}` : "";
   switch (state) {
     case "waiting":
-      return "Only a person can approve it. In this demo, that can be you.";
+      return "A person has to approve it first.";
     case "approved":
       return `A person approved it${day}. Stripe is sending the money back.`;
     case "refunded":

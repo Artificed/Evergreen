@@ -42,7 +42,7 @@ describe("the operator page", () => {
     expect(screen.getByText(/You only see your own demo account\.$/)).toBeVisible();
     expect(await screen.findByRole("row", { name: "cus-1 Free 2 hours ago" })).toBeVisible();
     expect(screen.getByText(/None of yours is stuck\.$/)).toBeVisible();
-    expect(screen.getByText(/^Do you run this site\?/)).toBeVisible();
+    expect(screen.getByText(/^Operators can log in/)).toBeVisible();
   });
 
   it("has nothing to search for a visitor", async () => {
@@ -104,7 +104,7 @@ describe("stuck events", () => {
   it("can only be sent back by an operator", async () => {
     openPage("/operator", { failed: failed.slice(0, 1) });
     expect(await heading("1 event is stuck")).toBeVisible();
-    expect(screen.getByText(/Only an operator can send it back\.$/)).toBeVisible();
+    expect(screen.getByText(/until an operator sends it back\.$/)).toBeVisible();
     expect(screen.queryByText(/None of yours is stuck\.$/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send everything back" })).not.toBeInTheDocument();
   });

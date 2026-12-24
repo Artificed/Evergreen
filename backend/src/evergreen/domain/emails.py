@@ -47,7 +47,7 @@ def payment_reminder(plan: Plan, cents: int, works_until: datetime) -> Email:
         "Your payment is still open",
         f"We still couldn't charge your card {dollars(cents)} for Evergreen {plan.name}.\n\n"
         f"Your account only keeps working until {day(works_until)}. Fix your card on your account "
-        "page before then and nothing changes for you.",
+        "page before then.",
     )
 
 
@@ -56,9 +56,8 @@ def read_only(plan: Plan, cents: int) -> Email:
         EmailKind.READ_ONLY,
         "Your account is read only now",
         f"We tried for {GRACE.days} days and couldn't charge your card {dollars(cents)} for "
-        f"Evergreen {plan.name}. You can still see everything, but you can't change anything.\n\n"
-        "Fix your card on your account page. We'll charge it right away and everything works "
-        "again.",
+        f"Evergreen {plan.name}.\n\n"
+        "Fix your card on your account page and everything works again.",
     )
 
 

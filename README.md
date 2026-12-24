@@ -11,8 +11,8 @@ The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe
 - Subscribe to a plan, then change it or cancel it.
 - Skip a day, a week or the time until the next payment, and see what happens to the account.
 - Let a payment fail and read the emails that a late customer gets.
-- Send an event again, shuffle all of them, or crash the processor in the middle of one. The account stays right.
-- Ask the AI assistant about the bill, or ask it for a refund, which only a person can approve.
+- Send an event again, shuffle all of them, or crash the processor in the middle of one.
+- Ask the AI assistant about the bill, or ask it for a refund.
 - Open the operator page to see what happened to the account and how well the site works.
 
 | A payment failed | The assistant asks for a refund |
@@ -65,7 +65,7 @@ Browser
             -> api     refuses a request that didn't come through CloudFront
 ```
 
-- The firewall belongs to CloudFront's free plan, so it costs nothing. Previews don't have one.
+- The firewall belongs to CloudFront's free plan, and previews don't have one.
 - The page keeps the access token in memory, and the refresh token is in a cookie that scripts can't read.
 - Its Content Security Policy only allows files and requests from its own address, and no inline scripts or styles.
 - The types of the page come from the API's OpenAPI file, and a check fails when the two don't fit.
@@ -99,7 +99,7 @@ The processor doesn't trust what is inside an event, only what Stripe says at th
 
 Every log line names the event, the customer and the trace, so [one search](docs/alerts.md) shows everything that happened to a webhook in all functions.
 
-Every night, one more function compares each account with Stripe. It corrects what is different and sends an alert, because an event was missed or handled wrongly.
+Every night, one more function compares each account with Stripe. It corrects what is different and sends an alert.
 
 ## What Evergreen promises
 
@@ -110,7 +110,7 @@ Every night, one more function compares each account with Stripe. It corrects wh
 | Access checks answer in less than 200 milliseconds | 99% |
 
 - CloudWatch counts them in the logs of staging and production.
-- An alert goes off when errors use up what 30 days allow too fast, and not for every single error.
+- An alert goes off when errors use up what 30 days allow too fast.
 - [A page](https://d2icg8a9q5w7h4.cloudfront.net/operator/health) shows how well they were kept in the last 30 days, which alarms are on and what the nightly comparison found. A function saves these numbers every 15 minutes.
 - A dashboard for each environment shows them next to the queues, the functions, the alarms and the money that the assistant has used.
 - Every alert email links to [what to do about it](docs/alerts.md).
@@ -147,7 +147,7 @@ Every unpaid invoice has its own workflow in Step Functions. The days are the cu
 ```
 
 - The assistant has two tools, and neither has a field for a customer. The customer ID comes from the login token, so a question can't open another account.
-- Everything that the assistant can do goes through rules in Python. It can show the price of another plan and ask for a refund, and nothing else.
+- Everything that the assistant can do goes through rules in Python. It can only show the price of another plan and ask for a refund.
 - Test questions and attacks check the real model on every pull request that can change an answer.
 
 ## Who gets access

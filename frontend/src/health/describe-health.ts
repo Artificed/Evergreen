@@ -35,12 +35,13 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
       text: `These numbers are from ${dayAndTime(checked_at)}, but there should be new ones every 15 minutes.`,
     };
   }
+  const text = `The site checks itself every 15 minutes, and the last time was ${formatAgo(checked_at, now).toLowerCase()}.`;
   const on = withState(alarms, "alarm").length;
   if (on > 0) {
     return {
       tone: "bad",
       title: on === 1 ? "1 warning is on" : `${on} warnings are on`,
-      text: "The runbook of a warning explains what to do.",
+      text,
     };
   }
   const broken = objectives.filter(isUsedUp).length;
@@ -48,7 +49,7 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
     return {
       tone: "bad",
       title: broken === 1 ? "1 promise wasn't kept" : `${broken} promises weren't kept`,
-      text: "More went wrong in the last 30 days than the promise allows.",
+      text,
     };
   }
   const silent = withState(alarms, "no_data").length;
@@ -59,11 +60,7 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
       text: "Either it's new, or something that should run doesn't.",
     };
   }
-  return {
-    tone: "good",
-    title: "Everything works",
-    text: `The site checks itself every 15 minutes, and the last time was ${formatAgo(checked_at, now).toLowerCase()}.`,
-  };
+  return { tone: "good", title: "Everything works", text };
 }
 
 export function describeObjective(objective: Objective): Omit<Summary, "title"> {

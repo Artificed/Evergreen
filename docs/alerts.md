@@ -53,7 +53,7 @@ CodeDeploy finishes a release that is still moving, even when somebody changes a
 
 ## events-dead-letters
 
-An event has failed three times. The access of its customer can be wrong until their next event. The message waits in the queue for 14 days, so nothing is lost.
+An event has failed three times. The access of its customer can be wrong until their next event. The message waits in the queue for 14 days.
 
 The operator page at `/operator` lists the events that failed, with their errors. Fix the cause and press **Send everything back** there. This does the same without a login:
 

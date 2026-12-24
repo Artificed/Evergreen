@@ -1,7 +1,7 @@
 const CODES: Record<number, string> = {
   0: "offline",
   401: "login-needed",
-  403: "not-allowed",
+  403: "blocked",
   404: "not-found",
   429: "too-many-requests",
 };
@@ -46,6 +46,7 @@ export const isMissing = (error: unknown) => isOneOf(MISSING, error);
 const EXPLANATIONS: Record<string, string> = {
   "already-subscribed": "You already have a plan. Change that one instead.",
   "billing-unavailable": "Stripe didn't answer, so nothing was changed. Try again in a moment.",
+  blocked: "The firewall blocked this. Wait a few minutes, or write it in other words.",
   "change-in-progress": "Another change is still running. Wait a few seconds and try again.",
   "clock-moving": "The clock is still moving. Try again when it has arrived.",
   "demo-limit":

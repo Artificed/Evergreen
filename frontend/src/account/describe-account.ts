@@ -16,7 +16,7 @@ function tell(me: Me, state: AccountState): Words {
     case "new":
       return {
         title: "You're on the Free plan",
-        text: "Pick a plan and pay with a test card to see what billing does. No real money is involved.",
+        text: "Pick a plan and pay with a test card to see what billing does.",
       };
     case "first_payment_failed":
       return {
@@ -26,12 +26,12 @@ function tell(me: Me, state: AccountState): Words {
     case "ended":
       return {
         title: "Your plan has ended",
-        text: "You're on Free now. Nothing was deleted, and you can pick a plan again at any time.",
+        text: "You're on Free now, and you keep every project.",
       };
     case "read_only":
       return {
         title: "Your account is read only",
-        text: `The payment is more than 7 days late. You can still see everything, and ${name} comes back as soon as it's paid.`,
+        text: `The payment is more than 7 days late. ${name} comes back as soon as it's paid.`,
       };
     case "late":
       return {
@@ -41,7 +41,7 @@ function tell(me: Me, state: AccountState): Words {
     case "ending":
       return {
         title: `Your ${name} ${state.trial ? "trial" : "plan"} ends on ${formatDay(state.on)}`,
-        text: "You keep everything until then and move to Free after it. No more payments are taken.",
+        text: "You keep everything until then and move to Free after it.",
       };
     case "trial":
       return {
@@ -63,7 +63,7 @@ export function describeAccount(me: Me): Summary {
 
 function whatComesFirst(me: Me, text: string): string {
   if (me.banner) {
-    return "Fix your card first. After the payment you can change your plan.";
+    return "Fix your card before you change your plan.";
   }
   return me.ends_at ? "Keep it first, then you can change it." : text;
 }

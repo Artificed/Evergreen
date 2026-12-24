@@ -20,7 +20,7 @@ type Props = {
 };
 
 const HOW_TO_READ =
-  "Solid is what happened. Dashed is what comes next if nothing changes. Pull the chart sideways to see other days.";
+  "The dashed line is what comes next if nothing changes. Pull the chart sideways to see other days.";
 
 const {
   begins,

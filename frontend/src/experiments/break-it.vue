@@ -28,8 +28,7 @@ const isBusy = computed(
   <section :aria-labelledby="name" class="rounded-panel bg-wash px-6 pt-5.5 pb-6">
     <h3 :id="name" class="text-lead">Try to break it</h3>
     <p class="max-w-[38em]">
-      Stripe's events can arrive twice, in the wrong order, or right when a server crashes. Try all
-      three on your own account.
+      Stripe's events can arrive twice, in the wrong order, or right when a server crashes.
     </p>
     <ul class="mt-4.5 grid gap-x-7 gap-y-5 md:grid-cols-3">
       <li

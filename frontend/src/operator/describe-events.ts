@@ -19,7 +19,7 @@ export const countStuck = ({ events, queue }: Stuck) =>
   Math.max(events.length, queue?.waiting ?? 0);
 
 const VISITOR =
-  "Operators are the people who run Evergreen. They look up customers here, see what happened, and repeat what failed. You only see your own demo account.";
+  "The people who run Evergreen look up customers here, see what happened, and repeat what failed. You only see your own demo account.";
 
 export function describeStuck(stuck: Stuck): Summary {
   const count = countStuck(stuck);
@@ -28,7 +28,7 @@ export function describeStuck(stuck: Stuck): Summary {
       ? {
           tone: "good",
           title: "Nothing is stuck",
-          text: "Every event from Stripe went through.",
+          text: "An event from Stripe that fails three times stops here until an operator sends it back.",
         }
       : { tone: "good", title: "The operator page", text: VISITOR };
   }
@@ -52,11 +52,11 @@ export function describeQueue(
     return null;
   }
   if (wereJustSentBack(queue, now)) {
-    return "Everything went back and is tried again, which can take 3 minutes. An event leaves this list when it works.";
+    return "Everything went back and is tried again, which can take 3 minutes.";
   }
   return events.some(({ failed_at }) => now - Date.parse(failed_at) < LONGEST_WAIT)
     ? "It can take 3 minutes until a failed event can be sent back."
-    : "The dead-letter queue is empty, so there's nothing to send back.";
+    : "The dead-letter queue is empty.";
 }
 
 type Group = { customerId: string | null; events: FailedEvent[] };

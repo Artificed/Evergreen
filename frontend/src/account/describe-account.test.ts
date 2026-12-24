@@ -57,7 +57,7 @@ describe("the sentence above the plans", () => {
     [
       "that a late payment comes first",
       isLate(),
-      "Your payment failed. Fix your card first. After the payment you can change your plan.",
+      "Your payment failed. Fix your card before you change your plan.",
     ],
     [
       "that a cancelled plan has to stay first",

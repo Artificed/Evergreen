@@ -97,7 +97,7 @@ test("crashes the server without a mouse and keeps the place", async ({ api, pag
     handled: 1,
     handled_at: "2026-12-23T09:00:11Z",
   });
-  await expect(page.getByText("The next try finished it 11 seconds later, so")).toBeVisible();
+  await expect(page.getByText("The next try finished it 11 seconds later.")).toBeVisible();
   await expect(button).toBeFocused();
 });
 

@@ -53,7 +53,7 @@ const isVisitor = computed(() => stuck.value.queue === null);
           </section>
           <section>
             <p class="mb-4 max-w-[38em]">
-              Do you run this site? Then log in to see every customer and send stuck events back.
+              Operators can log in to see every customer and send stuck events back.
             </p>
             <LoginButton look="plain">Log in as an operator</LoginButton>
           </section>
