@@ -8,6 +8,7 @@ These steps are done once. After that, every change goes through the pipeline.
 
 Copy `example.tfvars` to `account.tfvars` in that folder and fill it in. Git ignores the copy.
 
+- `environments` lists what lives in the account: `["preview", "staging"]` in the first one and `["production"]` in the second.
 - `github_repository` has both names with their IDs. `gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub` shows them in `sub_claim_prefix`, after `repo:`.
 - `create_github_provider = false` is for an account that already has GitHub's OIDC provider.
 - `alert_email` gets a confirmation email from AWS for each alert topic, and alerts only arrive after its link has been clicked.
