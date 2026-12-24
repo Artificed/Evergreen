@@ -58,12 +58,8 @@ function placeOf(address: string) {
         >
           {{ name }}
         </RouterLink>
-        <a
-          v-if="isStart"
-          class="nav-item max-sm:hidden"
-          href="https://github.com/Artificed/Evergreen"
-        >
-          Code on GitHub
+        <a v-if="isStart" class="nav-item" href="https://github.com/Artificed/Evergreen">
+          <span class="max-sm:sr-only">Code on</span> GitHub
         </a>
         <LogOut v-else-if="isLoggedIn" />
       </div>

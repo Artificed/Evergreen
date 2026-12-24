@@ -384,6 +384,8 @@ test.describe("a first visit", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Try the demo" })).toBeVisible();
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("link", { name: "Code on GitHub" })).toBeVisible();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
     expect(api.sent).toEqual([]);
