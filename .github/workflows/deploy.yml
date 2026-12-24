@@ -11,6 +11,14 @@ on:
         description: Number of the pull request, only for previews
         type: string
         default: ""
+      drill:
+        description: Settings of a load or failure test, only for its own preview
+        type: string
+        default: ""
+    outputs:
+      api-url:
+        description: Address of API Gateway
+        value: ${{ jobs.deploy.outputs.api-url }}
     secrets:
       account-id:
         required: true
@@ -40,6 +48,7 @@ jobs:
       TF_INPUT: "false"
       TF_VAR_account_id: ${{ secrets.account-id }}
       TF_VAR_artifacts: ${{ github.workspace }}/dist
+      TF_VAR_drill: ${{ inputs.drill || 'null' }}
       TF_VAR_pull_request: ${{ inputs.pull-request }}
       TF_VAR_release: ${{ github.sha }}
     steps:
@@ -95,6 +104,7 @@ jobs:
           PAGE_BUCKET: ${{ steps.apply.outputs.page_bucket }}
 
   smoke:
+    if: inputs.drill == ''
     needs: deploy
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
@@ -118,7 +128,7 @@ jobs:
           RELEASE: ${{ github.sha }}
 
   browser:
-    if: inputs.environment == 'preview'
+    if: inputs.environment == 'preview' && inputs.drill == ''
     needs: deploy
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
