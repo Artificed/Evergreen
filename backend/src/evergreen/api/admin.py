@@ -164,7 +164,7 @@ def decide_refund(
     once: Repeatable,
 ) -> RefundRequest:
     def decide() -> RefundRequest:
-        decided = services.questions.decide(
+        decided = services.refunds.decide(
             customer, invoice_id, approved=wanted.approved, note=wanted.note
         )
         logger.info("Decided about a refund", extra={"approved": wanted.approved})

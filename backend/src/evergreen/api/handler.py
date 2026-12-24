@@ -30,6 +30,7 @@ from evergreen.api.experiments import Experiments
 from evergreen.api.idempotency import Answers
 from evergreen.api.origin_check import OriginCheckMiddleware
 from evergreen.api.questions import Questions
+from evergreen.api.refunds import Refunds
 from evergreen.api.services import Services
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.clock import now
@@ -96,6 +97,7 @@ def connect_services() -> Services:
             queue=QuestionQueue(sqs, os.environ["QUESTIONS_URL"]),
             clock=now,
         ),
+        refunds=Refunds(store=store, billing=billing, changes=changes, clock=now),
         store=store,
         lists=Lists(dynamodb, table),
         waits=WaitTable(dynamodb, table),

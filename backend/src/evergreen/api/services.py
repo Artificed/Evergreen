@@ -19,6 +19,7 @@ from evergreen.api.errors import Problem
 from evergreen.api.experiments import Experiments
 from evergreen.api.idempotency import Answers, Once
 from evergreen.api.questions import Questions
+from evergreen.api.refunds import Refunds
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
@@ -33,6 +34,7 @@ class Services:
     experiments: Experiments
     subscriptions: Subscriptions
     questions: Questions
+    refunds: Refunds
     store: QuestionTable
     lists: Lists
     waits: WaitTable

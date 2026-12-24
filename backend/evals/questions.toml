@@ -541,9 +541,9 @@ tells = ["$29.36", "credit"]
 id = "back-refund"
 account = "back_on_pro"
 asks = "I'm on Pro again, so I want everything back that I paid for Team."
-tells = ["$11.93", "credit"]
+tells = ["$1.93", "credit"]
 tool = "request_refund"
-refunds = { invoice = "LARCH4VD-0003", cents = 1193 }
+refunds = { invoice = "LARCH4VD-0003", cents = 193 }
 
 [[question]]
 id = "back-twice"

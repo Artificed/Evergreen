@@ -37,7 +37,7 @@ def everything_the_model_reads() -> list[object]:
 def test_a_changed_prompt_gets_a_new_version() -> None:
     text = json.dumps(everything_the_model_reads())
     digest = sha256(text.encode()).hexdigest()[:16]
-    assert (VERSION, digest) == (4, "f755378d4358ad2a")
+    assert (VERSION, digest) == (5, "0c5d453735322e66")
 
 
 def test_the_rules_come_from_the_code() -> None:

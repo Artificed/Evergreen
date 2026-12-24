@@ -1,20 +1,19 @@
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from http import HTTPStatus
 from typing import Any
 
 import pytest
-from api_tools import Answer, claims_of, new_key
-from saved_customers import DAY, NOW, make_customer, make_subscription, save
+from api_tools import Answer, Call, claims_of, new_key
+from fake_stripe import Asked
+from saved_customers import make_customer
 from saved_questions import ask_and_answer, ask_for_a_refund, new_question, question_table
 from shop import GUEST, QUESTIONS, Shop, refused
-from simulated_stripe import make_invoice
 from tables import Table
 
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.api.auth import Role
-from evergreen.domain.invoices import InvoiceStatus
+from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.refunds import RefundState
 
 REQUESTS = "/v1/admin/requests"
@@ -72,6 +71,7 @@ def test_an_operator_decides_about_a_refund(shop: Shop) -> None:
 
 
 def test_a_visitor_can_decide_about_the_own_refund(shop: Shop) -> None:
+    shop.pay_for(PRO)
     ask_for_a_refund(shop.customer, datetime.now(UTC))
     path, key = "/v1/demo/refunds/in_1/decision", new_key()
 
@@ -89,13 +89,9 @@ def test_a_visitor_can_decide_about_the_own_refund(shop: Shop) -> None:
 
 
 def test_money_that_became_credit_is_not_given_back_too(shop: Shop) -> None:
-    paid = make_invoice(1, NOW - DAY, InvoiceStatus.PAID)
-    save(shop.api.table, make_subscription(), invoices=[paid], customer=shop.customer)
-    ask_for_a_refund(shop.customer, NOW)
-    credit = replace(
-        make_invoice(2, NOW, InvoiceStatus.PAID), total=-1, amount_due=0, amount_paid=0
-    )
-    save(shop.api.table, make_subscription(), invoices=[credit, paid], customer=shop.customer)
+    shop.pay_for(TEAM, 5)
+    ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)
+    assert shop.change(shop.preview("pro")).status == HTTPStatus.OK
 
     for decide in (
         partial(shop.post, "/v1/demo/refunds/in_1/decision"),
@@ -107,14 +103,36 @@ def test_money_that_became_credit_is_not_given_back_too(shop: Shop) -> None:
     assert operate(shop, REFUND, {"approved": False}).body["state"] == "rejected"
 
 
+def test_no_refund_is_decided_while_the_plan_changes(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)
+    preview, meanwhile = shop.preview("pro"), list[Answer]()
+
+    def approve(asked: Asked) -> None:
+        if asked.path == "subscriptions/sub_1":
+            body, path = {"approved": True}, "/v1/demo/refunds/in_1/decision"
+            meanwhile.extend(shop.api.together(Call("POST", path, body, GUEST)))
+
+    shop.stripe.before = approve
+
+    assert shop.change(preview).status == HTTPStatus.OK
+    assert [refused(each) for each in meanwhile] == [(409, "change-in-progress")]
+
+
+def test_an_invoice_that_stripe_does_not_know_is_not_refunded(shop: Shop) -> None:
+    ask_for_a_refund(shop.customer, datetime.now(UTC))
+    assert refused(operate(shop, REFUND, {"approved": True})) == (409, "refund-too-much")
+
+
 @pytest.mark.parametrize("approved", [True, False])
 def test_only_the_first_of_two_decisions_counts(shop: Shop, *, approved: bool) -> None:
+    shop.pay_for(PRO)
     ask_for_a_refund(shop.customer, datetime.now(UTC))
-    waiting = question_table().refund("demo-1", "in_1")
+    waiting = question_table().refunds("demo-1")
     shop.post("/v1/demo/refunds/in_1/decision", {"approved": True})
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(QuestionTable, "refund", lambda *_: waiting)
+        patch.setattr(QuestionTable, "refunds", lambda *_: waiting)
         late = operate(shop, REFUND, {"approved": approved})
 
     assert refused(late) == (409, "refund-decided")

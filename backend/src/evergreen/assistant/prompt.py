@@ -7,7 +7,7 @@ from evergreen.domain.plan_changes import TRIAL_DAYS
 from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, TEAM, Feature, Plan
 from evergreen.domain.refunds import REFUND_WINDOW
 
-VERSION = 4
+VERSION = 5
 FEATURES = {
     Feature.ANALYTICS: "analytics",
     Feature.EXPORT: "export",

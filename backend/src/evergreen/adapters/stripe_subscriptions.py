@@ -7,6 +7,7 @@ from stripe import StripeClient
 
 from evergreen.adapters.stripe_billing import (
     clock_time,
+    invoices_of,
     moment,
     plan_item,
     portal_id,
@@ -18,6 +19,7 @@ from evergreen.adapters.stripe_billing import (
 from evergreen.adapters.stripe_client import without_details
 from evergreen.domain.access import current
 from evergreen.domain.customers import Customer
+from evergreen.domain.invoices import Invoice
 from evergreen.domain.plan_changes import (
     ENDED,
     CheckoutPage,
@@ -78,6 +80,10 @@ class StripeSubscriptions:
         return next(
             (read_live(each, time) for each in listed if chosen and each.id == chosen.id), None
         )
+
+    @without_details()
+    def invoices(self, customer: Customer) -> tuple[Invoice, ...]:
+        return invoices_of(self._client(), customer)
 
     @without_details()
     def price(self, customer: Customer, live: Live, choice: Choice) -> Price:

@@ -16,7 +16,6 @@ from evergreen.domain.refunds import (
     Refund,
     RefundState,
     credit_left,
-    money_left,
     refund_ends,
     refundable,
     still_paid,
@@ -76,12 +75,8 @@ class Account:
     def credit(self) -> int:
         return credit_left(self.invoices)
 
-    @property
-    def money_left(self) -> int:
-        return money_left(self.invoices, self.refunds)
-
     def refundable(self, invoice: Invoice) -> int:
-        return refundable(invoice, self.money_left)
+        return refundable(invoice.id, self.invoices, self.refunds)
 
     def invoice(self, number: str) -> Invoice | None:
         return next((each for each in self.invoices if each.number == number), None)
@@ -214,10 +209,8 @@ def about_decision(refund: Refund) -> str:
 
 
 def about_the_credit(account: Account, invoice: Invoice) -> str:
-    if account.refundable(invoice) == still_paid(invoice):
-        return ""
-    credit = dollars(account.credit)
-    return f" More isn't possible, because the credit of {credit} stays for the next payments."
+    credit = still_paid(invoice) - account.refundable(invoice)
+    return f" More isn't possible, because {dollars(credit)} of it became credit." if credit else ""
 
 
 def about_refund(account: Account, invoice: Invoice) -> str | None:

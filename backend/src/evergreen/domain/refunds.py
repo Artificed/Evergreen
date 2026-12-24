@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -46,20 +46,34 @@ def credit_left(invoices: Iterable[Invoice]) -> int:
     return sum(each.amount_due - each.total for each in counted)
 
 
-def money_left(invoices: tuple[Invoice, ...], refunds: Iterable[Refund]) -> int:
-    promised = {
-        each.invoice_id: each.amount for each in refunds if each.state is not RefundState.REJECTED
-    }
-    paid = sum(each.amount_paid - max(each.refunded, promised.get(each.id, 0)) for each in invoices)
-    return paid - max(credit_left(invoices), 0)
+def decided(refunds: Iterable[Refund]) -> list[Refund]:
+    return [each for each in refunds if each.state is not RefundState.WAITING]
+
+
+def given_back(invoice: Invoice, refunds: Iterable[Refund]) -> int:
+    promised = (
+        each.amount
+        for each in refunds
+        if each.invoice_id == invoice.id and each.state is not RefundState.REJECTED
+    )
+    return max([invoice.refunded, *promised])
 
 
 def still_paid(invoice: Invoice) -> int:
     return invoice.amount_paid - invoice.refunded if invoice.paid_at else 0
 
 
-def refundable(invoice: Invoice, left: int) -> int:
-    return max(min(still_paid(invoice), left), 0)
+def refundable(invoice_id: str, newest_first: Iterable[Invoice], refunds: Sequence[Refund]) -> int:
+    became_credit = 0
+    for invoice in newest_first:
+        if invoice.status is InvoiceStatus.VOID:
+            continue
+        returned = given_back(invoice, refunds)
+        worth = invoice.total - invoice.amount_due + invoice.amount_paid
+        if invoice.id == invoice_id:
+            return max(min(invoice.amount_paid, worth - became_credit) - returned, 0)
+        became_credit = max(became_credit - worth + returned, 0)
+    return 0
 
 
 def refund_ends(invoice: Invoice) -> datetime | None:

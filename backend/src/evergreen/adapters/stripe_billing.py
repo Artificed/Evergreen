@@ -153,6 +153,15 @@ def subscriptions_of(client: StripeClient, customer: Customer) -> list[stripe.Su
     return list(listed.auto_paging_iter())
 
 
+def invoices_of(client: StripeClient, customer: Customer) -> tuple[Invoice, ...]:
+    listed = client.v1.invoices.list({"customer": customer.stripe_id, "limit": NEWEST_INVOICES})
+    return tuple(
+        read_invoice(invoice, invoice.status_transitions.finalized_at)
+        for invoice in listed.data
+        if invoice.status_transitions.finalized_at
+    )
+
+
 class StripeBilling:
     def __init__(self, client: Callable[[], StripeClient]) -> None:
         self._client = client
@@ -160,7 +169,7 @@ class StripeBilling:
     @without_details()
     def latest(self, customer: Customer) -> Latest:
         listed = subscriptions_of(self._client(), customer)
-        invoices = self._invoices(customer)
+        invoices = invoices_of(self._client(), customer)
         return Latest(
             tuple(read_subscription(subscription, invoices) for subscription in listed),
             self._entitled(customer),
@@ -181,16 +190,6 @@ class StripeBilling:
         )
         keys = {each.lookup_key for each in listed.auto_paging_iter()} if listed else set()
         return frozenset(feature for feature in Feature if feature in keys)
-
-    def _invoices(self, customer: Customer) -> tuple[Invoice, ...]:
-        listed = self._client().v1.invoices.list(
-            {"customer": customer.stripe_id, "limit": NEWEST_INVOICES}
-        )
-        return tuple(
-            read_invoice(invoice, invoice.status_transitions.finalized_at)
-            for invoice in listed.data
-            if invoice.status_transitions.finalized_at
-        )
 
     def _clock(self, customer: Customer, listed: list[stripe.Subscription]) -> datetime | None:
         if customer.clock_id is None:
