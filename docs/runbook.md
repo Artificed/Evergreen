@@ -214,7 +214,14 @@ filter message = "Handled a question"
 | stats count() as questions by ending, error
 ```
 
-`ServiceUnavailableException` and `ThrottlingException` come from Amazon Bedrock and go away by themselves. With `AccessDeniedException` or `ResourceNotFoundException`, the function has lost its permission or AWS doesn't offer the model anymore. [The report](evals.md) shows which other model can take over.
+| Error | What it means |
+| --- | --- |
+| `ReadTimeoutError`, `ServiceUnavailableException`, `ThrottlingException` | Amazon Bedrock is slow or busy, which goes away by itself |
+| `AccessDeniedException`, `ResourceNotFoundException` | The function has lost its permission, or AWS doesn't offer the model anymore. [The report](evals.md) shows which other model can take over, and `infrastructure/modules/evergreen/assistant.tf` has the setting |
+| `wrong_answer` | The answer didn't pass the check against the account, and the second one didn't either |
+| `too_many_calls` | The model had four turns and still no answer to show |
+| `out_of_time` | The model needed more than 25 seconds |
+| `too_late` | The question waited for more than 30 seconds, or its answer came after a minute |
 
 This turns the assistant off. `--enabled` turns it on again, and so does the next release:
 
