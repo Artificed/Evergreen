@@ -7,7 +7,7 @@ from saved_customers import DAY, NOW, make_customer
 from tables import TABLE, Table, create_table
 
 from evergreen.adapters import table_rows
-from evergreen.adapters.table_rows import NotEverythingReadError, pack, unpack
+from evergreen.adapters.table_rows import IncompleteBatchError, pack, unpack
 
 
 @pytest.fixture
@@ -68,7 +68,7 @@ def test_a_customer_is_never_shown_with_missing_rows(
     table.register(make_customer(1), NOW)
     leave_out(monkeypatch, table, times=3)
 
-    with pytest.raises(NotEverythingReadError):
+    with pytest.raises(IncompleteBatchError):
         table.accounts(["demo-1"], NOW)
 
 

@@ -29,7 +29,7 @@ class NotASandboxKeyError(Exception):
     pass
 
 
-class KeyNotSavedYetError(NotASandboxKeyError):
+class MissingStripeKeyError(NotASandboxKeyError):
     pass
 
 
@@ -45,7 +45,7 @@ class StripeDownError(StripeFailedError, TemporaryError):
     pass
 
 
-class PunctualClient(HTTPClient):
+class DeadlineClient(HTTPClient):
     name = RequestsClient.name
 
     def __init__(self, client: HTTPClient, seconds: float, time_left: TimeLeft) -> None:
@@ -63,7 +63,7 @@ def connect(
     key: str, http_client: HTTPClient | None = None, address: str | None = None
 ) -> StripeClient:
     if key == NOT_SAVED_YET:
-        raise KeyNotSavedYetError("There is no Stripe key in this environment yet.")
+        raise MissingStripeKeyError("There is no Stripe key in this environment yet.")
     if not key.startswith(SANDBOX_KEYS):
         raise NotASandboxKeyError("Only keys that start with sk_test_ or rk_test_ are accepted.")
     return StripeClient(
@@ -85,7 +85,7 @@ def client_for(
     timeout = (CONNECT_SECONDS, read_seconds)
     client: HTTPClient = RequestsClient(timeout=timeout)
     if time_left:
-        client = PunctualClient(client, sum(timeout) + SECONDS_TO_SAVE, time_left)
+        client = DeadlineClient(client, sum(timeout) + SECONDS_TO_SAVE, time_left)
     return connect(key, client, address)
 
 

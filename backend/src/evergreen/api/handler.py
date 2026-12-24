@@ -19,7 +19,7 @@ from evergreen.adapters.model_budget import ModelBudget
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.sqs import DeadLetterQueue, QuestionQueue, SqsEventQueue
 from evergreen.adapters.step_functions import LatePayments
-from evergreen.adapters.stripe_client import KeyNotSavedYetError, client_from_parameter
+from evergreen.adapters.stripe_client import MissingStripeKeyError, client_from_parameter
 from evergreen.adapters.stripe_demo import StripeCards, StripeClocks, StripeDemoCustomers
 from evergreen.adapters.stripe_subscriptions import StripePages, StripeSubscriptions
 from evergreen.adapters.wait_table import WaitTable
@@ -43,7 +43,7 @@ parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = client_from_parameter(
     parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS
 )
-with suppress(KeyNotSavedYetError):
+with suppress(MissingStripeKeyError):
     stripe_client()
 
 

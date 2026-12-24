@@ -45,7 +45,7 @@ class RowUpdate:
     values: Record
 
 
-class NotEverythingReadError(Exception):
+class IncompleteBatchError(Exception):
     pass
 
 
@@ -117,4 +117,4 @@ def read_batch(client: DynamoDBClient, table: str, keys: Iterable[Row]) -> Itera
             found = client.batch_get_item(RequestItems=found["UnprocessedKeys"])
             yield from map(from_row, found["Responses"].get(table, []))
         if found["UnprocessedKeys"]:
-            raise NotEverythingReadError
+            raise IncompleteBatchError

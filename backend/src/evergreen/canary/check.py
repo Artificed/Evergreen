@@ -23,7 +23,7 @@ class CanaryError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
-class Checked:
+class CheckResult:
     customer_id: str
     seconds: float
 
@@ -37,7 +37,7 @@ class Canary:
     api_version: str
     stripe_is_connected: bool
 
-    def check(self) -> Checked:
+    def check(self) -> CheckResult:
         account, token = self._log_in()
         if self.stripe_is_connected and not account.heard_from_stripe:
             self.site.skip_a_day(token)
@@ -47,7 +47,7 @@ class Canary:
         access = self.site.ask("GET", f"/v1/access/{Feature.ANALYTICS}", token)
         if access["allowed"]:
             raise CanaryError("A free account can use something that only paid plans have.")
-        return Checked(account.customer_id, seconds)
+        return CheckResult(account.customer_id, seconds)
 
     def _log_in(self) -> tuple[Account, str]:
         now, account = self.clock(), self.accounts.last()
