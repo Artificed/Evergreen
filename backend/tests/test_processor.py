@@ -11,6 +11,8 @@ from unittest.mock import Mock
 import boto3
 import pytest
 import stripe
+from aws_lambda_powertools.utilities.parameters import SSMProvider
+from aws_lambda_powertools.utilities.parameters.exceptions import GetParameterError
 from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
 from lambda_tools import context, from_queue, load, remove, take
 from moto import mock_aws
@@ -18,6 +20,7 @@ from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from stripe_payloads import PERSONAL
 from tables import TABLE, Table, create_table, read_rows
 
+from evergreen.adapters.aws import read_secret
 from evergreen.adapters.billing_table import MissingEventError
 from evergreen.adapters.sqs import NotSentError, SqsEventQueue
 from evergreen.adapters.stripe_client import (
@@ -362,12 +365,24 @@ def test_an_event_stays_queued_when_the_dead_letter_queue_is_down(
     assert answer == {"batchItemFailures": [{"itemIdentifier": message["MessageId"]}]}
 
 
-def refused_by_aws(retries: int) -> ClientError:
-    facts: Any = {
-        "Error": {"Code": "ProvisionedThroughputExceededException", "Message": "Slow down"},
-        "ResponseMetadata": {"RetryAttempts": retries},
+def refused_by_aws(code: str, *reasons: str, status: int = 400) -> ClientError:
+    answer: Any = {
+        "Error": {"Code": code, "Message": "No"},
+        "ResponseMetadata": {"HTTPStatusCode": status},
+        "CancellationReasons": [{"Code": reason} for reason in reasons],
     }
-    return ClientError(facts, "GetItem")
+    return ClientError(answer, "TransactWriteItems")
+
+
+def without_a_key(cause: Exception) -> Exception:
+    client = Mock(get_parameter=Mock(side_effect=cause))
+    with pytest.raises(GetParameterError) as raised:
+        read_secret(SSMProvider(boto3_client=client), KEY_NAME)
+    return raised.value
+
+
+SLOW_DOWN = refused_by_aws("ThrottlingException")
+CANCELED = "TransactionCanceledException"
 
 
 @pytest.mark.parametrize(
@@ -378,8 +393,13 @@ def refused_by_aws(retries: int) -> ClientError:
         (OldVersionError(), MAX_TRIES),
         (EndpointConnectionError(endpoint_url="https://dynamodb"), MAX_TRIES),
         (ReadTimeoutError(endpoint_url="https://dynamodb"), MAX_TRIES),
-        (refused_by_aws(retries=1), MAX_TRIES),
-        (refused_by_aws(retries=0), 5),
+        (SLOW_DOWN, MAX_TRIES),
+        (refused_by_aws(CANCELED, "None", "ThrottlingError"), MAX_TRIES),
+        (refused_by_aws("InternalServerError", status=500), MAX_TRIES),
+        (without_a_key(SLOW_DOWN), MAX_TRIES),
+        (without_a_key(EndpointConnectionError(endpoint_url="https://ssm")), MAX_TRIES),
+        (refused_by_aws(CANCELED, "ValidationError"), 5),
+        (without_a_key(refused_by_aws("AccessDeniedException")), 5),
         (StripeFailedError(), 5),
         (MissingEventError(), 5),
         (KeyError("status"), 5),
