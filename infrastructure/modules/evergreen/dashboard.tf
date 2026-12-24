@@ -42,11 +42,14 @@ locals {
       ]...)
     },
     {
-      title   = "Messages in the queues"
-      stat    = "Maximum"
-      period  = 300
-      lines   = []
-      metrics = [for label, queue in local.waiting_messages : ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", queue, { label = label }]]
+      title  = "Messages in the queues"
+      stat   = "Maximum"
+      period = 300
+      lines  = []
+      metrics = concat(
+        [for label, queue in local.waiting_messages : ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", queue, { label = label }]],
+        [["AWS/SQS", "ApproximateNumberOfMessagesNotVisible", "QueueName", local.waiting_messages["Events"], { label = "Events until their next try" }]],
+      )
     },
     {
       title  = "Seconds that the oldest message waits"
