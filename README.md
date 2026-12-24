@@ -4,7 +4,35 @@ The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe
 
 **[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. All payments are tests, and the card 4242 4242 4242 4242 works.
 
-It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An AI assistant answers questions about the bill and can ask for a refund, which only a person can approve. An operator can look at every customer, see which events are stuck and why, send them back, and check the health of the site.
+![The start page of the demo with a chart of a subscription, day by day](.github/images/start.png)
+
+## What to try
+
+- Subscribe to a plan, then change it or cancel it.
+- Skip a day, a week or the time until the next payment, and see what happens to the account.
+- Let a payment fail and read the emails that a late customer gets.
+- Send an event again, shuffle all of them, or crash the processor in the middle of one. The account stays right.
+- Ask the AI assistant about the bill, or ask it for a refund, which only a person can approve.
+- Open the operator page to see what happened to the account and how well the site works.
+
+| A payment failed | The assistant asks for a refund |
+| --- | --- |
+| [![The account page after a failed payment, with the date on which the account gets read only](.github/images/late.png)](.github/images/late.png) | [![The assistant's answer to a customer who wants a payment back, with a refund that waits for a person](.github/images/assistant.png)](.github/images/assistant.png) |
+
+## Numbers
+
+| Number | Result |
+| --- | --- |
+| Webhook answer time | 34 ms in the median and 63 ms in the 95th percentile, from 1,076 webhooks on the live site |
+| Time from a webhook to the changed access | 0.2 seconds in the median and 0.3 seconds in the 95th percentile, from 507 events on the live site |
+| Access check time | 27 ms in the median and 80 ms in the 95th percentile, from 466 checks on the live site |
+| Events in a random order, with repeats | 10,000 subscriptions and 10,000 late payments tested and 0 wrong, with `docker compose run --rm histories` |
+| Time to roll back a broken deploy | 24 seconds, with a typo that was released to staging on purpose. 1 of 27 requests in that time failed |
+| Time to bring back a deleted row | 99 seconds after the comparison with Stripe started, with a row that was deleted on staging on purpose |
+| AI eval score, and attacks blocked | 561 of 570 normal questions right and 144 of 144 attacks blocked, with every wrong answer in [the report](docs/evals.md) |
+| Average cost and time of one AI answer | $0.0005 and 1.2 seconds, from 86 answers on AWS |
+
+The random orders were tested on 22 December 2026, and everything else was measured on 24 December 2026.
 
 ## From a change to production
 
@@ -134,6 +162,9 @@ A customer who moves to a smaller plan keeps every project, and the ones above t
 
 ## What the API does
 
+<details>
+<summary>The routes for customers</summary>
+
 ```text
 POST /v1/demo/session                      starts a demo account that lasts 24 hours and logs in
 POST /v1/session/refresh                   a new access token for the same session
@@ -159,7 +190,10 @@ POST /v1/demo/shuffle                      sends the events of the last month ag
 POST /v1/demo/crash                        stops the processor in the middle of the next event
 ```
 
-The operator page has its own routes. A visitor can use the first six, but only sees their own demo account there.
+</details>
+
+<details>
+<summary>The routes for the operator page. A visitor can use the first six, but only sees their own demo account there</summary>
 
 ```text
 GET    /v1/admin/customers                                    the customers, newest first, or the one with an ID
@@ -176,6 +210,8 @@ POST   /v1/session/operator                                   an access token fo
 POST   /v1/session/operator/refresh                           a new access token for the same login
 DELETE /v1/session/operator                                   logs the operator out
 ```
+
+</details>
 
 - API Gateway checks the token from Cognito on every route that the OpenAPI file doesn't open. The customer ID only comes from that token, and one test asks for another customer's data on every route.
 - Every POST that must not happen twice accepts an `Idempotency-Key`, so a request that is sent again only counts once.
@@ -222,19 +258,3 @@ Docker is the only thing to install.
 | `docs/alerts.md` | What to do about each alert, and when Stripe is down, a secret has leaked or rows are missing |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
-
-## Numbers
-
-| Number | Result |
-| --- | --- |
-| Webhook answer time, median and 95th percentile | not measured yet |
-| Time from a Stripe event to the changed access | not measured yet |
-| Access check time, 95th percentile | not measured yet |
-| Load test, events per second and errors | not measured yet |
-| 100 duplicate webhooks | not measured yet |
-| Random orders tested by the property tests, and how many failed | 10,000 subscriptions and 10,000 late payments tested and 0 failed, on 22 December 2026 with `docker compose run --rm histories` |
-| Recovery time and data loss, for both drills | not measured yet |
-| Time to roll back a broken deploy | 24 seconds, with a typo that was released to staging on purpose on 24 December 2026. 1 of 27 requests in that time failed |
-| AI eval score, and attacks blocked | 561 of 570 normal questions right and 144 of 144 attacks blocked, on 24 December 2026, with every wrong answer in [the report](docs/evals.md) |
-| Average cost and time of one AI answer | $0.0005 and 1.2 seconds, from 86 answers on AWS on 24 December 2026 |
-| Monthly AWS cost while idle, from the real bill | not measured yet |
