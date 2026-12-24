@@ -190,6 +190,7 @@ run "an_environment_can_only_reach_its_own_resources" {
         for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
         ])) == toset([
         "bedrock:InvokeGuardrailChecks",
+        "cloudwatch:GetMetricData",
         "dynamodb:ListStreams",
         "logs:CreateLogDelivery",
         "logs:DeleteLogDelivery",
@@ -307,7 +308,8 @@ run "no_role_can_start_the_api_or_the_webhook" {
       } == {
       for environment, prefix in { preview = "evergreen-pr-*", staging = "evergreen-staging-*", production = "evergreen-production-*" } : environment => tolist([
         for name in [
-          "cleanup", "cleanup:live", "reminder", "reminder:live", "timer", "timer:live", "watcher", "watcher:live",
+          "canary:live", "cleanup", "cleanup:live", "reconciler:live", "reminder", "reminder:live", "reporter:live",
+          "timer", "timer:live", "watcher", "watcher:live",
         ] : "arn:aws:lambda:us-east-1:123456789012:function:${prefix}${name}"
       ])
     }

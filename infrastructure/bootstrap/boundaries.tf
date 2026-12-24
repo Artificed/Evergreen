@@ -11,6 +11,7 @@ data "aws_iam_policy_document" "environment_boundary" {
     sid = "TheseOnlyAcceptAllResources"
     actions = [
       "bedrock:InvokeGuardrailChecks",
+      "cloudwatch:GetMetricData",
       "dynamodb:ListStreams",
       "logs:CreateLogDelivery",
       "logs:DeleteLogDelivery",
@@ -79,7 +80,7 @@ data "aws_iam_policy_document" "environment_boundary" {
     resources = [
       for name in concat(
         ["cleanup", "reminder", "timer", "watcher"],
-        ["cleanup:live", "reminder:live", "timer:live", "watcher:live"],
+        ["canary:live", "cleanup:live", "reconciler:live", "reminder:live", "reporter:live", "timer:live", "watcher:live"],
       ) : "arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}${name}"
     ]
   }
