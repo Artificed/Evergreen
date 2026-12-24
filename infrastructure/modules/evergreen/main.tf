@@ -28,10 +28,12 @@ locals {
     usual  = { requests_per_second = 20, burst = 40 }
   }
 
+  logins = toset([for route, roles in local.roles : route if length(roles) == 0 && !startswith(route, "GET ")])
+
   api_routes = {
     for route, roles in local.roles : route => merge(
       { roles = roles },
-      local.limits[length(roles) == 0 && !startswith(route, "GET ") ? "strict" : "usual"],
+      local.limits[contains(local.logins, route) ? "strict" : "usual"],
     )
   }
 }
@@ -124,7 +126,8 @@ module "firewall" {
   source = "../firewall"
   count  = local.is_preview ? 0 : 1
 
-  name = "${local.name}-site"
+  name        = "${local.name}-site"
+  login_paths = distinct([for route in local.logins : split(" ", route)[1]])
 }
 
 resource "aws_pricingplanmanager_subscription" "site" {
