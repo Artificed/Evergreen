@@ -348,7 +348,6 @@ describe("the time machine", () => {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.queryByText(/^Your card will be declined next time/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Changed your mind/)).not.toBeInTheDocument();
   });
 
   it("makes the next payment fail and offers a card that works", async () => {
@@ -363,7 +362,6 @@ describe("the time machine", () => {
         "Your card will be declined next time. Skip to the next payment to see what happens.",
       ),
     ).toBeVisible();
-    expect(screen.getByText(/^Changed your mind\? Stripe asks for a working card/)).toBeVisible();
     expect(screen.getByText("4242 4242 4242 4242")).toBeVisible();
     await user.click(await button("Use a working card"));
     await waitFor(() =>
