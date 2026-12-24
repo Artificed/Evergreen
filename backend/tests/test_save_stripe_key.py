@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 import boto3
 import pytest
+from fake_stripe import listed
 from moto import mock_aws
 from stripe import HTTPClient
 
@@ -38,7 +39,7 @@ WRITES = {
 REFUNDS = {"credit_notes": "credit_note_write"}
 
 
-class FakeStripe(HTTPClient):
+class FakePermissions(HTTPClient):
     name = "fake"
 
     def __init__(self, *refused: str, known: bool = True) -> None:
@@ -64,7 +65,7 @@ class FakeStripe(HTTPClient):
             return json.dumps({"error": {"message": "This key can't do that"}}), 403, {}
         if method == "post" or permission == "entitlement_read":
             return json.dumps({"error": {"code": "resource_missing"}}), 404, {}
-        return json.dumps({"object": "list", "data": [], "has_more": False}), 200, {}
+        return json.dumps(listed([])), 200, {}
 
 
 @pytest.fixture
@@ -84,7 +85,10 @@ def saved(ssm: SSMClient, function: str = "processor") -> str:
 
 
 def save(
-    ssm: SSMClient, server: FakeStripe, function: str = "processor", environment: str = "staging"
+    ssm: SSMClient,
+    server: FakePermissions,
+    function: str = "processor",
+    environment: str = "staging",
 ) -> None:
     client = stripe_client.connect(KEY, server)
     save_stripe_key.save_key(client, ssm, environment, function, KEY)
@@ -94,7 +98,7 @@ def save(
 def test_a_key_with_every_permission_is_saved_with_the_same_encryption_key(
     ssm: SSMClient, function: str
 ) -> None:
-    save(ssm, FakeStripe(), function)
+    save(ssm, FakePermissions(), function)
 
     assert {name for name in SLOTS if saved(ssm, name) == KEY} == {function}
     parameters = {each["Name"]: each for each in ssm.describe_parameters()["Parameters"]}
@@ -103,7 +107,7 @@ def test_a_key_with_every_permission_is_saved_with_the_same_encryption_key(
 
 
 def test_every_function_is_checked_for_its_own_permissions(ssm: SSMClient) -> None:
-    processor, api, refunder = FakeStripe(), FakeStripe(), FakeStripe()
+    processor, api, refunder = FakePermissions(), FakePermissions(), FakePermissions()
 
     save(ssm, processor)
     save(ssm, api, "api")
@@ -126,21 +130,21 @@ def test_a_key_that_can_not_do_enough_is_not_saved(
     ssm: SSMClient, function: str, refused: tuple[str, ...]
 ) -> None:
     with pytest.raises(SystemExit, match=f"still needs {', '.join(refused)}"):
-        save(ssm, FakeStripe(*refused), function)
+        save(ssm, FakePermissions(*refused), function)
 
     assert saved(ssm, function) == "random"
 
 
 def test_a_key_that_stripe_does_not_know_is_not_saved(ssm: SSMClient) -> None:
     with pytest.raises(SystemExit, match="doesn't accept this key"):
-        save(ssm, FakeStripe(known=False))
+        save(ssm, FakePermissions(known=False))
 
     assert saved(ssm) == "random"
 
 
 def test_an_environment_without_a_slot_is_an_error(ssm: SSMClient) -> None:
     with pytest.raises(SystemExit, match="Apply infrastructure/bootstrap first"):
-        save(ssm, FakeStripe(), "api", "production")
+        save(ssm, FakePermissions(), "api", "production")
 
 
 def test_a_key_with_full_access_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -168,7 +172,7 @@ def test_the_key_goes_to_the_chosen_function_and_is_never_printed(
     function: str,
 ) -> None:
     connect = stripe_client.connect
-    monkeypatch.setattr(stripe_client, "connect", lambda key: connect(key, FakeStripe()))
+    monkeypatch.setattr(stripe_client, "connect", lambda key: connect(key, FakePermissions()))
     monkeypatch.setenv("STRIPE_API_KEY", KEY)
     monkeypatch.setattr(sys, "argv", ["save_stripe_key.py", *arguments])
 

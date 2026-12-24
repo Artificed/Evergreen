@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import boto3
 import pytest
 from botocore.stub import Stubber
+from fake_stripe import listed
 from moto import mock_aws
 from stripe import HTTPClient, StripeClient
 
@@ -25,7 +26,7 @@ KEY = "alias/evergreen-nonproduction"
 SECRET_NAME = "/evergreen/staging/stripe/webhook-secret"  # noqa: S105
 
 
-class FakeStripe(HTTPClient):
+class FakeWebhookEndpoints(HTTPClient):
     name = "fake"
 
     def __init__(self) -> None:
@@ -56,14 +57,7 @@ class FakeStripe(HTTPClient):
         path = urlsplit(url).path
         answer: dict[str, Any]
         if method == "get":
-            answer = {
-                "object": "list",
-                "url": path,
-                "has_more": False,
-                "data": [
-                    endpoint for endpoint in self.endpoints.values() if "deleted" not in endpoint
-                ],
-            }
+            answer = listed(row for row in self.endpoints.values() if "deleted" not in row)
         elif method == "delete":
             self.endpoints[path.rsplit("/", 1)[1]]["deleted"] = True
             answer = {"id": path.rsplit("/", 1)[1], "object": "webhook_endpoint", "deleted": True}
@@ -93,12 +87,12 @@ def ssm() -> Iterator[SSMClient]:
 
 
 @pytest.fixture
-def server() -> FakeStripe:
-    return FakeStripe()
+def server() -> FakeWebhookEndpoints:
+    return FakeWebhookEndpoints()
 
 
 @pytest.fixture
-def stripe(server: FakeStripe) -> StripeClient:
+def stripe(server: FakeWebhookEndpoints) -> StripeClient:
     return stripe_client.connect("sk_test_fake", http_client=server)
 
 
@@ -126,7 +120,7 @@ def saved_secret(ssm: SSMClient) -> str:
 
 
 def test_the_endpoint_gets_our_events_in_our_version(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeWebhookEndpoints, stripe: StripeClient, ssm: SSMClient
 ) -> None:
     endpoint_id = connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
 
@@ -152,7 +146,7 @@ def test_the_secret_is_saved_with_the_key_it_already_had(
 
 
 def test_running_it_again_replaces_only_the_endpoint_of_that_environment(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeWebhookEndpoints, stripe: StripeClient, ssm: SSMClient
 ) -> None:
     server.add(metadata={"evergreen": "preview"})
     server.add(metadata={})
@@ -165,7 +159,7 @@ def test_running_it_again_replaces_only_the_endpoint_of_that_environment(
 
 
 def test_nothing_is_created_without_a_place_for_the_secret(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeWebhookEndpoints, stripe: StripeClient, ssm: SSMClient
 ) -> None:
     with pytest.raises(SystemExit, match="Apply infrastructure/bootstrap first"):
         connect_stripe.connect(stripe, ssm, "production", ADDRESS)
@@ -174,7 +168,7 @@ def test_nothing_is_created_without_a_place_for_the_secret(
 
 
 def test_a_new_endpoint_is_removed_when_its_secret_can_not_be_saved(
-    server: FakeStripe,
+    server: FakeWebhookEndpoints,
     stripe: StripeClient,
     ssm: SSMClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -192,7 +186,7 @@ def test_a_new_endpoint_is_removed_when_its_secret_can_not_be_saved(
 
 
 def test_a_preview_replaces_the_one_before(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeWebhookEndpoints, stripe: StripeClient, ssm: SSMClient
 ) -> None:
     ssm.put_parameter(
         Name="/evergreen/preview/stripe/webhook-secret",
@@ -211,7 +205,7 @@ def test_a_preview_replaces_the_one_before(
 
 
 def test_only_the_named_environment_is_disconnected(
-    server: FakeStripe,
+    server: FakeWebhookEndpoints,
     stripe: StripeClient,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -241,7 +235,7 @@ def test_only_sandbox_keys_are_accepted(key: str, monkeypatch: pytest.MonkeyPatc
 
 
 def test_the_secret_and_the_key_are_never_printed(
-    server: FakeStripe,
+    server: FakeWebhookEndpoints,
     ssm: SSMClient,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
+from fake_stripe import listed
 from stripe import APIConnectionError, HTTPClient
 from stripe_payloads import PERSONAL
 
@@ -92,7 +93,7 @@ def invoice(
     }
 
 
-class FakeStripe(HTTPClient):
+class FakeBilling(HTTPClient):
     name = "fake"
 
     def __init__(self, **rows: list[dict[str, Any]]) -> None:
@@ -125,22 +126,17 @@ class FakeStripe(HTTPClient):
             case ["charges", charge]:
                 [answer] = [row for row in self.rows["charges"] if row["id"] == charge]
             case [*_, kind]:
-                answer = {
-                    "object": "list",
-                    "url": f"/v1/{path}",
-                    "has_more": False,
-                    "data": self.rows.get(kind, []),
-                }
+                answer = listed(self.rows.get(kind, []))
         return json.dumps(answer), 200, {}
 
 
-def latest(server: FakeStripe, customer: Customer = CUSTOMER) -> Latest:
+def latest(server: FakeBilling, customer: Customer = CUSTOMER) -> Latest:
     client = stripe_client.connect("rk_test_fake", http_client=server)
     return StripeBilling(lambda: client).latest(customer)
 
 
 def test_a_customer_without_anything_in_stripe() -> None:
-    server = FakeStripe()
+    server = FakeBilling()
 
     assert latest(server) == Latest()
     assert sorted(server.asked, key=lambda asked: asked[0], reverse=True) == [
@@ -159,7 +155,7 @@ def test_a_customer_without_anything_in_stripe() -> None:
 
 
 def test_every_subscription_is_read_with_its_plan_and_dates() -> None:
-    server = FakeStripe(
+    server = FakeBilling(
         subscriptions=[
             subscription(items=[item("evergreen_team", 7)], cancel_at=PERIOD_END),
             subscription(id="sub_0", status="trialing", trial_end=PERIOD_END),
@@ -221,7 +217,7 @@ def test_every_subscription_is_read_with_its_plan_and_dates() -> None:
 def test_a_late_subscription_knows_its_first_unpaid_invoice(
     newest_first: list[dict[str, Any]], number: int | None
 ) -> None:
-    server = FakeStripe(subscriptions=[subscription(status="past_due")], invoices=newest_first)
+    server = FakeBilling(subscriptions=[subscription(status="past_due")], invoices=newest_first)
 
     [late] = latest(server).subscriptions
 
@@ -229,7 +225,7 @@ def test_a_late_subscription_knows_its_first_unpaid_invoice(
 
 
 def test_a_subscription_that_ended_says_when_and_why() -> None:
-    server = FakeStripe(
+    server = FakeBilling(
         subscriptions=[
             subscription(
                 status="canceled",
@@ -245,7 +241,7 @@ def test_a_subscription_that_ended_says_when_and_why() -> None:
 
 
 def test_every_invoice_that_is_final_is_read() -> None:
-    server = FakeStripe(
+    server = FakeBilling(
         invoices=[
             invoice(4, "draft"),
             invoice(3, "paid") | {"post_payment_credit_notes_amount": 400},
@@ -279,21 +275,21 @@ def test_every_invoice_that_is_final_is_read() -> None:
 
 
 def test_the_time_of_a_test_clock_comes_with_the_subscription() -> None:
-    server = FakeStripe(subscriptions=[subscription(test_clock=CLOCK)])
+    server = FakeBilling(subscriptions=[subscription(test_clock=CLOCK)])
 
     assert latest(server, ON_A_CLOCK).clock == at(NOW)
     assert ("test_helpers/test_clocks/clock_1", {}) not in server.asked
 
 
 def test_the_clock_is_asked_when_there_is_no_subscription_yet() -> None:
-    server = FakeStripe()
+    server = FakeBilling()
 
     assert latest(server, ON_A_CLOCK).clock == at(NOW)
     assert server.asked[-1] == ("test_helpers/test_clocks/clock_1", {})
 
 
 def test_a_deleted_customer_has_no_features_and_keeps_the_last_time_of_its_clock() -> None:
-    server = FakeStripe(subscriptions=[subscription(status="canceled", test_clock="clock_1")])
+    server = FakeBilling(subscriptions=[subscription(status="canceled", test_clock="clock_1")])
     server.refused = {
         "entitlements/active_entitlements": "resource_missing",
         "test_helpers/test_clocks/clock_1": "resource_missing",
@@ -311,7 +307,7 @@ def test_a_deleted_customer_has_no_features_and_keeps_the_last_time_of_its_clock
     "path", ["entitlements/active_entitlements", "test_helpers/test_clocks/clock_1"]
 )
 def test_another_refusal_is_an_error(path: str) -> None:
-    server = FakeStripe()
+    server = FakeBilling()
     server.refused = {path: "parameter_invalid"}
 
     with pytest.raises(
@@ -331,7 +327,7 @@ def test_another_refusal_is_an_error(path: str) -> None:
     ],
 )
 def test_an_outage_passes_by_itself(body: str, status: int, text: str) -> None:
-    server = FakeStripe()
+    server = FakeBilling()
     server.broken = body, status
 
     with pytest.raises(StripeDownError, match=text) as error:
@@ -341,7 +337,7 @@ def test_an_outage_passes_by_itself(body: str, status: int, text: str) -> None:
 
 
 def test_an_answer_that_does_not_arrive_passes_by_itself() -> None:
-    class Unreachable(FakeStripe):
+    class Unreachable(FakeBilling):
         def request(self, *_: object, **__: object) -> tuple[str, int, Mapping[str, str]]:
             raise APIConnectionError("Connection reset")  # type: ignore[no-untyped-call]
 
@@ -350,7 +346,7 @@ def test_an_answer_that_does_not_arrive_passes_by_itself() -> None:
 
 
 def test_too_many_requests_pass_by_themselves() -> None:
-    server = FakeStripe()
+    server = FakeBilling()
     server.broken = '{"error": {"code": "rate_limit"}}', 429
 
     with pytest.raises(StripeBusyError, match="RateLimitError 429"):
@@ -359,7 +355,7 @@ def test_too_many_requests_pass_by_themselves() -> None:
 
 def test_the_message_of_an_error_stays_out_of_the_logs(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
-    server = FakeStripe()
+    server = FakeBilling()
     server.refused = {"entitlements/active_entitlements": "parameter_invalid"}
 
     with pytest.raises(StripeFailedError) as error:
@@ -370,21 +366,21 @@ def test_the_message_of_an_error_stays_out_of_the_logs(caplog: pytest.LogCapture
 
 
 def test_a_product_that_is_not_ours_is_an_error() -> None:
-    server = FakeStripe(subscriptions=[subscription(items=[item("prod_other")])])
+    server = FakeBilling(subscriptions=[subscription(items=[item("prod_other")])])
 
     with pytest.raises(UnknownProductError, match="sub_1"):
         latest(server)
 
 
 def test_an_extra_item_does_not_hide_the_plan() -> None:
-    server = FakeStripe(subscriptions=[subscription(items=[item("prod_other"), item()])])
+    server = FakeBilling(subscriptions=[subscription(items=[item("prod_other"), item()])])
 
     assert latest(server).subscriptions[0].plan is PRO
 
 
 @pytest.mark.parametrize("customer", ["cus_1", None])
 def test_a_charge_leads_to_its_customer(customer: str | None) -> None:
-    server = FakeStripe(charges=[{"id": "ch_1", "object": "charge", "customer": customer}])
+    server = FakeBilling(charges=[{"id": "ch_1", "object": "charge", "customer": customer}])
     client = stripe_client.connect("rk_test_fake", http_client=server)
 
     assert StripeBilling(lambda: client).customer_of_charge("ch_1") == customer
@@ -392,7 +388,7 @@ def test_a_charge_leads_to_its_customer(customer: str | None) -> None:
 
 def test_the_library_does_not_log_what_it_asks(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.INFO):
-        latest(FakeStripe())
+        latest(FakeBilling())
 
     assert caplog.records == []
 

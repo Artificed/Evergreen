@@ -1,9 +1,10 @@
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
+from fake_stripe import listed
 from stripe import HTTPClient, StripeClient
 
 import create_catalog
@@ -16,17 +17,13 @@ class StoppedError(Exception):
     pass
 
 
-def listed(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    return {"object": "list", "url": "/v1/list", "has_more": False, "data": list(rows)}
-
-
 def add(rows: dict[str, dict[str, Any]], kind: str, **fields: object) -> dict[str, Any]:
     row_id = f"{kind}_{len(rows) + 1}"
     rows[row_id] = {"id": row_id, "object": kind, **fields}
     return rows[row_id]
 
 
-class FakeStripe(HTTPClient):
+class FakeCatalog(HTTPClient):
     name = "fake"
 
     def __init__(self) -> None:
@@ -179,16 +176,16 @@ class FakeStripe(HTTPClient):
 
 
 @pytest.fixture
-def server() -> FakeStripe:
-    return FakeStripe()
+def server() -> FakeCatalog:
+    return FakeCatalog()
 
 
 @pytest.fixture
-def stripe(server: FakeStripe) -> StripeClient:
+def stripe(server: FakeCatalog) -> StripeClient:
     return stripe_client.connect("sk_test_fake", http_client=server)
 
 
-def test_an_empty_sandbox_gets_every_plan(server: FakeStripe, stripe: StripeClient) -> None:
+def test_an_empty_sandbox_gets_every_plan(server: FakeCatalog, stripe: StripeClient) -> None:
     create_catalog.create_catalog(stripe)
 
     assert set(server.products) == set(PLAN_OF_PRODUCT)
@@ -200,7 +197,7 @@ def test_an_empty_sandbox_gets_every_plan(server: FakeStripe, stripe: StripeClie
         assert server.features_of(product) == plan.features
 
 
-def test_team_is_sold_in_steps_of_five_seats(server: FakeStripe, stripe: StripeClient) -> None:
+def test_team_is_sold_in_steps_of_five_seats(server: FakeCatalog, stripe: StripeClient) -> None:
     create_catalog.create_catalog(stripe)
 
     steps = {price["product"]: price["transform_quantity"] for price in server.prices.values()}
@@ -211,7 +208,7 @@ def test_team_is_sold_in_steps_of_five_seats(server: FakeStripe, stripe: StripeC
 
 
 def test_a_second_run_changes_nothing(
-    server: FakeStripe, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
+    server: FakeCatalog, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
 ) -> None:
     create_catalog.create_catalog(stripe)
     writes = server.writes
@@ -225,7 +222,7 @@ def test_a_second_run_changes_nothing(
 
 @pytest.mark.parametrize("writes", range(15))
 def test_a_run_that_stopped_anywhere_is_finished_by_the_next_one(
-    server: FakeStripe, stripe: StripeClient, writes: int
+    server: FakeCatalog, stripe: StripeClient, writes: int
 ) -> None:
     server.stop_after = writes
     with pytest.raises(StoppedError):
@@ -241,7 +238,7 @@ def test_a_run_that_stopped_anywhere_is_finished_by_the_next_one(
     assert server.features_of("evergreen_team") == TEAM.features
 
 
-def test_a_new_amount_replaces_the_old_price(server: FakeStripe, stripe: StripeClient) -> None:
+def test_a_new_amount_replaces_the_old_price(server: FakeCatalog, stripe: StripeClient) -> None:
     create_catalog.create_catalog(stripe)
     old = next(price for price in server.prices.values() if price["product"] == "evergreen_pro")
     old["unit_amount"] = 900
@@ -258,7 +255,7 @@ def test_a_new_amount_replaces_the_old_price(server: FakeStripe, stripe: StripeC
 
 
 def test_a_sandbox_that_was_changed_by_hand_is_put_right(
-    server: FakeStripe, stripe: StripeClient
+    server: FakeCatalog, stripe: StripeClient
 ) -> None:
     create_catalog.create_catalog(stripe)
     server.products["evergreen_pro"].update(name="Pro 2", active=False)
@@ -284,7 +281,7 @@ def test_the_command_needs_a_sandbox_key(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_the_portal_only_changes_cards_and_shows_invoices(
-    server: FakeStripe, stripe: StripeClient
+    server: FakeCatalog, stripe: StripeClient
 ) -> None:
     add(server.portals, "bpc", name="Default", features={}, metadata={})
 
@@ -296,7 +293,7 @@ def test_the_portal_only_changes_cards_and_shows_invoices(
 
 
 def test_the_portal_only_accepts_cards(
-    server: FakeStripe, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
+    server: FakeCatalog, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
 ) -> None:
     create_catalog.create_catalog(stripe)
     [portal] = server.portals.values()
@@ -317,7 +314,7 @@ def test_the_portal_only_accepts_cards(
 
 
 def test_nobody_is_asked_for_a_phone_number(
-    server: FakeStripe, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
+    server: FakeCatalog, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
 ) -> None:
     link = server.default_cards["link"]
     create_catalog.create_catalog(stripe)
@@ -332,7 +329,7 @@ def test_nobody_is_asked_for_a_phone_number(
 
 
 def test_a_portal_that_someone_changed_is_set_back(
-    server: FakeStripe, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
+    server: FakeCatalog, stripe: StripeClient, capsys: pytest.CaptureFixture[str]
 ) -> None:
     create_catalog.create_catalog(stripe)
     [portal] = server.portals.values()
