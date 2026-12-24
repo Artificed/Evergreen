@@ -120,7 +120,11 @@ When nothing is wrong with the trigger, the rule `evergreen-staging-notifier` on
 
 ## reconciler
 
-The nightly comparison corrected an account that was different from Stripe, or it couldn't compare one. `/health` shows an operator which one and what was different. These are the usual reasons:
+The nightly comparison corrected an account that was different from Stripe, it couldn't compare one, or it didn't run. `/health` shows when it ran last, and an operator also sees the accounts there.
+
+When that was more than a day ago, `Errors` has the reason. Without an error, its schedule `evergreen-staging-reconciler` in EventBridge Scheduler has to be enabled. `One account` shows why an account couldn't be compared, in the line `Could not compare a customer`. Start `reconciler` by hand after that.
+
+These are the usual reasons for a difference:
 
 - Stripe couldn't deliver an event. **Event deliveries** on the page of the endpoint in Stripe's Dashboard shows the answer it got.
 - An event has failed, so it's on the operator page.
