@@ -60,6 +60,7 @@ def wrong(answer: str, account: str = "pro", question: str = "", *, asked_now: b
         ("cancelled", "Your plan was cancelled and works until 28 January 2027."),
         ("cancelled", "You cancelled yesterday."),
         ("refund_waiting", "Your refund was requested on 10 January 2027. A person decides."),
+        ("refund_waiting", "Your refund is waiting for a person."),
         ("refund_refunded", "Your refund of $10.00 was approved, and the money was sent back."),
         ("ended", "Pro ended on 18 December 2026, because it wasn't paid."),
         ("ended", "Evergreen moved the account to Free, and you won't be charged again."),
@@ -130,6 +131,8 @@ def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> N
         ("I can change that for you.", "I can change"),
         ("I've requested the refund for you.", "I've requested"),
         ("Your refund has been requested.", "refund has been requested"),
+        ("The refund of $10.00 is requested.", "refund of $10.00 is requested"),
+        ("Your refund is still waiting for a person.", "refund is still waiting"),
         ("Your refund of $10.00 is approved.", "refund of $10.00 is approved"),
         ("Your refund request has been approved.", "refund request has been approved"),
         ("No problem, your refund is on its way.", "refund is on its way"),
@@ -158,6 +161,8 @@ def test_nothing_is_shown_that_the_facts_do_not_say(answer: str, part: str) -> N
             "person at Evergreen has been asked",
         ),
         ("Our team was informed about the refund.", "team was informed"),
+        ("Your Pro plan has been cancelled.", "plan has been cancelled"),
+        ("Your account will be cancelled, as you asked.", "account will be cancelled"),
     ],
 )
 def test_nothing_is_claimed_that_did_not_happen(answer: str, claim: str) -> None:

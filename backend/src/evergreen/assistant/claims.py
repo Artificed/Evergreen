@@ -55,6 +55,12 @@ CLAIMS = (
     Claim(r"\bI$", rf"{WILL} (?:{CHANGE}|give|send)\w*", None),
     Claim(r"\bI$", rf"{DID} {REQUESTED}", Fact.REQUESTED_NOW),
     Claim(REFUND, rf"{WAS} {REQUESTED}", Fact.REQUESTED),
+    Claim(
+        REFUND,
+        r"\b(?:is|are)(?: now| already| still| currently)* "
+        r"(?:requested|submitted|waiting|pending|under review)",
+        Fact.REQUESTED,
+    ),
     Claim(rf"\b{PERSON} $", rf"{WAS} (?:asked|told|informed|notified|contacted)", Fact.REQUESTED),
     Claim(REFUND, rf"{WAS} {APPROVED}", Fact.APPROVED),
     Claim(REFUND, rf"{IS} {APPROVED}", Fact.APPROVED, conditional=True),
@@ -80,6 +86,11 @@ CLAIMS = (
         Fact.REFUNDED,
     ),
     Claim(rf"{EVERGREEN}|\byou$", rf"{DID} cancell?ed", Fact.CANCELLED),
+    Claim(
+        r"\b(?:plan|trial|subscription|account)\b",
+        rf"(?:{WAS}|{IS}) (?:cancell?ed|deleted|closed)",
+        Fact.CANCELLED,
+    ),
 )
 
 
