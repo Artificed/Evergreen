@@ -101,13 +101,13 @@ const emails: [string, SentEmail["kind"], string, string][] = [
     "late_payment.read_only",
     "read_only",
     "Your account is read only now",
-    "We tried for 7 days and couldn't charge your card $10.00 for Evergreen Pro. You can still see everything, but you can't change anything.\n\nFix your card on your account page. We'll charge it right away and everything works again.",
+    "We tried for 7 days and couldn't charge your card $10.00 for Evergreen Pro.\n\nFix your card on your account page and everything works again.",
   ],
   [
     "late_payment.reminder",
     "payment_reminder",
     "Your payment is still open",
-    "We still couldn't charge your card $10.00 for Evergreen Pro.\n\nYour account only keeps working until 5 February 2027. Fix your card on your account page before then and nothing changes for you.",
+    "We still couldn't charge your card $10.00 for Evergreen Pro.\n\nYour account only keeps working until 5 February 2027. Fix your card on your account page before then.",
   ],
   [
     "late_payment.first_email",
