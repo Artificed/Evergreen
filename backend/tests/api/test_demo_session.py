@@ -188,8 +188,8 @@ def test_a_visitor_has_another_id_every_day_and_with_every_secret() -> None:
 
 
 def test_a_home_network_with_ipv6_is_one_visitor() -> None:
-    assert network("2001:db8:1:2:aaaa::1") == network("2001:db8:1:ff::9") == "2001:db8:1::/56"
-    assert network("2001:db8:1:100::1") != network("2001:db8:1:ff::1")
+    assert network("2001:db8:1:2:aaaa::1") == network("2001:db8:1:ff00::9") == "2001:db8:1::/48"
+    assert network("2001:db8:2::1") != network("2001:db8:1::1")
     assert network("192.0.2.1") == "192.0.2.1"
 
 

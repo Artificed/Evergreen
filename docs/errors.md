@@ -148,7 +148,7 @@ Status 409. The subscription ends at the end of the period, so its plan can't ch
 
 ## visitor-limit
 
-Status 429. There can be 10 new demo accounts a day from the same address. With IPv6, all addresses of a /56 network count as one. The day ends at midnight UTC.
+Status 429. There can be 10 new demo accounts a day from the same address. With IPv6, all addresses of a /48 network count as one. The day ends at midnight UTC.
 
 ## wrong-address
 
