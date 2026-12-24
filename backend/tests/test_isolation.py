@@ -16,6 +16,7 @@ from shop import refused
 from simulated_stripe import make_invoice
 from tables import TABLE, read_rows
 
+from evergreen.adapters.comparison_table import ComparisonTable
 from evergreen.adapters.failed_events import FailedEvents
 from evergreen.api.auth import Role, read_names
 from evergreen.api.errors import DOCS
@@ -23,6 +24,7 @@ from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.events import Failure
 from evergreen.domain.invoices import InvoiceStatus
+from evergreen.domain.reconciliation import Difference, Report
 
 OTHER_ADDRESS = "198.51.100.7"
 PUBLIC = {
@@ -38,6 +40,7 @@ VISITORS_TOO = {
     "admin_customers",
     "admin_customer",
     "admin_timeline",
+    "admin_health",
     "admin_requests",
     "dead_letters",
 }
@@ -197,6 +200,7 @@ TRIES: dict[str, Callable[[Someone], Tries]] = {
             "body": {"approved": True, "customer_id": other.id},
         },
     ],
+    "admin_health": lambda _: [{}],
     "admin_requests": lambda other: [
         {},
         *({"query": f"cursor={as_cursor(each)}"} for each in other.request_positions),
@@ -267,6 +271,11 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
     api.table.receive([StoredEvent(event_id, "invoice.paid", customer.stripe_id, NOW, NOW, "in_1")])
     failure = Failure(event_id, customer.stripe_id, "StripeFailedError", 3, NOW)
     FailedEvents(boto3.client("dynamodb"), TABLE).note(failure)
+    started_at = NOW + timedelta(minutes=number)
+    report = Report(
+        started_at, started_at, 2, (Difference(customer.id, ("plan",)),), (customer.id,)
+    )
+    ComparisonTable(boto3.client("dynamodb"), TABLE).note(report)
     about_money = ask_for_a_refund(customer, NOW, invoices[0].id)
     for_a_person = new_question(NOW + timedelta(seconds=1))
     ask_and_answer(customer, for_a_person)

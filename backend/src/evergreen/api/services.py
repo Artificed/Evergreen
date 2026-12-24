@@ -18,7 +18,9 @@ from evergreen.api.subscriptions import Subscriptions
 from evergreen.api.views import Customers, DeadLetters, Lists
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import day_of, visitor
+from evergreen.domain.health import Health
 from evergreen.domain.late_payments import Step
+from evergreen.domain.reconciliation import Report
 from evergreen.domain.records import Page, Record
 from evergreen.domain.workflows import Run
 from evergreen.log import logger
@@ -47,6 +49,11 @@ class Waits(Protocol):
     def steps(self, customer_id: str) -> dict[str, Step]: ...
 
 
+class Reports(Protocol):
+    def health(self) -> Health | None: ...
+    def comparison(self) -> Report | None: ...
+
+
 class Runs(Protocol):
     def find(self, invoice_id: str) -> Run | None: ...
 
@@ -63,6 +70,7 @@ class Services:
     waits: Waits
     late_payments: Runs
     dead_letters: DeadLetters
+    reports: Reports
     users: Users
     login_page: Logins
     answers: Answers
