@@ -7,7 +7,6 @@ dependencies = []
 
 [dependency-groups]
 checkov = ["checkov==3.4.15"]
-policies = ["tf-policy-validator==0.0.9"]
 workflows = ["zizmor==1.33.1"]
 
 [tool.uv]
@@ -16,12 +15,6 @@ package = false
 default-groups = []
 exclude-newer = "7 days"
 override-dependencies = ["asteval>=1.0.9"]
-conflicts = [
-    [
-        { group = "checkov" },
-        { group = "policies" },
-    ],
-]
 
 [tool.uv.audit]
 ignore-until-fixed = [
