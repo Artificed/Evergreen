@@ -9,6 +9,7 @@ from time import monotonic, sleep
 from typing import TYPE_CHECKING, Any
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from evergreen.entry import START_CHECK
@@ -23,6 +24,7 @@ IDLE_WITHIN_SECONDS = 600
 QUIET_WITHIN_SECONDS = 300
 LAST_LOOK_SECONDS = 120
 BACK_WITHIN_SECONDS = 600
+LONGEST_VISIT_SECONDS = 200
 ENDED = ("Failed", "Stopped", "Succeeded")
 
 
@@ -44,6 +46,10 @@ class Release:
     application: str
     alarm: str | None
     functions: tuple[Function, ...]
+
+    @property
+    def canary(self) -> Function:
+        return next(each for each in self.functions if each.group == "canary")
 
 
 def read(output: Mapping[str, Any]) -> Release:
@@ -71,6 +77,7 @@ class Rollout:
         moving = {each: version for each, version in live.items() if version != each.version}
         if not moving:
             print("Every function already has this release.")
+            self.visit()
             return
 
         self.wait_for_quiet()
@@ -87,7 +94,7 @@ class Rollout:
         with ThreadPoolExecutor(len(functions)) as pool:
             problems = [problem for problem in pool.map(self.start_problem, functions) if problem]
         if problems:
-            raise SystemExit("\n".join(["The new release doesn't start.", *problems]))
+            raise BrokenReleaseError("\n".join(["The new release doesn't start.", *problems]))
         print("The new version of every function starts.")
 
     def start_problem(self, function: Function) -> str | None:
@@ -106,7 +113,7 @@ class Rollout:
             if not any(self.is_moving(each) for each in self.release.functions):
                 return
             sleep(PAUSE_SECONDS)
-        raise SystemExit("The traffic is still moving to another release.")
+        raise BrokenReleaseError("The traffic is still moving to another release.")
 
     def is_moving(self, function: Function) -> bool:
         group = self.deployments.get_deployment_group(
@@ -126,7 +133,7 @@ class Rollout:
             if self.alarm_state() == "OK":
                 return
             sleep(PAUSE_SECONDS)
-        raise SystemExit(f"{self.release.alarm} is on, although nothing has moved yet.")
+        raise BrokenReleaseError(f"{self.release.alarm} is on, although nothing has moved yet.")
 
     def move(self, moving: Mapping[Function, str]) -> None:
         started = monotonic()
@@ -141,15 +148,26 @@ class Rollout:
                 result = (
                     f"The old release has all the traffic again, {seconds} seconds after the start."
                 )
-            raise SystemExit(
+            raise BrokenReleaseError(
                 f"{problem}\n{result} docs/runbooks/bad-release.md shows what to do."
             ) from problem
 
     def shift(self, moving: Mapping[Function, str]) -> None:
         running = {self.start(function, old) for function, old in moving.items()}
         print(f"The traffic of {len(running)} functions is moving.")
-        if problems := self.wait_for(running):
-            raise BrokenReleaseError("\n".join(sorted(problems)))
+        while running:
+            self.visit()
+            if problems := self.look_at(running):
+                raise BrokenReleaseError("\n".join(sorted(problems)))
+
+    def visit(self) -> None:
+        canary = self.release.canary
+        answer = self.functions.invoke(
+            FunctionName=canary.name, Qualifier=canary.version, Payload=b"{}"
+        )
+        if "FunctionError" in answer:
+            problem = json.loads(answer["Payload"].read())["errorMessage"]
+            raise BrokenReleaseError(f"The canary failed. {problem}")
 
     def start(self, function: Function, old: str) -> str:
         change = {
@@ -174,26 +192,25 @@ class Rollout:
         )
         return started["deploymentId"]
 
-    def wait_for(self, running: set[str]) -> set[str]:
+    def look_at(self, running: set[str]) -> set[str]:
         problems = set()
-        while running:
-            sleep(PAUSE_SECONDS)
-            for deployment in sorted(running):
-                info = self.deployments.get_deployment(deploymentId=deployment)["deploymentInfo"]
-                if info["status"] in ENDED:
-                    running.remove(deployment)
-                    if info["status"] != "Succeeded":
-                        reason = info.get("errorInformation", {}).get("message")
-                        problems.add(reason or f"{deployment} ended as {info['status']}.")
+        for deployment in sorted(running):
+            info = self.deployments.get_deployment(deploymentId=deployment)["deploymentInfo"]
+            if info["status"] in ENDED:
+                running.remove(deployment)
+                if info["status"] != "Succeeded":
+                    reason = info.get("errorInformation", {}).get("message")
+                    problems.add(reason or f"{deployment} ended as {info['status']}.")
         return problems
 
     def look_once_more(self) -> None:
-        if self.release.alarm is None:
-            return
-        for _ in range(LAST_LOOK_SECONDS // PAUSE_SECONDS):
-            sleep(PAUSE_SECONDS)
+        ends = monotonic() + (LAST_LOOK_SECONDS if self.release.alarm else 0)
+        while True:
+            self.visit()
             if self.alarm_state() == "ALARM":
                 raise BrokenReleaseError(f"{self.release.alarm} is on.")
+            if monotonic() >= ends:
+                return
 
     def bring_back(self, moving: Mapping[Function, str]) -> list[str]:
         left = dict(moving)
@@ -227,8 +244,12 @@ def main() -> None:
     )
     parser.add_argument("rollout", type=Path, help="JSON file with Terraform's output `rollout`")
     release = read(json.loads(parser.parse_args().rollout.read_text()))
-    clients = boto3.client("lambda"), boto3.client("codedeploy"), boto3.client("cloudwatch")
-    Rollout(release, *clients).run()
+    functions = boto3.client("lambda", config=Config(read_timeout=LONGEST_VISIT_SECONDS))
+    others = boto3.client("codedeploy"), boto3.client("cloudwatch")
+    try:
+        Rollout(release, functions, *others).run()
+    except BrokenReleaseError as problem:
+        raise SystemExit(str(problem)) from problem
 
 
 if __name__ == "__main__":
