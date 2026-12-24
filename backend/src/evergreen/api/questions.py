@@ -1,43 +1,19 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Protocol
 from uuid import uuid7
 
+from evergreen.adapters.model_budget import ModelBudget
+from evergreen.adapters.question_queue import QuestionQueue
+from evergreen.adapters.question_table import QuestionTable
 from evergreen.clock import Clock
 from evergreen.domain.changes import OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
-from evergreen.domain.facts import Account
 from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import Question, QuestionState
 from evergreen.domain.records import Record, read_question
 from evergreen.domain.refunds import Refund, RefundState
 from evergreen.own_events import Outcome, save_own_event
-from evergreen.own_events import Store as OwnEvents
-
-
-class Store(Protocol):
-    def ask(self, customer: Customer, question: Question) -> None: ...
-    def save_answer(self, customer: Customer, question: Question, details: Record) -> None: ...
-    def question(self, customer_id: str, question_id: str) -> Record | None: ...
-    def questions(self, customer_id: str) -> list[Record]: ...
-    def questions_left(self, customer_id: str) -> int: ...
-    def about(self, customer: Customer, now: datetime) -> Account: ...
-    def refund(self, customer_id: str, invoice_id: str) -> Refund | None: ...
-    def refunds(self, customer_id: str) -> list[Refund]: ...
-    def with_decision(self, customer: Customer, refund: Refund) -> OwnEvents: ...
-    def send_to_a_person(self, customer: Customer, question: Question, now: datetime) -> None: ...
-    def answer_as_a_person(
-        self, customer: Customer, question_id: str, text: str, now: datetime
-    ) -> None: ...
-
-
-class Budget(Protocol):
-    def hold(self, asked_at: datetime) -> bool: ...
-
-
-class Queue(Protocol):
-    def send(self, customer_id: str, question_id: str) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,9 +30,9 @@ def shown(rows: Iterable[Record], refunds: Iterable[Refund], now: datetime) -> l
 
 @dataclass(frozen=True, slots=True)
 class Questions:
-    store: Store
-    budget: Budget
-    queue: Queue
+    store: QuestionTable
+    budget: ModelBudget
+    queue: QuestionQueue
     clock: Clock
 
     def ask(self, customer: Customer, text: str) -> Shown:

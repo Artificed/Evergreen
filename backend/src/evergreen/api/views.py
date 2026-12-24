@@ -1,38 +1,14 @@
-from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from evergreen.adapters.table_rows import Row
+from evergreen.adapters.dead_letters import DeadLetterQueue
+from evergreen.adapters.lists import Lists
+from evergreen.adapters.question_table import QuestionTable
 from evergreen.domain.customers import Customer, ExpiredCustomerError
-from evergreen.domain.dead_letters import Move, QueueState
+from evergreen.domain.dead_letters import QueueState
 from evergreen.domain.records import Page, Record
-
-
-class Customers(Protocol):
-    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
-    def accounts(self, customer_ids: list[str], now: datetime) -> list[Customer]: ...
-    def customer(self, stripe_id: str, now: datetime) -> Customer | None: ...
-    def requests(self, places: Iterable[Row]) -> Iterable[Record]: ...
-    def own_requests(self, customer_id: str) -> list[Record]: ...
-
-
-class Lists(Protocol):
-    def customer_ids(self, now: datetime, limit: int, after: str | None = None) -> Page[str]: ...
-    def failed_events(
-        self, now: datetime, limit: int, after: str | None = None
-    ) -> Page[Record]: ...
-    def failed_events_of(
-        self, customer_id: str, now: datetime, limit: int, after: str | None = None
-    ) -> Page[Record]: ...
-    def requests(self, now: datetime, limit: int, after: str | None = None) -> Page[Row]: ...
-
-
-class DeadLetters(Protocol):
-    def waiting(self) -> int: ...
-    def last_move(self) -> Move | None: ...
-    def send_back(self) -> None: ...
 
 
 class View(Protocol):
@@ -47,9 +23,9 @@ class View(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class Everybody:
-    store: Customers
+    store: QuestionTable
     lists: Lists
-    dead_letters: DeadLetters
+    dead_letters: DeadLetterQueue
     now: datetime
 
     def customers(self, limit: int, after: str | None) -> Page[Customer]:
@@ -81,7 +57,7 @@ class Everybody:
 @dataclass(frozen=True, slots=True)
 class OnlyMe:
     me: Customer
-    store: Customers
+    store: QuestionTable
     lists: Lists
     now: datetime
 

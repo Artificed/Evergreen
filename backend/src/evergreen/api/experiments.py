@@ -1,39 +1,24 @@
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from random import SystemRandom
-from typing import Protocol
 from uuid import uuid4
 
+from evergreen.adapters.billing_table import BillingTable
+from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.sqs import SqsEventQueue
+from evergreen.adapters.stripe_customers import StripeDemoCustomers
 from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.experiments import Experiment, ExperimentKind, Part, PastEvent
 from evergreen.domain.plan_changes import Refusal, RefusedError
-from evergreen.domain.records import Page, Record
+from evergreen.domain.records import Record
 
 RESENDS = 10
 MOST_EVENTS = 50
 MOST_EXPERIMENTS = 20
 A_BILLING_MONTH = timedelta(days=32)
 ENTRIES_AT_ONCE = 100
-
-
-class Timeline(Protocol):
-    def newest(
-        self, customer_id: str, kind: str, limit: int, after: str | None = None
-    ) -> Page[Record]: ...
-
-
-class Store(Protocol):
-    def save_experiment(self, customer: Customer, experiment: Experiment) -> None: ...
-
-
-class Queue(Protocol):
-    def send_parts(self, group: str, parts: Iterable[tuple[PastEvent, Part]]) -> None: ...
-
-
-class Marks(Protocol):
-    def mark(self, customer: Customer, experiment_id: str) -> None: ...
 
 
 def check_can_start(customer: Customer, now: datetime) -> None:
@@ -50,10 +35,10 @@ def check_can_start(customer: Customer, now: datetime) -> None:
 
 @dataclass(frozen=True, slots=True)
 class Experiments:
-    timeline: Timeline
-    store: Store
-    queue: Queue
-    marks: Marks
+    timeline: BillingTable
+    store: DemoTable
+    queue: SqsEventQueue
+    marks: StripeDemoCustomers
     clock: Clock
 
     def start(self, customer: Customer, kind: ExperimentKind) -> Experiment:
