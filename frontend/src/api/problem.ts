@@ -1,19 +1,25 @@
-const CODES: Record<number, string> = {
+import type { components } from "@/api/schema";
+
+type NameIn<Type> = Type extends `${string}#${infer Name}` ? Name : never;
+type Code =
+  NameIn<components["schemas"]["Problem"]["type"]> | "blocked" | "offline" | "too-many-requests";
+
+const CODES: Record<number, Code> = {
   0: "offline",
   401: "login-needed",
   403: "blocked",
   404: "not-found",
   429: "too-many-requests",
 };
-const TEMPORARY = new Set([
+const TEMPORARY = new Set<Code>([
   "billing-unavailable",
   "clock-moving",
   "offline",
   "request-in-progress",
   "too-many-requests",
 ]);
-const MISSING = new Set(["customer-not-found"]);
-const SIGNED_OUT = new Set(["account-gone", "login-needed", "session-over"]);
+const MISSING = new Set<Code>(["customer-not-found"]);
+const SIGNED_OUT = new Set<Code>(["account-gone", "login-needed", "session-over"]);
 
 type Body = { type?: unknown; title?: unknown; request_id?: unknown };
 
@@ -22,19 +28,20 @@ const textOf = (value: unknown) => (typeof value === "string" ? value : null);
 export class Problem extends Error {
   override readonly name = "Problem";
   readonly status: number;
-  readonly code: string;
+  readonly code: Code;
   readonly requestId: string | null;
 
   constructor(status: number, body?: unknown, options?: ErrorOptions) {
     const { type, title, request_id }: Body = typeof body === "object" && body ? body : {};
     super(textOf(title) ?? `The API answered with status ${status}`, options);
     this.status = status;
-    this.code = textOf(type)?.split("#")[1] ?? CODES[status] ?? "server-error";
+    const code = textOf(type)?.split("#")[1] as Code | undefined;
+    this.code = code ?? CODES[status] ?? "server-error";
     this.requestId = textOf(request_id);
   }
 }
 
-const isOneOf = (codes: Set<string>, error: unknown) =>
+const isOneOf = (codes: Set<Code>, error: unknown) =>
   error instanceof Problem && codes.has(error.code);
 
 export const isTemporary = (error: unknown) => isOneOf(TEMPORARY, error);
@@ -43,9 +50,10 @@ export const isSignedOut = (error: unknown) => isOneOf(SIGNED_OUT, error);
 
 export const isMissing = (error: unknown) => isOneOf(MISSING, error);
 
-const EXPLANATIONS: Record<string, string> = {
+const EXPLANATIONS: Partial<Record<Code, string>> = {
   "already-subscribed": "You already have a plan. Change that one instead.",
-  "billing-unavailable": "Stripe didn't answer, so nothing was changed. Try again in a moment.",
+  "billing-unavailable":
+    "Stripe didn't answer, but this may have worked anyway. If nothing changes here in a few seconds, try again.",
   blocked: "The firewall blocked this. Wait a few minutes, or write it in other words.",
   "change-in-progress": "Another change is still running. Wait a few seconds and try again.",
   "clock-moving": "The clock is still moving. Try again when it has arrived.",

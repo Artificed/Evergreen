@@ -34,14 +34,16 @@ from evergreen.api.services import Services
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.clock import now
 from evergreen.entry import entry
+from evergreen.time_left import TimeLeft
 
 STRIPE_READ_SECONDS = 10
 
 logging.getLogger().setLevel(logging.ERROR)
 
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
+time_left = TimeLeft()
 stripe_client = client_from_parameter(
-    parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS
+    parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS, time_left
 )
 with suppress(MissingStripeKeyError):
     stripe_client()
@@ -129,4 +131,5 @@ respond = Mangum(
 
 @entry(correlation_paths.API_GATEWAY_HTTP)
 def handler(event: LambdaEvent, context: LambdaContext) -> dict[str, object]:
+    time_left.follow(context)
     return respond(event, context)

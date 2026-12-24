@@ -54,37 +54,40 @@ class Lists:
     def failed_events_of(
         self, customer_id: str, now: datetime, limit: int, after: str | None = None
     ) -> Page[Record]:
-        return self._failed(now, limit, after, f"{customer_id}#")
+        return self._failed(now, limit, after, customer_id)
 
     def requests(self, now: datetime, limit: int, after: str | None = None) -> Page[Row]:
         page = self._newest(List.REQUESTS, now, limit, after)
         return Page([key(row["pk"], row["sk"]) for row in page.items], page.next_position)
 
     def _failed(
-        self, now: datetime, limit: int, after: str | None, start: str | None = None
+        self, now: datetime, limit: int, after: str | None, customer_id: str | None = None
     ) -> Page[Record]:
-        page = self._newest(List.FAILED_EVENTS, now, limit, after, start)
+        page = self._newest(List.FAILED_EVENTS, now, limit, after, customer_id)
         return Page([row | {"id": id_in(row)} for row in page.items], page.next_position)
 
     def _newest(
-        self, which: List, now: datetime, limit: int, after: str | None, start: str | None = None
+        self,
+        which: List,
+        now: datetime,
+        limit: int,
+        after: str | None,
+        customer_id: str | None = None,
     ) -> Page[Record]:
-        condition = "listed_in = :list"
+        only = NOT_EXPIRED
         values: Record = {":list": which.value, ":now": int(now.timestamp())}
-        if start:
-            condition += " AND begins_with(listed_by, :start)"
-            values[":start"] = start
+        if customer_id is not None:
+            only = f"({NOT_EXPIRED}) AND customer_id = :customer_id"
+            values[":customer_id"] = customer_id
         query: QueryInputTypeDef = {
             "TableName": self._table,
             "IndexName": INDEX,
-            "KeyConditionExpression": condition,
-            "FilterExpression": NOT_EXPIRED,
+            "KeyConditionExpression": "listed_in = :list",
+            "FilterExpression": only,
             "ExpressionAttributeValues": to_row(values),
             "ScanIndexForward": False,
         }
         if after:
             row_key = TABLE_KEYS[which](after.split("#"))
-            query["ExclusiveStartKey"] = row_key | to_row(index_keys(which, (start or "") + after))
-        return read_page(
-            self._client, query, limit, lambda row: row["listed_by"].removeprefix(start or "")
-        )
+            query["ExclusiveStartKey"] = row_key | to_row(index_keys(which, after))
+        return read_page(self._client, query, limit, lambda row: row["listed_by"])

@@ -101,6 +101,7 @@ def read_page(
         if "LastEvaluatedKey" not in found:
             break
         query["ExclusiveStartKey"] = found["LastEvaluatedKey"]
+        query["Limit"] *= 2
     return Page(rows[:limit], position(rows[limit - 1]) if len(rows) > limit else None)
 
 

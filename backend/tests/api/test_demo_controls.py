@@ -4,12 +4,14 @@ from typing import Any
 
 import boto3
 import pytest
-from api_tools import Api, new_key
-from fake_stripe import RefusedError, Row, fail_with
+from api_tools import Api, Call, new_key
+from fake_stripe import RefusedError, Row, fail_with, lose_answers
+from lambda_tools import context
 from saved_customers import NOW, make_subscription, save
 from shop import GUEST, Shop, refused
 from tables import TABLE
 
+from evergreen.adapters.stripe_client import SECONDS_TO_SAVE
 from evergreen.domain.changes import Change, StoredEvent
 from evergreen.domain.customers import Customer, State
 
@@ -137,6 +139,19 @@ def test_the_same_request_moves_the_clock_once(shop: Shop) -> None:
     assert refused(shop.post(TIME, {"skip": "week"}, key)) == (422, "key-reused")
 
 
+def test_a_second_try_moves_the_clock_once_more(shop: Shop) -> None:
+    time, key = clock_of(shop), new_key()
+
+    shop.stripe.after = lose_answers
+    assert refused(shop.post(TIME, {"skip": "day"}, key)) == (503, "billing-unavailable")
+    shop.stripe.after = lambda _: None
+    assert refused(shop.post(TIME, {"skip": "day"}, key)) == (409, "clock-moving")
+    shop.stripe.arrive("clock_1")
+
+    assert shop.post(TIME, {"skip": "day"}, key).status == 200
+    assert set(moves(shop)) == {time + DAY, time + 2 * DAY}
+
+
 @pytest.mark.parametrize(("path", "body"), [(TIME, {"skip": "day"}), (FAIL, None)])
 def test_a_customer_without_a_test_clock_has_no_demo_controls(
     api: Api, path: str, body: dict[str, str] | None
@@ -173,6 +188,26 @@ def test_the_failing_card_is_only_added_once(shop: Shop) -> None:
 
     assert [card["card"]["last4"] for card in shop.stripe.cards.values()] == ["4242", "0341"]
     assert shop.stripe.customers["cus_1"]["card"] == "pm_2"
+
+
+@pytest.mark.parametrize(
+    ("seconds", "calls", "status"), [(0.5, 7, 200), (2, 7, 200), (4, 4, 503), (12, 2, 503)]
+)
+def test_a_slow_stripe_never_makes_a_request_too_long(
+    shop: Shop, seconds: float, calls: int, status: int
+) -> None:
+    def time_left() -> float:
+        return 29 - seconds * len(shop.stripe.asked)
+
+    shop.stripe.subscribe("cus_1", default_payment_method="pm_checkout")
+    run = context()
+    run.get_remaining_time_in_millis = lambda: round(time_left() * 1000)
+
+    answer = shop.api.send(Call("POST", FAIL, claims=GUEST), run)
+
+    assert (len(shop.stripe.asked), answer.status) == (calls, status)
+    assert time_left() > SECONDS_TO_SAVE
+    assert shop.post(FAIL).status == 200
 
 
 def visa() -> Row:

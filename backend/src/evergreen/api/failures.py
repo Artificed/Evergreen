@@ -12,12 +12,13 @@ from evergreen.adapters.cognito_users import SessionOverError
 from evergreen.adapters.stripe_client import (
     MissingStripeKeyError,
     StripeBusyError,
-    StripeFailedError,
+    StripeDownError,
 )
 from evergreen.api.errors import Problem, answer
 from evergreen.domain.demo import DemoLimitError
 from evergreen.domain.refusals import RefusedError
 from evergreen.log import log_failure, logger
+from evergreen.time_left import OutOfTimeError
 
 
 def field_errors(error: RequestValidationError) -> list[dict[str, str]]:
@@ -37,7 +38,8 @@ KNOWN: dict[type[Exception], tuple[str, str | None]] = {
         "billing-unavailable",
         "Stripe is still busy with this customer. Try again in a few seconds.",
     ),
-    StripeFailedError: ("billing-unavailable", None),
+    StripeDownError: ("billing-unavailable", None),
+    OutOfTimeError: ("billing-unavailable", None),
 }
 
 

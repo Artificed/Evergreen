@@ -44,23 +44,32 @@ from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.experiments import ExperimentKind
 from evergreen.domain.plans import Feature
 
-v1 = APIRouter(prefix="/v1")
+site = APIRouter(prefix="/v1", tags=["Site"])
+demo = APIRouter(prefix="/v1", tags=["Demo"])
+account = APIRouter(prefix="/v1", tags=["Account"])
+subscription = APIRouter(prefix="/v1", tags=["Subscription"])
+assistant = APIRouter(prefix="/v1", tags=["Assistant"])
 
 SavedId = Annotated[str, Path(max_length=255, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
-@v1.get("/version", openapi_extra=PUBLIC)
+@site.get("/version", summary="Get the environment and the release", openapi_extra=PUBLIC)
 def version() -> Version:
     return Version(environment=os.environ["ENVIRONMENT"], release=os.environ["RELEASE"])
 
 
-@v1.get("/health", openapi_extra=PUBLIC)
+@site.get("/health", summary="Get the health of the site", openapi_extra=PUBLIC)
 def health(services: ServicesDep) -> SiteHealth:
     reports = services.reports
     return SiteHealth.of(reports.health(), reports.comparison(), for_operators=False)
 
 
-@v1.post("/demo/session", status_code=HTTPStatus.CREATED, openapi_extra=PUBLIC)
+@demo.post(
+    "/demo/session",
+    summary="Start a demo account",
+    status_code=HTTPStatus.CREATED,
+    openapi_extra=PUBLIC,
+)
 def start_demo(
     response: Response, visitor: Visitor, services: ServicesDep, once: Repeatable
 ) -> DemoSession:
@@ -68,18 +77,18 @@ def start_demo(
         customer = services.accounts.create(visitor)
         return DemoAccount.read({"customer_id": customer.id, "expires_at": customer.expires_at})
 
-    demo = once.run("start-demo", visitor, create, DemoAccount)
-    tokens = services.users.sign_in(demo.customer_id)
+    created = once.run("start-demo", visitor, create, DemoAccount)
+    tokens = services.users.sign_in(created.customer_id)
     GUEST_SESSION.keep(response, tokens.refresh)
     return DemoSession(
         access_token=tokens.access,
         expires_in=tokens.expires_in,
-        customer_id=demo.customer_id,
-        expires_at=demo.expires_at,
+        customer_id=created.customer_id,
+        expires_at=created.expires_at,
     )
 
 
-@v1.post("/demo/time")
+@demo.post("/demo/time", summary="Skip a day, a week or the time until the next payment")
 def skip_time(
     wanted: TimeRequest, customer: Account, services: ServicesDep, once: Repeatable
 ) -> TimeResult:
@@ -89,7 +98,7 @@ def skip_time(
     return once.run("skip-time", customer.id, skip, TimeResult, wanted)
 
 
-@v1.post("/demo/fail-payment")
+@demo.post("/demo/fail-payment", summary="Let the next payment fail")
 def fail_payment(customer: Account, services: ServicesDep, once: Repeatable) -> FailPaymentResult:
     def fail() -> FailPaymentResult:
         services.controls.fail_the_next_payment(customer)
@@ -107,22 +116,24 @@ def start_experiment(
     return once.run(kind.value, customer.id, start, ExperimentState)
 
 
-@v1.post("/demo/resend")
+@demo.post("/demo/resend", summary="Send the last event again")
 def resend(customer: Account, services: ServicesDep, once: Repeatable) -> ExperimentState:
     return start_experiment(ExperimentKind.RESEND, customer, services, once)
 
 
-@v1.post("/demo/shuffle")
+@demo.post("/demo/shuffle", summary="Shuffle the events and send them again")
 def shuffle(customer: Account, services: ServicesDep, once: Repeatable) -> ExperimentState:
     return start_experiment(ExperimentKind.SHUFFLE, customer, services, once)
 
 
-@v1.post("/demo/crash")
+@demo.post("/demo/crash", summary="Crash the processor in the middle of an event")
 def crash(customer: Account, services: ServicesDep, once: Repeatable) -> ExperimentState:
     return start_experiment(ExperimentKind.CRASH, customer, services, once)
 
 
-@v1.post("/demo/refunds/{invoice_id}/decision")
+@demo.post(
+    "/demo/refunds/{invoice_id}/decision", summary="Approve or reject a refund without an operator"
+)
 def decide_own_refund(
     invoice_id: SavedId,
     wanted: RefundDecision,
@@ -138,7 +149,7 @@ def decide_own_refund(
     return once.run("decide-own-refund", owner, decide, RefundRequest, wanted)
 
 
-@v1.post("/session/refresh", openapi_extra=PUBLIC)
+@demo.post("/session/refresh", summary="Get a new access token", openapi_extra=PUBLIC)
 def refresh_session(
     response: Response,
     services: ServicesDep,
@@ -151,18 +162,18 @@ def refresh_session(
     return AccessToken(access_token=tokens.access, expires_in=tokens.expires_in)
 
 
-@v1.get("/me")
+@account.get("/me", summary="Get the plan and the access of the account")
 def me(customer: Account, services: ServicesDep) -> Me:
     return Me.of(customer, services.clock())
 
 
-@v1.get("/access/{feature}")
+@account.get("/access/{feature}", summary="Check the access to a feature")
 def access(feature: Feature, customer: Account, services: ServicesDep) -> FeatureAccess:
     listed = feature_access(access_now(customer.state, services.clock()))
     return next(each for each in listed if each.feature is feature)
 
 
-@v1.get("/invoices")
+@account.get("/invoices", summary="List the invoices")
 def invoices(
     customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
 ) -> InvoicePage:
@@ -170,7 +181,7 @@ def invoices(
     return InvoicePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
-@v1.get("/timeline")
+@account.get("/timeline", summary="List what happened to the account")
 def timeline(
     customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
 ) -> TimelinePage:
@@ -178,7 +189,7 @@ def timeline(
     return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
-@v1.get("/inbox")
+@account.get("/inbox", summary="List the emails")
 def inbox(
     customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
 ) -> InboxPage:
@@ -186,7 +197,7 @@ def inbox(
     return InboxPage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
-@v1.post("/checkout")
+@subscription.post("/checkout", summary="Open Stripe's checkout for a plan")
 def start_checkout(
     wanted: PlanRequest, customer: Account, services: ServicesDep, once: Repeatable
 ) -> Checkout:
@@ -196,17 +207,17 @@ def start_checkout(
     return once.run("start-checkout", customer.id, start, Checkout, wanted)
 
 
-@v1.post("/portal")
+@subscription.post("/portal", summary="Open Stripe's page for another card")
 def open_portal(customer: Account, services: ServicesDep) -> Portal:
     return Portal(url=services.subscriptions.open_portal(customer))
 
 
-@v1.post("/subscription/preview")
+@subscription.post("/subscription/preview", summary="Get the price of a plan change")
 def preview_change(wanted: PlanRequest, customer: Account, services: ServicesDep) -> ChangePreview:
     return ChangePreview.of(services.subscriptions.preview(customer, wanted.choice))
 
 
-@v1.post("/subscription/change")
+@subscription.post("/subscription/change", summary="Change the plan")
 def change_plan(
     wanted: ChangeRequest, customer: Account, services: ServicesDep, once: Repeatable
 ) -> ChangeResult:
@@ -216,7 +227,9 @@ def change_plan(
     return once.run("change-plan", customer.id, change, ChangeResult, wanted)
 
 
-@v1.post("/subscription/cancel")
+@subscription.post(
+    "/subscription/cancel", summary="Cancel the subscription at the end of the period"
+)
 def cancel_subscription(customer: Account, services: ServicesDep, once: Repeatable) -> CancelResult:
     def cancel() -> CancelResult:
         return CancelResult.of(services.subscriptions.set_to_cancel(customer, cancel=True))
@@ -224,7 +237,7 @@ def cancel_subscription(customer: Account, services: ServicesDep, once: Repeatab
     return once.run("cancel-subscription", customer.id, cancel, CancelResult)
 
 
-@v1.post("/subscription/resume")
+@subscription.post("/subscription/resume", summary="Undo the cancellation")
 def resume_subscription(customer: Account, services: ServicesDep, once: Repeatable) -> CancelResult:
     def resume() -> CancelResult:
         return CancelResult.of(services.subscriptions.set_to_cancel(customer, cancel=False))
@@ -236,13 +249,15 @@ def as_answer(found: QuestionDetails) -> AssistantQuestion:
     return AssistantQuestion.of(found.row, found.state, found.refund)
 
 
-@v1.get("/assistant/questions")
+@assistant.get("/assistant/questions", summary="List the questions and answers")
 def assistant_questions(customer: Account, services: ServicesDep) -> AssistantQuestions:
     found, left = services.questions.every(customer)
     return AssistantQuestions(items=list(map(as_answer, found)), left=left)
 
 
-@v1.post("/assistant/questions", status_code=HTTPStatus.ACCEPTED)
+@assistant.post(
+    "/assistant/questions", summary="Ask the assistant", status_code=HTTPStatus.ACCEPTED
+)
 def ask_the_assistant(
     wanted: QuestionRequest, customer: Account, services: ServicesDep, once: Repeatable
 ) -> AssistantQuestion:
@@ -252,7 +267,7 @@ def ask_the_assistant(
     return once.run("ask-the-assistant", customer.id, ask, AssistantQuestion, wanted)
 
 
-@v1.post("/assistant/questions/{question_id}/person")
+@assistant.post("/assistant/questions/{question_id}/person", summary="Send a question to a person")
 def ask_a_person(
     question_id: SavedId, customer: Account, services: ServicesDep
 ) -> AssistantQuestion:

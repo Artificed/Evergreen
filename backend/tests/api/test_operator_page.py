@@ -230,15 +230,15 @@ def test_an_operator_sees_why_events_failed(api: Api) -> None:
     first = look(api, DEAD_LETTERS, query="limit=3")
     second = look(api, DEAD_LETTERS, query=f"limit=3&cursor={first.body['next_cursor']}")
 
-    assert [ids(first), ids(second)] == [["evt_2", "evt_3", "evt_1"], ["evt_4"]]
-    assert [each["customer_id"] for each in first.body["items"]] == ["demo-2", "demo-1", "demo-1"]
+    assert [ids(first), ids(second)] == [["evt_4", "evt_3", "evt_2"], ["evt_1"]]
+    assert [each["customer_id"] for each in first.body["items"]] == [None, "demo-1", "demo-2"]
     assert second.body["items"] == [
         {
-            "id": "evt_4",
+            "id": "evt_1",
             "type": "invoice.paid",
-            "customer_id": None,
+            "customer_id": "demo-1",
             "received_at": NOW.isoformat().replace("+00:00", "Z"),
-            "failed_at": (NOW + timedelta(minutes=3)).isoformat().replace("+00:00", "Z"),
+            "failed_at": NOW.isoformat().replace("+00:00", "Z"),
             "failed_with": "StripeFailedError",
             "tries": 3,
         }

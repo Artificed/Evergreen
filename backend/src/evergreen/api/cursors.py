@@ -10,7 +10,7 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Cursor = Annotated[str | None, Query(max_length=400)]
 
 TIME, NAME = r"[0-9T:.+-]{1,40}", r"[\w-]{1,255}"
-POSITION = re.compile(rf"({NAME}#)?{TIME}#{NAME}", re.ASCII)
+POSITION = re.compile(rf"{TIME}#{NAME}", re.ASCII)
 REQUEST_POSITION = re.compile(rf"{TIME}#{NAME}#{NAME}", re.ASCII)
 
 

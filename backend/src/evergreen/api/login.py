@@ -18,17 +18,17 @@ StartedLogin = Annotated[
     str | None, Cookie(alias=LOGIN.name, pattern=r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 ]
 
-login = APIRouter(prefix="/v1/session/operator")
+login = APIRouter(prefix="/v1/session/operator", tags=["Operator login"])
 
 
-@login.post("/start", openapi_extra=PUBLIC)
+@login.post("/start", summary="Start a login", openapi_extra=PUBLIC)
 def start_login(response: Response, services: ServicesDep) -> NextPage:
     started = LoginTry.new()
     LOGIN.keep(response, f"{started.state}.{started.verifier}")
     return NextPage(url=services.login_page.address(started))
 
 
-@login.post("", openapi_extra=PUBLIC)
+@login.post("", summary="Finish a login", openapi_extra=PUBLIC)
 def finish_login(
     came_back: LoginCode, response: Response, services: ServicesDep, saved: StartedLogin = None
 ) -> OperatorSession:
@@ -57,7 +57,7 @@ def finish_login(
     )
 
 
-@login.post("/refresh", openapi_extra=PUBLIC)
+@login.post("/refresh", summary="Get a new access token", openapi_extra=PUBLIC)
 def refresh_login(response: Response, services: ServicesDep, token: Session = None) -> AccessToken:
     if token is None:
         raise Problem("session-over", LOG_IN_AGAIN)
@@ -72,7 +72,7 @@ def refresh_login(response: Response, services: ServicesDep, token: Session = No
     return AccessToken(access_token=tokens.access, expires_in=tokens.expires_in)
 
 
-@login.delete("", openapi_extra=PUBLIC)
+@login.delete("", summary="Log out", openapi_extra=PUBLIC)
 def end_login(response: Response, services: ServicesDep, token: Session = None) -> NextPage:
     if token:
         services.login_page.end(token)

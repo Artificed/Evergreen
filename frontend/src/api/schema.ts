@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Access */
+        /** Check the access to a feature */
         get: operations["access"];
         put?: never;
         post?: never;
@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin Customers */
+        /** List or search the customers */
         get: operations["admin_customers"];
         put?: never;
         post?: never;
@@ -45,7 +45,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin Customer */
+        /** Get a customer and the workflows of late payments */
         get: operations["admin_customer"];
         put?: never;
         post?: never;
@@ -64,7 +64,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer Question */
+        /** Answer a question */
         post: operations["answer_question"];
         delete?: never;
         options?: never;
@@ -81,7 +81,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Decide Refund */
+        /** Approve or reject a refund */
         post: operations["decide_refund"];
         delete?: never;
         options?: never;
@@ -96,7 +96,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin Timeline */
+        /** List what happened to a customer */
         get: operations["admin_timeline"];
         put?: never;
         post?: never;
@@ -113,7 +113,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Dead Letters */
+        /** List the events that failed */
         get: operations["dead_letters"];
         put?: never;
         post?: never;
@@ -132,7 +132,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Redrive */
+        /** Send the failed events back */
         post: operations["redrive"];
         delete?: never;
         options?: never;
@@ -147,7 +147,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin Health */
+        /** Get the health of the site and the corrected accounts */
         get: operations["admin_health"];
         put?: never;
         post?: never;
@@ -164,7 +164,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin Requests */
+        /** List the questions and refunds that wait for a person */
         get: operations["admin_requests"];
         put?: never;
         post?: never;
@@ -181,10 +181,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Assistant Questions */
+        /** List the questions and answers */
         get: operations["assistant_questions"];
         put?: never;
-        /** Ask The Assistant */
+        /** Ask the assistant */
         post: operations["ask_the_assistant"];
         delete?: never;
         options?: never;
@@ -201,7 +201,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask A Person */
+        /** Send a question to a person */
         post: operations["ask_a_person"];
         delete?: never;
         options?: never;
@@ -218,7 +218,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start Checkout */
+        /** Open Stripe's checkout for a plan */
         post: operations["start_checkout"];
         delete?: never;
         options?: never;
@@ -235,7 +235,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Crash */
+        /** Crash the processor in the middle of an event */
         post: operations["crash"];
         delete?: never;
         options?: never;
@@ -252,7 +252,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Fail Payment */
+        /** Let the next payment fail */
         post: operations["fail_payment"];
         delete?: never;
         options?: never;
@@ -269,7 +269,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Decide Own Refund */
+        /** Approve or reject a refund without an operator */
         post: operations["decide_own_refund"];
         delete?: never;
         options?: never;
@@ -286,7 +286,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resend */
+        /** Send the last event again */
         post: operations["resend"];
         delete?: never;
         options?: never;
@@ -303,7 +303,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start Demo */
+        /** Start a demo account */
         post: operations["start_demo"];
         delete?: never;
         options?: never;
@@ -320,7 +320,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Shuffle */
+        /** Shuffle the events and send them again */
         post: operations["shuffle"];
         delete?: never;
         options?: never;
@@ -337,7 +337,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Skip Time */
+        /** Skip a day, a week or the time until the next payment */
         post: operations["skip_time"];
         delete?: never;
         options?: never;
@@ -352,7 +352,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /** Get the health of the site */
         get: operations["health"];
         put?: never;
         post?: never;
@@ -369,7 +369,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Inbox */
+        /** List the emails */
         get: operations["inbox"];
         put?: never;
         post?: never;
@@ -386,7 +386,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Invoices */
+        /** List the invoices */
         get: operations["invoices"];
         put?: never;
         post?: never;
@@ -403,7 +403,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /** Get the plan and the access of the account */
         get: operations["me"];
         put?: never;
         post?: never;
@@ -422,7 +422,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open Portal */
+        /** Open Stripe's page for another card */
         post: operations["open_portal"];
         delete?: never;
         options?: never;
@@ -439,9 +439,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Finish Login */
+        /** Finish a login */
         post: operations["finish_login"];
-        /** End Login */
+        /** Log out */
         delete: operations["end_login"];
         options?: never;
         head?: never;
@@ -457,7 +457,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refresh Login */
+        /** Get a new access token */
         post: operations["refresh_login"];
         delete?: never;
         options?: never;
@@ -474,7 +474,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start Login */
+        /** Start a login */
         post: operations["start_login"];
         delete?: never;
         options?: never;
@@ -491,7 +491,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refresh Session */
+        /** Get a new access token */
         post: operations["refresh_session"];
         delete?: never;
         options?: never;
@@ -508,7 +508,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel Subscription */
+        /** Cancel the subscription at the end of the period */
         post: operations["cancel_subscription"];
         delete?: never;
         options?: never;
@@ -525,7 +525,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Change Plan */
+        /** Change the plan */
         post: operations["change_plan"];
         delete?: never;
         options?: never;
@@ -542,7 +542,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Preview Change */
+        /** Get the price of a plan change */
         post: operations["preview_change"];
         delete?: never;
         options?: never;
@@ -559,7 +559,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resume Subscription */
+        /** Undo the cancellation */
         post: operations["resume_subscription"];
         delete?: never;
         options?: never;
@@ -574,7 +574,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Timeline */
+        /** List what happened to the account */
         get: operations["timeline"];
         put?: never;
         post?: never;
@@ -591,7 +591,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Version */
+        /** Get the environment and the release */
         get: operations["version"];
         put?: never;
         post?: never;
@@ -1272,6 +1272,19 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Problem */
+        Problem: {
+            detail: string;
+            errors?: {
+                field: string;
+                message: string;
+            }[];
+            request_id: string;
+            status: number;
+            title: string;
+            /** @enum {string} */
+            type: "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#account-gone" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#already-subscribed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#billing-unavailable" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#change-in-progress" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#clock-moving" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#customer-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#demo-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#experiment-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#experiment-running" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#invalid-request" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#key-reused" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#login-failed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#login-needed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#no-events" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#no-subscription" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#not-allowed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#payment-overdue" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#preview-gone" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#preview-outdated" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-answered" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-waiting" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#redrive-running" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-decided" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-too-much" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#request-in-progress" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#same-plan" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#server-error" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#session-over" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#set-to-cancel" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#wrong-address";
+        };
         /** QuestionRequest */
         QuestionRequest: {
             /** Text */
@@ -1600,18 +1613,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1645,18 +1647,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1687,18 +1678,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1737,18 +1717,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1787,18 +1756,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1832,18 +1790,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1875,18 +1822,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1918,18 +1854,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1958,18 +1883,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2001,18 +1915,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2041,18 +1944,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2088,18 +1980,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2130,18 +2011,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2177,18 +2047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2220,18 +2079,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2263,18 +2111,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2312,18 +2149,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2355,18 +2181,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2398,18 +2213,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2441,18 +2245,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2488,18 +2281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2528,18 +2310,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2571,18 +2342,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2614,18 +2374,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2654,18 +2403,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2694,18 +2432,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2740,18 +2467,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2782,18 +2498,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2824,18 +2529,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2864,18 +2558,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2906,18 +2589,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2949,18 +2621,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -2996,18 +2657,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3040,18 +2690,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3083,18 +2722,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3126,18 +2754,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -3166,18 +2783,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

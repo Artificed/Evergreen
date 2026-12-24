@@ -7,7 +7,7 @@ from uuid import uuid4
 import boto3
 import pytest
 from api_tools import Answer, Call, claims_of, new_key, saved_answers
-from fake_stripe import DAY, Asked, RefusedError, fail_with
+from fake_stripe import DAY, Asked, RefusedError, fail_with, lose_answers
 from shop import CHANGE, GUEST, Shop, refused
 from tables import TABLE
 
@@ -139,7 +139,7 @@ def test_a_page_that_can_not_be_closed_stops_the_checkout(
 
     monkeypatch.setattr(shop.stripe, "answer", refuse)
 
-    assert refused(shop.post("/v1/checkout", {"plan": "team"})) == (503, "billing-unavailable")
+    assert refused(shop.post("/v1/checkout", {"plan": "team"})) == (500, "server-error")
     assert len(shop.stripe.sessions) == 1
 
 
@@ -433,6 +433,22 @@ def test_a_request_that_failed_can_be_sent_again_with_the_same_key(shop: Shop) -
 
     shop.stripe.before = lambda _: None
     assert shop.change(preview_id, key).status == 200
+
+
+def test_a_change_that_worked_without_an_answer_is_charged_once(shop: Shop) -> None:
+    subscription = shop.stripe.subscribe("cus_1")
+    preview_id, key = shop.preview(), new_key()
+
+    shop.stripe.after = lose_answers
+    lost = shop.change(preview_id, key)
+    invoice = subscription["latest_invoice"]
+    shop.stripe.after = lambda _: None
+    again = shop.change(preview_id, key)
+
+    assert refused(lost) == (503, "billing-unavailable")
+    assert "may have worked" in lost.body["detail"]
+    assert (again.status, again.body["plan"]) == (200, "team")
+    assert subscription["latest_invoice"] == invoice
 
 
 def test_a_preview_can_be_confirmed_twice_without_a_key(shop: Shop) -> None:

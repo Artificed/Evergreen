@@ -29,7 +29,7 @@ from evergreen.domain.dead_letters import AlreadyMovingError
 from evergreen.domain.workflows import workflows_of
 from evergreen.log import logger
 
-admin = APIRouter(prefix="/v1/admin")
+admin = APIRouter(prefix="/v1/admin", tags=["Operator page"])
 
 
 def get_view(who: Anybody, services: ServicesDep) -> View:
@@ -61,7 +61,7 @@ def any_customer(customer_id: CustomerId, who: Operator, services: ServicesDep) 
     return require_customer(services.store.account(customer_id, services.clock()))
 
 
-@admin.get("/customers")
+@admin.get("/customers", summary="List or search the customers")
 def admin_customers(
     view: ViewDep,
     services: ServicesDep,
@@ -87,7 +87,7 @@ def admin_customers(
     )
 
 
-@admin.get("/customers/{customer_id}")
+@admin.get("/customers/{customer_id}", summary="Get a customer and the workflows of late payments")
 def admin_customer(
     customer_id: CustomerId, view: ViewDep, services: ServicesDep
 ) -> CustomerDetails:
@@ -98,7 +98,7 @@ def admin_customer(
     return CustomerDetails.of(customer, workflows, services.clock())
 
 
-@admin.get("/customers/{customer_id}/timeline")
+@admin.get("/customers/{customer_id}/timeline", summary="List what happened to a customer")
 def admin_timeline(
     customer_id: CustomerId,
     view: ViewDep,
@@ -111,13 +111,17 @@ def admin_timeline(
     return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
-@admin.get("/dead-letters")
+@admin.get("/dead-letters", summary="List the events that failed")
 def dead_letters(view: ViewDep, limit: Limit = 20, cursor: Cursor = None) -> FailedEventPage:
     page = view.failed_events(limit, to_position(cursor))
     return FailedEventPage.of(page.items, to_cursor(page.next_position), view.queue())
 
 
-@admin.post("/dead-letters/redrive", status_code=HTTPStatus.ACCEPTED)
+@admin.post(
+    "/dead-letters/redrive",
+    summary="Send the failed events back",
+    status_code=HTTPStatus.ACCEPTED,
+)
 def redrive(who: Operator, services: ServicesDep, once: Repeatable) -> Redrive:
     logger.append_keys(operator=who.id)
 
@@ -133,7 +137,7 @@ def redrive(who: Operator, services: ServicesDep, once: Repeatable) -> Redrive:
     return once.run("redrive", who.id, send_back, Redrive)
 
 
-@admin.get("/requests")
+@admin.get("/requests", summary="List the questions and refunds that wait for a person")
 def admin_requests(view: ViewDep, limit: Limit = 20, cursor: Cursor = None) -> RequestPage:
     page = view.requests(limit, to_position(cursor, REQUEST_POSITION))
     return RequestPage(
@@ -141,14 +145,17 @@ def admin_requests(view: ViewDep, limit: Limit = 20, cursor: Cursor = None) -> R
     )
 
 
-@admin.get("/health")
+@admin.get("/health", summary="Get the health of the site and the corrected accounts")
 def admin_health(who: Operator, services: ServicesDep) -> SiteHealth:
     logger.append_keys(operator=who.id)
     reports = services.reports
     return SiteHealth.of(reports.health(), reports.comparison(), for_operators=True)
 
 
-@admin.post("/customers/{customer_id}/refunds/{invoice_id}/decision")
+@admin.post(
+    "/customers/{customer_id}/refunds/{invoice_id}/decision",
+    summary="Approve or reject a refund",
+)
 def decide_refund(
     customer: Annotated[Customer, Depends(any_customer)],
     invoice_id: SavedId,
@@ -167,7 +174,10 @@ def decide_refund(
     return once.run("operator-decides-refund", owner, decide, RefundRequest, wanted)
 
 
-@admin.post("/customers/{customer_id}/questions/{question_id}/answer")
+@admin.post(
+    "/customers/{customer_id}/questions/{question_id}/answer",
+    summary="Answer a question",
+)
 def answer_question(
     customer: Annotated[Customer, Depends(any_customer)],
     question_id: SavedId,

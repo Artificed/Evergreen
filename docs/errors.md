@@ -24,7 +24,7 @@ Status 409. The customer already has a subscription, so there is no second check
 
 ## billing-unavailable
 
-Status 503. Stripe didn't answer, it was still busy with the same customer, or this environment has no Stripe key yet. The same request can be sent again, with the same `Idempotency-Key`.
+Status 503. Stripe didn't answer in time, it was still busy with the same customer, or this environment has no Stripe key yet. The request may have worked anyway, so the client should look at `GET /v1/me` before sending it again. A plan change is never charged twice, but `POST /v1/demo/time` moves the clock once more, even with the same `Idempotency-Key`.
 
 ## change-in-progress
 
@@ -136,7 +136,7 @@ Status 409. The customer already has this plan with this number of seats.
 
 ## server-error
 
-Status 500. Something went wrong in the API. The logs have the details under the request ID.
+Status 500. Something went wrong in the API, or Stripe refused its request. The logs have the details under the request ID.
 
 ## session-over
 
