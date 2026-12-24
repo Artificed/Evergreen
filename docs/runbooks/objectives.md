@@ -10,7 +10,7 @@ One of these alarms went off on production. The fast ones look at the last hour,
 
 ## 1. Look at the dashboard
 
-The dashboard `evergreen-production-overview` in CloudWatch shows all alarms and when the errors started. When other alarms are on too, their runbooks are closer to the cause. When the errors started with a release, [go back to the one before](bad-release.md) first and look for the reason after that.
+The dashboard `evergreen-production-overview` in CloudWatch shows all alarms and when the errors started. `/operator/health` on the site shows which days were bad and how much of the budget is left. When other alarms are on too, their runbooks are closer to the cause. When the errors started with a release, [go back to the one before](bad-release.md) first and look for the reason after that.
 
 ## 2. Find the errors
 

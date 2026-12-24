@@ -4,7 +4,7 @@ The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe
 
 **[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. All payments are tests, and the card 4242 4242 4242 4242 works.
 
-It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An AI assistant answers questions about the bill and can ask for a refund, which only a person can approve. An operator can look at every customer, see which events are stuck and why, and send them back.
+It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An AI assistant answers questions about the bill and can ask for a refund, which only a person can approve. An operator can look at every customer, see which events are stuck and why, send them back, and check the health of the site.
 
 ## From a change to production
 
@@ -79,6 +79,7 @@ Every night, one more function compares each account with Stripe. It corrects wh
 
 - CloudWatch counts them in the logs of staging and production.
 - An alert goes off when errors use up what 30 days allow too fast, and not for every single error.
+- [A page](https://d2icg8a9q5w7h4.cloudfront.net/operator/health) shows how well they were kept in the last 30 days, which alarms are on and what the nightly comparison found. A function saves these numbers every 15 minutes.
 - A dashboard for each environment shows them next to the queues, the functions, the alarms and the money that the assistant has used.
 - Every alert has a link to [its runbook](docs/runbooks).
 
@@ -156,7 +157,7 @@ POST /v1/demo/shuffle                      sends the events of the last month ag
 POST /v1/demo/crash                        stops the processor in the middle of the next event
 ```
 
-The operator page has its own routes. A visitor can use the first five, but only sees their own demo account there.
+The operator page has its own routes. A visitor can use the first six, but only sees their own demo account there.
 
 ```text
 GET    /v1/admin/customers                                    the customers, newest first, or the one with an ID
@@ -164,6 +165,7 @@ GET    /v1/admin/customers/{id}                               what a customer ha
 GET    /v1/admin/customers/{id}/timeline                      what each event of a customer changed, newest first
 GET    /v1/admin/dead-letters                                 the events that failed three times, and why
 GET    /v1/admin/requests                                     the refunds and questions that wait for a person
+GET    /v1/admin/health                                       how well the promises are kept, and which alarms are on
 POST   /v1/admin/customers/{id}/refunds/{invoice}/decision    approves or rejects a refund
 POST   /v1/admin/customers/{id}/questions/{question}/answer   answers a question as a person
 POST   /v1/admin/dead-letters/redrive                         sends them back to the queue

@@ -140,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Health */
+        get: operations["admin_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/requests": {
         parameters: {
             query?: never;
@@ -600,6 +617,32 @@ export interface components {
              */
             token_type: "Bearer";
         };
+        /**
+         * AlarmState
+         * @enum {string}
+         */
+        AlarmState: "alarm" | "no_data" | "ok";
+        /** AlarmStatus */
+        AlarmStatus: {
+            /** Name */
+            name: string;
+            /**
+             * Runbook
+             * @description Address of the page that explains what to do
+             */
+            runbook: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            state: components["schemas"]["AlarmState"];
+            /**
+             * Text
+             * @description What it means when this alarm is on
+             */
+            text: string;
+        };
         /** AssistantQuestion */
         AssistantQuestion: {
             /** Answer */
@@ -801,6 +844,18 @@ export interface components {
             /** Stripe Id */
             stripe_id: string;
         };
+        /** DayOfAnObjective */
+        DayOfAnObjective: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Good */
+            good: number;
+            /** Total */
+            total: number;
+        };
         /** DeadLetters */
         DeadLetters: {
             /** @description The last time that events were sent back */
@@ -834,6 +889,16 @@ export interface components {
              * @constant
              */
             token_type: "Bearer";
+        };
+        /** DifferentAccount */
+        DifferentAccount: {
+            /** Customer Id */
+            customer_id: string;
+            /**
+             * Fields
+             * @description What was different. It's empty when the account couldn't be compared
+             */
+            fields: string[];
         };
         /**
          * EmailKind
@@ -986,6 +1051,36 @@ export interface components {
          * @enum {string}
          */
         InvoiceStatus: "open" | "paid" | "uncollectible" | "void";
+        /** LastComparison */
+        LastComparison: {
+            /**
+             * Accounts
+             * @description A visitor only finds their own here
+             */
+            accounts: components["schemas"]["DifferentAccount"][];
+            /** Compared */
+            compared: number;
+            /**
+             * Corrected
+             * @description Accounts that were different from Stripe
+             */
+            corrected: number;
+            /**
+             * Failed
+             * @description Accounts that couldn't be compared
+             */
+            failed: number;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
         /** LateInvoiceState */
         LateInvoiceState: {
             /**
@@ -1090,6 +1185,32 @@ export interface components {
              * @description Where the browser that asked goes next
              */
             url: string;
+        };
+        /** ObjectiveState */
+        ObjectiveState: {
+            /**
+             * Budget Used
+             * @description Share of the allowed errors that happened. It's more than 1 when the goal was missed, and null when nothing was measured
+             */
+            budget_used: number | null;
+            /**
+             * Days
+             * @description The last 30 days without the empty ones
+             */
+            days: components["schemas"]["DayOfAnObjective"][];
+            /**
+             * Goal
+             * @description Share of all events that have to be good, like 0.999
+             */
+            goal: number;
+            /** Good */
+            good: number;
+            /** Name */
+            name: string;
+            /** Promise */
+            promise: string;
+            /** Total */
+            total: number;
         };
         /** OperatorDecision */
         OperatorDecision: {
@@ -1275,6 +1396,20 @@ export interface components {
              * Format: date-time
              */
             sent_at: string;
+        };
+        /** SiteHealth */
+        SiteHealth: {
+            /** Alarms */
+            alarms: components["schemas"]["AlarmStatus"][];
+            /**
+             * Checked At
+             * @description Null when nothing was measured yet
+             */
+            checked_at: string | null;
+            /** @description The last comparison with Stripe */
+            comparison: components["schemas"]["LastComparison"] | null;
+            /** Objectives */
+            objectives: components["schemas"]["ObjectiveState"][];
         };
         /**
          * Skip
@@ -1760,6 +1895,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Redrive"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    admin_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealth"];
                 };
             };
             /** @description What went wrong, in the format of RFC 9457 */

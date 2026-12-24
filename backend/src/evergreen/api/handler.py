@@ -15,6 +15,7 @@ from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.dead_letters import DeadLetterQueue
 from evergreen.adapters.demo_limits import DemoLimits
 from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.health_table import HealthTable
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.login_page import LoginPage
 from evergreen.adapters.model_budget import ModelBudget
@@ -117,6 +118,7 @@ def connect_services() -> Services:
         dead_letters=DeadLetterQueue(
             sqs, os.environ["DEAD_LETTERS_URL"], os.environ["DEAD_LETTERS_ARN"]
         ),
+        reports=HealthTable(dynamodb, table),
         users=users,
         login_page=LoginPage(
             os.environ["LOGIN_URL"],

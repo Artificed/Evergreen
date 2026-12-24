@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { useInfiniteQuery } from "@tanstack/vue-query";
 import { computed } from "vue";
+import { RouterLink } from "vue-router";
 import CustomerList from "@/operator/customer-list.vue";
 import { countStuck, describeStuck, type Stuck } from "@/operator/describe-events";
 import LoginButton from "@/operator/login-button.vue";
 import { failedEventsQuery } from "@/operator/queries";
 import RequestList from "@/operator/request-list.vue";
 import StuckEvents from "@/operator/stuck-events.vue";
+import { buttonStyle } from "@/ui/button-style";
 import LoadedPage from "@/ui/loaded-page.vue";
 import type { PageNames } from "@/ui/page-names";
 import PageTitle from "@/ui/page-title.vue";
@@ -30,7 +32,11 @@ const isVisitor = computed(() => stuck.value.queue === null);
 <template>
   <LoadedPage :names="names" :query="failedEvents">
     <main class="page-width pb-24">
-      <PageTitle v-bind="describeStuck(stuck)" tab="Operator page" />
+      <PageTitle v-bind="describeStuck(stuck)" tab="Operator page">
+        <RouterLink :class="buttonStyle({ look: 'plain' })" to="/operator/health">
+          Health of the site
+        </RouterLink>
+      </PageTitle>
       <div class="grid max-w-4xl gap-14 pt-4">
         <StuckEvents v-if="countStuck(stuck) > 0" :stuck="stuck">
           <ShowMore :query="failedEvents" />

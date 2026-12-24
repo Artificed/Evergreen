@@ -57,3 +57,15 @@ def report_record(report: Report) -> Record:
         ],
         "failed": list(report.failed),
     }
+
+
+def read_report(record: Record) -> Report:
+    return Report(
+        datetime.fromisoformat(record["started_at"]),
+        datetime.fromisoformat(record["finished_at"]),
+        int(record["compared"]),
+        tuple(
+            Difference(each["customer_id"], tuple(each["fields"])) for each in record["differences"]
+        ),
+        tuple(record["failed"]),
+    )

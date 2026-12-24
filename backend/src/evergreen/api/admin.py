@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from evergreen.api.auth import Anybody, Operator, Role
 from evergreen.api.cursors import REQUEST_POSITION, Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
+from evergreen.api.health import SiteHealth
 from evergreen.api.models import (
     AssistantQuestion,
     CustomerDetails,
@@ -130,6 +131,11 @@ def admin_requests(shown: Shown, limit: Limit = 20, cursor: Cursor = None) -> Re
     return RequestPage(
         items=list(map(WaitingRequest.of, page.items)), next_cursor=to_cursor(page.next_position)
     )
+
+
+@admin.get("/health")
+def admin_health(shown: Shown, used: Used) -> SiteHealth:
+    return SiteHealth.of(used.reports.health(), used.reports.comparison(), shown.may_see)
 
 
 @admin.post("/customers/{customer_id}/refunds/{invoice_id}/decision")

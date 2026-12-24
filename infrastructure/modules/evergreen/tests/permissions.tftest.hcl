@@ -52,6 +52,7 @@ run "every_role_can_only_do_its_own_work" {
         reconciler    = data.aws_iam_policy_document.reconciler.json
         refunder      = data.aws_iam_policy_document.refunder.json
         reminder      = data.aws_iam_policy_document.save_steps.json
+        reporter      = data.aws_iam_policy_document.reporter.json
         timer         = data.aws_iam_policy_document.timer.json
         wake_ups      = data.aws_iam_policy_document.wake_ups.json
         watcher       = data.aws_iam_policy_document.watcher.json
@@ -101,6 +102,7 @@ run "every_role_can_only_do_its_own_work" {
         "ssm:GetParameter",
       ])
       reminder = tolist(["dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt"])
+      reporter = tolist(["cloudwatch:GetMetricStatistics", "dynamodb:PutItem", "kms:Decrypt"])
       timer = tolist([
         "dynamodb:PutItem",
         "dynamodb:Query",
@@ -135,6 +137,7 @@ run "every_role_can_only_do_its_own_work" {
           data.aws_iam_policy_document.notifier.json,
           data.aws_iam_policy_document.reconciler.json,
           data.aws_iam_policy_document.refunder.json,
+          data.aws_iam_policy_document.reporter.json,
           data.aws_iam_policy_document.timer.json,
           data.aws_iam_policy_document.wake_ups.json,
           data.aws_iam_policy_document.watcher.json,
@@ -144,12 +147,30 @@ run "every_role_can_only_do_its_own_work" {
       ]...) : sid => resources if strcontains(resources, "*")
       } == {
       ContinuingAStepOnlyAcceptsAllResources = "*"
+      ReadingMetricsOnlyAcceptsAllResources  = "*"
       ScheduleWakeUps                        = "arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-pr-12-wake-ups/*"
       SendingLogsOnlyAcceptsAllResources     = "*"
       TheAttackCheckOnlyAcceptsAllResources  = "*"
       XRayOnlyAcceptsAllResources            = "*"
     }
     error_message = "Every other statement has to name its exact resources."
+  }
+}
+
+run "the_reporter_of_staging_sees_every_alarm" {
+  command = plan
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition = one([
+      for statement in jsondecode(data.aws_iam_policy_document.reporter.json).Statement : sort(statement.Resource)
+      if statement.Action == "cloudwatch:DescribeAlarms"
+    ]) == sort([for name in local.alarms : "arn:aws:cloudwatch:us-east-1:123456789012:alarm:${name}"])
+    error_message = "The page shows all alarms, so the reporter has to be allowed to read each of them."
   }
 }
 
@@ -183,6 +204,7 @@ run "every_role_only_reaches_its_own_rows" {
         reconciler = data.aws_iam_policy_document.reconciler.json
         refunder   = data.aws_iam_policy_document.refunder.json
         reminder   = data.aws_iam_policy_document.save_steps.json
+        reporter   = data.aws_iam_policy_document.reporter.json
         timer      = data.aws_iam_policy_document.timer.json
         watcher    = data.aws_iam_policy_document.watcher.json
         } : role => sort(flatten([
@@ -216,6 +238,7 @@ run "every_role_only_reaches_its_own_rows" {
       ])
       refunder = tolist(["dynamodb:GetItem CUSTOMER#*", "dynamodb:PutItem CUSTOMER#*", "dynamodb:Query CUSTOMER#*"])
       reminder = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
+      reporter = tolist(["dynamodb:PutItem HEALTH"])
       timer    = tolist(["dynamodb:PutItem WAIT#*", "dynamodb:Query CUSTOMER#*", "dynamodb:UpdateItem WAIT#*"])
       watcher  = tolist(["dynamodb:Query CUSTOMER#*", "dynamodb:Query WAIT#*", "dynamodb:UpdateItem WAIT#*"])
     }
@@ -229,6 +252,7 @@ run "every_role_only_reaches_its_own_rows" {
         data.aws_iam_policy_document.canary.json,
         data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
+        data.aws_iam_policy_document.reporter.json,
         data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
         data.aws_iam_policy_document.watcher.json,
