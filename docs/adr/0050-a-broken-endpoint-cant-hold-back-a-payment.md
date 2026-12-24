@@ -15,7 +15,7 @@ On 23 December 2026 the endpoint of a closed preview was still in the sandbox, a
 
 ## Choice
 
-No endpoint listens to `invoice.created`. Evergreen had no use for it, because a draft isn't saved and changes nothing for the customer. The payment has events of its own, and Stripe [sends those again for up to 3 days](https://docs.stripe.com/webhooks#retries) when an endpoint doesn't answer.
+No endpoint listens to `invoice.created`. Evergreen had no use for it, because a draft isn't saved and changes nothing for the customer. The payment has events of its own, and Stripe [sends those again](https://docs.stripe.com/webhooks#automatic-retries) when an endpoint doesn't answer. It does that for up to 3 days with real payments, and three times within a few hours in a sandbox.
 
 `connect-stripe` can now also take the endpoint of a closed preview away.
 
