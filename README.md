@@ -80,7 +80,7 @@ Stripe sandbox
        -> DynamoDB     stores the event once and counts repeats
        -> SQS FIFO     one event at a time for each customer
             -> tries a failed event again after 10 seconds, then less and less often
-            -> keeps trying for 8 hours while Stripe or AWS is down
+            -> keeps trying for 8 hours while Stripe or AWS is down or slow
             -> dead-letter queue after 5 other errors -> alert
   -> processor         asks Stripe for the latest subscription and works out the access
        -> DynamoDB     saves the subscription, access, timeline and a message together
