@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Question } from "@/assistant/queries";
+import type { FakeApi } from "@/testing/fake-api";
 import { button, heading, link } from "@/testing/find";
 import { isLate, makeQuestion, onPro, TRIAL_ENDS, wantsRefund } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
+import { device } from "@/testing/setup";
 import { PREVIEW, paidInvoices, refundEntry, refundedInvoices } from "@/testing/story";
 
 const ASK = "POST /v1/assistant/questions";
@@ -23,16 +25,83 @@ const wantsTeam = (changes: Partial<Question> = {}) =>
 
 const field = () => screen.findByRole("textbox", { name: "Your question" });
 
-const askedFor = (api: ReturnType<typeof openPage>["api"], wanted: string) =>
+const launcher = () => button(/^Ask about your bill/);
+
+async function openChat(changes: Partial<FakeApi>, prepare: (api: FakeApi) => void = () => {}) {
+  const page = openPage("/account", changes);
+  prepare(page.api);
+  await page.user.click(await launcher());
+  return page;
+}
+
+const givePrice = (api: FakeApi) => api.give(PRICE, PREVIEW);
+
+const askedFor = (api: FakeApi, wanted: string) =>
   api.sent.filter(({ request }) => request === wanted);
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("the chat in the corner", () => {
+  it("opens over the page, and the page still works", async () => {
+    const { api, user } = await openChat({ me: onPro(), questions: [wantsTeam()] }, givePrice);
+    const chat = await screen.findByRole("dialog", { name: "Ask about your bill" });
+    expect(chat).toHaveAccessibleDescription(/^An AI assistant answers from your own plan/);
+    expect(await field()).toHaveFocus();
+    await user.click(await link("Change plan"));
+    expect(await heading("Change plan")).toHaveFocus();
+    expect(chat).toBeVisible();
+    expect(askedFor(api, "GET /v1/assistant/questions")).toHaveLength(1);
+  });
+
+  it("asks Stripe for no price before somebody opens it", async () => {
+    const { api } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
+    expect(await launcher()).toBeVisible();
+    await waitFor(() => expect(askedFor(api, "GET /v1/assistant/questions")).toHaveLength(1));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(askedFor(api, PRICE)).toEqual([]);
+  });
+
+  it("closes with Escape and keeps what was written", async () => {
+    const { user } = await openChat({ me: onPro() });
+    await user.type(await field(), "Why did I");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await launcher()).toHaveFocus();
+    await user.click(await launcher());
+    expect(await field()).toHaveValue("Why did I");
+    expect(await field()).toHaveFocus();
+    await user.click(await button("Close"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("covers the page on a phone and keeps the keyboard away", async () => {
+    Object.assign(device, { isSmall: true, isTouch: true });
+    const { user } = await openChat({ me: onPro() });
+    const title = await screen.findByRole("heading", { name: "Ask about your bill" });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(screen.queryByRole("link", { name: "Change plan" })).not.toBeInTheDocument();
+    await user.type(await field(), "What did I pay?{Enter}");
+    expect(await field()).not.toHaveFocus();
+    await user.click(await button("Close"));
+    expect(await link("Change plan")).toBeVisible();
+  });
+
+  it("is still open after a visit to the operator page", async () => {
+    const { user } = await openChat({ me: onPro(), questions: [wantsRefund()] });
+    await user.click(await link("Decide on the operator page"));
+    expect(await heading("The operator page")).toHaveFocus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(await link("Your account"));
+    expect(await screen.findByRole("dialog", { name: "Ask about your bill" })).toBeVisible();
+    expect(await heading("You're on Pro")).toHaveFocus();
+  });
+});
+
 describe("asking the assistant", () => {
   it("sends the question and shows the answer with a link to the invoice", async () => {
-    const { api, look, user } = openPage("/account", { me: onPro(), invoices: paidInvoices });
+    const { api, look, user } = await openChat({ me: onPro(), invoices: paidInvoices });
     const question = waiting("What did I pay?");
     api.give(ASK, question, { questions: [question] });
     await user.type(await field(), "  What did I pay? {Enter}");
@@ -49,7 +118,7 @@ describe("asking the assistant", () => {
 
   it("looks for the answer every second", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { api } = openPage("/account", { me: onPro(), questions: [waiting("What did I pay?")] });
+    const { api } = await openChat({ me: onPro(), questions: [waiting("What did I pay?")] });
     expect(await screen.findByText("Looking at your account")).toBeVisible();
     api.questions = [makeQuestion({ answer: "You paid $10.00." })];
     vi.advanceTimersByTime(1_000);
@@ -61,7 +130,7 @@ describe("asking the assistant", () => {
   });
 
   it("makes a new line with Shift and Enter, and sends nothing that is empty", async () => {
-    const { api, user } = openPage("/account", { me: onPro() });
+    const { api, user } = await openChat({ me: onPro() });
     const text = await field();
     await user.type(text, "{Enter}");
     await user.type(text, "One{Shift>}{Enter}{/Shift}two");
@@ -70,7 +139,7 @@ describe("asking the assistant", () => {
   });
 
   it("asks an example with one press, and only once", async () => {
-    const { api, user } = openPage("/account", { me: onPro(), invoices: paidInvoices });
+    const { api, user } = await openChat({ me: onPro(), invoices: paidInvoices });
     api.give(ASK, waiting(EXAMPLE), { questions: [makeQuestion({ text: EXAMPLE })] });
     const example = await button(EXAMPLE);
     await user.click(example);
@@ -82,7 +151,7 @@ describe("asking the assistant", () => {
   });
 
   it("keeps the text when the question couldn't be sent", async () => {
-    const { api, user } = openPage("/account", { me: onPro() });
+    const { api, user } = await openChat({ me: onPro() });
     api.refuse(ASK, "question-waiting", 409);
     await user.type(await field(), "What did I pay?{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -99,38 +168,40 @@ describe("asking the assistant", () => {
     const questions = Array.from({ length: count }, (_, index) =>
       makeQuestion({ id: `question-${index}`, text: `Question ${index}` }),
     );
-    openPage("/account", { me: onPro(), questions });
+    await openChat({ me: onPro(), questions });
     expect(await screen.findByText(text)).toBeVisible();
-    expect(screen.getByText(`${count - 1} earlier questions`)).toBeVisible();
     expect(screen.queryAllByRole("textbox")).toHaveLength(count < 20 ? 1 : 0);
+    expect(screen.queryAllByRole("list", { name: "Questions to try" })).toHaveLength(
+      count < 20 ? 1 : 0,
+    );
   });
 
-  it("keeps a question open that a person has to do with", async () => {
-    const person = { sent_at: TRIAL_ENDS, answer: "Not yet.", answered_at: TRIAL_ENDS };
+  it("shows the newest question last, right above the examples", async () => {
     const questions = [
-      makeQuestion({ id: "question-4", text: "The newest one" }),
-      makeQuestion({ id: "question-3", text: "For a person", person }),
-      wantsRefund({ state: "rejected", decided_at: TRIAL_ENDS }),
-      makeQuestion({ text: "An old one" }),
+      makeQuestion({ id: "question-2", text: "The second one" }),
+      makeQuestion({ text: "The first one" }),
     ];
-    const { api, user } = openPage("/account", { me: onPro(), questions });
-    expect(await screen.findByText("Not yet.")).toBeVisible();
-    expect(screen.getByText(/^A person rejected it on/)).toBeVisible();
-    expect(screen.getByRole("heading", { name: "An old one" })).not.toBeVisible();
-
+    const { api, user } = await openChat({ me: onPro(), questions });
     const next = waiting("One more");
-    api.give(ASK, next, { questions: [{ ...next, id: "question-5" }, ...questions] });
-    const sent = screen.getByRole("heading", { name: "For a person" });
+    api.give(ASK, next, { questions: [{ ...next, id: "question-3" }, ...questions] });
+    const first = await screen.findByRole("heading", { name: "The first one" });
     await user.type(await field(), "One more{Enter}");
     expect(await screen.findByRole("heading", { name: "One more" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "For a person" })).toBe(sent);
-    expect(screen.getByText("2 earlier questions")).toBeVisible();
+    const asked = within(screen.getByRole("log")).getAllByRole("heading");
+    expect(asked.map(({ textContent }) => textContent)).toEqual([
+      "The first one",
+      "The second one",
+      "One more",
+    ]);
+    expect(asked[0]).toBe(first);
   });
 
   it("says when the questions can't be loaded, and loads them again", async () => {
-    const { api, user } = openPage("/account", { me: onPro() });
-    api.refuse("GET /v1/assistant/questions", "server-error", 500);
+    const { api, user } = await openChat({ me: onPro() }, (api) =>
+      api.refuse("GET /v1/assistant/questions", "server-error", 500),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("heading", { name: "Ask about your bill" })).toHaveFocus();
     api.forget();
     await user.click(await button("Try again"));
     expect(await field()).toBeVisible();
@@ -139,8 +210,10 @@ describe("asking the assistant", () => {
 
 describe("an answer about another plan", () => {
   it("shows the exact price and changes the plan", async () => {
-    const { api, look, user } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
-    api.give(PRICE, PREVIEW);
+    const { api, look, user } = await openChat(
+      { me: onPro(), questions: [wantsTeam()] },
+      givePrice,
+    );
     api.give("POST /v1/subscription/change", { ...TEAM, status: "done", payment_url: null });
     expect(await screen.findByRole("heading", { name: "You pay $53.23 today" })).not.toHaveFocus();
     expect(screen.queryByRole("button", { name: /again$/ })).not.toBeInTheDocument();
@@ -154,12 +227,11 @@ describe("an answer about another plan", () => {
   });
 
   it("only asks for the price of an earlier question when somebody wants to know", async () => {
-    const { api, user } = openPage("/account", {
+    const { api, user } = await openChat({
       me: onPro(),
       questions: [makeQuestion(), wantsTeam({ id: "question-0" })],
     });
     api.give(PRICE, PREVIEW);
-    await user.click(await screen.findByText("One earlier question"));
     const price = await button("See what you'd pay today");
     expect(askedFor(api, PRICE)).toEqual([]);
     await user.click(price);
@@ -167,8 +239,7 @@ describe("an answer about another plan", () => {
   });
 
   it("checks a price again that is out of date", async () => {
-    const { api, user } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
-    api.give(PRICE, PREVIEW);
+    const { api, user } = await openChat({ me: onPro(), questions: [wantsTeam()] }, givePrice);
     api.refuse("POST /v1/subscription/change", "preview-outdated", 409);
     await user.click(await button("Pay $53.23 and change"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -181,15 +252,16 @@ describe("an answer about another plan", () => {
   });
 
   it("offers no change while a payment is late", async () => {
-    const { api } = openPage("/account", { me: isLate(), questions: [wantsTeam()] });
+    const { api } = await openChat({ me: isLate(), questions: [wantsTeam()] });
     expect(await screen.findByText("Team with 10 seats costs $60.00 a month.")).toBeVisible();
     expect(screen.queryByRole("button", { name: /pay today$/ })).not.toBeInTheDocument();
     expect(askedFor(api, PRICE)).toEqual([]);
   });
 
   it("can check the price again when Stripe didn't answer", async () => {
-    const { api, user } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
-    api.refuse(PRICE, "no-subscription", 409);
+    const { api, user } = await openChat({ me: onPro(), questions: [wantsTeam()] }, (api) =>
+      api.refuse(PRICE, "no-subscription", 409),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent("There's no plan to change yet");
     api.give(PRICE, PREVIEW);
     await user.click(await button("See what you'd pay today"));
@@ -199,7 +271,7 @@ describe("an answer about another plan", () => {
 
 describe("an answer about a refund", () => {
   it("leads to the operator page, where a person decides", async () => {
-    const { user } = openPage("/account", { me: onPro(), questions: [wantsRefund()] });
+    const { user } = await openChat({ me: onPro(), questions: [wantsRefund()] });
     expect(
       await screen.findByRole("heading", { name: "Refund of $10.00 for invoice EVG-0002" }),
     ).toBeVisible();
@@ -210,7 +282,7 @@ describe("an answer about a refund", () => {
 
   it("shows the decision, the note and the money that came back", async () => {
     const decided = { decided_at: TRIAL_ENDS, note: "Sorry about that." };
-    const { look } = openPage("/account", {
+    const { look } = await openChat({
       me: onPro(),
       invoices: paidInvoices,
       questions: [wantsRefund({ ...decided, state: "approved" })],
@@ -234,7 +306,7 @@ describe("an answer about a refund", () => {
 
 describe("asking a person", () => {
   it("sends the question on and shows the answer", async () => {
-    const { api, look, user } = openPage("/account", {
+    const { api, look, user } = await openChat({
       me: onPro(),
       questions: [makeQuestion({ state: "failed", answer: null })],
     });
@@ -255,7 +327,7 @@ describe("asking a person", () => {
   });
 
   it("says when it couldn't be sent", async () => {
-    const { api, user } = openPage("/account", { me: onPro(), questions: [makeQuestion()] });
+    const { api, user } = await openChat({ me: onPro(), questions: [makeQuestion()] });
     api.refuse("POST /v1/assistant/questions/question-1/person", "server-error", 500);
     await user.click(await button("Ask a person"));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("went wrong"));

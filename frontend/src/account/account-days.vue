@@ -7,6 +7,7 @@ import AccountSummary from "@/account/account-summary.vue";
 import { useNews } from "@/account/use-news";
 import { type Me, timelineQuery } from "@/api/queries";
 import { useLastLoaded } from "@/api/use-last-loaded";
+import FloatingChat from "@/assistant/floating-chat.vue";
 import { layOutDays, toDay } from "@/chart/days";
 import StepChart from "@/chart/step-chart.vue";
 import { formatLongDay } from "@/lib/format";
@@ -55,4 +56,5 @@ provide(ACCOUNT, {
     </TestCard>
     <RouterView />
   </main>
+  <FloatingChat />
 </template>

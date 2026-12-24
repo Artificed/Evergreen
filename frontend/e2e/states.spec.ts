@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { describeAccount } from "../src/account/describe-account";
 import {
   forPerson,
@@ -28,7 +29,16 @@ import {
   trialEntries,
   trialInvoices,
 } from "../src/testing/story";
-import { expect, expectAccessible, expectNoSidewaysScroll, mainHeading, test } from "./test";
+import {
+  chatButton,
+  chatOn,
+  expect,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  mainHeading,
+  openChat,
+  test,
+} from "./test";
 
 const PAID = { me: onPro(), entries: paidEntries, invoices: paidInvoices, emails: paidEmails };
 
@@ -87,6 +97,12 @@ for (const [name, state] of Object.entries(STATES)) {
     await expect(page.locator("[aria-busy]")).toHaveCount(0);
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
+    if ("questions" in state) {
+      await openChat(page);
+      await expect(page.locator("[aria-busy]")).toHaveCount(0);
+      await expectNoSidewaysScroll(page);
+      await expectAccessible(page);
+    }
   });
 }
 
@@ -212,8 +228,8 @@ test("an answer with a price fits the smallest phone and is accessible", async (
   api.give("POST /v1/subscription/preview", PREVIEW);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/account");
+  await openChat(page);
   await expect(page.getByRole("heading", { name: "You pay $53.23 today" })).toBeVisible();
-  await page.getByText("One earlier question").click();
   await expect(page.getByRole("link", { name: "EVG-0002" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "A person answered" })).toBeVisible();
   await expectNoSidewaysScroll(page);
@@ -251,6 +267,25 @@ test("a page without updates keeps what it has and says so", async ({ api, page 
   api.forget();
   await expect(notice).toBeHidden();
 });
+
+for (const width of [320, 1280]) {
+  test(`the chat makes room for the notice at ${width} pixels`, async ({ api, page }) => {
+    Object.assign(api, STATES["a paid plan"]);
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto("/account");
+    await expect(chatButton(page)).toBeVisible();
+    api.refuse("GET /v1/me", "server-error", 500);
+    const notice = page.getByText("The page can't get updates right now");
+    await expect(notice).toBeInViewport();
+    const top = await notice.evaluate((element) => element.getBoundingClientRect().top);
+    const bottomOf = (part: Locator) =>
+      part.evaluate((element) => element.getBoundingClientRect().bottom);
+    expect(await bottomOf(chatButton(page))).toBeLessThanOrEqual(top);
+    await openChat(page);
+    expect(await bottomOf(chatOn(page))).toBeLessThanOrEqual(top);
+    await expect(page.getByRole("textbox", { name: "Your question" })).toBeInViewport({ ratio: 1 });
+  });
+}
 
 test("an address that doesn't exist is accessible", async ({ page }) => {
   await page.goto("/nothing");

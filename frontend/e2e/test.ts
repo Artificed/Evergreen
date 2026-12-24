@@ -95,3 +95,12 @@ export async function expectNoSidewaysScroll(page: Page) {
 }
 
 export const mainHeading = (page: Page) => page.getByRole("heading", { level: 1 });
+
+export const chatButton = (page: Page) => page.getByRole("button", { name: "Ask about your bill" });
+
+export const chatOn = (page: Page) => page.getByRole("dialog", { name: "Ask about your bill" });
+
+export async function openChat(page: Page) {
+  await chatButton(page).click();
+  await expect(chatOn(page)).toHaveCSS("opacity", "1");
+}

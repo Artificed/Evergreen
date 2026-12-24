@@ -26,7 +26,7 @@ import {
   trialInvoices,
   upgradeEntry,
 } from "../src/testing/story";
-import { expect, mainHeading, test } from "./test";
+import { expect, mainHeading, openChat, test } from "./test";
 
 const CHECKOUT = "https://checkout.stripe.com/c/pay/test";
 const PORTAL = "https://billing.stripe.com/p/session/test";
@@ -140,6 +140,7 @@ test("asks for a refund, approves it and gets the money back", async ({ api, pag
   const asked = makeQuestion({ text, state: "waiting", answer: null });
   api.give("POST /v1/assistant/questions", asked, { questions: [asked] });
   await page.goto("/account");
+  await openChat(page);
   await page.getByRole("button", { name: text }).click();
   await expect(page.getByText("Looking at your account")).toBeInViewport();
   Object.assign(api, { questions: [wantsRefund()], requests: [makeRequest()] });
@@ -165,6 +166,7 @@ test("asks for a refund, approves it and gets the money back", async ({ api, pag
     questions: [wantsRefund({ ...decided, state: "refunded" })],
   });
   await expect(page.getByText(/, and the money went back to your card\.$/)).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("cell", { name: "Refunded", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "$10.00 went back to the card" })).toBeVisible();
 });
