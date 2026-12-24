@@ -15,6 +15,7 @@ from evergreen.adapters.change_rows import (
     finished,
     fixed_card_rows,
     invoice_rows,
+    put_request,
 )
 from evergreen.adapters.customer_rows import CUSTOMER_ROWS, read_customer
 from evergreen.adapters.experiment_rows import crashed, handled_part
@@ -37,7 +38,6 @@ from evergreen.domain.records import Page, Record
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
     from mypy_boto3_dynamodb.type_defs import (
-        PutTypeDef,
         QueryInputTypeDef,
         TransactWriteItemTypeDef,
         UpdateTypeDef,
@@ -64,14 +64,6 @@ class BillingTable:
         )
         return from_row(found["Item"]) if "Item" in found else None
 
-    def _put(self, row: NewRow) -> PutTypeDef:
-        put: PutTypeDef = {"TableName": self._table, "Item": row.key | to_row(row.record)}
-        if row.only_if:
-            put["ConditionExpression"] = row.only_if
-        if row.values:
-            put["ExpressionAttributeValues"] = to_row(row.values)
-        return put
-
     def _update(self, row: RowUpdate) -> UpdateTypeDef:
         update: UpdateTypeDef = {
             "TableName": self._table,
@@ -86,7 +78,7 @@ class BillingTable:
     def _item(self, row: NewRow | RowUpdate) -> TransactWriteItemTypeDef:
         if isinstance(row, RowUpdate):
             return {"Update": self._update(row)}
-        return {"Put": self._put(row)}
+        return {"Put": put_request(self._table, row)}
 
     def event(self, event_id: str) -> StoredEvent:
         row = self._get(f"EVENT#{event_id}", "EVENT")

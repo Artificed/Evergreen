@@ -3,10 +3,11 @@ import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING
 from zlib import crc32
 
 from evergreen.adapters.packed import pack
-from evergreen.adapters.table_rows import Row, expiry, key, sortable
+from evergreen.adapters.table_rows import Row, expiry, key, sortable, to_row
 from evergreen.domain.changes import (
     AnyChange,
     Change,
@@ -17,6 +18,9 @@ from evergreen.domain.changes import (
 )
 from evergreen.domain.customers import Customer
 from evergreen.domain.records import Record, access_record, facts_record, invoice_record
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.type_defs import PutTypeDef
 
 KEEP_MESSAGES = timedelta(days=30)
 OUTBOX_PARTS = 10
@@ -30,6 +34,15 @@ class NewRow:
     record: Record
     only_if: str = ""
     values: Record = field(default_factory=dict)
+
+
+def put_request(table: str, row: NewRow) -> PutTypeDef:
+    put: PutTypeDef = {"TableName": table, "Item": row.key | to_row(row.record)}
+    if row.only_if:
+        put["ConditionExpression"] = row.only_if
+    if row.values:
+        put["ExpressionAttributeValues"] = to_row(row.values)
+    return put
 
 
 @dataclass(frozen=True, slots=True)
