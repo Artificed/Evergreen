@@ -670,7 +670,15 @@ run "a_preview_has_no_alarms" {
   command = apply
 
   assert {
-    condition     = length(concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.reconciler, aws_cloudwatch_metric_alarm.unpublished)) == 0
+    condition     = length(concat(
+      aws_cloudwatch_metric_alarm.assistant_budget,
+      aws_cloudwatch_metric_alarm.assistant_failures,
+      aws_cloudwatch_metric_alarm.canary,
+      aws_cloudwatch_metric_alarm.cleanup,
+      aws_cloudwatch_metric_alarm.failures,
+      aws_cloudwatch_metric_alarm.reconciler,
+      aws_cloudwatch_metric_alarm.unpublished,
+    )) == 0
     error_message = "Every alarm after the tenth has a price, and nobody gets the alerts of a preview."
   }
 
@@ -690,7 +698,15 @@ run "staging_sends_alerts" {
 
   assert {
     condition = alltrue([
-      for alarm in concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.reconciler, aws_cloudwatch_metric_alarm.unpublished) :
+      for alarm in concat(
+        aws_cloudwatch_metric_alarm.assistant_budget,
+        aws_cloudwatch_metric_alarm.assistant_failures,
+        aws_cloudwatch_metric_alarm.canary,
+        aws_cloudwatch_metric_alarm.cleanup,
+        aws_cloudwatch_metric_alarm.failures,
+        aws_cloudwatch_metric_alarm.reconciler,
+        aws_cloudwatch_metric_alarm.unpublished,
+      ) :
       alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
     ])
     error_message = "Every alarm has to send an alert."
@@ -797,7 +813,7 @@ run "a_preview_is_not_measured" {
   command = apply
 
   assert {
-    condition     = length(module.objective) == 0
+    condition     = length(module.objective) == 0 && length(aws_cloudwatch_log_metric_filter.assistant) == 0
     error_message = "Every metric has a price, and nobody promises anything about a preview."
   }
 }
@@ -832,6 +848,41 @@ run "staging_is_measured_without_alerts" {
       webhooks = "/aws/vendedlogs/apigateway/evergreen-staging-http"
     }
     error_message = "API Gateway sees what the callers see, and only the processor knows when an event was applied."
+  }
+}
+
+run "the_assistant_warns_before_its_money_is_gone" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition = {
+      for name, filter in aws_cloudwatch_log_metric_filter.assistant : name => [filter.log_group_name, one(filter.metric_transformation).name, one(filter.metric_transformation).value]
+      } == {
+      AssistantBudgetUsed = ["/aws/lambda/evergreen-staging-assistant", "AssistantBudgetUsed", "$.budget_used"]
+      AssistantFailures   = ["/aws/lambda/evergreen-staging-assistant", "AssistantFailures", "1"]
+    }
+    error_message = "Both numbers come from the log of the assistant."
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.assistant_budget[*].metric_name) == "AssistantBudgetUsed" &&
+      one(aws_cloudwatch_metric_alarm.assistant_budget[*].threshold) == 0.8
+    )
+    error_message = "A warning after all the money is gone comes too late."
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.assistant_failures[*].metric_name) == "AssistantFailures" &&
+      one(aws_cloudwatch_metric_alarm.assistant_failures[*].threshold) == 3
+    )
+    error_message = "One wrong answer isn't an outage."
   }
 }
 
