@@ -21,7 +21,7 @@ from saved_customers import NOW, send_receipt
 from stripe import HTTPClient, WebhookSignature
 from tables import TABLE, Table, create_table
 
-from evergreen.adapters.dynamodb import DynamoEventStore
+from evergreen.adapters.event_store import DynamoEventStore
 from evergreen.adapters.stripe_api import API_VERSION, connect
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_events import read_event

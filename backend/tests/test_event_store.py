@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from boto3.dynamodb.types import Binary
 
-from evergreen.adapters.stored_events import read_stored_event
+from evergreen.adapters.event_store import read_stored_event
 from evergreen.adapters.table_rows import pack
 from evergreen.domain.changes import StoredEvent
 

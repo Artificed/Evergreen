@@ -8,7 +8,7 @@ import pytest
 from moto import mock_aws
 from tables import LISTED_VALUES, TABLE, Table, create_table
 
-from evergreen.adapters.failed_events import FailedEvents
+from evergreen.adapters.event_store import FailedEvents
 from evergreen.adapters.lists import Lists
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer

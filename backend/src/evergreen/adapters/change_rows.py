@@ -8,7 +8,6 @@ from evergreen.adapters.table_rows import (
     IS_NEW,
     NewRow,
     Row,
-    RowUpdate,
     expiry,
     key,
     pack,
@@ -27,16 +26,6 @@ from evergreen.domain.records import Record, access_record, facts_record, invoic
 
 KEEP_MESSAGES = timedelta(days=30)
 OUTBOX_PARTS = 10
-NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
-
-
-def finished(event: StoredEvent, outcome: str, now: datetime) -> RowUpdate:
-    return RowUpdate(
-        key(f"EVENT#{event.id}", "EVENT"),
-        "SET done_at = :now, outcome = :outcome REMOVE listed_in, listed_by",
-        NOT_DONE,
-        {":now": now.isoformat(), ":outcome": outcome},
-    )
 
 
 def outbox(day: date, part: int) -> str:

@@ -17,7 +17,7 @@ from simulated_stripe import make_invoice
 from tables import TABLE, read_rows
 
 from evergreen.adapters.comparison_table import ComparisonTable
-from evergreen.adapters.failed_events import FailedEvents
+from evergreen.adapters.event_store import FailedEvents
 from evergreen.api.auth import Role, read_names
 from evergreen.api.errors import DOCS
 from evergreen.domain.changes import StoredEvent

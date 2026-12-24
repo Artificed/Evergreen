@@ -9,7 +9,7 @@ from saved_customers import DAY, NOW, make_customer, make_subscription, save
 from shop import refused
 from tables import TABLE
 
-from evergreen.adapters.failed_events import FailedEvents
+from evergreen.adapters.event_store import FailedEvents
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.auth import Role
 from evergreen.domain.changes import StoredEvent

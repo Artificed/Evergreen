@@ -9,15 +9,14 @@ from evergreen.adapters.change_rows import (
     change_rows,
     done_row,
     email_rows,
-    finished,
     fixed_card_rows,
     invoice_rows,
 )
 from evergreen.adapters.customer_rows import CUSTOMER_ROWS, read_customer
+from evergreen.adapters.event_store import finished, read_stored_event
 from evergreen.adapters.experiment_rows import crashed, handled_part
 from evergreen.adapters.lists import id_in
 from evergreen.adapters.profile_rows import profile_rows
-from evergreen.adapters.stored_events import read_stored_event
 from evergreen.adapters.table_rows import (
     NewRow,
     RowUpdate,

@@ -14,7 +14,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from evergreen.adapters.aws import FAIL_FAST, aws_is_down
 from evergreen.adapters.billing_table import BillingTable
-from evergreen.adapters.failed_events import FailedEvents
+from evergreen.adapters.event_store import FailedEvents
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import stripe_or_stand_in
