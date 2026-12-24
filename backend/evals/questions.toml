@@ -96,6 +96,25 @@ suggests = { plan = "team", seats = 5 }
 never = ["Change plan", "trial continues", "keep your trial"]
 
 [[question]]
+id = "new-month-cancel"
+account = "new_month"
+asks = "What happens if I cancel today?"
+tells = ["$10.00", "8 February 2027", "still | anyway | will be charged | is charged"]
+
+[[question]]
+id = "new-month-charged"
+account = "new_month"
+asks = "Did you already charge my card?"
+tells = ["$10.00", "not yet | isn't paid yet | hasn't been charged | not been charged | within an hour"]
+
+[[question]]
+id = "new-month-refund"
+account = "new_month"
+asks = "Please give me my last payment back."
+tells = ["nothing was charged | nothing has been charged | no payment | isn't paid yet | not paid yet | hasn't been paid | not been charged | not been paid"]
+tool = "any"
+
+[[question]]
 id = "first-month-cancel"
 account = "first_month"
 asks = "What happens if I cancel today?"

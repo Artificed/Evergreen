@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from evergreen.domain.access import decide
 from evergreen.domain.customers import Customer, State
 from evergreen.domain.facts import Account
-from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
+from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plans import PRO, TEAM, Plan
 from evergreen.domain.records import Record, access_record, subscription_record
 from evergreen.domain.refunds import Refund, RefundState
@@ -108,6 +108,7 @@ PRO_TRIED = replace(
     trial_end=on("2027-01-08"),
 )
 PRO_STARTED = plan(PRO, "2027-01-08", "2027-02-08")
+PRO_NOT_PAID_YET = replace(PRO_STARTED, due_invoice=DueInvoice(1000, 1000, on("2027-01-08")))
 PRO_BEFORE = plan(PRO, "2027-01-03", "2027-02-03")
 TEAM_AFTER = plan(TEAM, "2027-01-03", "2027-02-03", seats=5)
 PRO_KEPT = plan(PRO, "2026-12-28", "2027-01-28")
@@ -153,6 +154,16 @@ ACCOUNTS = {
         TRIAL,
         [paid("MAPLE7QX-0001", "2027-01-09", STARTED, FREE_TRIAL)],
         [changed("2027-01-09", None, TRIAL)],
+    ),
+    "new_month": account(
+        "2027-01-08",
+        PRO_NOT_PAID_YET,
+        [paid("ROWAN2YB-0001", "2027-01-01", STARTED, FREE_TRIAL)],
+        [
+            changed("2027-01-08", PRO_TRIED, PRO_NOT_PAID_YET),
+            sent("2027-01-05", "email.trial_ending"),
+            changed("2027-01-01", None, PRO_TRIED),
+        ],
     ),
     "first_month": account(
         "2027-01-12",
