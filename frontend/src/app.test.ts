@@ -150,6 +150,7 @@ describe("the account", () => {
     const reminder = await screen.findByRole("heading", { name: "Evergreen sent a reminder" });
     const step = within(reminder.closest("article") as HTMLElement);
     expect(step.getByText("late_payment.reminder")).toBeVisible();
+    expect(step.getByText(/^The account becomes read only 7 days after/)).toBeVisible();
     expect(step.queryByText("Changed")).not.toBeInTheDocument();
     const subject = await screen.findByText("Your payment is still open");
     const email = within(subject.closest("li") as HTMLElement).getByText(

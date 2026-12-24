@@ -151,5 +151,5 @@
 
 @utility ledger-columns {
   column-gap: 1.5rem;
-  grid-template-columns: 3.9rem minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: 3.9rem minmax(0, 1.2fr) minmax(0, 1fr);
 }
