@@ -45,7 +45,10 @@ def try_again(
 
     function, event = function_and_event(message, environment)
     functions.invoke(
-        FunctionName=function, InvocationType="Event", Payload=json.dumps(event).encode()
+        FunctionName=function,
+        Qualifier="live",
+        InvocationType="Event",
+        Payload=json.dumps(event).encode(),
     )
     return f"{function} gets {event['detail']['id']} again."
 
