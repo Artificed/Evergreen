@@ -13,7 +13,7 @@ data "aws_iam_policy_document" "alerts" {
   for_each = local.groups_here
 
   statement {
-    sid       = "OnlyOurAlarmsCanSendAlerts"
+    sid       = "PublishAlerts"
     actions   = ["sns:Publish"]
     resources = [local.alert_topic_arns[each.key]]
 

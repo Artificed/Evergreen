@@ -28,7 +28,7 @@ data "aws_iam_policy_document" "refunder" {
   }
 
   statement {
-    sid       = "FinishRefundsOnlyInOneTransaction"
+    sid       = "FinishRefunds"
     actions   = ["dynamodb:PutItem"]
     resources = [module.table.arn]
 

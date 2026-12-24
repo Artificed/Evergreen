@@ -99,9 +99,9 @@ run "the_drill_can_only_touch_its_own_copy" {
       for statement in data.aws_iam_policy_document.drill[0].statement : statement.sid => sort(statement.resources)
       if anytrue([for action in statement.actions : can(regex("^(dynamodb|sqs|ssm):", action))])
       } == {
-      SaveAndCheckTheCustomersOfTheDrill = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-0-app"])
-      SeeWhatStillWaits                  = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-0-events*"])
-      SignWebhooks                       = tolist(["arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/webhook-secret"])
+      UseTable             = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-0-app"])
+      ReadQueues           = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-0-events*"])
+      ReadTheSigningSecret = tolist(["arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/webhook-secret"])
     }
     error_message = "The drill can't read the customers, the queues or the secrets of another environment."
   }

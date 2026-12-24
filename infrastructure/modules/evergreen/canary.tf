@@ -4,7 +4,7 @@ locals {
 
 data "aws_iam_policy_document" "canary" {
   statement {
-    sid       = "KeepItsOwnAccount"
+    sid       = "UseCanaryAccount"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [module.table.arn]
 
@@ -22,7 +22,7 @@ data "aws_iam_policy_document" "canary" {
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 

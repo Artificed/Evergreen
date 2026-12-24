@@ -18,7 +18,7 @@ data "aws_iam_policy_document" "read_customers" {
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -40,7 +40,7 @@ data "aws_iam_policy_document" "save_steps" {
   source_policy_documents = [data.aws_iam_policy_document.read_customers.json]
 
   statement {
-    sid       = "SaveStepsOnlyInOneTransaction"
+    sid       = "SaveSteps"
     actions   = ["dynamodb:PutItem"]
     resources = [module.table.arn]
 

@@ -4,7 +4,7 @@ locals {
 
 data "aws_iam_policy_document" "reporter" {
   statement {
-    sid       = "ReadingMetricsOnlyAcceptsAllResources"
+    sid       = "ReadMetrics"
     actions   = ["cloudwatch:GetMetricStatistics"]
     resources = ["*"]
   }
@@ -38,7 +38,7 @@ data "aws_iam_policy_document" "reporter" {
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 

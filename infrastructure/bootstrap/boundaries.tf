@@ -8,7 +8,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid = "TheseOnlyAcceptAllResources"
+    sid = "ActionsWithoutResources"
     actions = [
       "bedrock:InvokeGuardrailChecks",
       "cloudwatch:GetMetricStatistics",
@@ -37,7 +37,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "ForgetAnswers"
+    sid       = "DeleteIdempotencyRecords"
     actions   = ["dynamodb:DeleteItem"]
     resources = ["arn:aws:dynamodb:${local.regional}:table/${local.name_patterns[each.key]}idempotency"]
   }
@@ -63,7 +63,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "AskTheModel"
+    sid       = "InvokeModel"
     actions   = ["bedrock:InvokeModel"]
     resources = [local.assistant_model_arn]
   }
@@ -86,13 +86,13 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "ShiftTrafficToANewVersion"
+    sid       = "ShiftTraffic"
     actions   = ["lambda:GetAlias", "lambda:GetProvisionedConcurrencyConfig", "lambda:UpdateAlias"]
     resources = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}"]
   }
 
   statement {
-    sid       = "CodeDeployAsksForEveryAlarm"
+    sid       = "ReadAlarms"
     actions   = ["cloudwatch:DescribeAlarms"]
     resources = ["arn:aws:cloudwatch:${local.regional}:alarm:*"]
   }
@@ -104,7 +104,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "LookAtWorkflows"
+    sid       = "DescribeWorkflows"
     actions   = ["states:DescribeExecution"]
     resources = ["arn:aws:states:${local.regional}:execution:${local.name_patterns[each.key]}late-payments:*"]
   }
@@ -116,7 +116,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "GiveTheRoleToWakeUps"
+    sid       = "PassWakeUpRole"
     actions   = ["iam:PassRole"]
     resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}wake-ups"]
 
@@ -128,7 +128,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid = "UserPoolsHaveRandomIdsSoTheTagDecides"
+    sid = "ManageUsers"
     actions = [
       "cognito-idp:AdminAddUserToGroup",
       "cognito-idp:AdminCreateUser",
@@ -163,7 +163,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "UseTheKeyWithTheRightAlias"
+    sid       = "UseKey"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = ["arn:aws:kms:${local.regional}:key/*"]
 
@@ -199,7 +199,7 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "EncryptLogsOfWorkflowsOnTheirWay"
+    sid       = "EncryptWorkflowLogs"
     actions   = ["kms:GenerateDataKey"]
     resources = ["arn:aws:kms:${local.regional}:key/*"]
 

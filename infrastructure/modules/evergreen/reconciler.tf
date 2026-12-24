@@ -30,7 +30,7 @@ data "aws_iam_policy_document" "reconciler" {
   }
 
   statement {
-    sid       = "SaveCorrectionsOnlyInOneTransaction"
+    sid       = "SaveCorrections"
     actions   = ["dynamodb:PutItem"]
     resources = [module.table.arn]
 
@@ -54,7 +54,7 @@ data "aws_iam_policy_document" "reconciler" {
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 

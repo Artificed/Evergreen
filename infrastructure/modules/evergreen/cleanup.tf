@@ -4,7 +4,7 @@ locals {
 
 data "aws_iam_policy_document" "cleanup" {
   statement {
-    sid       = "UserPoolsHaveRandomIdsSoTheTagDecides"
+    sid       = "DeleteUsers"
     actions   = ["cognito-idp:AdminDeleteUser", "cognito-idp:ListUsers"]
     resources = [local.user_pools]
 

@@ -34,8 +34,8 @@ data "aws_iam_policy_document" "processor" {
 
   dynamic "statement" {
     for_each = {
-      SaveChangesOnlyInOneTransaction      = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*"] }
-      CountExperimentsOnlyInOneTransaction = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
+      SaveChanges      = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*"] }
+      CountExperiments = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
     }
 
     content {
@@ -64,7 +64,7 @@ data "aws_iam_policy_document" "processor" {
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -88,13 +88,13 @@ data "aws_iam_policy_document" "processor" {
   }
 
   statement {
-    sid       = "PutEventsAsideThatFailForGood"
+    sid       = "SendToDeadLetters"
     actions   = ["sqs:SendMessage"]
     resources = [module.events.dead_letters_arn]
   }
 
   statement {
-    sid       = "OpenAndSealQueuedEvents"
+    sid       = "EncryptQueuedEvents"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 

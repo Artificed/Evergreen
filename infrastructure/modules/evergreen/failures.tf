@@ -12,7 +12,7 @@ resource "aws_sqs_queue" "failures" {
 
 data "aws_iam_policy_document" "failures" {
   statement {
-    sid       = "OnlyRulesOfThisEnvironment"
+    sid       = "SendFromRules"
     actions   = ["sqs:SendMessage"]
     resources = [local.failures_arn]
 
@@ -36,13 +36,13 @@ resource "aws_sqs_queue_policy" "failures" {
 
 data "aws_iam_policy_document" "keep_failures" {
   statement {
-    sid       = "KeepWhatFailed"
+    sid       = "SendFailures"
     actions   = ["sqs:SendMessage"]
     resources = [local.failures_arn]
   }
 
   statement {
-    sid       = "EncryptWhatFailed"
+    sid       = "EncryptFailures"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 

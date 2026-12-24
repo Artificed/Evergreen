@@ -29,7 +29,7 @@ data "aws_iam_policy_document" "evals_trust" {
 
 data "aws_iam_policy_document" "evals" {
   statement {
-    sid       = "AskOneModel"
+    sid       = "InvokeModel"
     actions   = ["bedrock:InvokeModel"]
     resources = [local.assistant_model_arn]
   }

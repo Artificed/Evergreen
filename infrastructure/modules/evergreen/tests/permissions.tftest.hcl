@@ -204,16 +204,17 @@ run "every_role_can_only_do_its_own_work" {
         ]
       ]
       ])) == toset([
-      "ContinuingAStepOnlyAcceptsAllResources *",
-      "ListingStreamsOnlyAcceptsAllResources *",
+      "CheckForAttacks *",
+      "ContinueWorkflows *",
+      "DeleteUsers arn:aws:cognito-idp:us-east-1:123456789012:userpool/*",
+      "DeliverLogs *",
+      "DescribeWorkflows arn:aws:states:us-east-1:123456789012:execution:evergreen-pr-12-late-payments:*",
+      "ListStreams *",
+      "ManageUsers arn:aws:cognito-idp:us-east-1:123456789012:userpool/*",
+      "ReadMetrics *",
       "ReadTheStream arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/stream/*",
-      "ReadingMetricsOnlyAcceptsAllResources *",
       "ScheduleWakeUps arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-pr-12-wake-ups/*",
-      "SeeWhetherWorkflowsAreRunning arn:aws:states:us-east-1:123456789012:execution:evergreen-pr-12-late-payments:*",
-      "SendingLogsOnlyAcceptsAllResources *",
-      "TheAttackCheckOnlyAcceptsAllResources *",
-      "UserPoolsHaveRandomIdsSoTheTagDecides arn:aws:cognito-idp:us-east-1:123456789012:userpool/*",
-      "XRayOnlyAcceptsAllResources *",
+      "SendTraces *",
     ])
     error_message = "Every other statement has to name its exact resources."
   }

@@ -53,8 +53,8 @@ run "every_environment_only_reaches_its_own_site" {
       ]
       } == {
       for environment in var.environments : environment => [
-        "CreatingOriginAccessControlsOnlyAcceptsAllResources",
-        "OriginAccessControlsCanOnlyBeDeletedWhenNobodyUsesThem",
+        "CreateOriginAccessControls",
+        "DeleteOriginAccessControls",
       ]
     }
     error_message = "Every other statement has to name the environment in its resources or in a condition."

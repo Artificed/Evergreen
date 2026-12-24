@@ -20,8 +20,8 @@ data "aws_iam_policy_document" "assistant" {
 
   dynamic "statement" {
     for_each = {
-      ReadQuestions               = { action = "dynamodb:GetItem", rows = ["CUSTOMER#*"] }
-      GiveBackMoneyThatWasNotUsed = { action = "dynamodb:UpdateItem", rows = ["LIMIT#ASSISTANT#*"] }
+      ReadQuestions          = { action = "dynamodb:GetItem", rows = ["CUSTOMER#*"] }
+      ReleaseAssistantBudget = { action = "dynamodb:UpdateItem", rows = ["LIMIT#ASSISTANT#*"] }
     }
 
     content {
@@ -44,7 +44,7 @@ data "aws_iam_policy_document" "assistant" {
   }
 
   statement {
-    sid       = "AllowTheNextQuestionOnlyInOneTransaction"
+    sid       = "UpdateQuestions"
     actions   = ["dynamodb:UpdateItem"]
     resources = [module.table.arn]
 
@@ -86,13 +86,13 @@ data "aws_iam_policy_document" "assistant" {
   }
 
   statement {
-    sid       = "AskOneModel"
+    sid       = "InvokeModel"
     actions   = ["bedrock:InvokeModel"]
     resources = [local.assistant_model_arn]
   }
 
   statement {
-    sid       = "TheAttackCheckOnlyAcceptsAllResources"
+    sid       = "CheckForAttacks"
     actions   = ["bedrock:InvokeGuardrailChecks"]
     resources = ["*"]
   }

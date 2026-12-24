@@ -54,7 +54,7 @@ data "aws_iam_policy_document" "late_payments" {
   }
 
   statement {
-    sid       = "EncryptLogsOnTheirWay"
+    sid       = "EncryptLogs"
     actions   = ["kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -66,7 +66,7 @@ data "aws_iam_policy_document" "late_payments" {
   }
 
   statement {
-    sid = "SendingLogsOnlyAcceptsAllResources"
+    sid = "DeliverLogs"
     actions = [
       "logs:CreateLogDelivery",
       "logs:DeleteLogDelivery",
@@ -81,7 +81,7 @@ data "aws_iam_policy_document" "late_payments" {
   }
 
   statement {
-    sid = "XRayOnlyAcceptsAllResources"
+    sid = "SendTraces"
     actions = [
       "xray:GetSamplingRules",
       "xray:GetSamplingTargets",

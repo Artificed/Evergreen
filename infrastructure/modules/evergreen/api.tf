@@ -13,12 +13,12 @@ locals {
 data "aws_iam_policy_document" "api" {
   dynamic "statement" {
     for_each = {
-      ReadCustomers                = { actions = ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:Query"], rows = ["CUSTOMER#*"] }
-      FindCustomersByTheirStripeId = { actions = ["dynamodb:GetItem"], rows = ["STRIPE#*"] }
-      CountDemoAccounts            = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#DEMO#*"] }
-      SetMoneyAsideForAnswers      = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#ASSISTANT#*"] }
-      SeeTheHealthOfTheSite        = { actions = ["dynamodb:GetItem", "dynamodb:Query"], rows = ["HEALTH", "RECONCILIATION"] }
-      KeepPlanChanges              = { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], rows = ["CHANGE#*"] }
+      ReadCustomers           = { actions = ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:Query"], rows = ["CUSTOMER#*"] }
+      FindCustomersByStripeId = { actions = ["dynamodb:GetItem"], rows = ["STRIPE#*"] }
+      CountDemoAccounts       = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#DEMO#*"] }
+      ReserveAssistantBudget  = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#ASSISTANT#*"] }
+      ReadHealth              = { actions = ["dynamodb:GetItem", "dynamodb:Query"], rows = ["HEALTH", "RECONCILIATION"] }
+      SavePlanChanges         = { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], rows = ["CHANGE#*"] }
     }
 
     content {
@@ -47,7 +47,7 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid       = "SeeTheNextStepOfWorkflowsWithoutTheirTokens"
+    sid       = "ReadWorkflowSteps"
     actions   = ["dynamodb:Query"]
     resources = [module.table.arn]
 
@@ -77,15 +77,15 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid       = "SeeWhetherWorkflowsAreRunning"
+    sid       = "DescribeWorkflows"
     actions   = ["states:DescribeExecution"]
     resources = ["${replace(local.late_payments_arn, ":stateMachine:", ":execution:")}:*"]
   }
 
   dynamic "statement" {
     for_each = {
-      SaveCustomersOnlyInOneTransaction   = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*", "STRIPE#*"] }
-      ChangeQuestionsOnlyInOneTransaction = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
+      SaveCustomers   = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*", "STRIPE#*"] }
+      UpdateQuestions = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
     }
 
     content {
@@ -114,13 +114,13 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid       = "KeepAnswers"
+    sid       = "SaveIdempotencyRecords"
     actions   = ["dynamodb:DeleteItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [module.answers.arn]
   }
 
   statement {
-    sid       = "OpenTheTables"
+    sid       = "DecryptTables"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -138,13 +138,13 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid       = "SendEventsAgainAndQuestions"
+    sid       = "SendEventsAndQuestions"
     actions   = ["sqs:SendMessage"]
     resources = [module.events.arn, module.questions.arn]
   }
 
   statement {
-    sid = "SendFailedEventsBack"
+    sid = "RedriveFailedEvents"
     actions = [
       "sqs:DeleteMessage",
       "sqs:GetQueueAttributes",
@@ -168,7 +168,7 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid = "UserPoolsHaveRandomIdsSoTheTagDecides"
+    sid = "ManageUsers"
     actions = [
       "cognito-idp:AdminAddUserToGroup",
       "cognito-idp:AdminCreateUser",
@@ -185,13 +185,13 @@ data "aws_iam_policy_document" "api" {
   }
 
   statement {
-    sid       = "ReadTheStripeKeyAndTheVisitorSecret"
+    sid       = "ReadSecrets"
     actions   = ["ssm:GetParameter"]
     resources = local.api_secret_arns
   }
 
   statement {
-    sid       = "DecryptTheStripeKeyAndTheVisitorSecret"
+    sid       = "DecryptSecrets"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 

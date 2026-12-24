@@ -42,7 +42,7 @@ data "aws_iam_policy_document" "deploy_site" {
   for_each = var.environments
 
   statement {
-    sid = "CreatingOnlyAcceptsAllResources"
+    sid = "CreateDistributionsAndFunctions"
     actions = [
       "cloudfront:CreateDistribution",
       "cloudfront:CreateFunction",
@@ -57,7 +57,7 @@ data "aws_iam_policy_document" "deploy_site" {
   }
 
   statement {
-    sid = "DistributionsHaveRandomIdsSoTheTagDecides"
+    sid = "ManageDistributions"
     actions = concat(each.key == "preview" ? ["cloudfront:DeleteDistribution"] : [], [
       "cloudfront:UpdateDistribution",
     ])
@@ -71,7 +71,7 @@ data "aws_iam_policy_document" "deploy_site" {
   }
 
   statement {
-    sid       = "TagDistributionsWithRandomIds"
+    sid       = "TagDistributions"
     actions   = ["cloudfront:TagResource", "cloudfront:UntagResource"]
     resources = [local.distributions]
 
@@ -87,7 +87,7 @@ data "aws_iam_policy_document" "deploy_site" {
   }
 
   statement {
-    sid       = "ReadDistributionsWithRandomIds"
+    sid       = "ReadDistributions"
     actions   = local.site_read_actions.distributions
     resources = [local.distributions]
 
@@ -111,13 +111,13 @@ data "aws_iam_policy_document" "deploy_site" {
   }
 
   statement {
-    sid       = "CreatingOriginAccessControlsOnlyAcceptsAllResources"
+    sid       = "CreateOriginAccessControls"
     actions   = ["cloudfront:CreateOriginAccessControl"]
     resources = ["*"]
   }
 
   statement {
-    sid = "OriginAccessControlsCanOnlyBeDeletedWhenNobodyUsesThem"
+    sid = "DeleteOriginAccessControls"
     actions = [
       "cloudfront:DeleteOriginAccessControl",
       "cloudfront:GetOriginAccessControl",
@@ -163,7 +163,7 @@ resource "aws_iam_role_policy_attachment" "deploy_site" {
 
 data "aws_iam_policy_document" "drift_site" {
   statement {
-    sid       = "ReadDistributionsWithRandomIds"
+    sid       = "ReadDistributions"
     actions   = concat(local.site_read_actions.distributions, ["cloudfront:GetOriginAccessControl"])
     resources = [local.distributions, local.origin_access_controls]
   }
@@ -187,7 +187,7 @@ data "aws_iam_policy_document" "drift_site" {
   }
 
   statement {
-    sid       = "PlansOnlyAcceptAllResources"
+    sid       = "ReadPricingPlans"
     actions   = ["pricingplanmanager:GetSubscription"]
     resources = ["*"]
   }

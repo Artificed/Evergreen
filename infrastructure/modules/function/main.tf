@@ -26,7 +26,7 @@ data "aws_iam_policy_document" "permissions" {
   }
 
   statement {
-    sid       = "XRayOnlyAcceptsAllResources"
+    sid       = "SendTraces"
     actions   = ["xray:PutTelemetryRecords", "xray:PutTraceSegments"]
     resources = ["*"]
   }

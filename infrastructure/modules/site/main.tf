@@ -41,7 +41,7 @@ resource "aws_s3_bucket_public_access_block" "page" {
 
 data "aws_iam_policy_document" "page" {
   statement {
-    sid       = "OnlyThisSiteReadsTheFiles"
+    sid       = "ReadFiles"
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.page.arn}/*"]
 
@@ -58,7 +58,7 @@ data "aws_iam_policy_document" "page" {
   }
 
   statement {
-    sid       = "RefuseUnencryptedConnections"
+    sid       = "DenyInsecureTransport"
     effect    = "Deny"
     actions   = ["s3:*"]
     resources = [aws_s3_bucket.page.arn, "${aws_s3_bucket.page.arn}/*"]

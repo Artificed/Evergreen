@@ -82,7 +82,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "faults" {
 
 data "aws_iam_policy_document" "faults_bucket" {
   statement {
-    sid       = "RefuseUnencryptedConnections"
+    sid       = "DenyInsecureTransport"
     effect    = "Deny"
     actions   = ["s3:*"]
     resources = [local.faults_bucket_arn, "${local.faults_bucket_arn}/*"]
@@ -146,7 +146,7 @@ data "aws_iam_policy_document" "faults" {
   }
 
   statement {
-    sid       = "FindingTagsOnlyAcceptsAllResources"
+    sid       = "ReadTags"
     actions   = ["tag:GetResources"]
     resources = ["*"]
   }
@@ -226,19 +226,19 @@ data "aws_iam_policy_document" "drill" {
   count = local.has_drills
 
   statement {
-    sid       = "SignWebhooks"
+    sid       = "ReadTheSigningSecret"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:${local.regional}:parameter/evergreen/preview/stripe/webhook-secret"]
   }
 
   statement {
-    sid       = "SaveAndCheckTheCustomersOfTheDrill"
+    sid       = "UseTable"
     actions   = ["dynamodb:BatchWriteItem", "dynamodb:Scan"]
     resources = ["arn:aws:dynamodb:${local.regional}:table/${local.drill}-app"]
   }
 
   statement {
-    sid       = "UseTheKeyWithTheRightAlias"
+    sid       = "UseKey"
     actions   = ["kms:Decrypt"]
     resources = ["arn:aws:kms:${local.regional}:key/*"]
 
@@ -256,7 +256,7 @@ data "aws_iam_policy_document" "drill" {
   }
 
   statement {
-    sid       = "SeeWhatStillWaits"
+    sid       = "ReadQueues"
     actions   = ["sqs:GetQueueAttributes", "sqs:GetQueueUrl"]
     resources = ["arn:aws:sqs:${local.regional}:${local.drill}-events*"]
   }
@@ -271,13 +271,13 @@ data "aws_iam_policy_document" "drill" {
   }
 
   statement {
-    sid       = "FollowExperiments"
+    sid       = "ReadExperiments"
     actions   = ["fis:GetExperiment"]
     resources = ["arn:aws:fis:${local.regional}:experiment/*"]
   }
 
   statement {
-    sid       = "FindingExperimentsOnlyAcceptsAllResources"
+    sid       = "ListExperimentTemplates"
     actions   = ["fis:ListExperimentTemplates"]
     resources = ["*"]
   }

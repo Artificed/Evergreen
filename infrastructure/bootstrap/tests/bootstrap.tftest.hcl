@@ -83,7 +83,7 @@ run "every_new_role_needs_the_boundary" {
   assert {
     condition = {
       for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
-        for statement in policy.statement : tolist(one(statement.condition).values) if statement.sid == "GrantOnlyInsideTheBoundary"
+        for statement in policy.statement : tolist(one(statement.condition).values) if statement.sid == "ManageRolePolicies"
       ])
       } == {
       preview    = ["arn:aws:iam::123456789012:policy/evergreen-boundary-preview"]
@@ -122,40 +122,40 @@ run "every_environment_only_reaches_its_own_resources" {
       ]
       ]) == [
       "preview ReadTriggerTags",
-      "preview FindingDeletedTriggersOnlyAcceptsAllResources",
-      "preview UseTheLayerThatBreaksFunctions",
-      "preview ReadUserPoolsWithRandomIds",
-      "preview TheseOnlyAcceptAllResources",
-      "preview CheckingAWorkflowOnlyAcceptsAllResources",
-      "preview UseTheRolloutsThatAwsOffers",
-      "preview TheseOnlyAcceptAllResources",
-      "preview CodeDeployAsksForEveryAlarm",
+      "preview ReadTriggers",
+      "preview UseFaultLayer",
+      "preview ReadUserPools",
+      "preview ActionsWithoutResources",
+      "preview ValidateWorkflows",
+      "preview ReadDeploymentConfigs",
+      "preview ActionsWithoutResources",
+      "preview ReadAlarms",
       "production ReadTriggerTags",
-      "production FindingDeletedTriggersOnlyAcceptsAllResources",
-      "production ReadUserPoolsWithRandomIds",
-      "production TheseOnlyAcceptAllResources",
-      "production CheckingAWorkflowOnlyAcceptsAllResources",
-      "production UseTheRolloutsThatAwsOffers",
-      "production StoppingARolloutOnlyAcceptsAllResources",
-      "production SavedQueriesOnlyAcceptAllResources",
-      "production UseTheRulesThatAwsKeepsUpToDate",
-      "production PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne",
-      "production CheckingASiteBeforeItsPlanStartsOnlyAcceptsAllResources",
-      "production TheseOnlyAcceptAllResources",
-      "production CodeDeployAsksForEveryAlarm",
+      "production ReadTriggers",
+      "production ReadUserPools",
+      "production ActionsWithoutResources",
+      "production ValidateWorkflows",
+      "production ReadDeploymentConfigs",
+      "production StopDeployments",
+      "production ManageSavedQueries",
+      "production UseManagedRuleGroups",
+      "production ManagePricingPlans",
+      "production ReadMetricsAndProtections",
+      "production ActionsWithoutResources",
+      "production ReadAlarms",
       "staging ReadTriggerTags",
-      "staging FindingDeletedTriggersOnlyAcceptsAllResources",
-      "staging ReadUserPoolsWithRandomIds",
-      "staging TheseOnlyAcceptAllResources",
-      "staging CheckingAWorkflowOnlyAcceptsAllResources",
-      "staging UseTheRolloutsThatAwsOffers",
-      "staging StoppingARolloutOnlyAcceptsAllResources",
-      "staging SavedQueriesOnlyAcceptAllResources",
-      "staging UseTheRulesThatAwsKeepsUpToDate",
-      "staging PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne",
-      "staging CheckingASiteBeforeItsPlanStartsOnlyAcceptsAllResources",
-      "staging TheseOnlyAcceptAllResources",
-      "staging CodeDeployAsksForEveryAlarm",
+      "staging ReadTriggers",
+      "staging ReadUserPools",
+      "staging ActionsWithoutResources",
+      "staging ValidateWorkflows",
+      "staging ReadDeploymentConfigs",
+      "staging StopDeployments",
+      "staging ManageSavedQueries",
+      "staging UseManagedRuleGroups",
+      "staging ManagePricingPlans",
+      "staging ReadMetricsAndProtections",
+      "staging ActionsWithoutResources",
+      "staging ReadAlarms",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
   }
@@ -237,7 +237,7 @@ run "triggers_only_start_functions_of_the_same_environment" {
       }
       } == {
       for environment, name in { preview = "pr-*", staging = "staging", production = "production" } : environment => {
-        CreatingTriggersOnlyAcceptsAllResources = toset([
+        CreateTriggers = toset([
           "ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-${trimsuffix(name, "-*")}-*",
         ])
         ChangeTriggers = toset([
@@ -694,7 +694,7 @@ run "apis_are_separated_by_their_tag" {
           for condition in statement.condition :
           "${statement.effect} ${one(statement.actions)} ${condition.test} ${condition.variable} ${one(condition.values)}"
           if condition.test == "StringNotLike"
-        ] if statement.sid == "LeaveOtherEnvironmentsAlone"
+        ] if statement.sid == "DenyOtherEnvironments"
       ])
       } == {
       preview    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment pr-*"]
