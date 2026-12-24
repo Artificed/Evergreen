@@ -1,6 +1,6 @@
 # Errors use up the budget too fast
 
-One of these alarms went off on production. The fast ones look at the last hour, and the slow ones at the last 24 hours. [How they are measured](../adr/0067-the-objectives-are-counted-in-the-logs.md) and [when they go off](../adr/0068-an-alert-means-that-the-error-budget-is-used-too-fast.md) is in the decision records.
+One of these alarms went off on production. The fast ones look at the last hour, and the slow ones at the last 24 hours.
 
 | Alarm | What the customers notice |
 | --- | --- |

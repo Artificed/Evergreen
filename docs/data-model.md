@@ -62,7 +62,7 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 - The lookup is a row and not an index, because an index is updated a moment later than the table. A customer's first event could arrive in that moment.
 - Previews and the lock have a key of their own, so the API may write them without a permission for the rows of a customer. It may only write those in the transaction that adds a new customer.
 - The late payment workflow always asks about one customer, so the waits of a customer are stored together and need no index.
-- [The canary](adr/0065-a-canary-visits-like-a-customer.md) keeps its cookies in its row, like a browser, and whether Stripe's event about the skipped day has arrived.
+- The canary keeps its cookies in its row, like a browser, and whether Stripe's event about the skipped day has arrived.
 
 ## Lists
 
@@ -106,7 +106,7 @@ DynamoDB deletes expired rows some time after `expires_at`, so code that lists r
 | `NOW#ACCESS` | What was decided from it: the plan, the features, whether it's read only, the banner and `valid_until` |
 | `NOW#CARD` | The card that makes the next payment fail, and since when. It's empty again after the customer has added another card |
 | `NOW#MOVE` | Where the test clock is going, and when to stop waiting for it |
-| `NOW#EXPERIMENT` | The last [experiment](adr/0047-experiments-use-the-real-queue.md): its kind, how many events were sent, the numbers of those that were handled and of those that changed something, and the event that crashed |
+| `NOW#EXPERIMENT` | The last experiment: its kind, how many events were sent, the numbers of those that were handled and of those that changed something, and the event that crashed |
 | `TIMELINE#...` | One entry for each event, with its source, the state before and after it, the list of fields that changed, the invoices that are new or different, how many tries it took, and whether it had been handled before |
 | `INVOICE#...` | The number, status, amounts and lines of one invoice, and the links to its page and PDF at Stripe |
 | `INBOX#...` | The kind, subject and text of an email, and the time on the customer's clock when it was due |
@@ -132,7 +132,7 @@ The processor saves everything about an event in one transaction, so either all 
 
 Evergreen's own steps, like a reminder, are saved in the same way. They have a new `DONE#` row in place of `done_at`, so a step that comes again is refused, and an email for the inbox in place of the invoices.
 
-[The nightly comparison](adr/0066-a-nightly-comparison-finds-what-the-events-missed.md) saves a correction in the same way too, without `done_at`. When a profile, a lookup or `NOW#SUBSCRIPTION` was missing, the row is only written if it's still missing.
+The nightly comparison saves a correction in the same way too, without `done_at`. When a profile, a lookup or `NOW#SUBSCRIPTION` was missing, the row is only written if it's still missing.
 
 A message is kept for 30 days, or as long as the customer when it's a demo customer. When `publish_again.py` sends a message again, it moves the row to the current time.
 

@@ -11,7 +11,7 @@ Copy `infrastructure/bootstrap/example.tfvars` to `account.tfvars` in the same f
 - `github_repository` has both names with their IDs. `gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub` shows it in `sub_claim_prefix`, after `repo:`.
 - An account can only have one GitHub OIDC provider. Add `create_github_provider = false` if it already has one.
 - `alert_email` gets an email when an alarm goes off on staging or production. AWS sends that address a confirmation email for each of the two alert topics first, and the alerts only arrive after the link in it has been clicked. Nobody gets alerts when it's left out.
-- Production has [its own AWS account](adr/0054-production-has-its-own-aws-account.md), so these steps are done in both accounts and each one gets its own `environments`.
+- Production has its own AWS account, so these steps are done in both accounts and each one gets its own `environments`.
 
 An account that [AWS Organizations creates](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_create.html) has a role for the admins of the first one. This profile in `~/.aws/config` uses it:
 
@@ -92,7 +92,7 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 
 ## 3. Stripe
 
-All environments [share one Stripe sandbox](adr/0055-every-environment-shares-one-stripe-sandbox.md), because an environment skips the events of customers that it doesn't know. Without a sandbox nobody can start a demo account, and a deployment fails in its last step, because [the canary](adr/0065-a-canary-visits-like-a-customer.md) needs one.
+All environments share one Stripe sandbox, because an environment skips the events of customers that it doesn't know. Without a sandbox nobody can start a demo account, and a deployment fails in its last step, because the canary needs one.
 
 Create the sandbox in the Stripe Dashboard and open its [retry settings](https://dashboard.stripe.com/revenue_recovery/retries). When all retries for a payment fail, the subscription should be canceled.
 

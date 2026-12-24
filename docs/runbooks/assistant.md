@@ -6,7 +6,7 @@
 | `evergreen-<environment>-assistant-budget` | The assistant has used 80% of the money for one day |
 | `evergreen-<environment>-questions-dead-letters` | The function `assistant` has crashed 3 times with the same question |
 
-A customer without an answer reads that the assistant couldn't answer, and can send the question to a person. The billing works without the assistant, because questions have [their own queue and function](../adr/0056-questions-have-a-queue-of-their-own.md). Questions that customers send to a person are on the operator page of the environment, at `/operator`.
+A customer without an answer reads that the assistant couldn't answer, and can send the question to a person. The billing works without the assistant, because questions have their own queue and function. Questions that customers send to a person are on the operator page of the environment, at `/operator`.
 
 ## 1. Find out why
 
@@ -20,7 +20,7 @@ filter message = "Handled a question"
 | `ending` | What it means |
 | --- | --- |
 | `answered` | The customer got an answer |
-| `blocked` | [The attack check](../adr/0062-the-attack-check-is-only-a-first-filter.md) stopped the question |
+| `blocked` | The attack check stopped the question |
 | `failed` | There was no answer, and `error` says why |
 | `too_late` | The question had waited for more than 30 seconds, or it was over before the answer was ready |
 | `repeat`, `gone` | The question already had an answer, or the demo account has expired |
@@ -36,7 +36,7 @@ filter message = "Handled a question"
 
 When there are no lines like this, search for errors with `filter level = "ERROR"`. A question that crashed the function has its ID in `question_id`.
 
-When the money for the day is used up, nothing is broken. It's [$0.20 for everybody together](../adr/0061-the-money-for-an-answer-is-set-aside-first.md), and the next day starts at midnight UTC. This shows who used it:
+When the money for the day is used up, nothing is broken. It's $0.20 for everybody together, and the next day starts at midnight UTC. This shows who used it:
 
 ```text
 filter message = "Handled a question"
