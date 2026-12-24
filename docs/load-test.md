@@ -1,6 +1,6 @@
 # Load tests
 
-The workflow **Load test** makes a copy of staging with a fake Stripe, sends it webhooks and deletes it again. Stripe asks people not to load test their sandbox, so none of it reaches Stripe.
+The workflow **Load test** makes a preview with a fake Stripe, sends it webhooks and deletes it again. A preview has the same functions, queues and tables as staging, but no firewall and no alarms. Stripe asks people not to load test their sandbox, so none of it reaches Stripe.
 
 ## Results
 
