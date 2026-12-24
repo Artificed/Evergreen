@@ -106,7 +106,7 @@ variables {
   log_retention_days = 3
 }
 
-run "names_carry_the_environment" {
+run "names_match_the_deploy_role" {
   command = apply
 
   assert {
@@ -141,7 +141,7 @@ run "names_carry_the_environment" {
         module.site.bucket,
       ] : startswith(name, "evergreen-pr-12-")
     ])
-    error_message = "Every name has to match the pattern that the deploy role is allowed to manage."
+    error_message = "Every name has to start with evergreen-pr-12-, otherwise the deploy role can't manage it."
   }
 }
 
@@ -150,11 +150,11 @@ run "previews_have_no_firewall" {
 
   assert {
     condition     = length(module.firewall) == 0 && length(aws_pricingplanmanager_subscription.site) == 0
-    error_message = "An account can only have three sites with a free plan."
+    error_message = "A preview can't have a firewall, because an account can only have three free plans."
   }
 }
 
-run "the_free_plan_pays_for_the_firewall" {
+run "the_free_plan_includes_the_firewall" {
   command = apply
 
   variables {
@@ -164,7 +164,7 @@ run "the_free_plan_pays_for_the_firewall" {
 
   assert {
     condition     = one(aws_pricingplanmanager_subscription.site[*].resource_arns) == toset([module.site.arn, one(module.firewall[*].arn)])
-    error_message = "A firewall outside of the plan has a monthly price."
+    error_message = "The firewall has to be in the free plan of the site, otherwise it has a monthly price."
   }
 }
 
@@ -182,7 +182,7 @@ run "production_has_its_own_key" {
   }
 }
 
-run "the_openapi_file_says_who_may_use_a_route" {
+run "roles_and_limits_come_from_the_openapi_file" {
   command = apply
 
   assert {
@@ -194,7 +194,7 @@ run "the_openapi_file_says_who_may_use_a_route" {
       "POST /v1/portal"             = "guest"
       "GET /v1/admin/customers"     = "guest operator"
     }
-    error_message = "A route without a word about its security has to stay closed."
+    error_message = "A route without security in the file can only be for operators."
   }
 
   assert {
@@ -206,7 +206,7 @@ run "the_openapi_file_says_who_may_use_a_route" {
       "POST /v1/portal"             = 40
       "GET /v1/admin/customers"     = 40
     }
-    error_message = "What anybody can start needs a low limit."
+    error_message = "Every route without a login needs the strict limit, apart from GET."
   }
 }
 
@@ -224,7 +224,7 @@ run "previews_have_no_monitoring" {
   }
 }
 
-run "staging_sends_alerts" {
+run "every_alarm_sends_alerts" {
   command = apply
 
   variables {
@@ -266,11 +266,11 @@ run "staging_sends_alerts" {
       "evergreen-staging-rollout",
       "evergreen-staging-unpublished",
     ])
-    error_message = "The dashboard shows the alarms of this list, so none can be missing."
+    error_message = "The list has to have every alarm, because the dashboard and the reporter use it."
   }
 }
 
-run "a_flood_costs_money_even_when_every_request_is_refused" {
+run "flood_alarm_counts_every_request" {
   command = apply
 
   variables {
@@ -283,11 +283,11 @@ run "a_flood_costs_money_even_when_every_request_is_refused" {
       one(aws_cloudwatch_metric_alarm.flood[*].metric_name) == "Count" &&
       one(aws_cloudwatch_metric_alarm.flood[*].dimensions) == tomap({ ApiId = module.http_api.id })
     )
-    error_message = "The alarm has to count every request to the API, also the ones that don't come through the site."
+    error_message = "The alarm has to count every request to the API, also the refused ones."
   }
 }
 
-run "staging_is_measured_without_alerts" {
+run "every_promise_starts_with_its_goal" {
   command = apply
 
   variables {
@@ -297,11 +297,11 @@ run "staging_is_measured_without_alerts" {
 
   assert {
     condition     = alltrue([for objective in local.objectives : startswith(objective.promise, "${objective.goal * 100}% of the ")])
-    error_message = "An alert can't promise something else than what is measured."
+    error_message = "Every promise has to start with the goal that is measured."
   }
 }
 
-run "one_dashboard_shows_everything" {
+run "the_dashboard_is_free_and_shows_every_alarm" {
   command = apply
 
   variables {
@@ -311,7 +311,7 @@ run "one_dashboard_shows_everything" {
 
   assert {
     condition     = length(flatten([for graph in local.graphs : [for metric in graph.metrics : metric[0] if can(tostring(metric[0]))]])) <= 50
-    error_message = "A dashboard is only free with up to 50 metrics."
+    error_message = "A dashboard with more than 50 metrics has a price."
   }
 
   assert {
@@ -322,7 +322,7 @@ run "one_dashboard_shows_everything" {
   }
 }
 
-run "the_live_site_watches_its_error_budgets" {
+run "production_has_burn_rate_alarms" {
   command = apply
 
   variables {
@@ -336,24 +336,24 @@ run "the_live_site_watches_its_error_budgets" {
   }
 }
 
-run "everything_starts_the_version_with_the_traffic" {
+run "every_trigger_uses_the_alias" {
   command = apply
 
   assert {
     condition = [
       for trigger in [aws_lambda_event_source_mapping.events, aws_lambda_event_source_mapping.messages, aws_lambda_event_source_mapping.questions] : trigger.function_name
     ] == [module.processor.arn, module.publisher.arn, module.assistant.arn]
-    error_message = "A queue that skips the alias would start a release that nobody has tried yet."
+    error_message = "Every queue and stream has to start the alias of its function."
   }
 
   assert {
     condition     = alltrue([for function in values(local.functions) : endswith(function.arn, ":live")])
-    error_message = "The ARN that everything uses has to have the alias."
+    error_message = "The ARN of every function has to end with its alias."
   }
 
   assert {
     condition     = local.watcher_arn == module.watcher.arn
-    error_message = "A schedule has to wake up the watcher of this environment."
+    error_message = "The wake-up schedules need the ARN of the watcher."
   }
 }
 
@@ -384,12 +384,12 @@ run "what_started_without_the_alias_can_still_finish" {
   }
 }
 
-run "the_workflow_keeps_its_tokens_to_itself" {
+run "workflow_data_is_encrypted_and_not_logged" {
   command = apply
 
   assert {
     condition     = one(aws_sfn_state_machine.late_payments.logging_configuration).include_execution_data == false
-    error_message = "The logs show every step, but the data has the tokens that continue them."
+    error_message = "The logs can't have the data, because it has the tokens that continue a step."
   }
 
   assert {
@@ -397,11 +397,11 @@ run "the_workflow_keeps_its_tokens_to_itself" {
       one(aws_sfn_state_machine.late_payments.encryption_configuration).type == "CUSTOMER_MANAGED_KMS_KEY" &&
       one(aws_sfn_state_machine.late_payments.encryption_configuration).kms_key_id == data.aws_kms_key.data.arn
     )
-    error_message = "The data of a run has to be encrypted with our own key."
+    error_message = "The data of a workflow has to be encrypted with the KMS key."
   }
 }
 
-run "no_listener_hears_what_evergreen_did_itself" {
+run "listeners_ignore_events_of_the_workflow" {
   command = apply
 
   assert {
@@ -409,12 +409,12 @@ run "no_listener_hears_what_evergreen_did_itself" {
       for listener in ["notifier", "watcher"] :
       local.patterns[listener].detail.event.source == ["stripe", "reconciliation"]
     ])
-    error_message = "A step of the workflow would start the function that made it again."
+    error_message = "The notifier and the watcher can't react to an event that the workflow made."
   }
 
   assert {
     condition     = local.patterns.refunder.detail.event == { source = ["evergreen"], type = ["refund.approved"] }
-    error_message = "Only the approval of a person sends money back."
+    error_message = "Only an approved refund can start the refunder."
   }
 }
 

@@ -175,7 +175,7 @@ run "every_role_can_only_do_its_own_work" {
       ])
       webhook = tolist(["dynamodb:UpdateItem", "kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage", "ssm:GetParameter"])
     }
-    error_message = "A role got something that its function doesn't need, or lost something that it does."
+    error_message = "Every role can only have the actions that its function needs."
   }
 
   assert {
@@ -292,7 +292,7 @@ run "roles_only_reach_users_of_their_own_environment" {
   }
 }
 
-run "the_reporter_of_staging_sees_every_alarm" {
+run "the_reporter_can_read_every_alarm" {
   command = plan
 
   variables {
@@ -305,7 +305,7 @@ run "the_reporter_of_staging_sees_every_alarm" {
       for statement in jsondecode(data.aws_iam_policy_document.reporter.json).Statement : sort(statement.Resource)
       if statement.Action == "cloudwatch:DescribeAlarms"
     ]) == sort([for name in local.alarms : "arn:aws:cloudwatch:us-east-1:123456789012:alarm:${name}"])
-    error_message = "The page shows all alarms, so the reporter has to be allowed to read each of them."
+    error_message = "The reporter needs the permission to read every alarm."
   }
 }
 
@@ -438,7 +438,7 @@ run "every_role_only_reaches_its_own_rows" {
         if can(statement.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"])
       ]
     ]))
-    error_message = "A request without a row would otherwise pass the check."
+    error_message = "Every statement about rows needs the Null condition, otherwise a request without a row passes."
   }
 
   assert {
@@ -471,7 +471,7 @@ run "every_role_only_reaches_its_own_rows" {
   }
 }
 
-run "the_queue_for_failures_only_takes_events_of_our_rules" {
+run "only_rules_of_the_environment_can_use_the_failure_queue" {
   command = plan
 
   assert {
@@ -498,7 +498,7 @@ run "the_queue_for_failures_only_takes_events_of_our_rules" {
           }
         }
     }]
-    error_message = "A rule of another environment or account can't write into the queue."
+    error_message = "Only the rules of this environment can send messages to the queue."
   }
 
   assert {
@@ -506,7 +506,7 @@ run "the_queue_for_failures_only_takes_events_of_our_rules" {
       for queue in [aws_sqs_queue.failures, aws_sqs_queue.unpublished] :
       jsondecode(queue.redrive_allow_policy) == { redrivePermission = "denyAll" }
     ])
-    error_message = "By default, every queue of the account can put its failed messages into these two."
+    error_message = "No other queue can use these two as its dead-letter queue."
   }
 }
 
@@ -529,7 +529,7 @@ run "only_the_service_can_use_each_role" {
         ArnEquals    = { "aws:SourceArn" = "arn:aws:scheduler:us-east-1:123456789012:schedule-group/evergreen-pr-12-wake-ups" }
       }]
     }
-    error_message = "A workflow or a schedule of another environment can't borrow the role."
+    error_message = "Only the workflow and the schedules of this environment can use the roles."
   }
 
   assert {
