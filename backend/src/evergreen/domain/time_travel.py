@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from evergreen.domain.invoices import DueInvoice
 from evergreen.domain.subscriptions import Subscription
 
 DRAFT_LASTS = timedelta(hours=1)
@@ -26,9 +25,9 @@ def after_the_renewal(subscription: Subscription) -> datetime:
     return subscription.period_end + DRAFT_LASTS + PAYMENT_LASTS
 
 
-def after_the_next_payment(subscription: Subscription, due: DueInvoice | None) -> datetime:
-    if due and not subscription.cancel_at:
-        return due.charged_at + PAYMENT_LASTS
+def after_the_next_payment(subscription: Subscription) -> datetime:
+    if subscription.due_invoice and not subscription.cancel_at:
+        return subscription.due_invoice.charged_at + PAYMENT_LASTS
     return after_the_renewal(subscription)
 
 

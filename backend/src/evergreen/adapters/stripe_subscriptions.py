@@ -8,9 +8,9 @@ from stripe import StripeClient
 from evergreen.adapters.stripe_billing import (
     REFUNDED_PRODUCT,
     clock_time,
-    due_invoice,
     invoices_of,
     moment,
+    newest_invoice,
     plan_item,
     portal_id,
     price_id,
@@ -22,7 +22,7 @@ from evergreen.adapters.stripe_billing import (
 from evergreen.adapters.stripe_client import without_details
 from evergreen.domain.access import current
 from evergreen.domain.customers import Customer
-from evergreen.domain.invoices import DueInvoice, Invoice, charged
+from evergreen.domain.invoices import Invoice, charged
 from evergreen.domain.plan_changes import (
     ALREADY_REFUNDED,
     ENDED,
@@ -55,7 +55,7 @@ BRANDING: SessionCreateParamsBrandingSettings = {
 
 
 def read_live(subscription: stripe.Subscription, time: datetime) -> Live:
-    item = plan_item(subscription)
+    item, newest = plan_item(subscription), newest_invoice(subscription)
     facts = {
         "id": subscription.id,
         "status": subscription.status,
@@ -63,7 +63,7 @@ def read_live(subscription: stripe.Subscription, time: datetime) -> Live:
         "quantity": item.quantity,
         "period_start": item.current_period_start,
         "cancel_at": subscription.cancel_at,
-        "latest_invoice": str(subscription.latest_invoice),
+        "latest_invoice": str(newest and newest.id),
     }
     return Live(read_subscription(subscription), item.id, fingerprint(facts), time)
 
@@ -89,14 +89,6 @@ class StripeSubscriptions:
     @without_details()
     def invoices(self, customer: Customer) -> tuple[Invoice, ...]:
         return read_invoices(invoices_of(self._client(), customer))
-
-    @without_details()
-    def due_invoice(self, live: Live) -> DueInvoice | None:
-        subscription_id = live.subscription.id
-        drafts = self._client().v1.invoices.list(
-            {"subscription": subscription_id, "status": "draft"}
-        )
-        return due_invoice(drafts.data, subscription_id)
 
     @without_details()
     def price(

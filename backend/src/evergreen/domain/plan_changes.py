@@ -124,4 +124,6 @@ def check_change(live: Live | None, choice: Choice) -> Live:
     renews = check_renews(live)
     if renews.choice == choice:
         raise RefusedError(Refusal.SAME_PLAN)
+    if renews.subscription.due_invoice:
+        raise RefusedError(Refusal.PAYMENT_DUE)
     return renews

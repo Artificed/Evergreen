@@ -186,7 +186,8 @@ class FakeStripe(HTTPClient):
         if clock := fields.get("test_clock"):
             on_it = {id_ for id_, row in self.customers.items() if row.get("test_clock") == clock}
             return listed(row for row in self.subscriptions.values() if row["customer"] in on_it)
-        return listed(self.of_customer(self.subscriptions, fields["customer"]))
+        rows = self.of_customer(self.subscriptions, fields["customer"])
+        return listed({**row, "latest_invoice": self.newest_invoice(row)} for row in rows)
 
     def answer_credit_notes(self, method: str, _path: list[str], fields: dict[str, str]) -> Row:
         invoice = fields["invoice"]
@@ -342,6 +343,11 @@ class FakeStripe(HTTPClient):
         if fields.get("trial_end") == "now":
             row |= {"status": "active", "trial_end": None}
         return {**row, "latest_invoice": invoice}
+
+    def newest_invoice(self, subscription: Row) -> Row:
+        newest = subscription["latest_invoice"]
+        unknown = {"id": newest, "object": "invoice", "automatically_finalizes_at": None}
+        return self.invoices.get(newest, unknown)
 
     def credit(self, customer: str) -> int:
         rows = (row for row in self.invoices.values() if row.get("customer") == customer)

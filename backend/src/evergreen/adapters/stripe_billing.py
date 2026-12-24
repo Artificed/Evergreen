@@ -1,5 +1,4 @@
 from collections.abc import Callable, Iterable
-from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -123,12 +122,16 @@ def read_invoices(listed: Iterable[stripe.Invoice]) -> tuple[Invoice, ...]:
     )
 
 
-def due_invoice(listed: Iterable[stripe.Invoice], subscription_id: str) -> DueInvoice | None:
-    for invoice in listed:
-        charged_at = invoice.automatically_finalizes_at
-        if charged_at and subscription_of(invoice) == subscription_id:
-            return DueInvoice(invoice.total, charged(invoice.amount_due), moment(charged_at))
-    return None
+def newest_invoice(subscription: stripe.Subscription) -> stripe.Invoice | None:
+    invoice = subscription.latest_invoice
+    return invoice if isinstance(invoice, stripe.Invoice) else None
+
+
+def due_invoice(newest: stripe.Invoice | None) -> DueInvoice | None:
+    if newest is None or newest.automatically_finalizes_at is None:
+        return None
+    charged_at = moment(newest.automatically_finalizes_at)
+    return DueInvoice(newest.total, charged(newest.amount_due), charged_at)
 
 
 def plan_item(subscription: stripe.Subscription) -> stripe.SubscriptionItem:
@@ -158,6 +161,7 @@ def read_subscription(
         cancel_reason=details.reason if details else None,
         ended_at=maybe_moment(subscription.ended_at),
         late_invoice=first_unpaid(own) if status is Status.PAST_DUE else None,
+        due_invoice=due_invoice(newest_invoice(subscription)),
     )
 
 
@@ -174,7 +178,7 @@ def subscriptions_of(client: StripeClient, customer: Customer) -> list[stripe.Su
             "customer": customer.stripe_id,
             "status": "all",
             "limit": 100,
-            "expand": ["data.test_clock"],
+            "expand": ["data.latest_invoice", "data.test_clock"],
         }
     )
     return list(listed.auto_paging_iter())
@@ -192,16 +196,9 @@ class StripeBilling:
     @without_details()
     def latest(self, customer: Customer) -> Latest:
         listed = subscriptions_of(self._client(), customer)
-        found = invoices_of(self._client(), customer)
-        invoices = read_invoices(found)
+        invoices = read_invoices(invoices_of(self._client(), customer))
         return Latest(
-            tuple(
-                replace(
-                    read_subscription(subscription, invoices),
-                    due_invoice=due_invoice(found, subscription.id),
-                )
-                for subscription in listed
-            ),
+            tuple(read_subscription(subscription, invoices) for subscription in listed),
             self._entitled(customer),
             self._clock(customer, listed),
             invoices,

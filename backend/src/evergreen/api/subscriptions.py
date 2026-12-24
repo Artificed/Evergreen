@@ -49,7 +49,7 @@ class Subscriptions:
     def preview(self, customer: Customer, choice: Choice) -> Preview:
         now = self.clock()
         with self.changes.one_at_a_time(customer.id, now):
-            live = self._check_change(self.billing.live(customer, now), choice)
+            live = check_change(self.billing.live(customer, now), choice)
             preview = Preview(
                 id=str(uuid4()),
                 choice=choice,
@@ -73,17 +73,11 @@ class Subscriptions:
             live = check_paid(self.billing.live(customer, now))
             if live.choice == preview.choice:
                 return preview.choice, None
-            self._check_change(live, preview.choice)
+            check_change(live, preview.choice)
             refunded = self._already_refunded(customer, live, preview.price)
             if preview.is_outdated(live) or refunded != preview.price.already_refunded:
                 raise RefusedError(Refusal.PREVIEW_OUTDATED)
             return preview.choice, self.billing.change(preview)
-
-    def _check_change(self, live: Live | None, choice: Choice) -> Live:
-        renews = check_change(live, choice)
-        if self.billing.due_invoice(renews):
-            raise RefusedError(Refusal.PAYMENT_DUE)
-        return renews
 
     def _price(self, customer: Customer, live: Live, choice: Choice) -> Price:
         price = self.billing.price(customer, live, choice)

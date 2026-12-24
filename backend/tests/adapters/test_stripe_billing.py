@@ -53,6 +53,7 @@ def subscription(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
         "cancellation_details": {"reason": None},
         "ended_at": None,
         "trial_end": None,
+        "latest_invoice": None,
         "test_clock": None,
         "items": {"object": "list", "data": items, "has_more": False},
         **changes,
@@ -147,7 +148,8 @@ def test_a_customer_without_anything_in_stripe() -> None:
                 "customer": "cus_1",
                 "status": "all",
                 "limit": "100",
-                "expand[0]": "data.test_clock",
+                "expand[0]": "data.latest_invoice",
+                "expand[1]": "data.test_clock",
             },
         ),
         ("invoices", {"customer": "cus_1", "limit": "50"}),
@@ -243,8 +245,7 @@ def test_invoices_are_in_the_order_of_their_payment_and_not_of_their_creation() 
 def test_the_draft_of_a_renewal_is_the_next_payment(amount_due: int, is_charged: int) -> None:
     draft = {**invoice(2, "draft"), "amount_due": amount_due, "automatically_finalizes_at": NOW}
     server = FakeBilling(
-        subscriptions=[subscription()],
-        invoices=[draft, invoice(1, "paid")],
+        subscriptions=[subscription(latest_invoice=draft)], invoices=[draft, invoice(1, "paid")]
     )
 
     found = latest(server)
@@ -254,16 +255,12 @@ def test_the_draft_of_a_renewal_is_the_next_payment(amount_due: int, is_charged:
 
 
 @pytest.mark.parametrize(
-    "draft",
-    [
-        invoice(2, "draft"),
-        {**invoice(2, "draft", subscription_id="sub_2"), "automatically_finalizes_at": NOW},
-        {**invoice(2, "draft", subscription_id=None), "automatically_finalizes_at": NOW},
-    ],
-    ids=["not charged by itself", "another subscription", "without a subscription"],
+    "newest",
+    [None, invoice(2, "draft"), invoice(2, "paid")],
+    ids=["no invoice", "not charged by itself", "paid"],
 )
-def test_other_drafts_are_no_payment(draft: dict[str, Any]) -> None:
-    server = FakeBilling(subscriptions=[subscription()], invoices=[draft, invoice(1, "paid")])
+def test_other_invoices_are_no_payment_that_is_due(newest: dict[str, Any] | None) -> None:
+    server = FakeBilling(subscriptions=[subscription(latest_invoice=newest)])
 
     assert latest(server).subscriptions[0].due_invoice is None
 

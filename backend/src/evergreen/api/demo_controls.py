@@ -44,7 +44,7 @@ class DemoControls:
 
     def _next_payment(self, customer: Customer, now: datetime) -> datetime:
         live = check_paid(self.billing.live(customer, now))
-        return after_the_next_payment(live.subscription, self.billing.due_invoice(live))
+        return after_the_next_payment(live.subscription)
 
     def _clock_of(self, customer: Customer) -> tuple[str, datetime]:
         if customer.clock_id is None:

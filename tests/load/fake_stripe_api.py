@@ -36,6 +36,7 @@ def subscriptions(customer: LoadCustomer) -> Iterable[Row]:
         "cancellation_details": {"reason": None},
         "ended_at": None,
         "trial_end": None,
+        "latest_invoice": next(iter(invoices(customer))),
         "test_clock": None,
         "items": listed([item]),
     }
