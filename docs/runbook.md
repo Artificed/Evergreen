@@ -1,6 +1,8 @@
 # Runbook
 
-Every alarm email links to its section here. The commands are for staging, so write `production` when the alarm came from the live site.
+Every alarm email links to its section here. The commands are for staging, so write `production` when the alarm came from the live site. They need a login to the AWS account of that environment, with `us-east-1` as the region.
+
+The dashboard `evergreen-staging-overview` in CloudWatch shows all alarms, the queues and the errors of each function. An alarm that's over is gone from `/health` on the site within 15 minutes.
 
 CloudWatch > Logs Insights > **Queries** has three saved searches for each environment: `One webhook` shows what every function did with an event, `One account` shows everything about one customer, and `Errors` shows what went wrong in any function. The operator page has the IDs to search for.
 
@@ -16,11 +18,12 @@ The canary uses the site like a visitor every 15 minutes, and it has failed thre
 
 | The error says | What is wrong |
 | --- | --- |
-| `POST /v1/demo/session answered with` | Nobody can start a demo account. With a 429, the 50 accounts of the day are used up, and it works again after midnight UTC |
-| `The session of a new demo account is already over` | Visitors get logged out |
-| `POST /webhooks/stripe answered with` | Stripe's events aren't accepted |
-| `An event wasn't applied within 60 seconds` | Events wait in the queue, or they fail |
+| `POST /v1/demo/session answered with` | Nobody can start a demo account. A 429 means that the 50 accounts of the day are used up until midnight UTC, and a 503 that [Stripe is down](#stripe-is-down). After a 500, the error of `evergreen-staging-api` is in the same list |
+| `The session of a new demo account is already over` | Visitors get logged out. When it started with a release, [go back to an older one](#rollout). Otherwise, look for a change in the user pool `evergreen-staging-users` |
+| `POST /webhooks/stripe answered with` | Stripe's events aren't accepted. After a 500, the error of `evergreen-staging-webhook` is in the same list |
+| `An event wasn't applied within 60 seconds` | Events wait in the queue, or they fail. The dashboard shows how many wait, and the last search under [webhooks, changes and access](#webhooks-changes-and-access) shows why they fail |
 | `Stripe's event about the skipped day wasn't applied` | Stripe's events don't arrive. `connect_stripe` in [Setup](setup.md#3-stripe) makes a new endpoint |
+| `An event was applied 2 times` | Repeated events aren't recognized anymore, so [go back to an older release](#rollout) |
 | `A free account can use something that only paid plans have` | The rules for the access are wrong, so [go back to an older release](#rollout) |
 
 Without an error, the function didn't run. Its schedule `evergreen-staging-canary` in EventBridge Scheduler has to be enabled.
@@ -29,17 +32,22 @@ Without an error, the function didn't run. Its schedule `evergreen-staging-canar
 
 The new release logged an error or failed the canary's visits while it got its first traffic, so all functions are back on the old one. The log of the failed step in GitHub has the reason. Merge a fix, or re-run the failed jobs when the problem was at Stripe or AWS.
 
-A release that breaks later has to be rolled back by hand, with the commit of an older one:
+A release that breaks later has to be rolled back by hand, with the full commit of an older one from **Actions > Release** in GitHub:
 
 ```sh
+eval "$(aws configure export-credentials --format env)"
 docker compose run --rm tools tools/roll-back.sh staging COMMIT
 ```
 
 When the release is still moving, stop its deployments in the CodeDeploy console first.
 
+Only the functions go back, with their code and settings. Everything else stays on the new release, like the page, the permissions, the routes and the workflow for late payments. Revert the commit on `main` after that, or the next release brings it back.
+
+A change of a permission, a route or the workflow reaches everybody before the new functions get their first 10% of the traffic, so it has to work with the release before it too.
+
 ## events-dead-letters
 
-An event has failed five times, or Stripe or AWS was down for 8 hours. The access of its customer can be wrong until their next event.
+An event has failed for good. It gets up to 100 tries in about 8 hours when the error passes by itself, like an outage of Stripe or AWS or a busy table. From the fifth try on, any other error ends it. The access of its customer can be wrong until their next event or the nightly comparison.
 
 The operator page lists the failed events with their errors. Fix the cause and press **Send everything back** there. This does the same without a login, within 14 days:
 
@@ -80,7 +88,7 @@ eval "$(aws configure export-credentials --format env)"
 docker compose run --rm script retry_failures staging
 ```
 
-When Stripe answered with a 500, a refund has to wait for the next full hour, because Stripe repeats its last answer until then.
+A refund that got a 500 from Stripe has to wait for the next full hour, because Stripe repeats that answer until then. Everything else can be tried again right away.
 
 ## unpublished
 
@@ -115,7 +123,11 @@ When nothing is wrong with the trigger, the rule `evergreen-staging-notifier` on
 
 ## reconciler
 
-The nightly comparison corrected an account that was different from Stripe, or it couldn't compare one. `/health` shows an operator which one and what was different. These are the usual reasons:
+The nightly comparison corrected an account that was different from Stripe, it couldn't compare one, or it didn't run. `/health` shows when it ran last, and an operator also sees the accounts there.
+
+When that was more than a day ago, `Errors` has the reason. Without an error, its schedule `evergreen-staging-reconciler` in EventBridge Scheduler has to be enabled. `One account` shows why an account couldn't be compared, in the line `Could not compare a customer`. Start `reconciler` by hand after that.
+
+These are the usual reasons for a difference:
 
 - Stripe couldn't deliver an event. **Event deliveries** on the page of the endpoint in Stripe's Dashboard shows the answer it got.
 - An event has failed, so it's on the operator page.
@@ -204,7 +216,14 @@ filter message = "Handled a question"
 | stats count() as questions by ending, error
 ```
 
-`ServiceUnavailableException` and `ThrottlingException` come from Amazon Bedrock and go away by themselves. With `AccessDeniedException` or `ResourceNotFoundException`, the function has lost its permission or AWS doesn't offer the model anymore. [The report](evals.md) shows which other model can take over.
+| Error | What it means |
+| --- | --- |
+| `ReadTimeoutError`, `ServiceUnavailableException`, `ThrottlingException` | Amazon Bedrock is slow or busy, which goes away by itself |
+| `AccessDeniedException`, `ResourceNotFoundException` | The function has lost its permission, or AWS doesn't offer the model anymore. [The report](evals.md) shows which other model can take over, and `infrastructure/modules/evergreen/assistant.tf` has the setting |
+| `wrong_answer` | The answer didn't pass the check against the account, and the second one didn't either |
+| `too_many_calls` | The model had four turns and still no answer to show |
+| `out_of_time` | The model needed more than 25 seconds |
+| `too_late` | The question waited for more than 30 seconds, or its answer came after a minute |
 
 This turns the assistant off. `--enabled` turns it on again, and so does the next release:
 
@@ -289,6 +308,6 @@ aws dynamodb wait table-exists --table-name evergreen-staging-app
 aws dynamodb update-table --table-name evergreen-staging-app --deletion-protection-enabled
 ```
 
-Then run the job in GitHub again that deployed the newest release. It turns on what a restored table doesn't have, like its stream and its backups, and it starts the processor again. Start `reconciler` by hand after that, and send back [the events that have failed](#events-dead-letters). One that fails again with `MissingEventError` came in during the last seconds before the table was deleted. The backup doesn't have it, and `reconciler` has already corrected its customer, so delete its message.
+Then start **Actions > Release > Run workflow** on `main` in GitHub. The release turns on what a restored table doesn't have, like its stream and its backups, and it starts the processor again. Start `reconciler` by hand after that, and send back [the events that have failed](#events-dead-letters). One that fails again with `MissingEventError` came in during the last seconds before the table was deleted. The backup doesn't have it, and `reconciler` has already corrected its customer, so delete its message.
 
-It also works without a backup. Turn the processor off, run the job and start `reconciler`. The job makes an empty table, and `reconciler` fills it with every customer who has a subscription at Stripe. The timeline, the emails, the questions and the refunds are gone then, and so are the accounts without a subscription.
+It also works without a backup. Turn the processor off, start the release and then `reconciler`. The release makes an empty table, and `reconciler` fills it with every customer who has a subscription at Stripe. The timeline, the emails, the questions and the refunds are gone then, and so are the accounts without a subscription.

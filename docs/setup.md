@@ -8,6 +8,7 @@ These steps are done once. After that, every change goes through the pipeline.
 
 Copy `example.tfvars` to `account.tfvars` in that folder and fill it in. Git ignores the copy.
 
+- `environments` lists what lives in the account: `["preview", "staging"]` in the first one and `["production"]` in the second.
 - `github_repository` has both names with their IDs. `gh api repos/OWNER/REPOSITORY/actions/oidc/customization/sub` shows them in `sub_claim_prefix`, after `repo:`.
 - `create_github_provider = false` is for an account that already has GitHub's OIDC provider.
 - `alert_email` gets a confirmation email from AWS for each alert topic, and alerts only arrive after its link has been clicked.
@@ -94,7 +95,9 @@ docker compose run --rm script save_stripe_key staging refunder
 docker compose run --rm script connect_stripe staging
 ```
 
-The first deployment of staging and production fails in its last step, because Stripe isn't connected yet. Run that job again after `connect_stripe`.
+`preview` needs the three keys too. `production` needs the keys and `connect_stripe`, in the terminal of its own account.
+
+**Actions > Release > Run workflow** on `main` starts the first deployment. In staging and in production it fails at **Shift the traffic to this release**, because Stripe isn't connected yet. Re-run the failed jobs after `connect_stripe`.
 
 - `create_catalog` creates the plans from `backend/src/evergreen/domain/plans.py` and the settings of the customer portal. It can run again after a change.
 - `save_stripe_key` refuses a key that misses a permission from the table or has full access. Functions that already run can keep using an older key for up to 5 minutes.
