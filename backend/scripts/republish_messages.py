@@ -33,7 +33,7 @@ def saved_between(
             yield from page["Items"]
 
 
-def publish_again(dynamodb: DynamoDBClient, table: str, start: datetime, end: datetime) -> int:
+def republish(dynamodb: DynamoDBClient, table: str, start: datetime, end: datetime) -> int:
     rows = list(saved_between(dynamodb, table, start, end))
     for row in rows:
         part, event_id = row["pk"]["S"].rsplit("#", 1)[1], row["sk"]["S"].split("#", 1)[1]
@@ -62,7 +62,7 @@ def empty_queue(dynamodb: DynamoDBClient, sqs: SQSClient, table: str, queue: str
             batch = json.loads(message["Body"])["DDBStreamBatchInfo"]
             first = datetime.fromisoformat(batch["approximateArrivalOfFirstRecord"])
             last = datetime.fromisoformat(batch["approximateArrivalOfLastRecord"])
-            found += publish_again(
+            found += republish(
                 dynamodb, table, first.astimezone(UTC) - MARGIN, last.astimezone(UTC) + MARGIN
             )
             sqs.delete_message(QueueUrl=queue, ReceiptHandle=message["ReceiptHandle"])

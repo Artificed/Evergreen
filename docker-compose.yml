@@ -137,10 +137,10 @@ services:
       AWS_SESSION_TOKEN:
       AWS_DEFAULT_REGION: us-east-1
 
-  publish-again:
+  republish-messages:
     <<: *backend
     profiles: [tools]
-    entrypoint: python scripts/publish_again.py
+    entrypoint: python scripts/republish_messages.py
     environment:
       PYTHONPATH: src
       AWS_ACCESS_KEY_ID:
@@ -148,10 +148,10 @@ services:
       AWS_SESSION_TOKEN:
       AWS_DEFAULT_REGION: us-east-1
 
-  copy-back:
+  restore-rows:
     <<: *backend
     profiles: [tools]
-    entrypoint: python scripts/copy_back.py
+    entrypoint: python scripts/restore_rows.py
     environment:
       PYTHONPATH: src
       AWS_ACCESS_KEY_ID:
@@ -159,10 +159,10 @@ services:
       AWS_SESSION_TOKEN:
       AWS_DEFAULT_REGION: us-east-1
 
-  try-again:
+  retry-failures:
     <<: *backend
     profiles: [tools]
-    entrypoint: python scripts/try_again.py
+    entrypoint: python scripts/retry_failures.py
     environment:
       AWS_ACCESS_KEY_ID:
       AWS_SECRET_ACCESS_KEY:

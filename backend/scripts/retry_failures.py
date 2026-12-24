@@ -31,7 +31,7 @@ def function_and_event(message: MessageTypeDef, environment: str) -> tuple[str, 
     return message["MessageAttributes"]["TARGET_ARN"]["StringValue"].split(":")[6], body
 
 
-def try_again(
+def retry(
     message: MessageTypeDef, environment: str, functions: LambdaClient, workflows: SFNClient
 ) -> str:
     body = json.loads(message["Body"])
@@ -65,7 +65,7 @@ def main() -> None:
     queue = sqs.get_queue_url(QueueName=f"evergreen-{chosen.environment}-failures")["QueueUrl"]
     found = 0
     for message in failures(sqs, queue):
-        print(try_again(message, chosen.environment, functions, workflows))
+        print(retry(message, chosen.environment, functions, workflows))
         sqs.delete_message(QueueUrl=queue, ReceiptHandle=message["ReceiptHandle"])
         found += 1
     print(f"{found} failures were in the queue.")
