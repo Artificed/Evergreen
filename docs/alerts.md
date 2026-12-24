@@ -280,6 +280,7 @@ backup=$(aws dynamodb list-backups --table-name evergreen-staging-app --backup-t
   --query 'BackupSummaries[-1].BackupArn' --output text)
 aws dynamodb restore-table-from-backup --target-table-name evergreen-staging-app --backup-arn "$backup"
 aws dynamodb wait table-exists --table-name evergreen-staging-app
+aws dynamodb update-table --table-name evergreen-staging-app --deletion-protection-enabled
 ```
 
-Then run the job in GitHub again that deployed the newest release. It turns on what a restored table doesn't have, like its stream, its backups and the protection against deleting it, and it starts the processor again. Start `reconciler` by hand after that, and send back [the events that have failed](#events-dead-letters).
+Then run the job in GitHub again that deployed the newest release. It turns on what a restored table doesn't have, like its stream and its backups, and it starts the processor again. Start `reconciler` by hand after that, and send back [the events that have failed](#events-dead-letters).
