@@ -27,7 +27,7 @@ INTRODUCTION = (
     "The live site uses {model}, which was asked each of them {times} times with version {prompt} "
     "of the prompt. Before a customer sees an answer, "
     "[a check](../backend/src/evergreen/assistant/answer_check.py) compares it with the account, "
-    "and it sent back {rejected} of the {answers} answers once."
+    "and {rejected} of the {answers} answers had to be written again."
 )
 OTHERS = " The other models were asked {questions} of the questions once, with version {prompt}."
 
