@@ -1,0 +1,634 @@
+[
+  {
+    "id": "evt_{{event}}",
+    "object": "event",
+    "api_version": "2026-11-18.endive",
+    "created": "{{now}}",
+    "data": {
+      "object": {
+        "id": "cs_test_{{shopper}}",
+        "object": "checkout.session",
+        "adaptive_pricing": {
+          "enabled": false
+        },
+        "after_expiration": null,
+        "allow_promotion_codes": null,
+        "allowed_payment_method_types": [
+          "card"
+        ],
+        "amount_subtotal": 0,
+        "amount_total": 0,
+        "automatic_tax": {
+          "address_collection_precision": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "billing_address_collection": null,
+        "branding_settings": {
+          "background_color": "#ffffff",
+          "border_style": "rounded",
+          "button_color": "#000000",
+          "display_name": "Evergreen",
+          "font_family": "pt_serif",
+          "icon": null,
+          "logo": null
+        },
+        "cancel_url": "https://example.com/{{shopper}}",
+        "client_reference_id": "{{shopper}}",
+        "client_secret": null,
+        "collected_information": {
+          "business_name": null,
+          "individual_name": null,
+          "shipping_details": null
+        },
+        "consent": null,
+        "consent_collection": null,
+        "created": "{{now}}",
+        "currency": "usd",
+        "currency_conversion": null,
+        "custom_fields": [],
+        "custom_text": {
+          "after_submit": null,
+          "shipping_address": null,
+          "submit": null,
+          "terms_of_service_acceptance": null
+        },
+        "customer": "cus_{{shopper}}",
+        "customer_account": null,
+        "customer_creation": null,
+        "customer_details": {
+          "address": {
+            "city": null,
+            "country": "US",
+            "line1": null,
+            "line2": null,
+            "postal_code": null,
+            "state": null
+          },
+          "business_name": null,
+          "email": "{{shopper}}@example.com",
+          "individual_name": null,
+          "name": "Demo visitor",
+          "phone": null,
+          "tax_exempt": "none",
+          "tax_ids": []
+        },
+        "customer_email": null,
+        "discounts": [],
+        "expires_at": "{{now}}",
+        "integration_identifier": null,
+        "invoice": "in_{{shopper}}",
+        "invoice_creation": null,
+        "livemode": false,
+        "locale": null,
+        "managed_payments": {
+          "enabled": false
+        },
+        "marketing_attributions": null,
+        "metadata": {},
+        "mode": "subscription",
+        "origin_context": null,
+        "payment_intent": null,
+        "payment_link": null,
+        "payment_method_collection": "always",
+        "payment_method_configuration_details": null,
+        "payment_method_options": {
+          "card": {
+            "request_three_d_secure": "automatic"
+          }
+        },
+        "payment_method_types": [
+          "card"
+        ],
+        "payment_status": "paid",
+        "permissions": null,
+        "phone_number_collection": {
+          "enabled": false
+        },
+        "recovered_from": null,
+        "saved_payment_method_options": {
+          "allow_redisplay_filters": [
+            "always"
+          ],
+          "payment_method_remove": "disabled",
+          "payment_method_save": null
+        },
+        "setup_intent": null,
+        "shipping_address_collection": null,
+        "shipping_cost": null,
+        "shipping_options": [],
+        "status": "complete",
+        "submit_type": null,
+        "subscription": "sub_{{shopper}}",
+        "success_url": "https://example.com/{{shopper}}",
+        "total_details": {
+          "amount_discount": 0,
+          "amount_shipping": 0,
+          "amount_tax": 0
+        },
+        "ui_mode": "hosted_page",
+        "url": null,
+        "wallet_options": {
+          "link": {
+            "display": "never"
+          }
+        }
+      }
+    },
+    "livemode": false,
+    "pending_webhooks": 0,
+    "request": {
+      "id": null,
+      "idempotency_key": null
+    },
+    "type": "checkout.session.completed"
+  },
+  {
+    "id": "evt_{{event}}",
+    "object": "event",
+    "api_version": "2026-11-18.endive",
+    "created": "{{now}}",
+    "data": {
+      "object": {
+        "id": "sub_{{shopper}}",
+        "object": "subscription",
+        "application": null,
+        "application_fee_percent": null,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null
+        },
+        "billing_cycle_anchor": "{{now}}",
+        "billing_cycle_anchor_config": null,
+        "billing_mode": {
+          "flexible": {
+            "proration_discounts": "included"
+          },
+          "type": "flexible",
+          "updated_at": 0
+        },
+        "billing_schedules": [],
+        "billing_thresholds": null,
+        "cancel_at": null,
+        "cancel_at_period_end": false,
+        "canceled_at": null,
+        "cancellation_details": {
+          "comment": null,
+          "feedback": null,
+          "feedback_option": null,
+          "reason": null
+        },
+        "collection_details": null,
+        "collection_method": "charge_automatically",
+        "created": "{{now}}",
+        "currency": "usd",
+        "customer": "cus_{{shopper}}",
+        "customer_account": null,
+        "days_until_due": null,
+        "default_payment_method": "pm_{{shopper}}",
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "ended_at": null,
+        "invoice_settings": {
+          "account_tax_ids": null,
+          "custom_fields": null,
+          "description": null,
+          "footer": null,
+          "issuer": {
+            "type": "self"
+          }
+        },
+        "items": {
+          "object": "list",
+          "data": [
+            {
+              "id": "si_{{shopper}}",
+              "object": "subscription_item",
+              "billing_thresholds": null,
+              "created": "{{now}}",
+              "current_period_end": "{{now}}",
+              "current_period_start": "{{now}}",
+              "current_trial": null,
+              "discounts": [],
+              "metadata": {},
+              "plan": {
+                "id": "price_{{shopper}}",
+                "object": "plan",
+                "active": true,
+                "amount": 1000,
+                "amount_decimal": "1000",
+                "billing_scheme": "per_unit",
+                "created": "{{now}}",
+                "currency": "usd",
+                "interval": "month",
+                "interval_count": 1,
+                "livemode": false,
+                "metadata": {},
+                "meter": null,
+                "nickname": null,
+                "product": "evergreen_pro",
+                "tiers_mode": null,
+                "transform_usage": null,
+                "trial_period_days": null,
+                "usage_type": "licensed"
+              },
+              "price": {
+                "id": "price_{{shopper}}",
+                "object": "price",
+                "active": true,
+                "billing_scheme": "per_unit",
+                "created": "{{now}}",
+                "currency": "usd",
+                "custom_unit_amount": null,
+                "livemode": false,
+                "lookup_key": "evergreen_pro_monthly",
+                "metadata": {},
+                "nickname": null,
+                "product": "evergreen_pro",
+                "recurring": {
+                  "interval": "month",
+                  "interval_count": 1,
+                  "meter": null,
+                  "trial_period_days": null,
+                  "usage_type": "licensed"
+                },
+                "tax_behavior": "unspecified",
+                "tiers_mode": null,
+                "transform_quantity": null,
+                "type": "recurring",
+                "unit_amount": 1000,
+                "unit_amount_decimal": "1000"
+              },
+              "quantity": 1,
+              "subscription": "sub_{{shopper}}",
+              "tax_rates": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "{{shopper}}"
+        },
+        "latest_invoice": "in_{{shopper}}",
+        "livemode": false,
+        "managed_payments": {
+          "enabled": false
+        },
+        "metadata": {},
+        "next_pending_invoice_item_invoice": null,
+        "on_behalf_of": null,
+        "pause_collection": null,
+        "payment_settings": {
+          "payment_method_options": {
+            "acss_debit": null,
+            "bancontact": null,
+            "billie": null,
+            "blik": null,
+            "card": {
+              "network": null,
+              "request_three_d_secure": "automatic"
+            },
+            "customer_balance": null,
+            "konbini": null,
+            "payto": null,
+            "pix": null,
+            "sepa_debit": null,
+            "upi": null,
+            "us_bank_account": null
+          },
+          "payment_method_types": [
+            "card"
+          ],
+          "save_default_payment_method": "off"
+        },
+        "pending_invoice_item_interval": null,
+        "pending_setup_intent": null,
+        "pending_update": null,
+        "plan": {
+          "id": "price_{{shopper}}",
+          "object": "plan",
+          "active": true,
+          "amount": 1000,
+          "amount_decimal": "1000",
+          "billing_scheme": "per_unit",
+          "created": "{{now}}",
+          "currency": "usd",
+          "interval": "month",
+          "interval_count": 1,
+          "livemode": false,
+          "metadata": {},
+          "meter": null,
+          "nickname": null,
+          "product": "evergreen_pro",
+          "tiers_mode": null,
+          "transform_usage": null,
+          "trial_period_days": null,
+          "usage_type": "licensed"
+        },
+        "quantity": 1,
+        "schedule": null,
+        "start_date": "{{now}}",
+        "status": "trialing",
+        "test_clock": "clock_{{shopper}}",
+        "transfer_data": null,
+        "trial_end": "{{now}}",
+        "trial_settings": {
+          "end_behavior": {
+            "billing_cycle_anchor": "now",
+            "missing_payment_method": "create_invoice"
+          }
+        },
+        "trial_start": "{{now}}"
+      }
+    },
+    "livemode": false,
+    "pending_webhooks": 0,
+    "request": {
+      "id": null,
+      "idempotency_key": "{{shopper}}"
+    },
+    "type": "customer.subscription.created"
+  },
+  {
+    "id": "evt_{{event}}",
+    "object": "event",
+    "api_version": "2026-11-18.endive",
+    "created": "{{now}}",
+    "data": {
+      "object": {
+        "id": "cus_{{shopper}}",
+        "object": "customer",
+        "address": null,
+        "balance": 0,
+        "created": "{{now}}",
+        "currency": "usd",
+        "customer_account": null,
+        "default_source": null,
+        "delinquent": false,
+        "description": null,
+        "discount": null,
+        "email": "{{shopper}}@example.com",
+        "invoice_prefix": "DRILL",
+        "invoice_settings": {
+          "custom_fields": null,
+          "default_payment_method": null,
+          "footer": null,
+          "rendering_options": null
+        },
+        "livemode": false,
+        "metadata": {
+          "customer_id": "{{shopper}}"
+        },
+        "name": "Demo visitor",
+        "next_invoice_sequence": 2,
+        "phone": null,
+        "preferred_locales": [],
+        "shipping": null,
+        "tax_exempt": "none",
+        "test_clock": "clock_{{shopper}}"
+      },
+      "previous_attributes": {
+        "currency": null
+      }
+    },
+    "livemode": false,
+    "pending_webhooks": 0,
+    "request": {
+      "id": null,
+      "idempotency_key": "{{shopper}}"
+    },
+    "type": "customer.updated"
+  },
+  {
+    "id": "evt_{{event}}",
+    "object": "event",
+    "api_version": "2026-11-18.endive",
+    "created": "{{now}}",
+    "data": {
+      "object": {
+        "object": "entitlements.active_entitlement_summary",
+        "customer": "cus_{{shopper}}",
+        "entitlements": {
+          "object": "list",
+          "data": [],
+          "has_more": false,
+          "url": "{{shopper}}"
+        },
+        "livemode": false
+      },
+      "previous_attributes": {
+        "entitlements": {
+          "data": [
+            {
+              "id": "ent_{{shopper}}",
+              "object": "entitlements.active_entitlement",
+              "feature": "feat_{{shopper}}",
+              "livemode": false,
+              "lookup_key": "analytics"
+            },
+            {
+              "id": "ent_{{shopper}}",
+              "object": "entitlements.active_entitlement",
+              "feature": "feat_{{shopper}}",
+              "livemode": false,
+              "lookup_key": "export"
+            }
+          ]
+        }
+      }
+    },
+    "livemode": false,
+    "pending_webhooks": 0,
+    "request": {
+      "id": null,
+      "idempotency_key": null
+    },
+    "type": "entitlements.active_entitlement_summary.updated"
+  },
+  {
+    "id": "evt_{{event}}",
+    "object": "event",
+    "api_version": "2026-11-18.endive",
+    "created": "{{now}}",
+    "data": {
+      "object": {
+        "id": "in_{{shopper}}",
+        "object": "invoice",
+        "account_country": "US",
+        "account_name": "Evergreen",
+        "account_tax_ids": null,
+        "amount_due": 1000,
+        "amount_overpaid": 0,
+        "amount_paid": 1000,
+        "amount_remaining": 0,
+        "amount_shipping": 0,
+        "application": null,
+        "attempt_count": 1,
+        "attempted": true,
+        "auto_advance": false,
+        "automatic_tax": {
+          "disabled_reason": null,
+          "enabled": false,
+          "liability": null,
+          "provider": null,
+          "status": null
+        },
+        "automatically_finalizes_at": null,
+        "billing_reason": "subscription_cycle",
+        "collection_method": "charge_automatically",
+        "created": "{{now}}",
+        "currency": "usd",
+        "custom_fields": null,
+        "customer": "cus_{{shopper}}",
+        "customer_account": null,
+        "customer_address": null,
+        "customer_email": "{{shopper}}@example.com",
+        "customer_name": "Demo visitor",
+        "customer_phone": null,
+        "customer_shipping": null,
+        "customer_tax_exempt": "none",
+        "customer_tax_ids": [],
+        "default_payment_method": null,
+        "default_source": null,
+        "default_tax_rates": [],
+        "description": null,
+        "discounts": [],
+        "due_date": null,
+        "effective_at": "{{now}}",
+        "ending_balance": 0,
+        "footer": null,
+        "from_invoice": null,
+        "hosted_invoice_url": "https://example.com/{{shopper}}",
+        "invoice_pdf": "https://example.com/{{shopper}}",
+        "issuer": {
+          "type": "self"
+        },
+        "last_finalization_error": null,
+        "latest_revision": null,
+        "lines": {
+          "object": "list",
+          "data": [
+            {
+              "id": "il_{{shopper}}",
+              "object": "line_item",
+              "amount": 1000,
+              "currency": "usd",
+              "description": "1 × Pro (at $10.00 / month)",
+              "discount_amounts": [],
+              "discountable": true,
+              "discounts": [],
+              "invoice": "in_{{shopper}}",
+              "livemode": false,
+              "metadata": {},
+              "parent": {
+                "invoice_item_details": null,
+                "subscription_item_details": {
+                  "invoice_item": null,
+                  "proration": false,
+                  "proration_details": {
+                    "credited_items": null
+                  },
+                  "subscription": "sub_{{shopper}}",
+                  "subscription_item": "si_{{shopper}}"
+                },
+                "type": "subscription_item_details"
+              },
+              "period": {
+                "end": "{{now}}",
+                "start": "{{now}}"
+              },
+              "pretax_credit_amounts": [],
+              "pricing": {
+                "price_details": {
+                  "price": "price_{{shopper}}",
+                  "product": "evergreen_pro"
+                },
+                "type": "price_{{shopper}}",
+                "unit_amount_decimal": "1000"
+              },
+              "quantity": 1,
+              "quantity_decimal": "1",
+              "subtotal": 1000,
+              "taxes": []
+            }
+          ],
+          "has_more": false,
+          "total_count": 1,
+          "url": "{{shopper}}"
+        },
+        "livemode": false,
+        "metadata": {},
+        "next_payment_attempt": null,
+        "number": "DRILL-0002",
+        "on_behalf_of": null,
+        "parent": {
+          "quote_details": null,
+          "subscription_details": {
+            "metadata": {},
+            "subscription": "sub_{{shopper}}"
+          },
+          "type": "subscription_details"
+        },
+        "payment_settings": {
+          "default_mandate": null,
+          "payment_method_options": {
+            "acss_debit": null,
+            "bancontact": null,
+            "billie": null,
+            "blik": null,
+            "card": {
+              "request_three_d_secure": "automatic"
+            },
+            "customer_balance": null,
+            "konbini": null,
+            "payto": null,
+            "pix": null,
+            "sepa_debit": null,
+            "upi": null,
+            "us_bank_account": null
+          },
+          "payment_method_types": [
+            "card"
+          ]
+        },
+        "period_end": "{{now}}",
+        "period_start": "{{now}}",
+        "post_payment_credit_notes_amount": 0,
+        "pre_payment_credit_notes_amount": 0,
+        "receipt_number": null,
+        "rendering": null,
+        "shipping_cost": null,
+        "shipping_details": null,
+        "starting_balance": 0,
+        "statement_descriptor": null,
+        "status": "paid",
+        "status_transitions": {
+          "finalized_at": "{{now}}",
+          "marked_uncollectible_at": null,
+          "paid_at": "{{now}}",
+          "voided_at": null
+        },
+        "subtotal": 1000,
+        "subtotal_excluding_tax": 1000,
+        "test_clock": "clock_{{shopper}}",
+        "total": 1000,
+        "total_discount_amounts": [],
+        "total_excluding_tax": 1000,
+        "total_pretax_credit_amounts": [],
+        "total_taxes": [],
+        "webhooks_delivered_at": "{{now}}"
+      }
+    },
+    "livemode": false,
+    "pending_webhooks": 0,
+    "request": {
+      "id": null,
+      "idempotency_key": null
+    },
+    "type": "invoice.paid"
+  }
+]
