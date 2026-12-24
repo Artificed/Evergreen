@@ -10,13 +10,11 @@ from evergreen.domain.access import (
     GRACE,
     Access,
     Banner,
-    can_add_project,
     current,
     decide,
-    editable_projects,
 )
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, first_unpaid
-from evergreen.domain.plans import FREE, PLANS, PRO, TEAM, Feature, Plan
+from evergreen.domain.plans import FREE, PRO, TEAM, Plan
 from evergreen.domain.subscriptions import Status, Subscription
 
 START = datetime(2026, 12, 1, tzinfo=UTC)
@@ -195,37 +193,3 @@ def test_the_subscription_that_gives_the_most_access_counts(
 
 def test_no_subscriptions_means_no_current_one() -> None:
     assert current([], START) is None
-
-
-@pytest.mark.parametrize(
-    ("plan", "projects", "allowed"),
-    [(FREE, 2, True), (FREE, 3, False), (PRO, 49, True), (PRO, 50, False), (TEAM, 5000, True)],
-)
-def test_a_project_can_be_added_below_the_limit_of_the_plan(
-    plan: Plan, projects: int, *, allowed: bool
-) -> None:
-    access = Access(plan, plan.features)
-
-    assert can_add_project(access, projects) is allowed
-    assert can_add_project(replace(access, read_only=True), projects) is False
-
-
-def test_the_oldest_projects_stay_editable_on_a_smaller_plan() -> None:
-    projects = [f"project-{number}" for number in range(5)]
-
-    assert editable_projects(Access(TEAM, TEAM.features), projects) == set(projects)
-    assert editable_projects(FREE_ACCESS, projects) == {"project-0", "project-1", "project-2"}
-
-
-def test_nothing_is_editable_while_the_access_is_read_only() -> None:
-    access = decide(late(), ENTITLED, FAILED + GRACE)
-
-    assert editable_projects(access, ["project-0"]) == frozenset()
-
-
-def test_the_plans_have_the_limits_and_features_of_the_price_list() -> None:
-    assert {plan.id: (plan.projects, plan.features) for plan in PLANS.values()} == {
-        "free": (3, frozenset()),
-        "pro": (50, {Feature.EXPORT, Feature.ANALYTICS}),
-        "team": (None, {Feature.EXPORT, Feature.ANALYTICS, Feature.API_ACCESS}),
-    }

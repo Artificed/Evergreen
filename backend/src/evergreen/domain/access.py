@@ -1,4 +1,4 @@
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -65,14 +65,3 @@ def current(subscriptions: Iterable[Subscription], now: datetime) -> Subscriptio
         )
 
     return max(subscriptions, key=value, default=None)
-
-
-def can_add_project(access: Access, projects: int) -> bool:
-    limit = access.plan.projects
-    return not access.read_only and (limit is None or projects < limit)
-
-
-def editable_projects(access: Access, oldest_first: Sequence[str]) -> frozenset[str]:
-    if access.read_only:
-        return frozenset()
-    return frozenset(oldest_first[: access.plan.projects])
