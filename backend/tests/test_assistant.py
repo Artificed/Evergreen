@@ -26,7 +26,12 @@ from evergreen.assistant.prompt import VERSION
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account
 from evergreen.domain.invoices import InvoiceStatus
-from evergreen.domain.questions import ATTACK_CHECK_COSTS, MOST_FOR_ONE_ANSWER, Question
+from evergreen.domain.questions import (
+    ATTACK_CHECK_COSTS,
+    DAILY_BUDGET,
+    MOST_FOR_ONE_ANSWER,
+    Question,
+)
 from evergreen.domain.refunds import RefundState
 from evergreen.own_events import Outcome
 
@@ -89,6 +94,11 @@ class Assistant:
             return account
 
         self.patch.setattr(QuestionTable, "about", read_first)
+
+    @property
+    def log(self) -> dict[str, Any]:
+        [line] = [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return dict(line)
 
     @property
     def spent(self) -> int:
@@ -176,6 +186,7 @@ def test_a_model_that_is_down_fails_the_question(assistant: Assistant) -> None:
 
     assert (row["question_state"], row["answer"]) == ("failed", None)
     assert row["error"] == "ServiceUnavailableException"
+    assert (assistant.log["message"], assistant.log["ending"]) == ("Handled a question", "failed")
     assert assistant.spent == ATTACK_CHECK_COSTS
     assert assistant.ask("And now?")
 
@@ -196,6 +207,7 @@ def test_nobody_answers_a_question_that_waited_too_long(assistant: Assistant) ->
     row = assistant.handle(question, FakeModel())
 
     assert (row["question_state"], row["error"]) == ("failed", "too_late")
+    assert (assistant.log["ending"], assistant.log["error"]) == ("too_late", "too_late")
     assert assistant.spent == 0
     assert assistant.ask("And now?")
 
@@ -291,10 +303,11 @@ def test_the_log_has_the_cost_but_no_text(assistant: Assistant) -> None:
 
     assistant.handle(question, FakeModel(says("You're on Pro, Ada.")))
 
-    [line] = [json.loads(line) for line in assistant.output.getvalue().splitlines()]
+    line = assistant.log
     assert (line["message"], line["ending"]) == ("Handled a question", "answered")
     assert (line["customer"], line["question_id"]) == ("demo-1", question.id)
     assert (line["micro_dollars"], line["rewrites"]) == (290, 0)
+    assert line["budget_used"] == round(290 / DAILY_BUDGET, 4)
     assert "Ada" not in str(line)
 
 

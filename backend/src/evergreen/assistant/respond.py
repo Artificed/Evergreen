@@ -57,7 +57,7 @@ class Attacks(Protocol):
 
 
 class Budget(Protocol):
-    def settle(self, asked_at: datetime, spent: int) -> None: ...
+    def settle(self, asked_at: datetime, spent: int) -> float: ...
 
 
 def details_of(outcome: Outcome) -> Record:
@@ -98,8 +98,8 @@ class Assistant:
 
     def _give_up(self, customer: Customer, question: Question) -> Result:
         failed = replace(question, state=QuestionState.FAILED)
-        self._end(customer, failed, {"error": Ending.TOO_LATE.value, "micro_dollars": 0})
-        return Result(Ending.TOO_LATE)
+        details = {"error": Ending.TOO_LATE.value, "micro_dollars": 0}
+        return replace(self._end(customer, failed, details), ending=Ending.TOO_LATE)
 
     def _block(self, customer: Customer, question: Question) -> Result:
         blocked = replace(question, state=QuestionState.BLOCKED)
@@ -130,8 +130,8 @@ class Assistant:
             ending = Ending.TOO_LATE
             if not self.store.close(customer, question):
                 return Result(ending, details)
-        self.budget.settle(question.asked_at, details["micro_dollars"])
-        return Result(ending, details)
+        used = self.budget.settle(question.asked_at, details["micro_dollars"])
+        return Result(ending, {**details, "budget_used": round(used, 4)})
 
     def _save(
         self, customer: Customer, question: Question, details: Record, refund: Refund | None

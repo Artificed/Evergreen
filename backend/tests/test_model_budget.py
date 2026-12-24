@@ -29,9 +29,10 @@ def test_the_rest_of_the_money_is_given_back(budget: ModelBudget) -> None:
     assert budget.hold(TODAY)
     assert used(TODAY) == MOST_FOR_ONE_ANSWER
 
-    budget.settle(TODAY, 350)
+    share = budget.settle(TODAY, 350)
 
     assert used(TODAY) == 350
+    assert share == 350 / DAILY_BUDGET
 
 
 def test_no_question_goes_over_the_money_of_a_day(budget: ModelBudget) -> None:

@@ -23,6 +23,7 @@ WORTH_LOGGING = (
     "input_tokens",
     "output_tokens",
     "micro_dollars",
+    "budget_used",
     "milliseconds",
     "tools",
     "error",
