@@ -391,6 +391,13 @@ test.describe("a first visit", () => {
     expect(api.sent).toEqual([]);
   });
 
+  test("a shared link has a picture", async ({ page, request }) => {
+    await page.goto("/");
+    const address = await page.locator('meta[property="og:image"]').getAttribute("content");
+    const picture = await request.get(new URL(address ?? "").pathname);
+    expect(picture.headers()["content-type"]).toBe("image/png");
+  });
+
   test("the account page offers a new demo", async ({ page }) => {
     await page.goto("/account");
     await expect(mainHeading(page)).toHaveText("There's no demo account here");
