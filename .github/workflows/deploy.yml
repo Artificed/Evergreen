@@ -81,10 +81,14 @@ jobs:
       - id: apply
         run: |
           terraform apply change.tfplan
+          terraform output -json rollout > "$RUNNER_TEMP/rollout.json"
           for name in api_url page_bucket url; do
             echo "$name=$(terraform output -raw "$name")" >> "$GITHUB_OUTPUT"
           done
         working-directory: infrastructure/environments/${{ inputs.environment }}
+
+      - name: Shift the traffic to this release
+        run: uv run --project backend --locked --no-default-groups backend/scripts/roll_out.py "$RUNNER_TEMP/rollout.json"
 
       - run: tools/upload-page.sh "$PAGE_BUCKET"
         env:
