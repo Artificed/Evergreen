@@ -5,6 +5,27 @@ locals {
   failed_workflows_rule_arn = "arn:aws:events:us-east-1:${var.account_id}:rule/${local.failed_workflows}"
 }
 
+module "reminder" {
+  source = "../function"
+
+  account_id         = var.account_id
+  name               = "${local.name}-reminder"
+  boundary           = local.boundary
+  permissions        = data.aws_iam_policy_document.save_steps.json
+  package            = "${var.artifacts}/functions.zip"
+  release            = var.release
+  handler            = "evergreen.reminder.handler.handler"
+  layers             = [aws_lambda_layer_version.libraries.arn]
+  memory_mb          = 1024
+  timeout_seconds    = 30
+  log_retention_days = var.log_retention_days
+
+  environment_variables = {
+    POWERTOOLS_SERVICE_NAME = "reminder"
+    TABLE_NAME              = module.table.name
+  }
+}
+
 data "aws_iam_policy_document" "late_payments_trust" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -54,7 +75,7 @@ data "aws_iam_policy_document" "late_payments" {
   }
 
   statement {
-    sid       = "EncryptLogsOnTheirWay"
+    sid       = "EncryptLogs"
     actions   = ["kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -66,7 +87,7 @@ data "aws_iam_policy_document" "late_payments" {
   }
 
   statement {
-    sid = "SendingLogsOnlyAcceptsAllResources"
+    sid = "DeliverLogs"
     actions = [
       "logs:CreateLogDelivery",
       "logs:DeleteLogDelivery",
@@ -81,7 +102,7 @@ data "aws_iam_policy_document" "late_payments" {
   }
 
   statement {
-    sid = "XRayOnlyAcceptsAllResources"
+    sid = "SendTraces"
     actions = [
       "xray:GetSamplingRules",
       "xray:GetSamplingTargets",
@@ -105,8 +126,6 @@ resource "aws_iam_role_policy" "late_payments" {
 }
 
 resource "aws_cloudwatch_log_group" "late_payments" {
-  #checkov:skip=CKV_AWS_158:CloudWatch already encrypts the logs with a key that AWS manages
-  #checkov:skip=CKV_AWS_338:Each environment sets its own number of days
   name              = "/aws/vendedlogs/states/${local.late_payments}"
   retention_in_days = var.log_retention_days
 }

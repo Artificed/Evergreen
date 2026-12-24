@@ -4,6 +4,6 @@ output "application" {
 }
 
 output "alarm" {
-  description = "Name of the alarm that brings the old release back. A release that gets all the traffic at once has none."
+  description = "Name of the alarm that stops a rollout, if there is one."
   value       = one(aws_cloudwatch_metric_alarm.errors[*].alarm_name)
 }

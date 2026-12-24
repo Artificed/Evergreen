@@ -22,10 +22,8 @@ resource "random_password" "origin" {
 resource "aws_s3_bucket" "page" {
   #checkov:skip=CKV_AWS_18:The files are public, so nobody has to know who reads them
   #checkov:skip=CKV_AWS_21:Every file can be built again from its commit
-  #checkov:skip=CKV_AWS_144:Everything runs in one region
   #checkov:skip=CKV_AWS_145:The files are public, and S3 already encrypts them with a key that AWS manages
   #checkov:skip=CKV2_AWS_61:A page that is still open needs the files of its own release
-  #checkov:skip=CKV2_AWS_62:Nothing has to react when a file changes
   bucket           = "${var.name}-page-${var.account_id}-us-east-1-an"
   bucket_namespace = "account-regional"
   force_destroy    = !var.protected
@@ -41,7 +39,7 @@ resource "aws_s3_bucket_public_access_block" "page" {
 
 data "aws_iam_policy_document" "page" {
   statement {
-    sid       = "OnlyThisSiteReadsTheFiles"
+    sid       = "ReadFiles"
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.page.arn}/*"]
 
@@ -58,7 +56,7 @@ data "aws_iam_policy_document" "page" {
   }
 
   statement {
-    sid       = "RefuseUnencryptedConnections"
+    sid       = "DenyInsecureTransport"
     effect    = "Deny"
     actions   = ["s3:*"]
     resources = [aws_s3_bucket.page.arn, "${aws_s3_bucket.page.arn}/*"]

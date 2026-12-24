@@ -30,7 +30,7 @@ data "aws_iam_policy_document" "reconciler" {
   }
 
   statement {
-    sid       = "SaveCorrectionsOnlyInOneTransaction"
+    sid       = "SaveCorrections"
     actions   = ["dynamodb:PutItem"]
     resources = [module.table.arn]
 
@@ -54,7 +54,7 @@ data "aws_iam_policy_document" "reconciler" {
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -141,7 +141,7 @@ resource "aws_cloudwatch_log_metric_filter" "differences" {
   pattern        = "{ $.message = \"${each.value.message}\" }"
 
   metric_transformation {
-    namespace = local.own_metrics
+    namespace = local.metrics_namespace
     name      = "Differences"
     value     = each.value.value
   }
@@ -151,8 +151,8 @@ resource "aws_cloudwatch_metric_alarm" "reconciler" {
   count = local.is_preview ? 0 : 1
 
   alarm_name                = local.reconciler
-  alarm_description         = "The nightly comparison with Stripe found an account that was different or couldn't be compared, or it didn't run. Runbook: ${local.alerts}#reconciler"
-  namespace                 = local.own_metrics
+  alarm_description         = "The nightly comparison with Stripe found a difference, couldn't compare an account or didn't run. Runbook: ${local.runbook}#reconciler"
+  namespace                 = local.metrics_namespace
   metric_name               = "Differences"
   statistic                 = "Sum"
   comparison_operator       = "GreaterThanThreshold"

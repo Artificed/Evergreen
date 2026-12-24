@@ -34,8 +34,8 @@ data "aws_iam_policy_document" "processor" {
 
   dynamic "statement" {
     for_each = {
-      SaveChangesOnlyInOneTransaction      = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*"] }
-      CountExperimentsOnlyInOneTransaction = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
+      SaveChanges      = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*"] }
+      CountExperiments = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
     }
 
     content {
@@ -64,7 +64,7 @@ data "aws_iam_policy_document" "processor" {
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -88,13 +88,13 @@ data "aws_iam_policy_document" "processor" {
   }
 
   statement {
-    sid       = "PutEventsAsideThatFailForGood"
+    sid       = "SendToDeadLetters"
     actions   = ["sqs:SendMessage"]
     resources = [module.events.dead_letters_arn]
   }
 
   statement {
-    sid       = "OpenAndSealQueuedEvents"
+    sid       = "EncryptQueuedEvents"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -145,7 +145,7 @@ module "processor" {
   timeout_seconds    = local.processor_timeout_seconds
   log_retention_days = var.log_retention_days
 
-  environment_variables = merge(local.stripe_stand_in, local.faults_settings, {
+  environment_variables = merge(local.fake_stripe, local.faults_settings, {
     DEAD_LETTERS_URL        = module.events.dead_letters_url
     MOST_TRIES              = module.events.most_tries
     POWERTOOLS_SERVICE_NAME = "processor"
@@ -162,7 +162,7 @@ resource "aws_lambda_event_source_mapping" "events" {
   function_response_types = ["ReportBatchItemFailures"]
 
   scaling_config {
-    maximum_concurrency = try(var.drill.processors, 2)
+    maximum_concurrency = try(var.load_test.processors, 2)
   }
 
   depends_on = [module.events]
@@ -172,7 +172,7 @@ resource "aws_cloudwatch_metric_alarm" "crashes" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = "${local.name}-crashes"
-  alarm_description   = "The function that applies Stripe's events stopped before it was done, three times within 15 minutes. Runbook: ${local.alerts}#crashes"
+  alarm_description   = "The processor crashed 3 times in 15 minutes. Runbook: ${local.runbook}#crashes"
   namespace           = "AWS/Lambda"
   metric_name         = "Errors"
   statistic           = "Sum"

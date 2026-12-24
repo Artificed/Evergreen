@@ -1,4 +1,4 @@
-name: Drill
+name: Load test
 
 on:
   workflow_dispatch:
@@ -8,20 +8,20 @@ on:
         type: number
         default: 200
       seconds:
-        description: Seconds that they come in for
+        description: Duration in seconds
         type: number
         default: 300
       processors:
-        description: Processors that may work at the same time
+        description: Processors at the same time
         type: number
         default: 60
       fault:
-        description: What goes wrong meanwhile
+        description: What fails during the test
         type: choice
         options: [nothing, functions-crash, stripe-is-down, stripe-is-slow]
         default: nothing
 
-run-name: "Drill: ${{ inputs.webhooks-per-second }} webhooks a second for ${{ inputs.seconds }} seconds, ${{ inputs.fault }}"
+run-name: "Load test: ${{ inputs.webhooks-per-second }} webhooks a second for ${{ inputs.seconds }} seconds, ${{ inputs.fault }}"
 
 permissions: {}
 
@@ -45,11 +45,11 @@ jobs:
     with:
       environment: preview
       pull-request: "0"
-      drill: ${{ format('{{"webhooks_per_second":{0},"processors":{1},"faults":{2}}}', inputs.webhooks-per-second, inputs.processors, inputs.fault != 'nothing') }}
+      load-test: ${{ format('{{"webhooks_per_second":{0},"processors":{1},"faults":{2}}}', inputs.webhooks-per-second, inputs.processors, inputs.fault != 'nothing') }}
     secrets:
       account-id: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
 
-  drill:
+  load-test:
     needs: deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -76,12 +76,12 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-region: us-east-1
-          role-to-assume: arn:aws:iam::${{ secrets.NONPRODUCTION_ACCOUNT_ID }}:role/evergreen-drill
+          role-to-assume: arn:aws:iam::${{ secrets.NONPRODUCTION_ACCOUNT_ID }}:role/evergreen-load-test
           role-duration-seconds: 7200
           allowed-account-ids: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
           mask-aws-account-id: true
 
-      - run: tools/drill.sh "$RATE" "$SECONDS_OF_LOAD" "$FAULT"
+      - run: tests/load/run.sh "$RATE" "$SECONDS_OF_LOAD" "$FAULT"
         env:
           API_URL: ${{ needs.deploy.outputs.api-url }}
           FAULT: ${{ inputs.fault }}
@@ -89,7 +89,7 @@ jobs:
           SECONDS_OF_LOAD: ${{ inputs.seconds }}
 
   remove:
-    needs: [deploy, drill]
+    needs: [deploy, load-test]
     if: always() && needs.deploy.result != 'skipped'
     uses: ./.github/workflows/remove-preview.yml
     permissions:

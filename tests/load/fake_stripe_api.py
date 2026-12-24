@@ -5,7 +5,7 @@ from http import HTTPStatus
 from time import sleep
 from typing import Any
 
-from shoppers import Shopper
+from load_customers import LoadCustomer
 
 ANSWERS_AFTER_SECONDS = 0.04
 KEY = "sk_test_stand_in"
@@ -14,22 +14,22 @@ MONTH = timedelta(days=30)
 type Row = dict[str, Any]
 
 
-def subscriptions(shopper: Shopper) -> Iterable[Row]:
-    signed_up = int(shopper.signed_up_at.timestamp())
-    product = f"evergreen_{shopper.plan.id}"
-    price = {"id": f"price_{shopper.plan.id}", "object": "price", "product": product}
+def subscriptions(customer: LoadCustomer) -> Iterable[Row]:
+    signed_up = int(customer.signed_up_at.timestamp())
+    product = f"evergreen_{customer.plan.id}"
+    price = {"id": f"price_{customer.plan.id}", "object": "price", "product": product}
     item = {
-        "id": f"si_{shopper.code}",
+        "id": f"si_{customer.code}",
         "object": "subscription_item",
         "current_period_start": signed_up,
         "current_period_end": signed_up + int(MONTH.total_seconds()),
         "price": price,
-        "quantity": shopper.seats,
+        "quantity": customer.seats,
     }
     yield {
-        "id": f"sub_{shopper.code}",
+        "id": f"sub_{customer.code}",
         "object": "subscription",
-        "customer": shopper.stripe_id,
+        "customer": customer.stripe_id,
         "status": "active",
         "created": signed_up,
         "cancel_at": None,
@@ -41,23 +41,23 @@ def subscriptions(shopper: Shopper) -> Iterable[Row]:
     }
 
 
-def invoices(shopper: Shopper) -> Iterable[Row]:
-    signed_up = int(shopper.signed_up_at.timestamp())
-    subscription = {"subscription": f"sub_{shopper.code}"}
-    line = {"object": "line_item", "description": shopper.plan.name, "amount": shopper.cents}
+def invoices(customer: LoadCustomer) -> Iterable[Row]:
+    signed_up = int(customer.signed_up_at.timestamp())
+    subscription = {"subscription": f"sub_{customer.code}"}
+    line = {"object": "line_item", "description": customer.plan.name, "amount": customer.cents}
     yield {
-        "id": f"in_{shopper.code}",
+        "id": f"in_{customer.code}",
         "object": "invoice",
-        "number": f"DRILL-{shopper.number}",
-        "customer": shopper.stripe_id,
+        "number": f"LOAD-{customer.number}",
+        "customer": customer.stripe_id,
         "status": "paid",
         "status_details": None,
         "status_transitions": {"finalized_at": signed_up, "paid_at": signed_up},
         "billing_reason": "subscription_create",
         "currency": "usd",
-        "total": shopper.cents,
-        "amount_due": shopper.cents,
-        "amount_paid": shopper.cents,
+        "total": customer.cents,
+        "amount_due": customer.cents,
+        "amount_paid": customer.cents,
         "post_payment_credit_notes_amount": 0,
         "lines": listed([line]),
         "parent": {"type": "subscription_details", "subscription_details": subscription},
@@ -66,10 +66,10 @@ def invoices(shopper: Shopper) -> Iterable[Row]:
     }
 
 
-def entitlements(shopper: Shopper) -> Iterable[Row]:
-    for feature in sorted(shopper.plan.features):
+def entitlements(customer: LoadCustomer) -> Iterable[Row]:
+    for feature in sorted(customer.plan.features):
         yield {
-            "id": f"ent_{shopper.code}_{feature}",
+            "id": f"ent_{customer.code}_{feature}",
             "object": "entitlements.active_entitlement",
             "feature": f"feat_{feature}",
             "lookup_key": feature,
@@ -90,7 +90,7 @@ def listed(rows: Iterable[Row]) -> Row:
 def answer(status: HTTPStatus, body: Row) -> Row:
     return {
         "statusCode": status.value,
-        "headers": {"content-type": "application/json", "request-id": "req_stand_in"},
+        "headers": {"content-type": "application/json", "request-id": "req_fake"},
         "body": json.dumps(body),
     }
 
@@ -106,5 +106,5 @@ def handler(request: Row, _context: object) -> Row:
     if rows is None or request["requestContext"]["http"]["method"] != "GET":
         return refuse(HTTPStatus.NOT_FOUND, "resource_missing")
     sleep(ANSWERS_AFTER_SECONDS)
-    shopper = Shopper.of(request.get("queryStringParameters", {}).get("customer", ""))
-    return answer(HTTPStatus.OK, listed(rows(shopper) if shopper else []))
+    customer = LoadCustomer.of(request.get("queryStringParameters", {}).get("customer", ""))
+    return answer(HTTPStatus.OK, listed(rows(customer) if customer else []))

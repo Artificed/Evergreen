@@ -4,22 +4,22 @@ locals {
     bad  = { pattern = var.bad, value = "0" }
   }
 
-  speeds = {
+  windows = {
     fast = {
-      hours = 1
-      times = 14.4
-      text  = "With as many errors as in the last hour, the errors that 30 days allow are used up in 2 days."
+      hours     = 1
+      burn_rate = 14.4
+      text      = "Burn rate above 14.4 in the last hour, which uses up the 30-day error budget in 2 days."
     }
     slow = {
-      hours = 24
-      times = 3
-      text  = "With as many errors as in the last 24 hours, the errors that 30 days allow are used up in 10 days. Without data, nothing was measured for 24 hours."
+      hours     = 24
+      burn_rate = 3
+      text      = "Burn rate above 3 in the last 24 hours, which uses up the 30-day error budget in 10 days, or no data."
     }
   }
 
-  fewest_errors = 3
-  error_budget  = format("%.5f", 1 - var.goal)
-  speed         = "IF((total - good) >= ${local.fewest_errors}, (total - good) / total / ${local.error_budget}, 0)"
+  min_errors   = 3
+  error_budget = format("%.5f", 1 - var.goal)
+  burn_rate    = "IF((total - good) >= ${local.min_errors}, (total - good) / total / ${local.error_budget}, 0)"
 }
 
 resource "aws_cloudwatch_log_metric_filter" "events" {
@@ -37,21 +37,21 @@ resource "aws_cloudwatch_log_metric_filter" "events" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "budget" {
-  for_each = var.alarms ? local.speeds : {}
+  for_each = var.alarms ? local.windows : {}
 
   alarm_name                = "${var.name}-${each.key}"
   alarm_description         = "${var.promise}. ${each.value.text} Runbook: ${var.runbook_url}"
   comparison_operator       = "GreaterThanThreshold"
-  threshold                 = each.value.times
+  threshold                 = each.value.burn_rate
   evaluation_periods        = 1
   treat_missing_data        = "missing"
   alarm_actions             = var.alarm_topic_arns
   insufficient_data_actions = each.key == "slow" ? var.alarm_topic_arns : []
 
   metric_query {
-    id          = "speed"
-    label       = "Times too fast"
-    expression  = local.speed
+    id          = "burn_rate"
+    label       = "Burn rate"
+    expression  = local.burn_rate
     return_data = true
   }
 

@@ -23,7 +23,7 @@ data "aws_iam_policy_document" "key" {
   for_each = local.groups_here
 
   statement {
-    sid       = "IamPoliciesDecideWhoCanUseIt"
+    sid       = "EnableIamPolicies"
     actions   = ["kms:*"]
     resources = ["*"]
 
@@ -34,7 +34,7 @@ data "aws_iam_policy_document" "key" {
   }
 
   statement {
-    sid       = "AlarmsCanSendEncryptedAlerts"
+    sid       = "EncryptAlerts"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey", "kms:GenerateDataKeyWithoutPlaintext"]
     resources = ["*"]
 
@@ -57,7 +57,7 @@ data "aws_iam_policy_document" "key" {
   }
 
   statement {
-    sid       = "RulesCanFillEncryptedQueues"
+    sid       = "EncryptQueuedEvents"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = ["*"]
 
@@ -68,7 +68,7 @@ data "aws_iam_policy_document" "key" {
   }
 
   statement {
-    sid       = "LogsOfWorkflowsCanBeDelivered"
+    sid       = "DecryptWorkflowLogs"
     actions   = ["kms:Decrypt"]
     resources = ["*"]
 

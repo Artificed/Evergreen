@@ -16,5 +16,5 @@ module "evergreen" {
   artifacts          = var.artifacts
   release            = var.release
   log_retention_days = 3
-  drill              = var.drill
+  load_test          = var.load_test
 }

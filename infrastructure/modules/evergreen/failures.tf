@@ -12,7 +12,7 @@ resource "aws_sqs_queue" "failures" {
 
 data "aws_iam_policy_document" "failures" {
   statement {
-    sid       = "OnlyRulesOfThisEnvironment"
+    sid       = "SendFromRules"
     actions   = ["sqs:SendMessage"]
     resources = [local.failures_arn]
 
@@ -36,13 +36,13 @@ resource "aws_sqs_queue_policy" "failures" {
 
 data "aws_iam_policy_document" "keep_failures" {
   statement {
-    sid       = "KeepWhatFailed"
+    sid       = "SendFailures"
     actions   = ["sqs:SendMessage"]
     resources = [local.failures_arn]
   }
 
   statement {
-    sid       = "EncryptWhatFailed"
+    sid       = "EncryptFailures"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -58,7 +58,7 @@ resource "aws_cloudwatch_metric_alarm" "failures" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = local.failures
-  alarm_description   = "An email, a payment with a new card, a refund or a step of a late payment failed for good. Runbook: ${local.alerts}#failures"
+  alarm_description   = "An email, a payment with a new card, a refund or a step of a late payment failed for good. Runbook: ${local.runbook}#failures"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   statistic           = "Maximum"

@@ -23,7 +23,7 @@ data "aws_iam_policy_document" "watcher" {
   }
 
   statement {
-    sid       = "ContinuingAStepOnlyAcceptsAllResources"
+    sid       = "ContinueWorkflows"
     actions   = ["states:SendTaskSuccess"]
     resources = ["*"]
   }

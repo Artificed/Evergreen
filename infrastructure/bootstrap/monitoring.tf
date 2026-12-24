@@ -20,7 +20,7 @@ data "aws_iam_policy_document" "deploy_monitoring" {
   }
 
   statement {
-    sid = "SavedQueriesOnlyAcceptAllResources"
+    sid = "ManageSavedQueries"
     actions = concat(local.read_actions.saved_queries, [
       "logs:DeleteQueryDefinition",
       "logs:PutQueryDefinition",

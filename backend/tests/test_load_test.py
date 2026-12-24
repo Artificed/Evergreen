@@ -10,14 +10,14 @@ from urllib.parse import parse_qsl, urlsplit
 
 import boto3
 import certifi
-import drill_report
+import fake_stripe_api
+import load_report
 import pytest
-import seed_drill
+import seed_customers
 import stripe
-import stripe_stand_in
+from load_customers import LoadCustomer, all_customers
 from moto import mock_aws
 from saved_customers import NOW, send_receipt
-from shoppers import Shopper, everybody
 from stripe import HTTPClient, WebhookSignature
 from tables import TABLE, Table, create_table
 
@@ -32,7 +32,7 @@ from evergreen.domain.plans import PRO, TEAM
 from evergreen.processor.process import Outcome, process
 from evergreen.time_left import TimeLeft
 
-ADDRESS = "https://stand-in.example.com"
+ADDRESS = "https://fake-stripe.example.com"
 DEAD = "evergreen-test-events-dead-letters.fifo"
 EVENTS = Path(__file__).parents[2] / "tests/load/events.json"
 QUEUE = "evergreen-test-events.fifo"
@@ -49,8 +49,8 @@ SENT = {
 }
 
 
-class StandIn(HTTPClient):
-    name = "stand-in"
+class FakeStripeClient(HTTPClient):
+    name = "fake"
 
     def __init__(self) -> None:
         super().__init__()
@@ -66,7 +66,7 @@ class StandIn(HTTPClient):
     ) -> tuple[str, int, Mapping[str, str]]:
         parts = urlsplit(url)
         self.asked.append(f"{parts.scheme}://{parts.netloc}")
-        answer = stripe_stand_in.handler(
+        answer = fake_stripe_api.handler(
             {
                 "headers": {name.lower(): value for name, value in (headers or {}).items()},
                 "queryStringParameters": dict(parse_qsl(parts.query)),
@@ -78,12 +78,12 @@ class StandIn(HTTPClient):
         return answer["body"], answer["statusCode"], answer["headers"]
 
 
-def write(shopper: Shopper) -> Iterator[StripeEvent]:
+def write(customer: LoadCustomer) -> Iterator[StripeEvent]:
     for number, event in enumerate(json.loads(EVENTS.read_text())):
         body = (
             json.dumps(event)
-            .replace("{{event}}", f"{shopper.code}x{number}")
-            .replace("{{shopper}}", shopper.code)
+            .replace("{{event}}", f"{customer.code}x{number}")
+            .replace("{{customer}}", customer.code)
             .replace('"{{now}}"', str(int(NOW.timestamp())))
         )
         signature = WebhookSignature.generate_signature_header(body, SECRET)
@@ -92,14 +92,14 @@ def write(shopper: Shopper) -> Iterator[StripeEvent]:
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(stripe_stand_in, "ANSWERS_AFTER_SECONDS", 0)
-    monkeypatch.setattr(drill_report, "PAUSE_SECONDS", 0)
-    monkeypatch.setattr(drill_report, "RECEIPT_SECONDS", 0)
+    monkeypatch.setattr(fake_stripe_api, "ANSWERS_AFTER_SECONDS", 0)
+    monkeypatch.setattr(load_report, "PAUSE_SECONDS", 0)
+    monkeypatch.setattr(load_report, "RECEIPT_SECONDS", 0)
 
 
 @pytest.fixture
 def billing() -> StripeBilling:
-    client = connect(STAND_IN_KEY, StandIn(), ADDRESS)
+    client = connect(STAND_IN_KEY, FakeStripeClient(), ADDRESS)
     return StripeBilling(lambda: client)
 
 
@@ -119,45 +119,48 @@ def run(monkeypatch: pytest.MonkeyPatch, script: Any, *words: str) -> None:  # n
 
 def apply_everything(billing: StripeBilling) -> None:
     table, store = Table(), DynamoEventStore(boto3.client("dynamodb"), TABLE)
-    for shopper in everybody(RUN, 3):
-        for number, event in enumerate(write(shopper)):
+    for customer in all_customers(RUN, 3):
+        for number, event in enumerate(write(customer)):
             moment = NOW + timedelta(seconds=number)
             store.save(event, moment)
             result = process(event.id, table, billing, partial(add, moment, timedelta()))
             assert result.outcome is Outcome.APPLIED
         assert result.change
-        send_receipt(table, shopper.id, result.change.latest_invoices[0])
+        send_receipt(table, customer.id, result.change.latest_invoices[0])
 
 
-def test_the_app_knows_every_webhook_of_the_load_test() -> None:
-    shopper = Shopper(RUN, 7)
+def test_app_handles_every_event_of_the_load_test() -> None:
+    customer = LoadCustomer(RUN, 7)
 
-    events = list(write(shopper))
+    events = list(write(customer))
 
-    assert len(events) == drill_report.EVENTS_EACH == len({event.id for event in events})
+    assert len(events) == load_report.EVENTS_EACH == len({event.id for event in events})
     for event in events:
         assert event.type in HANDLED_EVENTS
-        assert (event.group, event.api_version) == (shopper.stripe_id, API_VERSION)
+        assert (event.group, event.api_version) == (customer.stripe_id, API_VERSION)
 
 
-def test_a_made_up_customer_can_be_found_by_its_stripe_id() -> None:
-    assert Shopper.of(Shopper(RUN, 7).stripe_id) == Shopper(RUN, 7)
-    assert Shopper.of("cus_Tq8vNfzLd2kQxA") is None
+def test_customer_is_found_by_stripe_id() -> None:
+    assert LoadCustomer.of(LoadCustomer(RUN, 7).stripe_id) == LoadCustomer(RUN, 7)
+    assert LoadCustomer.of("cus_Tq8vNfzLd2kQxA") is None
 
 
-def test_the_stand_in_gives_every_customer_the_plan_they_paid_for(billing: StripeBilling) -> None:
+def test_fake_stripe_returns_the_plan_of_a_customer(billing: StripeBilling) -> None:
     plans = set()
-    for shopper in everybody(RUN, 6):
-        state = next_state(billing.latest(Customer(shopper.id, shopper.stripe_id)), NOW)
+    for customer in all_customers(RUN, 6):
+        state = next_state(billing.latest(Customer(customer.id, customer.stripe_id)), NOW)
 
         assert state.subscription
-        assert (state.subscription.plan, state.subscription.seats) == (shopper.plan, shopper.seats)
-        assert (state.access.plan, state.access.features) == (shopper.plan, shopper.plan.features)
+        assert (state.subscription.plan, state.subscription.seats) == (
+            customer.plan,
+            customer.seats,
+        )
+        assert (state.access.plan, state.access.features) == (customer.plan, customer.plan.features)
         plans.add(state.access.plan)
     assert plans == {PRO, TEAM}
 
 
-def test_the_stand_in_has_nothing_for_anybody_else(billing: StripeBilling) -> None:
+def test_fake_stripe_has_nothing_for_other_customers(billing: StripeBilling) -> None:
     latest = billing.latest(Customer("demo-1", "cus_Tq8vNfzLd2kQxA", "clock_Tq8vNfzLd2kQxA"))
 
     assert latest == Latest(subscriptions=(), entitled=frozenset(), clock=None, invoices=())
@@ -171,41 +174,39 @@ def test_the_stand_in_has_nothing_for_anybody_else(billing: StripeBilling) -> No
         (STAND_IN_KEY, "get", "/v1/refunds", 404),
     ],
 )
-def test_the_stand_in_refuses_everything_else(
-    key: str, method: str, path: str, status: int
-) -> None:
+def test_fake_stripe_refuses_other_requests(key: str, method: str, path: str, status: int) -> None:
     headers = {"Authorization": f"Bearer {key}"}
 
-    assert StandIn().request(method, f"{ADDRESS}{path}", headers)[1] == status
+    assert FakeStripeClient().request(method, f"{ADDRESS}{path}", headers)[1] == status
 
 
-def test_a_drill_never_asks_the_real_stripe(monkeypatch: pytest.MonkeyPatch) -> None:
-    http = StandIn()
+def test_load_test_never_asks_the_real_stripe(monkeypatch: pytest.MonkeyPatch) -> None:
+    http = FakeStripeClient()
     monkeypatch.setattr("stripe.ca_bundle_path", "only for Stripe")
     monkeypatch.setattr("evergreen.adapters.stripe_key.RequestsClient", lambda **_: http)
     settings = {"STRIPE_KEY_PARAMETER": "a/real/key", "STRIPE_STAND_IN_URL": ADDRESS}
 
     client = stripe_or_stand_in(settings, None, TimeLeft())()  # type: ignore[arg-type]
-    client.v1.invoices.list({"customer": Shopper(RUN, 1).stripe_id})
+    client.v1.invoices.list({"customer": LoadCustomer(RUN, 1).stripe_id})
 
     assert set(http.asked) == {ADDRESS}
     assert stripe.ca_bundle_path == certifi.where()
 
 
 @pytest.mark.usefixtures("aws")
-def test_a_drill_where_nothing_gets_lost(
+def test_report_passes_when_nothing_is_lost(
     billing: StripeBilling,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
-    run(monkeypatch, seed_drill)
+    run(monkeypatch, seed_customers)
     apply_everything(billing)
     sent = tmp_path / "sent.json"
     sent.write_text(json.dumps(SENT))
 
     with pytest.raises(SystemExit) as ended:
-        run(monkeypatch, drill_report, str(sent))
+        run(monkeypatch, load_report, str(sent))
 
     assert ended.value.code == 0
     printed = capsys.readouterr().out
@@ -216,16 +217,16 @@ def test_a_drill_where_nothing_gets_lost(
 
 
 @pytest.mark.usefixtures("aws")
-def test_a_drill_shows_everything_that_went_wrong(
+def test_report_lists_everything_that_is_wrong(
     billing: StripeBilling,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
-    run(monkeypatch, seed_drill)
+    run(monkeypatch, seed_customers)
     apply_everything(billing)
     dynamodb, sqs = boto3.client("dynamodb"), boto3.client("sqs")
-    first, second, third = everybody(RUN, 3)
+    first, second, third = all_customers(RUN, 3)
     event = {"pk": {"S": f"EVENT#evt_{first.code}x0"}, "sk": {"S": "EVENT"}}
     dynamodb.update_item(TableName=TABLE, Key=event, UpdateExpression="REMOVE done_at")
     for row in dynamodb.scan(TableName=TABLE)["Items"]:
@@ -239,7 +240,7 @@ def test_a_drill_shows_everything_that_went_wrong(
     sent.write_text(json.dumps(SENT | {"accepted": 17, "lost": 1}))
 
     with pytest.raises(SystemExit) as ended:
-        run(monkeypatch, drill_report, str(sent))
+        run(monkeypatch, load_report, str(sent))
 
     assert ended.value.code == 1
     assert capsys.readouterr().out.strip().splitlines()[-7:] == [
@@ -254,32 +255,32 @@ def test_a_drill_shows_everything_that_went_wrong(
 
 
 @pytest.mark.usefixtures("aws")
-def test_the_report_waits_for_a_receipt_that_is_tried_again(
+def test_report_waits_for_late_receipts(
     billing: StripeBilling, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    run(monkeypatch, seed_drill)
+    run(monkeypatch, seed_customers)
     apply_everything(billing)
     dynamodb = boto3.client("dynamodb")
     rows = dynamodb.scan(TableName=TABLE)["Items"]
     late = next(row for row in rows if row["sk"]["S"].startswith("INBOX#"))
     dynamodb.delete_item(TableName=TABLE, Key={"pk": late["pk"], "sk": late["sk"]})
-    monkeypatch.setattr(drill_report, "RECEIPT_SECONDS", 60)
+    monkeypatch.setattr(load_report, "RECEIPT_SECONDS", 60)
     monkeypatch.setattr(
-        drill_report, "sleep", lambda _: dynamodb.put_item(TableName=TABLE, Item=late)
+        load_report, "sleep", lambda _: dynamodb.put_item(TableName=TABLE, Item=late)
     )
 
-    found = drill_report.read_when_receipts_are_there(dynamodb, TABLE, RUN, 3)
+    found = load_report.read_with_receipts(dynamodb, TABLE, RUN, 3)
 
     assert found.receipts.total() == 3
 
 
 @pytest.mark.usefixtures("aws")
-def test_the_report_waits_until_the_queue_is_empty() -> None:
+def test_report_waits_until_the_queue_is_empty() -> None:
     sqs = boto3.client("sqs")
     url = sqs.get_queue_url(QueueName=QUEUE)["QueueUrl"]
     message: Any = {"MessageGroupId": "a", "MessageDeduplicationId": "a"}
     sqs.send_message(QueueUrl=url, MessageBody="{}", **message)
 
-    assert drill_report.wait_until_empty(sqs, QUEUE, minutes=0.001) > 0
+    assert load_report.wait_until_empty(sqs, QUEUE, minutes=0.001) > 0
     sqs.purge_queue(QueueUrl=url)
-    assert drill_report.wait_until_empty(sqs, QUEUE, minutes=1) == 0
+    assert load_report.wait_until_empty(sqs, QUEUE, minutes=1) == 0

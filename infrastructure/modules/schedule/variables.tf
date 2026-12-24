@@ -9,12 +9,12 @@ variable "name" {
 }
 
 variable "boundary" {
-  description = "Name of the policy that caps what the schedule's role can ever do."
+  description = "Name of the permissions boundary of the schedule's role."
   type        = string
 }
 
 variable "function_arn" {
-  description = "ARN of the function that the schedule starts, with the alias that leads to its version with the traffic."
+  description = "ARN of the function with its alias."
   type        = string
 }
 

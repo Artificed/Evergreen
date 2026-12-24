@@ -34,7 +34,7 @@ data "aws_iam_policy_document" "permissions" {
   }
 
   statement {
-    sid       = "CodeDeployAsksForEveryAlarm"
+    sid       = "ReadAlarms"
     actions   = ["cloudwatch:DescribeAlarms"]
     resources = ["arn:aws:cloudwatch:us-east-1:${var.account_id}:alarm:*"]
   }
@@ -53,7 +53,7 @@ resource "aws_iam_role_policy" "this" {
 }
 
 resource "aws_cloudwatch_log_metric_filter" "errors" {
-  for_each = var.step_by_step ? var.functions : {}
+  for_each = var.canary ? var.functions : {}
 
   name           = "errors"
   log_group_name = "/aws/lambda/${each.value}"
@@ -71,10 +71,10 @@ resource "aws_cloudwatch_log_metric_filter" "errors" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "errors" {
-  count = var.step_by_step ? 1 : 0
+  count = var.canary ? 1 : 0
 
   alarm_name          = var.name
-  alarm_description   = "The newest release logged an error, so the traffic goes back to the one before. Runbook: ${var.runbook_url}"
+  alarm_description   = "The newest release logged an error. Runbook: ${var.runbook_url}"
   namespace           = var.namespace
   metric_name         = "Errors"
   statistic           = "Sum"
@@ -100,7 +100,7 @@ resource "aws_codedeploy_deployment_group" "function" {
   app_name               = aws_codedeploy_app.this.name
   deployment_group_name  = each.key
   service_role_arn       = aws_iam_role.this.arn
-  deployment_config_name = var.step_by_step ? "CodeDeployDefault.LambdaCanary10Percent5Minutes" : "CodeDeployDefault.LambdaAllAtOnce"
+  deployment_config_name = var.canary ? "CodeDeployDefault.LambdaCanary10Percent5Minutes" : "CodeDeployDefault.LambdaAllAtOnce"
 
   deployment_style {
     deployment_option = "WITH_TRAFFIC_CONTROL"
@@ -109,7 +109,7 @@ resource "aws_codedeploy_deployment_group" "function" {
 
   auto_rollback_configuration {
     enabled = true
-    events  = concat(["DEPLOYMENT_FAILURE", "DEPLOYMENT_STOP_ON_REQUEST"], var.step_by_step ? ["DEPLOYMENT_STOP_ON_ALARM"] : [])
+    events  = concat(["DEPLOYMENT_FAILURE", "DEPLOYMENT_STOP_ON_REQUEST"], var.canary ? ["DEPLOYMENT_STOP_ON_ALARM"] : [])
   }
 
   dynamic "alarm_configuration" {

@@ -1,11 +1,25 @@
 locals {
+  alarms = sort(compact(concat(
+    aws_cloudwatch_metric_alarm.assistant_budget[*].alarm_name,
+    aws_cloudwatch_metric_alarm.assistant_failures[*].alarm_name,
+    aws_cloudwatch_metric_alarm.canary[*].alarm_name,
+    aws_cloudwatch_metric_alarm.cleanup[*].alarm_name,
+    aws_cloudwatch_metric_alarm.crashes[*].alarm_name,
+    aws_cloudwatch_metric_alarm.failures[*].alarm_name,
+    aws_cloudwatch_metric_alarm.flood[*].alarm_name,
+    aws_cloudwatch_metric_alarm.reconciler[*].alarm_name,
+    aws_cloudwatch_metric_alarm.unpublished[*].alarm_name,
+    flatten(values(module.objective)[*].alarms),
+    [module.events.alarm, module.questions.alarm, module.rollout.alarm],
+  )))
+
   objective_titles = {
     webhooks = "Webhooks with a 200"
     changes  = "Events applied within 60 seconds"
     access   = "Access checks in less than 200 ms"
   }
 
-  waiting_messages = {
+  queues = {
     "Events"           = "${local.name}-events.fifo"
     "Questions"        = "${local.name}-questions.fifo"
     "Failed events"    = "${local.name}-events-dead-letters.fifo"
@@ -16,7 +30,7 @@ locals {
 
   graphs = [
     {
-      title  = "Share that keeps the promise, by hour"
+      title  = "SLIs by hour"
       stat   = "Average"
       period = 3600
       lines  = []
@@ -26,7 +40,7 @@ locals {
       ]
     },
     {
-      title  = "How many times too fast errors use up what 30 days allow, by hour"
+      title  = "Error budget burn rate, by hour"
       stat   = "Sum"
       period = 3600
       lines  = [{ label = "Fast alarm", value = 14.4 }]
@@ -36,89 +50,89 @@ locals {
           [objective.namespace, objective.metric, { id = "good_${name}", visible = false }],
           [{
             label      = local.objective_titles[name]
-            expression = replace(replace(objective.speed, "total", "total_${name}"), "good", "good_${name}")
+            expression = replace(replace(objective.burn_rate, "total", "total_${name}"), "good", "good_${name}")
           }],
         ]
       ]...)
     },
     {
-      title  = "Messages in the queues"
+      title  = "Queue depth"
       stat   = "Maximum"
       period = 300
       lines  = []
       metrics = concat(
-        [for label, queue in local.waiting_messages : ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", queue, { label = label }]],
-        [["AWS/SQS", "ApproximateNumberOfMessagesNotVisible", "QueueName", local.waiting_messages["Events"], { label = "Events until their next try" }]],
+        [for label, queue in local.queues : ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", queue, { label = label }]],
+        [["AWS/SQS", "ApproximateNumberOfMessagesNotVisible", "QueueName", local.queues["Events"], { label = "Events in flight" }]],
       )
     },
     {
-      title  = "Seconds that the oldest message waits"
+      title  = "Age of the oldest message, in seconds"
       stat   = "Maximum"
       period = 300
       lines  = []
       metrics = [
         for label in ["Events", "Questions"] :
-        ["AWS/SQS", "ApproximateAgeOfOldestMessage", "QueueName", local.waiting_messages[label], { label = label }]
+        ["AWS/SQS", "ApproximateAgeOfOldestMessage", "QueueName", local.queues[label], { label = label }]
       ]
     },
     {
-      title   = "Runs that ended with an error"
+      title   = "Errors by function"
       stat    = "Sum"
       period  = 300
       lines   = []
       metrics = [for name, function in local.functions : ["AWS/Lambda", "Errors", "FunctionName", function.name, { label = name }]]
     },
     {
-      title   = "Milliseconds of a run, 95th percentile"
+      title   = "Function duration, p95 in ms"
       stat    = "p95"
       period  = 300
       lines   = []
       metrics = [for name in ["api", "assistant", "processor", "webhook"] : ["AWS/Lambda", "Duration", "FunctionName", local.functions[name].name, { label = name }]]
     },
     {
-      title  = "Runs at the same moment in this AWS account, and the ones it refused"
+      title  = "Concurrent executions and throttles"
       stat   = "Maximum"
       period = 300
       lines  = []
       metrics = [
-        ["AWS/Lambda", "ConcurrentExecutions", { label = "At the same moment" }],
-        ["AWS/Lambda", "Throttles", { label = "Refused", stat = "Sum" }],
+        ["AWS/Lambda", "ConcurrentExecutions", { label = "Concurrent executions" }],
+        ["AWS/Lambda", "Throttles", { label = "Throttles", stat = "Sum" }],
       ]
     },
     {
-      title  = "The assistant: share of the day's money, and questions without an answer"
+      title  = "Assistant budget used and failed questions"
       stat   = "Maximum"
       period = 3600
       lines  = [{ label = "Alarm", value = 0.8 }]
       metrics = [
-        [local.own_metrics, "AssistantBudgetUsed", { label = "Money used" }],
-        [local.own_metrics, "AssistantFailures", { label = "Without an answer", stat = "Sum", yAxis = "right" }],
+        [local.metrics_namespace, "AssistantBudgetUsed", { label = "Budget used" }],
+        [local.metrics_namespace, "AssistantFailures", { label = "Failed questions", stat = "Sum", yAxis = "right" }],
       ]
     },
     {
-      title   = "Accounts that were different from Stripe"
+      title   = "Differences from Stripe, by day"
       stat    = "Sum"
       period  = 86400
       lines   = []
-      metrics = [[local.own_metrics, "Differences", { label = "Different, or not compared" }]]
+      metrics = [[local.metrics_namespace, "Differences", { label = "Different or not compared" }]]
     },
   ]
 
-  times = [
+  latencies = [
     {
-      title  = "Milliseconds until a webhook gets its 200"
+      title  = "Webhook latency in ms"
       log    = module.http_api.access_log_name
       filter = "route = 'POST /webhooks/stripe' and status = '200'"
       field  = "latency"
     },
     {
-      title  = "Seconds until an event is applied"
+      title  = "Time until an event is applied, in seconds"
       log    = "/aws/lambda/${module.processor.name}"
       filter = "message = 'Handled an event' and ispresent(seconds)"
       field  = "seconds"
     },
     {
-      title  = "Milliseconds of an access check"
+      title  = "Access check latency in ms"
       log    = module.http_api.access_log_name
       filter = "route = 'GET /v1/access/{feature}' and status = '200'"
       field  = "latency"
@@ -147,16 +161,16 @@ resource "aws_cloudwatch_dashboard" "overview" {
           alarms = [for alarm in local.alarms : "arn:aws:cloudwatch:us-east-1:${var.account_id}:alarm:${alarm}"]
         }
       }],
-      [for time in local.times : {
+      [for latency in local.latencies : {
         type   = "log"
         width  = 8
         height = 6
 
         properties = {
-          title  = time.title
+          title  = latency.title
           region = "us-east-1"
           view   = "timeSeries"
-          query  = "SOURCE '${time.log}' | filter ${time.filter}\n| stats pct(${time.field}, 50) as median, pct(${time.field}, 95) as p95 by bin(1h)"
+          query  = "SOURCE '${latency.log}' | filter ${latency.filter}\n| stats pct(${latency.field}, 50) as median, pct(${latency.field}, 95) as p95 by bin(1h)"
         }
       }],
       [for graph in local.graphs : {

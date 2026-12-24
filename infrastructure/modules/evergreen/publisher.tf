@@ -21,7 +21,7 @@ resource "aws_cloudwatch_metric_alarm" "unpublished" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = local.unpublished
-  alarm_description   = "A message could not be published for an hour. Runbook: ${local.alerts}#unpublished"
+  alarm_description   = "A message couldn't be published for an hour. Runbook: ${local.runbook}#unpublished"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   statistic           = "Maximum"
@@ -46,13 +46,13 @@ data "aws_iam_policy_document" "publisher" {
   }
 
   statement {
-    sid       = "ListingStreamsOnlyAcceptsAllResources"
+    sid       = "ListStreams"
     actions   = ["dynamodb:ListStreams"]
     resources = ["*"]
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -70,7 +70,7 @@ data "aws_iam_policy_document" "publisher" {
   }
 
   statement {
-    sid       = "PublishOnlyBillingEvents"
+    sid       = "PublishBillingEvents"
     actions   = ["events:PutEvents"]
     resources = [local.bus_arn]
 
@@ -99,13 +99,13 @@ data "aws_iam_policy_document" "publisher" {
   }
 
   statement {
-    sid       = "KeepWhatCouldNotBePublished"
+    sid       = "SendUnpublishedMessages"
     actions   = ["sqs:SendMessage"]
     resources = [local.unpublished_arn]
   }
 
   statement {
-    sid       = "EncryptWhatCouldNotBePublished"
+    sid       = "EncryptUnpublishedMessages"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 

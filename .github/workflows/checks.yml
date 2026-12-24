@@ -195,7 +195,7 @@ jobs:
           version-file: tools/pyproject.toml
           enable-cache: false
 
-      - run: shellcheck tools/*.sh
+      - run: shellcheck tools/*.sh tests/load/run.sh
 
       - run: uv run --project tools --locked --only-group workflows zizmor --strict-collection .github
         env:

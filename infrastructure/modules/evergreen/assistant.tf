@@ -12,7 +12,7 @@ module "questions" {
   key_arn                    = data.aws_kms_key.data.arn
   visibility_timeout_seconds = local.assistant_timeout_seconds + 30
   alarm_topic_arns           = local.alarm_topic_arns
-  runbook_url                = "${local.alerts}#assistant"
+  runbook_url                = "${local.runbook}#assistant"
 }
 
 data "aws_iam_policy_document" "assistant" {
@@ -20,8 +20,8 @@ data "aws_iam_policy_document" "assistant" {
 
   dynamic "statement" {
     for_each = {
-      ReadQuestions               = { action = "dynamodb:GetItem", rows = ["CUSTOMER#*"] }
-      GiveBackMoneyThatWasNotUsed = { action = "dynamodb:UpdateItem", rows = ["LIMIT#ASSISTANT#*"] }
+      ReadQuestions          = { action = "dynamodb:GetItem", rows = ["CUSTOMER#*"] }
+      ReleaseAssistantBudget = { action = "dynamodb:UpdateItem", rows = ["LIMIT#ASSISTANT#*"] }
     }
 
     content {
@@ -44,7 +44,7 @@ data "aws_iam_policy_document" "assistant" {
   }
 
   statement {
-    sid       = "AllowTheNextQuestionOnlyInOneTransaction"
+    sid       = "UpdateQuestions"
     actions   = ["dynamodb:UpdateItem"]
     resources = [module.table.arn]
 
@@ -86,13 +86,13 @@ data "aws_iam_policy_document" "assistant" {
   }
 
   statement {
-    sid       = "AskOneModel"
+    sid       = "InvokeModel"
     actions   = ["bedrock:InvokeModel"]
     resources = [local.assistant_model_arn]
   }
 
   statement {
-    sid       = "TheAttackCheckOnlyAcceptsAllResources"
+    sid       = "CheckForAttacks"
     actions   = ["bedrock:InvokeGuardrailChecks"]
     resources = ["*"]
   }
@@ -143,7 +143,7 @@ resource "aws_cloudwatch_log_metric_filter" "assistant" {
   pattern        = each.value.pattern
 
   metric_transformation {
-    namespace = local.own_metrics
+    namespace = local.metrics_namespace
     name      = each.key
     value     = each.value.value
   }
@@ -153,8 +153,8 @@ resource "aws_cloudwatch_metric_alarm" "assistant_budget" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = "${local.name}-assistant-budget"
-  alarm_description   = "The assistant has used 80% of the money for one day. Runbook: ${local.alerts}#assistant"
-  namespace           = local.own_metrics
+  alarm_description   = "The assistant used 80% of its daily budget. Runbook: ${local.runbook}#assistant"
+  namespace           = local.metrics_namespace
   metric_name         = "AssistantBudgetUsed"
   statistic           = "Maximum"
   comparison_operator = "GreaterThanOrEqualToThreshold"
@@ -170,8 +170,8 @@ resource "aws_cloudwatch_metric_alarm" "assistant_failures" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = "${local.name}-assistant-failures"
-  alarm_description   = "The assistant couldn't answer 3 questions within an hour. Runbook: ${local.alerts}#assistant"
-  namespace           = local.own_metrics
+  alarm_description   = "The assistant couldn't answer 3 questions in an hour. Runbook: ${local.runbook}#assistant"
+  namespace           = local.metrics_namespace
   metric_name         = "AssistantFailures"
   statistic           = "Sum"
   comparison_operator = "GreaterThanOrEqualToThreshold"

@@ -1,11 +1,11 @@
 locals {
-  drill      = "evergreen-pr-0"
-  has_drills = contains(var.environments, "preview") ? 1 : 0
+  load_test      = "evergreen-pr-0"
+  has_load_tests = contains(var.environments, "preview") ? 1 : 0
 
-  faults_bucket     = "evergreen-faults-${var.account_id}-us-east-1-an"
-  faults_bucket_arn = "arn:aws:s3:::${local.faults_bucket}"
-  faults_layer      = "arn:aws:lambda:us-east-1:211125607513:layer:aws-fis-extension-arm64"
-  drill_functions   = "arn:aws:lambda:${local.regional}:function:${local.drill}"
+  faults_bucket       = "evergreen-faults-${var.account_id}-us-east-1-an"
+  faults_bucket_arn   = "arn:aws:s3:::${local.faults_bucket}"
+  faults_layer        = "arn:aws:lambda:us-east-1:211125607513:layer:aws-fis-extension-arm64"
+  load_test_functions = "arn:aws:lambda:${local.regional}:function:${local.load_test}"
 
   faults = {
     functions-crash = {
@@ -38,19 +38,17 @@ locals {
 }
 
 resource "aws_s3_bucket" "faults" {
-  #checkov:skip=CKV_AWS_18:Only the drills use it, and it's empty between them
-  #checkov:skip=CKV_AWS_21:A fault is gone after the drill, so there is nothing to bring back
-  #checkov:skip=CKV_AWS_144:Everything runs in one region
+  #checkov:skip=CKV_AWS_18:Only load tests use it
+  #checkov:skip=CKV_AWS_21:It only has faults that are active
   #checkov:skip=CKV_AWS_145:S3 already encrypts it with a key that AWS manages
-  #checkov:skip=CKV2_AWS_62:The functions look for faults by themselves
-  count = local.has_drills
+  count = local.has_load_tests
 
   bucket           = local.faults_bucket
   bucket_namespace = "account-regional"
 }
 
 resource "aws_s3_bucket_public_access_block" "faults" {
-  count = local.has_drills
+  count = local.has_load_tests
 
   bucket                  = aws_s3_bucket.faults[0].id
   block_public_acls       = true
@@ -60,7 +58,7 @@ resource "aws_s3_bucket_public_access_block" "faults" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "faults" {
-  count = local.has_drills
+  count = local.has_load_tests
 
   bucket = aws_s3_bucket.faults[0].id
 
@@ -82,7 +80,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "faults" {
 
 data "aws_iam_policy_document" "faults_bucket" {
   statement {
-    sid       = "RefuseUnencryptedConnections"
+    sid       = "DenyInsecureTransport"
     effect    = "Deny"
     actions   = ["s3:*"]
     resources = [local.faults_bucket_arn, "${local.faults_bucket_arn}/*"]
@@ -101,7 +99,7 @@ data "aws_iam_policy_document" "faults_bucket" {
 }
 
 resource "aws_s3_bucket_policy" "faults" {
-  count = local.has_drills
+  count = local.has_load_tests
 
   bucket = aws_s3_bucket.faults[0].id
   policy = data.aws_iam_policy_document.faults_bucket.json
@@ -136,32 +134,32 @@ data "aws_iam_policy_document" "faults" {
   statement {
     sid       = "WriteFaults"
     actions   = ["s3:DeleteObject", "s3:PutObject"]
-    resources = ["${local.faults_bucket_arn}/${local.drill}/*"]
+    resources = ["${local.faults_bucket_arn}/${local.load_test}/*"]
   }
 
   statement {
     sid       = "FindFunctions"
     actions   = ["lambda:GetFunction"]
-    resources = [for name in ["processor", "stripe", "webhook"] : "${local.drill_functions}-${name}"]
+    resources = [for name in ["processor", "stripe", "webhook"] : "${local.load_test_functions}-${name}"]
   }
 
   statement {
-    sid       = "FindingTagsOnlyAcceptsAllResources"
+    sid       = "ReadTags"
     actions   = ["tag:GetResources"]
     resources = ["*"]
   }
 }
 
 resource "aws_iam_role" "faults" {
-  count = local.has_drills
+  count = local.has_load_tests
 
   name               = "evergreen-faults"
-  description        = "Used by AWS Fault Injection Service to break the functions of a drill."
+  description        = "Used by AWS Fault Injection Service to break the functions of a load test."
   assume_role_policy = data.aws_iam_policy_document.faults_trust.json
 }
 
 resource "aws_iam_role_policy" "faults" {
-  count = local.has_drills
+  count = local.has_load_tests
 
   name   = "break"
   role   = aws_iam_role.faults[0].id
@@ -169,13 +167,13 @@ resource "aws_iam_role_policy" "faults" {
 }
 
 resource "aws_iam_service_linked_role" "faults" {
-  count = local.has_drills
+  count = local.has_load_tests
 
   aws_service_name = "fis.amazonaws.com"
 }
 
 resource "aws_fis_experiment_template" "faults" {
-  for_each = local.has_drills == 1 ? local.faults : {}
+  for_each = local.has_load_tests == 1 ? local.faults : {}
 
   description = each.value.description
   role_arn    = "arn:aws:iam::${var.account_id}:role/${aws_iam_role.faults[0].name}"
@@ -210,7 +208,7 @@ resource "aws_fis_experiment_template" "faults" {
     content {
       name           = target.value
       resource_type  = "aws:lambda:function"
-      resource_arns  = ["${local.drill_functions}-${target.value}"]
+      resource_arns  = ["${local.load_test_functions}-${target.value}"]
       selection_mode = "ALL"
     }
   }
@@ -222,23 +220,23 @@ resource "aws_fis_experiment_template" "faults" {
   depends_on = [aws_iam_role_policy.faults]
 }
 
-data "aws_iam_policy_document" "drill" {
-  count = local.has_drills
+data "aws_iam_policy_document" "load_test" {
+  count = local.has_load_tests
 
   statement {
-    sid       = "SignWebhooks"
+    sid       = "ReadTheSigningSecret"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:${local.regional}:parameter/evergreen/preview/stripe/webhook-secret"]
   }
 
   statement {
-    sid       = "SaveAndCheckTheCustomersOfTheDrill"
+    sid       = "UseTable"
     actions   = ["dynamodb:BatchWriteItem", "dynamodb:Scan"]
-    resources = ["arn:aws:dynamodb:${local.regional}:table/${local.drill}-app"]
+    resources = ["arn:aws:dynamodb:${local.regional}:table/${local.load_test}-app"]
   }
 
   statement {
-    sid       = "UseTheKeyWithTheRightAlias"
+    sid       = "UseKey"
     actions   = ["kms:Decrypt"]
     resources = ["arn:aws:kms:${local.regional}:key/*"]
 
@@ -256,9 +254,9 @@ data "aws_iam_policy_document" "drill" {
   }
 
   statement {
-    sid       = "SeeWhatStillWaits"
+    sid       = "ReadQueues"
     actions   = ["sqs:GetQueueAttributes", "sqs:GetQueueUrl"]
-    resources = ["arn:aws:sqs:${local.regional}:${local.drill}-events*"]
+    resources = ["arn:aws:sqs:${local.regional}:${local.load_test}-events*"]
   }
 
   statement {
@@ -271,31 +269,41 @@ data "aws_iam_policy_document" "drill" {
   }
 
   statement {
-    sid       = "FollowExperiments"
+    sid       = "ReadExperiments"
     actions   = ["fis:GetExperiment"]
     resources = ["arn:aws:fis:${local.regional}:experiment/*"]
   }
 
   statement {
-    sid       = "FindingExperimentsOnlyAcceptsAllResources"
+    sid       = "ListExperimentTemplates"
     actions   = ["fis:ListExperimentTemplates"]
     resources = ["*"]
   }
 }
 
-resource "aws_iam_role" "drill" {
-  count = local.has_drills
+moved {
+  from = aws_iam_role.drill
+  to   = aws_iam_role.load_test
+}
 
-  name                 = "evergreen-drill"
-  description          = "Used by GitHub Actions to send the webhooks of a drill and to check what they did."
+resource "aws_iam_role" "load_test" {
+  count = local.has_load_tests
+
+  name                 = "evergreen-load-test"
+  description          = "Used by GitHub Actions to run a load test and check its results."
   assume_role_policy   = data.aws_iam_policy_document.deploy_trust["preview"].json
   max_session_duration = 7200
 }
 
-resource "aws_iam_role_policy" "drill" {
-  count = local.has_drills
+moved {
+  from = aws_iam_role_policy.drill
+  to   = aws_iam_role_policy.load_test
+}
 
-  name   = "drill"
-  role   = aws_iam_role.drill[0].id
-  policy = data.aws_iam_policy_document.drill[0].json
+resource "aws_iam_role_policy" "load_test" {
+  count = local.has_load_tests
+
+  name   = "load-test"
+  role   = aws_iam_role.load_test[0].id
+  policy = data.aws_iam_policy_document.load_test[0].json
 }

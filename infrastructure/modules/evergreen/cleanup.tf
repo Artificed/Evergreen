@@ -4,7 +4,7 @@ locals {
 
 data "aws_iam_policy_document" "cleanup" {
   statement {
-    sid       = "UserPoolsHaveRandomIdsSoTheTagDecides"
+    sid       = "DeleteUsers"
     actions   = ["cognito-idp:AdminDeleteUser", "cognito-idp:ListUsers"]
     resources = [local.user_pools]
 
@@ -77,7 +77,7 @@ resource "aws_cloudwatch_metric_alarm" "cleanup" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = local.cleanup
-  alarm_description   = "The daily cleanup failed and so did both of its retries. Runbook: ${local.alerts}#cleanup"
+  alarm_description   = "The daily cleanup and both of its retries failed. Runbook: ${local.runbook}#cleanup"
   namespace           = "AWS/Lambda"
   metric_name         = "Errors"
   statistic           = "Sum"

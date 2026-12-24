@@ -34,12 +34,12 @@ module "objective" {
   name             = "${local.name}-${each.key}"
   promise          = each.value.promise
   goal             = each.value.goal
-  namespace        = local.own_metrics
+  namespace        = local.metrics_namespace
   metric           = each.value.metric
   log_group_name   = each.value.log
   good             = each.value.good
   bad              = each.value.bad
   alarms           = var.environment_type == "production"
   alarm_topic_arns = local.alarm_topic_arns
-  runbook_url      = "${local.alerts}#webhooks-changes-and-access"
+  runbook_url      = "${local.runbook}#webhooks-changes-and-access"
 }

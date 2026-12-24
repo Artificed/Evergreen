@@ -2,7 +2,7 @@ data "aws_iam_policy_document" "deploy_rollouts" {
   for_each = var.environments
 
   statement {
-    sid = "PublishVersionsBehindAnAlias"
+    sid = "PublishVersions"
     actions = [
       "lambda:CreateAlias",
       "lambda:DeleteAlias",
@@ -14,7 +14,7 @@ data "aws_iam_policy_document" "deploy_rollouts" {
   }
 
   statement {
-    sid       = "TryNewVersions"
+    sid       = "InvokeFunctions"
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}"]
   }
@@ -35,7 +35,7 @@ data "aws_iam_policy_document" "deploy_rollouts" {
   }
 
   statement {
-    sid = "RollOut"
+    sid = "CreateDeployments"
     actions = [
       "codedeploy:CreateDeployment",
       "codedeploy:GetApplicationRevision",
@@ -46,13 +46,13 @@ data "aws_iam_policy_document" "deploy_rollouts" {
   }
 
   statement {
-    sid       = "UseTheRolloutsThatAwsOffers"
+    sid       = "ReadDeploymentConfigs"
     actions   = ["codedeploy:GetDeploymentConfig"]
     resources = ["arn:aws:codedeploy:${local.regional}:deploymentconfig:CodeDeployDefault.Lambda*"]
   }
 
   dynamic "statement" {
-    for_each = each.key == "preview" ? [] : ["StoppingARolloutOnlyAcceptsAllResources"]
+    for_each = each.key == "preview" ? [] : ["StopDeployments"]
 
     content {
       sid       = statement.value

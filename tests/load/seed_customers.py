@@ -7,7 +7,7 @@ from time import sleep
 from typing import TYPE_CHECKING, Any
 
 import boto3
-from shoppers import Shopper, everybody
+from load_customers import LoadCustomer, all_customers
 
 from evergreen.adapters.profile_rows import profile_rows
 from evergreen.adapters.table_rows import to_row
@@ -23,9 +23,9 @@ WORKERS = 10
 type Item = dict[str, Any]
 
 
-def rows_of(shopper: Shopper, now: datetime) -> Iterator[Item]:
-    customer = Customer(shopper.id, shopper.stripe_id, expires_at=now + KEPT)
-    for row in profile_rows(customer, now).values():
+def rows_of(customer: LoadCustomer, now: datetime) -> Iterator[Item]:
+    saved = Customer(customer.id, customer.stripe_id, expires_at=now + KEPT)
+    for row in profile_rows(saved, now).values():
         yield row.key | to_row(row.record)
 
 
@@ -38,23 +38,23 @@ def write(dynamodb: DynamoDBClient, table: str, rows: tuple[Item, ...]) -> int:
     return len(rows)
 
 
-def seed(dynamodb: DynamoDBClient, table: str, run: int, shoppers: int, now: datetime) -> int:
-    rows = (row for shopper in everybody(run, shoppers) for row in rows_of(shopper, now))
+def seed(dynamodb: DynamoDBClient, table: str, run: int, count: int, now: datetime) -> int:
+    rows = (row for customer in all_customers(run, count) for row in rows_of(customer, now))
     with ThreadPoolExecutor(WORKERS) as pool:
         batches = batched(rows, ROWS_AT_ONCE, strict=False)
         return sum(pool.map(lambda batch: write(dynamodb, table, batch), batches))
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Save the made-up customers of a drill.")
+    parser = argparse.ArgumentParser(description="Save the customers of a load test.")
     parser.add_argument("environment", help="like pr-0")
-    parser.add_argument("run", type=int, help="the minute in which the drill starts")
-    parser.add_argument("shoppers", type=int, help="how many customers sign up")
+    parser.add_argument("run", type=int, help="the minute in which the load test starts")
+    parser.add_argument("customers", type=int, help="how many")
     arguments = parser.parse_args()
     table = f"evergreen-{arguments.environment}-app"
     now = datetime.now(UTC)
-    rows = seed(boto3.client("dynamodb"), table, arguments.run, arguments.shoppers, now)
-    print(f"Saved {arguments.shoppers:,} customers in {rows:,} rows of {table}.")
+    rows = seed(boto3.client("dynamodb"), table, arguments.run, arguments.customers, now)
+    print(f"Saved {arguments.customers:,} customers in {rows:,} rows of {table}.")
 
 
 if __name__ == "__main__":

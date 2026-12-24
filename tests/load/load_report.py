@@ -12,7 +12,7 @@ from time import monotonic, sleep
 from typing import TYPE_CHECKING, Any
 
 import boto3
-from shoppers import Shopper, everybody
+from load_customers import LoadCustomer, all_customers
 
 from evergreen.adapters.table_rows import from_row
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 EVENTS_EACH = 5
 IN_TIME_SECONDS = 60
 PAUSE_SECONDS = 10
-QUIET_LOOKS = 3
+EMPTY_CHECKS = 3
 RECEIPT_PAUSE_SECONDS = 30
 RECEIPT_SECONDS = 300
 SEGMENTS = 8
@@ -47,10 +47,10 @@ class Found:
 
 
 @dataclass(frozen=True)
-class Judged:
-    wrong_plan: int
-    wrong_changes: int
-    wrong_receipts: int
+class WrongCustomers:
+    plan: int
+    changes: int
+    receipts: int
 
 
 def waiting(sqs: SQSClient, queue: str) -> int:
@@ -61,12 +61,12 @@ def waiting(sqs: SQSClient, queue: str) -> int:
 
 def wait_until_empty(sqs: SQSClient, queue: str, minutes: float) -> float:
     started = last_busy = monotonic()
-    quiet = 0
-    while quiet < QUIET_LOOKS:
+    empty = 0
+    while empty < EMPTY_CHECKS:
         if waiting(sqs, queue):
-            quiet, last_busy = 0, monotonic()
+            empty, last_busy = 0, monotonic()
         else:
-            quiet += 1
+            empty += 1
         if monotonic() - started > minutes * 60:
             break
         sleep(PAUSE_SECONDS)
@@ -88,14 +88,14 @@ def scan(dynamodb: DynamoDBClient, table: str, segment: int) -> Iterator[Record]
 def add(found: Found, row: Record, run: int) -> None:
     kind, _, name = row["pk"].partition("#")
     sort = row["sk"]
-    if kind == "EVENT" and name.startswith(f"evt_drill{run}x"):
+    if kind == "EVENT" and name.startswith(f"evt_load{run}x"):
         if "done_at" in row:
             times = (datetime.fromisoformat(row[moment]) for moment in ("done_at", "received_at"))
             done, received = times
             found.seconds.append((done - received).total_seconds())
         else:
             found.not_applied += 1
-    elif kind == "CUSTOMER" and name.startswith(f"drill-{run}-"):
+    elif kind == "CUSTOMER" and name.startswith(f"load-{run}-"):
         if sort in {"NOW#ACCESS", "NOW#SUBSCRIPTION"}:
             found.customers.setdefault(name, {})[sort] = row
         found.changes[name] += sort.startswith("TIMELINE#") and "#evt_" in sort
@@ -111,34 +111,32 @@ def read(dynamodb: DynamoDBClient, table: str, run: int) -> Found:
     return found
 
 
-def read_when_receipts_are_there(
-    dynamodb: DynamoDBClient, table: str, run: int, shoppers: int
-) -> Found:
+def read_with_receipts(dynamodb: DynamoDBClient, table: str, run: int, count: int) -> Found:
     until = monotonic() + RECEIPT_SECONDS
     found = read(dynamodb, table, run)
-    while found.receipts.total() < shoppers and monotonic() < until:
+    while found.receipts.total() < count and monotonic() < until:
         sleep(RECEIPT_PAUSE_SECONDS)
         found = read(dynamodb, table, run)
     return found
 
 
-def has_the_right_plan(shopper: Shopper, rows: Record) -> bool:
+def has_right_plan(customer: LoadCustomer, rows: Record) -> bool:
     if not rows:
         return False
     access, subscription = rows["NOW#ACCESS"], rows["NOW#SUBSCRIPTION"]["subscription"]
     return (
-        access["plan"] == subscription["plan"] == shopper.plan.id
-        and subscription["seats"] == shopper.seats
-        and set(access["features"]) == shopper.plan.features
+        access["plan"] == subscription["plan"] == customer.plan.id
+        and subscription["seats"] == customer.seats
+        and set(access["features"]) == customer.plan.features
     )
 
 
-def judge(found: Found, run: int, shoppers: int) -> Judged:
-    known = list(everybody(run, shoppers))
-    return Judged(
-        wrong_plan=sum(not has_the_right_plan(e, found.customers.get(e.id, {})) for e in known),
-        wrong_changes=sum(found.changes[each.id] != EVENTS_EACH for each in known),
-        wrong_receipts=sum(found.receipts[each.id] != 1 for each in known),
+def count_wrong(found: Found, run: int, count: int) -> WrongCustomers:
+    customers = list(all_customers(run, count))
+    return WrongCustomers(
+        plan=sum(not has_right_plan(e, found.customers.get(e.id, {})) for e in customers),
+        changes=sum(found.changes[each.id] != EVENTS_EACH for each in customers),
+        receipts=sum(found.receipts[each.id] != 1 for each in customers),
     )
 
 
@@ -156,16 +154,16 @@ def time_table(found: Found, sent: Record) -> Iterator[str]:
     yield "| Event applied | " + " | ".join(f"{each:,.1f} s" for each in applied) + " |"
 
 
-def problems(found: Found, judged: Judged, sent: Record, dead: int) -> Iterator[str]:
+def problems(found: Found, wrong: WrongCustomers, sent: Record, dead: int) -> Iterator[str]:
     stored = len(found.seconds) + found.not_applied
     counts = {
         "webhooks weren't accepted": sent["lost"],
         "accepted events are missing": max(0, sent["accepted"] - stored),
         "events weren't applied": found.not_applied,
         "messages are in the dead-letter queue": dead,
-        "customers don't have the plan they paid for": judged.wrong_plan,
-        "customers have an event twice or not at all": judged.wrong_changes,
-        "customers didn't get exactly one receipt": judged.wrong_receipts,
+        "customers don't have the plan they paid for": wrong.plan,
+        "customers have an event twice or not at all": wrong.changes,
+        "customers didn't get exactly one receipt": wrong.receipts,
     }
     return (f"- {count:,} {what}" for what, count in counts.items() if count)
 
@@ -184,10 +182,10 @@ def report(found: Found, sent: Record, wrong: list[str], waited: float) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Check what a drill did to its customers.")
+    parser = argparse.ArgumentParser(description="Check the customers after a load test.")
     parser.add_argument("environment", help="like pr-0")
-    parser.add_argument("run", type=int, help="the minute in which the drill started")
-    parser.add_argument("shoppers", type=int, help="how many customers signed up")
+    parser.add_argument("run", type=int, help="the minute in which the load test started")
+    parser.add_argument("customers", type=int, help="how many")
     parser.add_argument("sent", type=Path, help="the summary that k6 wrote")
     parser.add_argument("--minutes", type=float, default=20, help="how long to wait for the queue")
     arguments = parser.parse_args()
@@ -195,10 +193,10 @@ def main() -> None:
     sqs = boto3.client("sqs")
     after = wait_until_empty(sqs, f"{name}-events.fifo", arguments.minutes)
     dynamodb = boto3.client("dynamodb")
-    found = read_when_receipts_are_there(dynamodb, f"{name}-app", run, arguments.shoppers)
+    found = read_with_receipts(dynamodb, f"{name}-app", run, arguments.customers)
     sent = json.loads(arguments.sent.read_text())
     dead = waiting(sqs, f"{name}-events-dead-letters.fifo")
-    wrong = list(problems(found, judge(found, run, arguments.shoppers), sent, dead))
+    wrong = list(problems(found, count_wrong(found, run, arguments.customers), sent, dead))
     print(report(found, sent, wrong, after))
     sys.exit(bool(wrong))
 

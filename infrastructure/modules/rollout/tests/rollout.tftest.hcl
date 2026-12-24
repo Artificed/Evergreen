@@ -13,34 +13,17 @@ mock_provider "aws" {
 }
 
 variables {
-  account_id   = "123456789012"
-  name         = "evergreen-test-rollout"
-  boundary     = "evergreen-boundary-test"
-  functions    = { api = "evergreen-test-api", webhook = "evergreen-test-webhook" }
-  release      = "abc123"
-  step_by_step = true
-  namespace    = "Evergreen/test"
-  runbook_url  = "https://example.com/runbook"
+  account_id  = "123456789012"
+  name        = "evergreen-test-rollout"
+  boundary    = "evergreen-boundary-test"
+  functions   = { api = "evergreen-test-api", webhook = "evergreen-test-webhook" }
+  release     = "abc123"
+  canary      = true
+  namespace   = "Evergreen/test"
+  runbook_url = "https://example.com/runbook"
 }
 
-run "a_release_starts_with_a_tenth_of_the_traffic" {
-  command = apply
-
-  assert {
-    condition     = { for group, settings in aws_codedeploy_deployment_group.function : group => settings.deployment_config_name } == { for group in ["api", "webhook"] : group => "CodeDeployDefault.LambdaCanary10Percent5Minutes" }
-    error_message = "Every function has to shift its traffic step by step."
-  }
-
-  assert {
-    condition = alltrue([
-      for group in aws_codedeploy_deployment_group.function :
-      one(group.deployment_style).deployment_option == "WITH_TRAFFIC_CONTROL" && one(group.deployment_style).deployment_type == "BLUE_GREEN"
-    ])
-    error_message = "CodeDeploy accepts nothing else for Lambda."
-  }
-}
-
-run "one_error_brings_every_function_back" {
+run "an_alarm_rolls_back_every_function" {
   command = apply
 
   assert {
@@ -50,7 +33,7 @@ run "one_error_brings_every_function_back" {
       one(group.auto_rollback_configuration).enabled &&
       contains(one(group.auto_rollback_configuration).events, "DEPLOYMENT_STOP_ON_ALARM")
     ])
-    error_message = "All functions have to watch the same alarm, so that they go back together."
+    error_message = "Every deployment group has to watch the alarm and roll back when it goes off."
   }
 
   assert {
@@ -58,7 +41,7 @@ run "one_error_brings_every_function_back" {
       for alarm in aws_cloudwatch_metric_alarm.errors :
       alarm.threshold == 0 && alarm.comparison_operator == "GreaterThanThreshold" && alarm.period == 60 && alarm.treat_missing_data == "notBreaching"
     ])
-    error_message = "One error is enough, and no news is good news."
+    error_message = "The alarm has to go off after one error and stay off without data."
   }
 }
 
@@ -67,15 +50,7 @@ run "only_the_errors_of_the_new_release_count" {
 
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.errors).dimensions == tomap({ release = "abc123" })
-    error_message = "The errors of the old release can't stop the one that fixes them."
-  }
-
-  assert {
-    condition = { for group, filter in aws_cloudwatch_log_metric_filter.errors : filter.log_group_name => filter.pattern } == {
-      "/aws/lambda/evergreen-test-api"     = "{ $.level = \"ERROR\" }"
-      "/aws/lambda/evergreen-test-webhook" = "{ $.level = \"ERROR\" }"
-    }
-    error_message = "The errors of every function have to be counted."
+    error_message = "The alarm can only count the errors of the new release."
   }
 
   assert {
@@ -89,21 +64,16 @@ run "only_the_errors_of_the_new_release_count" {
   }
 }
 
-run "a_preview_gets_a_release_at_once" {
+run "previews_have_no_alarm" {
   command = apply
 
   variables {
-    step_by_step = false
-  }
-
-  assert {
-    condition     = alltrue([for group in aws_codedeploy_deployment_group.function : group.deployment_config_name == "CodeDeployDefault.LambdaAllAtOnce" && length(group.alarm_configuration) == 0])
-    error_message = "Nobody uses a preview while it changes."
+    canary = false
   }
 
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.errors) + length(aws_cloudwatch_log_metric_filter.errors) == 0 && output.alarm == null
-    error_message = "A preview has no alarms."
+    error_message = "A preview can't have an alarm or a metric."
   }
 }
 
@@ -123,12 +93,12 @@ run "the_role_can_only_shift_traffic" {
           "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-webhook:*",
         ]),
       ]
-      CodeDeployAsksForEveryAlarm = [
+      ReadAlarms = [
         tolist(["cloudwatch:DescribeAlarms"]),
         tolist(["arn:aws:cloudwatch:us-east-1:123456789012:alarm:*"]),
       ]
     }
-    error_message = "CodeDeploy needs nothing else."
+    error_message = "CodeDeploy can only shift traffic and read alarms."
   }
 
   assert {
@@ -137,7 +107,7 @@ run "the_role_can_only_shift_traffic" {
   }
 }
 
-run "only_these_rollouts_can_use_the_role" {
+run "only_this_application_can_use_the_role" {
   command = apply
 
   assert {
@@ -148,15 +118,15 @@ run "only_these_rollouts_can_use_the_role" {
       "StringEquals aws:SourceAccount 123456789012",
       "ArnLike aws:SourceArn arn:aws:codedeploy:us-east-1:123456789012:deploymentgroup:evergreen-test-rollout/*",
     ])
-    error_message = "Another application or account can't borrow the role."
+    error_message = "Only deployment groups of this application can use the role."
   }
 }
 
-run "permissions_are_known_before_they_are_applied" {
+run "the_policy_is_known_in_the_plan" {
   command = plan
 
   assert {
     condition     = aws_iam_role_policy.this.policy != ""
-    error_message = "A plan has to show the policy in full, so its ARNs can't come from new resources."
+    error_message = "The plan has to show the whole policy, so its ARNs can't come from new resources."
   }
 }

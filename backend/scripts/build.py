@@ -92,12 +92,12 @@ def main() -> None:
         compile_for("/var/task", functions)
         write_zip(functions, DIST / "functions.zip")
 
-        drills = Path(temporary) / "drills"
-        copy_code(drills, "api")
-        for name in ("shoppers.py", "stripe_stand_in.py"):
-            shutil.copy(BACKEND / "drills" / name, drills / name)
-        compile_for("/var/task", drills)
-        write_zip(drills, DIST / "drills.zip")
+        load_test = Path(temporary) / "load-test"
+        copy_code(load_test, "api")
+        for name in ("load_customers.py", "fake_stripe_api.py"):
+            shutil.copy(BACKEND.parent / "tests/load" / name, load_test / name)
+        compile_for("/var/task", load_test)
+        write_zip(load_test, DIST / "load-test.zip")
 
     write_openapi()
     (DIST / "sbom.json").write_text(export("--no-dev", "--format", "cyclonedx1.5"))

@@ -1,8 +1,3 @@
-output "goal" {
-  description = "Share of all events that have to be good."
-  value       = var.goal
-}
-
 output "namespace" {
   description = "Namespace of the metric."
   value       = var.namespace
@@ -13,9 +8,9 @@ output "metric" {
   value       = var.metric
 }
 
-output "speed" {
-  description = "Calculation that says how many times too fast the error budget is used. It needs the number of events as total and their sum as good."
-  value       = local.speed
+output "burn_rate" {
+  description = "Metric math for the burn rate, with the number of events as total and their sum as good."
+  value       = local.burn_rate
 }
 
 output "alarms" {

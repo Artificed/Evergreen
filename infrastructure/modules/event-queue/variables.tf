@@ -4,7 +4,7 @@ variable "account_id" {
 }
 
 variable "name" {
-  description = "Name of the queue, without the .fifo that AWS requires at the end."
+  description = "Name of the queue, without .fifo at the end."
   type        = string
 }
 
@@ -18,18 +18,18 @@ variable "visibility_timeout_seconds" {
   type        = number
 }
 
-variable "most_tries" {
+variable "max_receive_count" {
   description = "How often a message is tried before it goes to the dead-letter queue."
   type        = number
   default     = 3
 }
 
 variable "alarm_topic_arns" {
-  description = "SNS topics that hear about messages in the dead-letter queue. There's no alarm without one."
+  description = "SNS topics for the alarm of the dead-letter queue."
   type        = list(string)
 }
 
 variable "runbook_url" {
-  description = "Page that explains what to do when the alarm goes off."
+  description = "Link to the runbook of the alarm."
   type        = string
 }

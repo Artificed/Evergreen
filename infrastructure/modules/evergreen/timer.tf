@@ -2,7 +2,7 @@ data "aws_iam_policy_document" "timer" {
   source_policy_documents = [data.aws_iam_policy_document.read_customers.json]
 
   statement {
-    sid       = "KeepWaits"
+    sid       = "SaveWaits"
     actions   = ["dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [module.table.arn]
 
@@ -20,7 +20,7 @@ data "aws_iam_policy_document" "timer" {
   }
 
   statement {
-    sid       = "ContinuingAStepOnlyAcceptsAllResources"
+    sid       = "ContinueWorkflows"
     actions   = ["states:SendTaskSuccess"]
     resources = ["*"]
   }
@@ -32,7 +32,7 @@ data "aws_iam_policy_document" "timer" {
   }
 
   statement {
-    sid       = "GiveTheRoleToWakeUps"
+    sid       = "PassWakeUpRole"
     actions   = ["iam:PassRole"]
     resources = [local.wake_ups_role_arn]
 

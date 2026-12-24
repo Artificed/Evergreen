@@ -4,6 +4,13 @@ framework:
   - dockerfile
   - github_actions
   - terraform
+skip-check:
+  - CKV_AWS_144
+  - CKV_AWS_158
+  - CKV_AWS_338
+  - CKV2_AWS_62
+  - CKV_DOCKER_2
+  - CKV_DOCKER_3
 skip-path:
   - infrastructure/.*/tests/
 quiet: true

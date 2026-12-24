@@ -4,7 +4,7 @@ locals {
 
 data "aws_iam_policy_document" "canary" {
   statement {
-    sid       = "KeepItsOwnAccount"
+    sid       = "UseCanaryAccount"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [module.table.arn]
 
@@ -22,7 +22,7 @@ data "aws_iam_policy_document" "canary" {
   }
 
   statement {
-    sid       = "OpenTheTable"
+    sid       = "DecryptTable"
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.data.arn]
 
@@ -104,7 +104,7 @@ resource "aws_cloudwatch_metric_alarm" "canary" {
   count = local.is_preview ? 0 : 1
 
   alarm_name                = local.canary
-  alarm_description         = "The canary uses the site like a visitor every 15 minutes. It failed three times in a row, or it didn't run. Runbook: ${local.alerts}#canary"
+  alarm_description         = "The canary failed 3 times in a row or didn't run. Runbook: ${local.runbook}#canary"
   namespace                 = "AWS/Lambda"
   metric_name               = "Errors"
   statistic                 = "Sum"

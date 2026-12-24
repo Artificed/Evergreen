@@ -9,7 +9,7 @@ variable "environment" {
 }
 
 variable "environment_type" {
-  description = "Whether it's a preview, staging or production. All previews share the key, the signing secret and the permissions boundary of their type."
+  description = "Type of the environment: preview, staging or production."
   type        = string
 
   validation {
@@ -19,7 +19,7 @@ variable "environment_type" {
 }
 
 variable "artifacts" {
-  description = "Folder with the build: api.zip, functions.zip, drills.zip, libraries.zip, openapi.json and the edge folder."
+  description = "Folder with the build: api.zip, functions.zip, libraries.zip, load-test.zip, openapi.json and the edge folder."
   type        = string
 }
 
@@ -34,13 +34,13 @@ variable "log_retention_days" {
 }
 
 variable "origin_secret_version" {
-  description = "Goes up by one to replace the secret that proves to the API that a request came through the site."
+  description = "Raise it by one to replace the secret between CloudFront and the API."
   type        = number
   default     = 1
 }
 
-variable "drill" {
-  description = "Turns a preview into a copy for load and failure tests: a stand-in answers instead of Stripe, and the limits fit the test."
+variable "load_test" {
+  description = "Settings of a load test, which runs against a fake Stripe."
   type = object({
     webhooks_per_second = number
     processors          = number
@@ -49,7 +49,7 @@ variable "drill" {
   default = null
 
   validation {
-    condition     = var.drill == null || var.environment_type == "preview"
-    error_message = "Only a preview can be used for a drill."
+    condition     = var.load_test == null || var.environment_type == "preview"
+    error_message = "Only a preview can run a load test."
   }
 }

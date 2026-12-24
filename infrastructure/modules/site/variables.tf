@@ -4,12 +4,12 @@ variable "account_id" {
 }
 
 variable "name" {
-  description = "Name of the environment, like evergreen-staging. The bucket and the functions start with it."
+  description = "Name of the environment, like evergreen-staging."
   type        = string
 }
 
 variable "artifacts" {
-  description = "Folder with the build. The functions and the headers are in its edge folder."
+  description = "Folder with the build."
   type        = string
 }
 
@@ -19,13 +19,13 @@ variable "api_url" {
 }
 
 variable "origin_secret_version" {
-  description = "Goes up by one to replace the secret that CloudFront sends to the API."
+  description = "Raise it by one to replace the secret between CloudFront and the API."
   type        = number
   default     = 1
 }
 
 variable "firewall_arn" {
-  description = "Firewall in front of the site. There is none when it's left out."
+  description = "ARN of the firewall in front of the site, if there is one."
   type        = string
   default     = null
 }

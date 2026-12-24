@@ -10,7 +10,7 @@ data "aws_iam_policy_document" "deploy_firewall" {
   for_each = local.deployed_from_main
 
   statement {
-    sid = "ManageTheFirewall"
+    sid = "ManageFirewall"
     actions = concat(local.firewall_read_actions, [
       "wafv2:CreateWebACL",
       "wafv2:DeleteWebACL",
@@ -22,7 +22,7 @@ data "aws_iam_policy_document" "deploy_firewall" {
   }
 
   statement {
-    sid = "UseTheRulesThatAwsKeepsUpToDate"
+    sid = "UseManagedRuleGroups"
     actions = [
       "wafv2:CreateWebACL",
       "wafv2:UpdateWebACL",
@@ -31,7 +31,7 @@ data "aws_iam_policy_document" "deploy_firewall" {
   }
 
   statement {
-    sid = "PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne"
+    sid = "ManagePricingPlans"
     actions = [
       "pricingplanmanager:CancelSubscription",
       "pricingplanmanager:CreateSubscription",
@@ -41,7 +41,7 @@ data "aws_iam_policy_document" "deploy_firewall" {
   }
 
   statement {
-    sid = "CheckingASiteBeforeItsPlanStartsOnlyAcceptsAllResources"
+    sid = "ReadMetricsAndProtections"
     actions = [
       "cloudwatch:GetMetricData",
       "shield:ListProtections",

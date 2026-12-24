@@ -6,11 +6,11 @@ from typing import Self
 
 from evergreen.domain.plans import PRO, TEAM, Plan
 
-NAME = re.compile(r"cus_drill(\d+)x(\d+)")
+NAME = re.compile(r"cus_load(\d+)x(\d+)")
 
 
 @dataclass(frozen=True, slots=True)
-class Shopper:
+class LoadCustomer:
     run: int
     number: int
 
@@ -21,11 +21,11 @@ class Shopper:
 
     @property
     def code(self) -> str:
-        return f"drill{self.run}x{self.number}"
+        return f"load{self.run}x{self.number}"
 
     @property
     def id(self) -> str:
-        return f"drill-{self.run}-{self.number}"
+        return f"load-{self.run}-{self.number}"
 
     @property
     def stripe_id(self) -> str:
@@ -48,5 +48,5 @@ class Shopper:
         return self.plan.monthly_cents * self.seats // self.plan.seats_per_price
 
 
-def everybody(run: int, shoppers: int) -> Iterator[Shopper]:
-    return (Shopper(run, number) for number in range(shoppers))
+def all_customers(run: int, count: int) -> Iterator[LoadCustomer]:
+    return (LoadCustomer(run, number) for number in range(count))

@@ -14,13 +14,13 @@ data "aws_iam_policy_document" "deploy_workflows" {
   }
 
   statement {
-    sid       = "CheckingAWorkflowOnlyAcceptsAllResources"
+    sid       = "ValidateWorkflows"
     actions   = ["states:ValidateStateMachineDefinition"]
     resources = ["*"]
   }
 
   dynamic "statement" {
-    for_each = each.key == "preview" ? ["StopTheWorkflowsOfARemovedPreview"] : []
+    for_each = each.key == "preview" ? ["StopWorkflows"] : []
 
     content {
       sid     = statement.value
@@ -33,7 +33,7 @@ data "aws_iam_policy_document" "deploy_workflows" {
   }
 
   statement {
-    sid       = "EncryptWorkflowsWithTheKey"
+    sid       = "EncryptWorkflows"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = ["arn:aws:kms:${local.regional}:key/*"]
 
@@ -63,7 +63,7 @@ data "aws_iam_policy_document" "deploy_workflows" {
   }
 
   statement {
-    sid       = "RulesOnlyReachTheirOwnEnvironment"
+    sid       = "PutRuleTargets"
     actions   = ["events:PutTargets"]
     resources = ["arn:aws:events:${local.regional}:rule/${local.name_patterns[each.key]}"]
 

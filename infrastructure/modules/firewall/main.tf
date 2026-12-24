@@ -28,7 +28,7 @@ resource "aws_wafv2_web_acl" "this" {
       rate_based_statement {
         aggregate_key_type    = "IP"
         evaluation_window_sec = 300
-        limit                 = var.requests_per_address
+        limit                 = 2000
       }
     }
 
@@ -51,7 +51,7 @@ resource "aws_wafv2_web_acl" "this" {
       rate_based_statement {
         aggregate_key_type    = "CUSTOM_KEYS"
         evaluation_window_sec = 300
-        limit                 = var.requests_to_one_path
+        limit                 = 500
 
         custom_key {
           ip {}

@@ -19,7 +19,7 @@ variable "environments" {
 }
 
 variable "github_repository" {
-  description = "GitHub repository that may deploy, with the IDs that GitHub puts in its login token, like owner@123/name@456."
+  description = "GitHub repository that can deploy, with its IDs, like owner@123/name@456."
   type        = string
 
   validation {
@@ -29,7 +29,7 @@ variable "github_repository" {
 }
 
 variable "create_github_provider" {
-  description = "Set to false when the account already has GitHub's OIDC provider, because it can only have one."
+  description = "Set to false when the account already has GitHub's OIDC provider."
   type        = bool
   default     = true
 }
@@ -41,7 +41,7 @@ variable "budget_email" {
 }
 
 variable "alert_email" {
-  description = "Address that gets an email when an alarm goes off. Nobody gets one when it's left out."
+  description = "Address that gets an email when an alarm goes off."
   type        = string
   default     = null
   sensitive   = true

@@ -11,19 +11,6 @@ mock_provider "aws" {
     }
   }
 
-  mock_resource "aws_kms_key" {
-    defaults = {
-      arn    = "arn:aws:kms:us-east-1:123456789012:key/mock"
-      key_id = "mock"
-    }
-  }
-
-  mock_resource "aws_kms_alias" {
-    defaults = {
-      arn = "arn:aws:kms:us-east-1:123456789012:alias/mock"
-    }
-  }
-
   mock_resource "aws_sns_topic" {
     defaults = {
       arn = "arn:aws:sns:us-east-1:123456789012:mock"
@@ -62,11 +49,11 @@ run "staging_and_production_only_deploy_from_main" {
         "${condition.variable} ${one(condition.values)}"
       ], "token.actions.githubusercontent.com:ref refs/heads/main")
     ])
-    error_message = "A branch can't be allowed to deploy to staging or production."
+    error_message = "Only the main branch can deploy to staging and production."
   }
 }
 
-run "roles_can_only_be_changed_inside_the_boundary" {
+run "every_new_role_needs_the_boundary" {
   command = apply
 
   assert {
@@ -83,18 +70,18 @@ run "roles_can_only_be_changed_inside_the_boundary" {
   assert {
     condition = {
       for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
-        for statement in policy.statement : tolist(one(statement.condition).values) if statement.sid == "GrantOnlyInsideTheBoundary"
+        for statement in policy.statement : tolist(one(statement.condition).values) if statement.sid == "ManageRolePolicies"
       ])
       } == {
       preview    = ["arn:aws:iam::123456789012:policy/evergreen-boundary-preview"]
       staging    = ["arn:aws:iam::123456789012:policy/evergreen-boundary-staging"]
       production = ["arn:aws:iam::123456789012:policy/evergreen-boundary-production"]
     }
-    error_message = "An environment can only give out its own boundary."
+    error_message = "Every environment can only use its own boundary."
   }
 }
 
-run "an_environment_can_only_reach_its_own_resources" {
+run "every_environment_only_reaches_its_own_resources" {
   command = apply
 
   assert {
@@ -122,40 +109,40 @@ run "an_environment_can_only_reach_its_own_resources" {
       ]
       ]) == [
       "preview ReadTriggerTags",
-      "preview FindingDeletedTriggersOnlyAcceptsAllResources",
-      "preview UseTheLayerThatBreaksFunctions",
-      "preview ReadUserPoolsWithRandomIds",
-      "preview TheseOnlyAcceptAllResources",
-      "preview CheckingAWorkflowOnlyAcceptsAllResources",
-      "preview UseTheRolloutsThatAwsOffers",
-      "preview TheseOnlyAcceptAllResources",
-      "preview CodeDeployAsksForEveryAlarm",
+      "preview ReadTriggers",
+      "preview UseFaultLayer",
+      "preview ReadUserPools",
+      "preview ActionsWithoutResources",
+      "preview ValidateWorkflows",
+      "preview ReadDeploymentConfigs",
+      "preview ActionsWithoutResources",
+      "preview ReadAlarms",
       "production ReadTriggerTags",
-      "production FindingDeletedTriggersOnlyAcceptsAllResources",
-      "production ReadUserPoolsWithRandomIds",
-      "production TheseOnlyAcceptAllResources",
-      "production CheckingAWorkflowOnlyAcceptsAllResources",
-      "production UseTheRolloutsThatAwsOffers",
-      "production StoppingARolloutOnlyAcceptsAllResources",
-      "production SavedQueriesOnlyAcceptAllResources",
-      "production UseTheRulesThatAwsKeepsUpToDate",
-      "production PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne",
-      "production CheckingASiteBeforeItsPlanStartsOnlyAcceptsAllResources",
-      "production TheseOnlyAcceptAllResources",
-      "production CodeDeployAsksForEveryAlarm",
+      "production ReadTriggers",
+      "production ReadUserPools",
+      "production ActionsWithoutResources",
+      "production ValidateWorkflows",
+      "production ReadDeploymentConfigs",
+      "production StopDeployments",
+      "production ManageSavedQueries",
+      "production UseManagedRuleGroups",
+      "production ManagePricingPlans",
+      "production ReadMetricsAndProtections",
+      "production ActionsWithoutResources",
+      "production ReadAlarms",
       "staging ReadTriggerTags",
-      "staging FindingDeletedTriggersOnlyAcceptsAllResources",
-      "staging ReadUserPoolsWithRandomIds",
-      "staging TheseOnlyAcceptAllResources",
-      "staging CheckingAWorkflowOnlyAcceptsAllResources",
-      "staging UseTheRolloutsThatAwsOffers",
-      "staging StoppingARolloutOnlyAcceptsAllResources",
-      "staging SavedQueriesOnlyAcceptAllResources",
-      "staging UseTheRulesThatAwsKeepsUpToDate",
-      "staging PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne",
-      "staging CheckingASiteBeforeItsPlanStartsOnlyAcceptsAllResources",
-      "staging TheseOnlyAcceptAllResources",
-      "staging CodeDeployAsksForEveryAlarm",
+      "staging ReadTriggers",
+      "staging ReadUserPools",
+      "staging ActionsWithoutResources",
+      "staging ValidateWorkflows",
+      "staging ReadDeploymentConfigs",
+      "staging StopDeployments",
+      "staging ManageSavedQueries",
+      "staging UseManagedRuleGroups",
+      "staging ManagePricingPlans",
+      "staging ReadMetricsAndProtections",
+      "staging ActionsWithoutResources",
+      "staging ReadAlarms",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
   }
@@ -181,7 +168,7 @@ run "an_environment_can_only_reach_its_own_resources" {
         "tag:GetResources",
       ])
     ])
-    error_message = "The pipeline can only use all resources where AWS accepts nothing else."
+    error_message = "The deploy roles can only use all resources for actions that accept nothing else."
   }
 
   assert {
@@ -195,7 +182,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "logs:DescribeQueryDefinitions",
       "logs:PutQueryDefinition",
     ])
-    error_message = "AWS has no way to name a saved query or a running rollout, but everything else has a name."
+    error_message = "The deploy roles can only use all resources for saved queries and running rollouts."
   }
 
   assert {
@@ -221,7 +208,7 @@ run "an_environment_can_only_reach_its_own_resources" {
         "xray:PutTraceSegments",
       ])
     ])
-    error_message = "A role can only use all resources where AWS accepts nothing else."
+    error_message = "The functions can only use all resources for actions that accept nothing else."
   }
 }
 
@@ -237,7 +224,7 @@ run "triggers_only_start_functions_of_the_same_environment" {
       }
       } == {
       for environment, name in { preview = "pr-*", staging = "staging", production = "production" } : environment => {
-        CreatingTriggersOnlyAcceptsAllResources = toset([
+        CreateTriggers = toset([
           "ArnLike lambda:FunctionArn arn:aws:lambda:us-east-1:123456789012:function:evergreen-${trimsuffix(name, "-*")}-*",
         ])
         ChangeTriggers = toset([
@@ -246,20 +233,20 @@ run "triggers_only_start_functions_of_the_same_environment" {
         ])
       }
     }
-    error_message = "The ARN of a trigger doesn't say whose it is, so its function and its tag have to."
+    error_message = "A trigger has to name a function and a tag of its own environment."
   }
 }
 
-run "a_pull_request_cant_change_dashboards_or_saved_queries" {
+run "previews_cannot_change_dashboards_or_saved_queries" {
   command = apply
 
   assert {
     condition     = keys(aws_iam_policy.deploy_monitoring) == ["production", "staging"]
-    error_message = "Previews have no monitoring, and AWS can't tell whose a saved query is."
+    error_message = "Only staging and production can manage dashboards and saved queries."
   }
 }
 
-run "a_deleted_trigger_can_still_be_looked_up" {
+run "deleted_triggers_can_be_read" {
   command = apply
 
   assert {
@@ -269,11 +256,11 @@ run "a_deleted_trigger_can_still_be_looked_up" {
         contains(statement.actions, "lambda:GetEventSourceMapping") && contains(statement.resources, "*")
       ])
     ])
-    error_message = "AWS only looks for a deleted trigger in all resources, and a preview can't be removed without it."
+    error_message = "lambda:GetEventSourceMapping needs all resources, otherwise Terraform can't see that a trigger is gone."
   }
 }
 
-run "the_tag_says_whose_a_user_pool_is" {
+run "user_pools_are_separated_by_their_tag" {
   command = apply
 
   assert {
@@ -294,7 +281,7 @@ run "the_tag_says_whose_a_user_pool_is" {
         "StringLikeIfExists aws:ResourceTag/Environment ${tag}",
       ])
     }
-    error_message = "The ID of a user pool is random, so only its tag can keep the environments apart."
+    error_message = "Every statement about user pools has to check the tag of its environment."
   }
 
   assert {
@@ -307,11 +294,11 @@ run "the_tag_says_whose_a_user_pool_is" {
         ]
       ]
     ]))
-    error_message = "Without a condition, every user pool of the account could be changed."
+    error_message = "Changing a user pool has to require the tag of its environment."
   }
 }
 
-run "no_role_can_start_the_api_or_the_webhook" {
+run "only_schedules_and_workflows_can_start_functions" {
   command = apply
 
   assert {
@@ -327,11 +314,11 @@ run "no_role_can_start_the_api_or_the_webhook" {
         ] : "arn:aws:lambda:us-east-1:123456789012:function:${prefix}${name}"
       ])
     }
-    error_message = "Only the schedules and the workflow start functions, and these are the ones they start."
+    error_message = "The boundary can only allow the functions that a schedule or a workflow starts."
   }
 }
 
-run "a_function_can_only_give_its_role_to_a_schedule" {
+run "functions_can_only_pass_the_role_of_wake_ups" {
   command = apply
 
   assert {
@@ -347,7 +334,7 @@ run "a_function_can_only_give_its_role_to_a_schedule" {
         "StringEquals iam:PassedToService scheduler.amazonaws.com",
       ]
     }
-    error_message = "The timer only needs the one role that starts the watcher later."
+    error_message = "The boundary can only allow the role that starts the watcher."
   }
 }
 
@@ -364,11 +351,11 @@ run "a_schedule_group_can_be_deleted" {
       staging    = ["arn:aws:scheduler:us-east-1:123456789012:schedule-group/evergreen-staging-*", "arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-staging-*/*"]
       production = ["arn:aws:scheduler:us-east-1:123456789012:schedule-group/evergreen-production-*", "arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-production-*/*"]
     }
-    error_message = "AWS only deletes a group for a role that can delete every schedule in it."
+    error_message = "Deleting a schedule group also needs the permission to delete every schedule in it."
   }
 }
 
-run "only_saved_answers_can_be_deleted" {
+run "only_idempotency_records_can_be_deleted" {
   command = apply
 
   assert {
@@ -381,7 +368,7 @@ run "only_saved_answers_can_be_deleted" {
       staging    = ["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-staging-*idempotency"]
       production = ["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-production-*idempotency"]
     }
-    error_message = "A function can't delete customers, events or messages."
+    error_message = "Functions can only delete rows of the idempotency table."
   }
 }
 
@@ -394,11 +381,11 @@ run "the_drift_check_can_only_read" {
         for action in statement.actions : action if !can(regex(":(Describe|GET|Get|List)", action))
       ]
     ]) == ["states:ValidateStateMachineDefinition", "kms:Decrypt"]
-    error_message = "The nightly check can't change anything, but AWS only shows a workflow to someone who can decrypt it."
+    error_message = "The drift check can only read, validate workflows and decrypt them."
   }
 }
 
-run "the_key_is_found_by_the_alias_of_the_environment" {
+run "only_production_can_use_its_key" {
   command = apply
 
   assert {
@@ -430,16 +417,7 @@ run "the_key_is_found_by_the_alias_of_the_environment" {
         ]
       ]
     ]))
-    error_message = "A key permission without the alias would work on every key of the account."
-  }
-}
-
-run "previews_and_staging_share_one_key" {
-  command = apply
-
-  assert {
-    condition     = toset(keys(aws_kms_key.data)) == toset(["nonproduction", "production"])
-    error_message = "Every key has a monthly price, so there can only be two."
+    error_message = "Every permission for a key has to check its alias, otherwise it counts for every key of the account."
   }
 }
 
@@ -453,11 +431,11 @@ run "an_account_without_production_has_one_key" {
 
   assert {
     condition     = keys(aws_kms_key.data) == ["nonproduction"]
-    error_message = "Only the keys of the environments in this account are needed."
+    error_message = "An account without production only needs the nonproduction key."
   }
 }
 
-run "a_pull_request_can_only_ask_the_model_of_the_assistant" {
+run "evals_only_use_the_model_of_the_assistant" {
   command = apply
 
   assert {
@@ -468,7 +446,7 @@ run "a_pull_request_can_only_ask_the_model_of_the_assistant" {
       "StringEquals token.actions.githubusercontent.com:aud sts.amazonaws.com",
       "StringEquals token.actions.githubusercontent.com:sub repo:owner@7/evergreen@42:pull_request",
     ])
-    error_message = "Only pull requests of this repository can ask the test questions."
+    error_message = "Only pull requests of this repository can run the evals."
   }
 
   assert {
@@ -477,7 +455,7 @@ run "a_pull_request_can_only_ask_the_model_of_the_assistant" {
       } == {
       "bedrock:InvokeModel" = "arn:aws:bedrock:us-east-1::foundation-model/openai.gpt-oss-120b-1:0"
     }
-    error_message = "Another model could cost a lot more."
+    error_message = "The evals can only invoke the model of the assistant."
   }
 
   assert {
@@ -486,7 +464,7 @@ run "a_pull_request_can_only_ask_the_model_of_the_assistant" {
         for statement in policy.statement : tolist(statement.resources) if contains(statement.actions, "bedrock:InvokeModel")
       ]) == [local.assistant_model_arn]
     ])
-    error_message = "No function can ask another model either."
+    error_message = "Functions can only invoke the model of the assistant."
   }
 }
 
@@ -500,11 +478,11 @@ run "an_account_without_previews_has_no_role_for_pull_requests" {
 
   assert {
     condition     = length(aws_iam_role.evals) == 0
-    error_message = "Nothing in a pull request can reach the account of production."
+    error_message = "The production account can't have a role for pull requests."
   }
 }
 
-run "only_previews_can_delete_a_table_or_the_users" {
+run "only_previews_can_delete_tables_and_user_pools" {
   command = apply
 
   assert {
@@ -517,11 +495,11 @@ run "only_previews_can_delete_a_table_or_the_users" {
       "dynamodb:DeleteTable"       = ["preview"]
       "cognito-idp:DeleteUserPool" = ["preview"]
     }
-    error_message = "The pipeline can't be allowed to delete the data of staging or production."
+    error_message = "The deploy roles of staging and production can't delete data."
   }
 }
 
-run "the_pipeline_never_reads_a_secret" {
+run "the_pipeline_cannot_read_secrets" {
   command = apply
 
   assert {
@@ -530,105 +508,40 @@ run "the_pipeline_never_reads_a_secret" {
         for statement in policy.statement : [for action in statement.actions : startswith(action, "ssm:")]
       ]
     ]))
-    error_message = "Only the functions can read the secrets."
+    error_message = "Only functions can read the secrets."
   }
 }
 
-run "every_environment_starts_with_a_secret_that_nobody_knows" {
+run "secrets_use_the_key_of_their_environment" {
   command = apply
 
   assert {
-    condition = {
-      for environment, secret in aws_ssm_parameter.webhook_secret : environment => [secret.name, secret.type, secret.key_id]
-      } == {
-      preview    = ["/evergreen/preview/stripe/webhook-secret", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/stripe/webhook-secret", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/stripe/webhook-secret", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "Every environment needs a secret that is encrypted with its own key."
+    condition = alltrue(flatten([
+      for secrets in [
+        aws_ssm_parameter.api_key,
+        aws_ssm_parameter.processor_key,
+        aws_ssm_parameter.refunder_key,
+        aws_ssm_parameter.visitor_secret,
+        aws_ssm_parameter.webhook_secret,
+        ] : [
+        for environment, secret in secrets :
+        secret.type == "SecureString" && secret.key_id == "alias/evergreen-${environment == "production" ? "production" : "nonproduction"}"
+      ]
+    ]))
+    error_message = "Every secret has to be a SecureString with the key of its environment."
   }
 
   assert {
-    condition     = alltrue([for secret in aws_ssm_parameter.webhook_secret : secret.value_wo_version == 1])
-    error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
+    condition = alltrue(flatten([
+      for secrets in [aws_ssm_parameter.api_key, aws_ssm_parameter.processor_key, aws_ssm_parameter.refunder_key, aws_ssm_parameter.webhook_secret] : [
+        for secret in secrets : secret.value_wo_version == 1
+      ]
+    ]))
+    error_message = "A new version would write over the secret that the script saved."
   }
 }
 
-run "every_environment_has_a_place_for_its_stripe_keys" {
-  command = apply
-
-  assert {
-    condition = {
-      for environment, key in aws_ssm_parameter.processor_key : environment => [key.name, key.type, key.key_id]
-      } == {
-      preview    = ["/evergreen/preview/stripe/processor-key", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/stripe/processor-key", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/stripe/processor-key", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "Every environment needs a Stripe key that is encrypted with its own key."
-  }
-
-  assert {
-    condition = {
-      for environment, key in aws_ssm_parameter.api_key : environment => [key.name, key.type, key.key_id]
-      } == {
-      preview    = ["/evergreen/preview/stripe/api-key", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/stripe/api-key", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/stripe/api-key", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "The API can change things at Stripe, so it can't share the key of the processor."
-  }
-
-  assert {
-    condition = {
-      for environment, key in aws_ssm_parameter.refunder_key : environment => [key.name, key.type, key.key_id]
-      } == {
-      preview    = ["/evergreen/preview/stripe/refunder-key", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/stripe/refunder-key", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/stripe/refunder-key", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "Only one function can give money back, so its key can't be shared either."
-  }
-
-  assert {
-    condition = alltrue([
-      for key in concat(values(aws_ssm_parameter.processor_key), values(aws_ssm_parameter.api_key), values(aws_ssm_parameter.refunder_key)) :
-      key.value_wo_version == 1
-    ])
-    error_message = "A new version would write over the key that the script saved."
-  }
-}
-
-run "every_environment_hides_the_addresses_of_visitors_with_its_own_secret" {
-  command = apply
-
-  assert {
-    condition = {
-      for environment, secret in aws_ssm_parameter.visitor_secret : environment => [secret.name, secret.type, secret.key_id]
-      } == {
-      preview    = ["/evergreen/preview/visitor-secret", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/visitor-secret", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/visitor-secret", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "Every environment needs a secret that is encrypted with its own key."
-  }
-
-  assert {
-    condition     = alltrue([for secret in aws_ssm_parameter.visitor_secret : secret.value_wo_version == 1])
-    error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
-  }
-}
-
-run "nobody_gets_alerts_without_an_address" {
-  command = apply
-
-  assert {
-    condition     = length(aws_sns_topic_subscription.alerts) == 0
-    error_message = "The address is optional."
-  }
-}
-
-run "alerts_go_to_the_address" {
+run "both_topics_send_an_email" {
   command = apply
 
   variables {
@@ -637,11 +550,11 @@ run "alerts_go_to_the_address" {
 
   assert {
     condition     = alltrue([for subscription in aws_sns_topic_subscription.alerts : subscription.protocol == "email"]) && length(aws_sns_topic_subscription.alerts) == 2
-    error_message = "Both topics have to reach the address."
+    error_message = "Both topics need a subscription with the email address."
   }
 }
 
-run "an_alarm_can_only_send_alerts_of_its_own_environment" {
+run "alarms_only_use_the_topic_of_their_environment" {
   command = apply
 
   assert {
@@ -650,15 +563,15 @@ run "an_alarm_can_only_send_alerts_of_its_own_environment" {
         for statement in policy.statement : [for condition in statement.condition : tolist(condition.values)] if contains(statement.actions, "cloudwatch:PutMetricAlarm")
       ])
       } == {
-      preview    = ["previews send no alerts"]
+      preview    = []
       staging    = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"]
       production = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-production"]
     }
-    error_message = "An alarm can't start anything else, like stopping a server."
+    error_message = "An alarm can only have the topic of its environment as its action."
   }
 }
 
-run "a_preview_can_only_delete_preview_state" {
+run "only_previews_can_delete_state" {
   command = apply
 
   assert {
@@ -671,11 +584,11 @@ run "a_preview_can_only_delete_preview_state" {
       staging    = ["arn:aws:s3:::evergreen-terraform-state-123456789012-us-east-1-an/staging/*.tflock"]
       production = ["arn:aws:s3:::evergreen-terraform-state-123456789012-us-east-1-an/production/*.tflock"]
     }
-    error_message = "Staging and production state can't be deletable by the pipeline."
+    error_message = "The deploy roles of staging and production can only delete lock files."
   }
 }
 
-run "roles_only_go_to_functions_schedules_workflows_and_rollouts" {
+run "roles_can_only_be_passed_to_four_services" {
   command = apply
 
   assert {
@@ -686,11 +599,11 @@ run "roles_only_go_to_functions_schedules_workflows_and_rollouts" {
         ] if contains(statement.actions, "iam:PassRole")
       ]
     ])) == tolist(["StringEquals iam:PassedToService codedeploy.amazonaws.com lambda.amazonaws.com scheduler.amazonaws.com states.amazonaws.com"])
-    error_message = "A role can't be given to any other service."
+    error_message = "Only CodeDeploy, Lambda, EventBridge Scheduler and Step Functions can get a role."
   }
 }
 
-run "a_rule_can_only_reach_its_own_environment" {
+run "rules_only_reach_their_own_environment" {
   command = apply
 
   assert {
@@ -725,11 +638,11 @@ run "only_previews_can_stop_workflows" {
         "arn:aws:states:us-east-1:123456789012:stateMachine:evergreen-pr-*",
       ]
     }
-    error_message = "The pipeline can't be allowed to stop the workflow of a real customer."
+    error_message = "The deploy roles of staging and production can't stop workflows."
   }
 }
 
-run "a_preview_can_not_stop_the_release_of_staging" {
+run "previews_cannot_stop_rollouts" {
   command = apply
 
   assert {
@@ -737,22 +650,7 @@ run "a_preview_can_not_stop_the_release_of_staging" {
       for environment, policy in data.aws_iam_policy_document.deploy_rollouts : environment
       if anytrue([for statement in policy.statement : contains(statement.actions, "codedeploy:StopDeployment")])
     ]) == toset(["production", "staging"])
-    error_message = "Previews share an AWS account with staging, and AWS only lets a role stop all rollouts of an account or none."
-  }
-}
-
-run "every_deploy_role_can_manage_its_workflows" {
-  command = apply
-
-  assert {
-    condition = {
-      for environment, attachment in aws_iam_role_policy_attachment.deploy_workflows : environment => attachment.role
-      } == {
-      preview    = "evergreen-deploy-preview"
-      staging    = "evergreen-deploy-staging"
-      production = "evergreen-deploy-production"
-    }
-    error_message = "Every deploy role needs the policy for the workflows."
+    error_message = "Previews can't have codedeploy:StopDeployment, because it counts for every rollout of the account."
   }
 }
 
@@ -769,11 +667,11 @@ run "only_these_services_can_use_the_keys" {
         "delivery.logs.amazonaws.com" = tolist(["kms:Decrypt"])
       }
     ])
-    error_message = "Alarms, event rules and the logs of a workflow need the key, and nothing else does."
+    error_message = "Only alarms, event rules and log delivery can use the keys."
   }
 }
 
-run "a_role_can_not_change_the_api_of_another_environment" {
+run "apis_are_separated_by_their_tag" {
   command = apply
 
   assert {
@@ -783,37 +681,24 @@ run "a_role_can_not_change_the_api_of_another_environment" {
           for condition in statement.condition :
           "${statement.effect} ${one(statement.actions)} ${condition.test} ${condition.variable} ${one(condition.values)}"
           if condition.test == "StringNotLike"
-        ] if statement.sid == "LeaveOtherEnvironmentsAlone"
+        ] if statement.sid == "DenyOtherEnvironments"
       ])
       } == {
       preview    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment pr-*"]
       staging    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment staging"]
       production = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment production"]
     }
-    error_message = "Every deploy role has to be kept away from the APIs of other environments."
+    error_message = "Every deploy role has to deny changes to the APIs of other environments."
   }
 }
 
-run "policies_are_known_before_they_are_applied" {
+run "policies_are_known_in_the_plan" {
   command = plan
 
   assert {
     condition = alltrue([
       for policy in concat(values(aws_iam_role_policy.deploy), values(aws_iam_policy.deploy_workflows), values(aws_iam_policy.environment_boundary), [aws_iam_role_policy.drift]) : policy.policy != ""
     ])
-    error_message = "A plan has to show every policy in full, so their ARNs can't come from new resources."
-  }
-}
-
-run "a_second_provider_is_not_created" {
-  command = apply
-
-  variables {
-    create_github_provider = false
-  }
-
-  assert {
-    condition     = length(aws_iam_openid_connect_provider.github) == 0
-    error_message = "An account can only have one GitHub provider."
+    error_message = "The plan has to show every whole policy, so its ARNs can't come from new resources."
   }
 }

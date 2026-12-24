@@ -1,20 +1,16 @@
-locals {
-  longest_retention_seconds = 14 * 24 * 60 * 60
-}
-
 resource "aws_sqs_queue" "this" {
   name                       = "${var.name}.fifo"
   fifo_queue                 = true
   deduplication_scope        = "messageGroup"
   fifo_throughput_limit      = "perMessageGroupId"
-  message_retention_seconds  = local.longest_retention_seconds
+  message_retention_seconds  = 14 * 24 * 60 * 60
   visibility_timeout_seconds = var.visibility_timeout_seconds
   kms_master_key_id          = var.key_arn
   redrive_allow_policy       = jsonencode({ redrivePermission = "denyAll" })
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dead_letters.arn
-    maxReceiveCount     = var.most_tries
+    maxReceiveCount     = var.max_receive_count
   })
 }
 
@@ -23,7 +19,7 @@ resource "aws_sqs_queue" "dead_letters" {
   fifo_queue                = true
   deduplication_scope       = "messageGroup"
   fifo_throughput_limit     = "perMessageGroupId"
-  message_retention_seconds = local.longest_retention_seconds
+  message_retention_seconds = 14 * 24 * 60 * 60
   kms_master_key_id         = var.key_arn
 }
 
@@ -40,7 +36,7 @@ resource "aws_cloudwatch_metric_alarm" "dead_letters" {
   count = length(var.alarm_topic_arns) > 0 ? 1 : 0
 
   alarm_name          = "${var.name}-dead-letters"
-  alarm_description   = "A message failed for good and waits in the dead-letter queue. Runbook: ${var.runbook_url}"
+  alarm_description   = "A message is in the dead-letter queue. Runbook: ${var.runbook_url}"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   statistic           = "Maximum"

@@ -19,12 +19,12 @@ variable "bus_name" {
 }
 
 variable "pattern" {
-  description = "Event pattern in JSON that decides which events start the function."
+  description = "Event pattern in JSON."
   type        = string
 }
 
 variable "function" {
-  description = "Function that gets the events, and the alias that leads to its version with the traffic."
+  description = "Function that gets the events."
   type = object({
     name  = string
     alias = string
@@ -33,6 +33,6 @@ variable "function" {
 }
 
 variable "failures_arn" {
-  description = "ARN of the queue that keeps the events the function couldn't handle."
+  description = "ARN of the queue for events that the function couldn't handle."
   type        = string
 }

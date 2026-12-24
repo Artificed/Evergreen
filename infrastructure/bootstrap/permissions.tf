@@ -147,7 +147,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "CreatingTriggersOnlyAcceptsAllResources"
+    sid       = "CreateTriggers"
     actions   = ["lambda:CreateEventSourceMapping"]
     resources = ["*"]
 
@@ -199,7 +199,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "FindingDeletedTriggersOnlyAcceptsAllResources"
+    sid       = "ReadTriggers"
     actions   = ["lambda:GetEventSourceMapping"]
     resources = ["*"]
   }
@@ -208,13 +208,13 @@ data "aws_iam_policy_document" "deploy" {
     for_each = each.key == "preview" ? ["stripe"] : []
 
     content {
-      sid = "GiveTheStandInForStripeAnAddress"
+      sid = "ManageFakeStripeUrl"
       actions = [
         "lambda:CreateFunctionUrlConfig",
         "lambda:DeleteFunctionUrlConfig",
         "lambda:GetFunctionUrlConfig",
       ]
-      resources = ["${local.drill_functions}-${statement.value}:live"]
+      resources = ["${local.load_test_functions}-${statement.value}:live"]
     }
   }
 
@@ -222,7 +222,7 @@ data "aws_iam_policy_document" "deploy" {
     for_each = each.key == "preview" ? [local.faults_layer] : []
 
     content {
-      sid       = "UseTheLayerThatBreaksFunctions"
+      sid       = "UseFaultLayer"
       actions   = ["lambda:GetLayerVersion"]
       resources = ["${statement.value}:*"]
     }
@@ -249,7 +249,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid = "GrantOnlyInsideTheBoundary"
+    sid = "ManageRolePolicies"
     actions = [
       "iam:CreateRole",
       "iam:DeleteRolePolicy",
@@ -267,7 +267,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "GiveRolesOnlyToTheseServices"
+    sid       = "PassRoles"
     actions   = ["iam:PassRole"]
     resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}"]
 
@@ -347,7 +347,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "CreatingUserPoolsOnlyAcceptsAllResources"
+    sid       = "CreateUserPools"
     actions   = ["cognito-idp:CreateUserPool"]
     resources = ["*"]
 
@@ -359,7 +359,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid = "UserPoolsHaveRandomIdsSoTheTagDecides"
+    sid = "ManageUserPools"
     actions = concat(each.key == "preview" ? ["cognito-idp:DeleteUserPool"] : [], [
       "cognito-idp:CreateGroup",
       "cognito-idp:CreateManagedLoginBranding",
@@ -389,7 +389,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "TagUserPoolsWithRandomIds"
+    sid       = "TagUserPools"
     actions   = ["cognito-idp:TagResource", "cognito-idp:UntagResource"]
     resources = [local.user_pools]
 
@@ -405,7 +405,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "ReadUserPoolsWithRandomIds"
+    sid       = "ReadUserPools"
     actions   = local.read_actions.user_pools
     resources = [local.user_pools]
   }
@@ -420,20 +420,24 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
   }
 
-  statement {
-    sid       = "AlarmsCanOnlySendAlerts"
-    actions   = ["cloudwatch:PutMetricAlarm"]
-    resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
+  dynamic "statement" {
+    for_each = each.key == "preview" ? [] : [local.alert_topic_arns[local.groups[each.key]]]
 
-    condition {
-      test     = "ForAllValues:StringEquals"
-      variable = "cloudwatch:AlarmActions"
-      values   = [each.key == "preview" ? "previews send no alerts" : local.alert_topic_arns[local.groups[each.key]]]
+    content {
+      sid       = "PutAlarms"
+      actions   = ["cloudwatch:PutMetricAlarm"]
+      resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
+
+      condition {
+        test     = "ForAllValues:StringEquals"
+        variable = "cloudwatch:AlarmActions"
+        values   = [statement.value]
+      }
     }
   }
 
   statement {
-    sid       = "FindTheKeyByItsAlias"
+    sid       = "FindKey"
     actions   = ["kms:DescribeKey"]
     resources = ["arn:aws:kms:${local.regional}:key/*"]
 
@@ -445,7 +449,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid = "EncryptTablesWithTheKey"
+    sid = "EncryptTables"
     actions = [
       "kms:CreateGrant",
       "kms:Decrypt",
@@ -487,7 +491,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid       = "LeaveOtherEnvironmentsAlone"
+    sid       = "DenyOtherEnvironments"
     effect    = "Deny"
     actions   = ["apigateway:*"]
     resources = ["arn:aws:apigateway:us-east-1::/apis/*"]
@@ -506,7 +510,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid = "TheseOnlyAcceptAllResources"
+    sid = "ActionsWithoutResources"
     actions = [
       "access-analyzer:ValidatePolicy",
       "cognito-idp:DescribeUserPoolDomain",
@@ -557,7 +561,7 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
-    sid       = "FindingDeletedTriggersOnlyAcceptsAllResources"
+    sid       = "ReadTriggers"
     actions   = ["lambda:GetEventSourceMapping"]
     resources = ["*"]
   }
@@ -599,7 +603,7 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
-    sid       = "CheckingAWorkflowOnlyAcceptsAllResources"
+    sid       = "ValidateWorkflows"
     actions   = ["states:ValidateStateMachineDefinition"]
     resources = ["*"]
   }
@@ -629,13 +633,13 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
-    sid       = "ReadUserPoolsWithRandomIds"
+    sid       = "ReadUserPools"
     actions   = local.read_actions.user_pools
     resources = [local.user_pools]
   }
 
   statement {
-    sid       = "ReadingALoginAddressOnlyAcceptsAllResources"
+    sid       = "ReadLoginDomains"
     actions   = ["cognito-idp:DescribeUserPoolDomain"]
     resources = ["*"]
   }
@@ -653,7 +657,7 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
-    sid       = "FindTheKeysByTheirAlias"
+    sid       = "FindKeys"
     actions   = ["kms:DescribeKey"]
     resources = ["arn:aws:kms:${local.regional}:key/*"]
 
@@ -677,30 +681,8 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
-    sid       = "ListingLogGroupsAndSavedQueriesOnlyAcceptsAllResources"
+    sid       = "ListLogGroupsAndSavedQueries"
     actions   = concat(local.read_actions.saved_queries, ["logs:DescribeLogGroups"])
     resources = ["*"]
   }
-}
-
-data "aws_iam_policy_document" "boundary" {
-  statement {
-    sid     = "WriteLogs"
-    actions = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = [
-      "arn:aws:logs:${local.regional}:log-group:/aws/lambda/evergreen-*",
-    ]
-  }
-
-  statement {
-    sid       = "XRayOnlyAcceptsAllResources"
-    actions   = ["xray:PutTelemetryRecords", "xray:PutTraceSegments"]
-    resources = ["*"]
-  }
-}
-
-resource "aws_iam_policy" "boundary" {
-  name        = "evergreen-boundary"
-  description = "The most that any role created by the pipeline can ever do."
-  policy      = data.aws_iam_policy_document.boundary.json
 }

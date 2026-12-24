@@ -12,7 +12,7 @@ Every error of the API is a JSON object in the format of [RFC 9457](https://www.
 }
 ```
 
-API Gateway answers some requests before they reach our code, and those answers only have a `message`. It sends a 401 when the access token is missing, wrong or too old, a 403 for another kind of token, a 404 for an address without a route, and a 429 when there are too many requests at the same time.
+API Gateway answers some requests before they reach the API's code, and those answers only have a `message`. It sends a 401 when the access token is missing, wrong or too old, a 403 for another kind of token, a 404 for an address without a route, and a 429 when there are too many requests at the same time.
 
 ## account-gone
 
@@ -136,7 +136,7 @@ Status 409. The customer already has this plan with this number of seats.
 
 ## server-error
 
-Status 500. Something went wrong on our side. The logs have the details under the request ID.
+Status 500. Something went wrong in the API. The logs have the details under the request ID.
 
 ## session-over
 
