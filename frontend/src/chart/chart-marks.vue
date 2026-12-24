@@ -12,7 +12,7 @@ const placeOf = ({ at, label, line }: PlacedMark) => ({
 
 const addressOf = ({ day, planned }: Mark) => (linked && !planned ? `#day-${day}` : undefined);
 
-const tell = ({ day, label, more }: Mark) =>
+const markLabel = ({ day, label, more }: Mark) =>
   `${formatDay(toDate(day))}: ${label}${more > 0 ? ` and ${more} more` : ""}`;
 </script>
 
@@ -24,7 +24,7 @@ const tell = ({ day, label, more }: Mark) =>
         :href="addressOf(placed.mark)"
         :style="placeOf(placed)"
       >
-        <span class="sr-only">{{ tell(placed.mark) }}</span>
+        <span class="sr-only">{{ markLabel(placed.mark) }}</span>
         <span v-if="placed.label" aria-hidden="true" class="name">{{ placed.mark.label }}</span>
       </a>
     </li>

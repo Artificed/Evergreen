@@ -141,7 +141,7 @@ function switchedFeatures(before: Access, after: Access): Story | null {
   };
 }
 
-function tell({ event, before, after, invoices }: TimelineEntry): Story | null {
+function describeChange({ event, before, after, invoices }: TimelineEntry): Story | null {
   const [old, now] = [before.subscription, after.subscription];
   const paid = invoices.find(({ status, amount_paid }) => status === "paid" && amount_paid > 0);
   const open = invoices.find(({ status }) => status === "open");
@@ -221,7 +221,7 @@ function storyOf(entry: TimelineEntry): Story | null | undefined {
   if (isOwnStep(entry)) {
     return OWN_STEPS[entry.event.type];
   }
-  return tell(entry) ?? (entry.event.source === "reconciliation" ? CORRECTED : null);
+  return describeChange(entry) ?? (entry.event.source === "reconciliation" ? CORRECTED : null);
 }
 
 const isOldNews = ({ again, changed, invoices }: TimelineEntry) =>

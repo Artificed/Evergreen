@@ -140,7 +140,7 @@ export function layOutDays(me: Me, happenings: readonly Happening[]): Days {
 
 export const nameOf = (level: Level) => (level === "read_only" ? "Read only" : planOf(level).name);
 
-function tell({ level, note }: Access, ...more: string[]): string {
+function describeLevel({ level, note }: Access, ...more: string[]): string {
   const extra = note && level !== "read_only" ? [note.charAt(0).toLowerCase() + note.slice(1)] : [];
   return [nameOf(level), ...extra, ...more].join(", ");
 }
@@ -150,10 +150,12 @@ const unless = (day: number, today: number) => (day > today ? ["if nothing chang
 export function describeStretch(stretch: Stretch, { first, last, today }: Days): string {
   const { from, days } = stretch;
   if (from > first) {
-    return tell(stretch, `from ${formatDay(toDate(from))}`, ...unless(from, today));
+    return describeLevel(stretch, `from ${formatDay(toDate(from))}`, ...unless(from, today));
   }
   const end = from + days;
-  return end > last ? tell(stretch) : tell(stretch, `until ${formatDay(toDate(end))}`);
+  return end > last
+    ? describeLevel(stretch)
+    : describeLevel(stretch, `until ${formatDay(toDate(end))}`);
 }
 
 export const stretchOn = (day: number, stretches: readonly Stretch[]) =>
@@ -162,5 +164,5 @@ export const stretchOn = (day: number, stretches: readonly Stretch[]) =>
 export function describeDay(day: number, { stretches, today }: Days): string {
   const stretch = stretchOn(day, stretches);
   const date = formatLongDay(toDate(day));
-  return stretch ? `${date}: ${tell(stretch, ...unless(day, today))}` : date;
+  return stretch ? `${date}: ${describeLevel(stretch, ...unless(day, today))}` : date;
 }

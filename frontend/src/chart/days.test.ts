@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Me, TimelineEntry } from "@/api/queries";
-import {
-  describeDay,
-  describeStretch,
-  layOutDays,
-  type Stretch,
-  toDate,
-  toDay,
-} from "@/chart/days";
+import { describeDay, describeStretch, layOutDays, toDate, toDay } from "@/chart/days";
 import {
   isLate,
   isReadOnly,
@@ -28,15 +21,12 @@ import { inOrder } from "@/timeline/happenings";
 
 const short = (day: number) => toDate(day).toISOString().slice(5, 10);
 
-const tell = (stretches: readonly Stretch[]) =>
-  stretches.map(({ from, late, level, note }) =>
-    [short(from), level, note, late && "late"].filter(Boolean).join(" "),
-  );
-
 const daysOf = (me: Me, entries: readonly TimelineEntry[]) => layOutDays(me, inOrder(entries));
 
 const stretchesOf = (me: Me, entries: readonly TimelineEntry[]) =>
-  tell(daysOf(me, entries).stretches);
+  daysOf(me, entries).stretches.map(({ from, late, level, note }) =>
+    [short(from), level, note, late && "late"].filter(Boolean).join(" "),
+  );
 
 const marksOf = (me: Me, entries: readonly TimelineEntry[]) =>
   daysOf(me, entries).marks.map(({ day, label, planned }) => [short(day), label, planned]);
