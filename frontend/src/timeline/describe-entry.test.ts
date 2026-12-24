@@ -21,7 +21,9 @@ const trial = makeState(makeSubscription({ status: "trialing", trial_end: TRIAL_
 const team = makeState(makeSubscription({ plan: "team", seats: 5 }));
 const biggerTeam = makeState(makeSubscription({ plan: "team", seats: 10 }));
 const ending = makeState(makeSubscription({ cancel_at: RENEWS }));
-const ended = makeState(makeSubscription({ status: "canceled" }), { plan: "free" });
+const ended = makeState(makeSubscription({ status: "canceled", cancel_at: RENEWS }), {
+  plan: "free",
+});
 const overdue = makeSubscription({
   status: "past_due",
   late_invoice: { id: "in_1", finalized_at: FAILED },
@@ -147,26 +149,50 @@ describe("what an event means", () => {
 });
 
 describe("what changed", () => {
+  const changesOf = (...entry: Parameters<typeof makeEntry>) =>
+    describeEntry(makeEntry(...entry))?.changes;
+
   it("lists what the customer notices", () => {
-    expect(describeEntry(makeEntry("", FREE_STATE, team))?.changes).toEqual([
-      "Plan from Free to Team",
+    expect(changesOf("", FREE_STATE, team)).toEqual([
+      "Plan from Free to Team with 5 seats",
       "Projects from 3 to unlimited",
       "Analytics, API access and Export on",
     ]);
-    expect(describeEntry(makeEntry("", team, pro))?.changes).toEqual([
-      "Plan from Team to Pro",
+    expect(changesOf("", team, pro)).toEqual([
+      "Plan from Team with 5 seats to Pro",
       "Projects from unlimited to 50",
       "API access off",
     ]);
+    expect(changesOf("", team, biggerTeam)).toEqual(["Seats from 5 to 10"]);
   });
 
   it("names the warning and read only", () => {
-    expect(describeEntry(makeEntry("", pro, late))?.changes).toEqual(["Warning on"]);
-    expect(describeEntry(makeEntry("", late, readOnly))?.changes).toEqual(["Read only on"]);
-    expect(describeEntry(makeEntry("", readOnly, pro))?.changes).toEqual([
-      "Read only off",
-      "Warning off",
-    ]);
+    expect(changesOf("", pro, late)).toEqual(["Warning on"]);
+    expect(changesOf("", late, readOnly)).toEqual(["Read only on"]);
+    expect(changesOf("", readOnly, pro)).toEqual(["Read only off", "Warning off"]);
+  });
+
+  it("knows when a plan ends, and that it goes on", () => {
+    expect(changesOf("", pro, ending)).toEqual(["Ends on 29 January"]);
+    expect(changesOf("", ending, pro)).toEqual(["Goes on after 29 January"]);
+    expect(changesOf("", ending, ended)).not.toContainEqual(expect.stringMatching(/ on /));
+    expect(changesOf("", ended, pro)).not.toContainEqual(expect.stringMatching(/^Goes on/));
+  });
+
+  it.each([
+    ["a start", FREE_STATE, pro],
+    ["the end of a trial", trial, pro],
+    ["a renewal", pro, pro],
+    ["more seats", team, biggerTeam],
+    ["a late payment", late, pro],
+  ])("knows how long %s is paid", (_, before, after) => {
+    expect(changesOf("invoice.paid", before, after, paid(1000))).toContain("Paid until 29 January");
+  });
+
+  it("lists nothing for a refund or a declined card", () => {
+    expect(changesOf("charge.refunded", pro, pro, refunded)).toEqual([]);
+    expect(changesOf("charge.refunded", unpaid, unpaid, refunded)).toEqual([]);
+    expect(changesOf("invoice.payment_failed", pro)).toEqual([]);
   });
 });
 
@@ -194,7 +220,11 @@ describe("what a comparison with Stripe found", () => {
   it("tells what was missed", () => {
     expect(describeEntry(makeCorrection(pro, team))).toMatchObject({
       title: "Pro changed to Team",
-      changes: ["Plan from Pro to Team", "Projects from 50 to unlimited", "API access on"],
+      changes: [
+        "Plan from Pro to Team with 5 seats",
+        "Projects from 50 to unlimited",
+        "API access on",
+      ],
     });
   });
 

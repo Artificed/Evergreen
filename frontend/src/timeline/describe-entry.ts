@@ -2,9 +2,10 @@ import type { Tone } from "@/account/account-state";
 import type { Schema } from "@/api/client";
 import type { TimelineEntry } from "@/api/queries";
 import { formatDay, formatList, formatMoney } from "@/lib/format";
-import { FEATURE_NAMES, type Feature, formatProjects, planOf } from "@/plans/plans";
+import { FEATURE_NAMES, type Feature, formatProjects, nameWithSeats, planOf } from "@/plans/plans";
 import { OWN_STEPS } from "@/timeline/own-steps";
 
+type State = Schema<"CustomerState">;
 type Subscription = Schema<"SubscriptionState">;
 type Access = Schema<"AccessState">;
 type Invoice = Schema<"ChangedInvoice">;
@@ -29,6 +30,8 @@ const CORRECTED: Story = {
 
 const isLive = (subscription: Subscription | null): subscription is Subscription =>
   subscription !== null && LIVE.has(subscription.status);
+
+const isPaid = ({ status, amount_paid }: Invoice) => status === "paid" && amount_paid > 0;
 
 const amount = ({ currency }: Invoice, cents: number) => formatMoney(cents, currency);
 
@@ -148,7 +151,7 @@ function switchedFeatures(before: Access, after: Access): Story | null {
 
 function describeChange({ event, before, after, invoices }: TimelineEntry): Story | null {
   const [old, now] = [before.subscription, after.subscription];
-  const paid = invoices.find(({ status, amount_paid }) => status === "paid" && amount_paid > 0);
+  const paid = invoices.find(isPaid);
   const open = invoices.find(({ status }) => status === "open");
   const refunded = invoices.find((invoice) => invoice.refunded > 0);
   if (isLive(old) && !isLive(now)) {
@@ -208,20 +211,43 @@ function describeChange({ event, before, after, invoices }: TimelineEntry): Stor
   return switchedFeatures(before.access, after.access);
 }
 
-function listChanges(before: Access, after: Access): string[] {
-  const { added, removed } = compareFeatures(before, after);
-  const from = formatProjects(before.projects).toLowerCase();
-  const to = formatProjects(after.projects).toLowerCase();
+const planWithSeats = ({ access, subscription }: State) =>
+  nameWithSeats(access.plan, subscription?.seats ?? null);
+
+function compareAccess(before: State, after: State) {
+  const [old, now] = [before.access, after.access];
+  const { added, removed } = compareFeatures(old, now);
+  const from = formatProjects(old.projects).toLowerCase();
+  const to = formatProjects(now.projects).toLowerCase();
   return [
-    before.plan !== after.plan &&
-      `Plan from ${planOf(before.plan).name} to ${planOf(after.plan).name}`,
-    before.projects !== after.projects && `Projects from ${from} to ${to}`,
+    old.plan !== now.plan && `Plan from ${planWithSeats(before)} to ${planWithSeats(after)}`,
+    old.projects !== now.projects && `Projects from ${from} to ${to}`,
     added.length > 0 && `${names(added)} on`,
     removed.length > 0 && `${names(removed)} off`,
-    before.read_only !== after.read_only && `Read only ${after.read_only ? "on" : "off"}`,
-    Boolean(before.banner) !== Boolean(after.banner) && `Warning ${after.banner ? "on" : "off"}`,
-  ].filter((change) => change !== false);
+    old.read_only !== now.read_only && `Read only ${now.read_only ? "on" : "off"}`,
+    Boolean(old.banner) !== Boolean(now.banner) && `Warning ${now.banner ? "on" : "off"}`,
+  ];
 }
+
+function compareSubscriptions({ before, after, invoices }: TimelineEntry) {
+  const old = isLive(before.subscription) ? before.subscription : null;
+  const now = after.subscription;
+  if (!isLive(now)) {
+    return [];
+  }
+  const paid = invoices.some((invoice) => isPaid(invoice) && invoice.refunded === 0);
+  return [
+    old?.plan === now.plan && old.seats !== now.seats && `Seats from ${old.seats} to ${now.seats}`,
+    now.cancel_at && now.cancel_at !== old?.cancel_at && `Ends on ${formatDay(now.cancel_at)}`,
+    old?.cancel_at && !now.cancel_at && `Goes on after ${formatDay(old.cancel_at)}`,
+    paid && now.status === "active" && `Paid until ${formatDay(now.period_end)}`,
+  ];
+}
+
+const listChanges = (entry: TimelineEntry): string[] =>
+  [...compareAccess(entry.before, entry.after), ...compareSubscriptions(entry)].filter(
+    (change) => typeof change === "string",
+  );
 
 export const isOwnStep = ({ event }: TimelineEntry) => event.source === "evergreen";
 
@@ -243,6 +269,5 @@ export function describeEntry(entry: TimelineEntry): EntrySummary | null {
   if (!story) {
     return null;
   }
-  const changes = listChanges(entry.before.access, entry.after.access);
-  return { ...story, at: story.at ?? entry.at, changes };
+  return { ...story, at: story.at ?? entry.at, changes: listChanges(entry) };
 }
