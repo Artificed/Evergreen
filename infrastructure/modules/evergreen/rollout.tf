@@ -1,18 +1,19 @@
 locals {
   functions = {
-    api       = module.api
-    assistant = module.assistant
-    canary    = module.canary
-    cleanup   = module.cleanup
-    collector = module.collector
-    notifier  = module.notifier
-    processor = module.processor
-    publisher = module.publisher
-    refunder  = module.refunder
-    reminder  = module.reminder
-    timer     = module.timer
-    watcher   = module.watcher
-    webhook   = module.webhook
+    api        = module.api
+    assistant  = module.assistant
+    canary     = module.canary
+    cleanup    = module.cleanup
+    collector  = module.collector
+    notifier   = module.notifier
+    processor  = module.processor
+    publisher  = module.publisher
+    reconciler = module.reconciler
+    refunder   = module.refunder
+    reminder   = module.reminder
+    timer      = module.timer
+    watcher    = module.watcher
+    webhook    = module.webhook
   }
 }
 

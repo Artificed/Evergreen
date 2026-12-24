@@ -49,6 +49,7 @@ run "every_role_can_only_do_its_own_work" {
         collector     = data.aws_iam_policy_document.collector.json
         late_payments = data.aws_iam_policy_document.late_payments.json
         notifier      = data.aws_iam_policy_document.notifier.json
+        reconciler    = data.aws_iam_policy_document.reconciler.json
         refunder      = data.aws_iam_policy_document.refunder.json
         reminder      = data.aws_iam_policy_document.save_steps.json
         timer         = data.aws_iam_policy_document.timer.json
@@ -88,7 +89,8 @@ run "every_role_can_only_do_its_own_work" {
         "xray:PutTelemetryRecords",
         "xray:PutTraceSegments",
       ])
-      notifier = tolist(["dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage"])
+      notifier   = tolist(["dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage"])
+      reconciler = tolist(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt", "ssm:GetParameter"])
       refunder = tolist([
         "dynamodb:GetItem",
         "dynamodb:PutItem",
@@ -131,6 +133,7 @@ run "every_role_can_only_do_its_own_work" {
           data.aws_iam_policy_document.collector.json,
           data.aws_iam_policy_document.late_payments.json,
           data.aws_iam_policy_document.notifier.json,
+          data.aws_iam_policy_document.reconciler.json,
           data.aws_iam_policy_document.refunder.json,
           data.aws_iam_policy_document.timer.json,
           data.aws_iam_policy_document.wake_ups.json,
@@ -159,6 +162,7 @@ run "every_policy_is_small_enough_for_aws" {
         data.aws_iam_policy_document.api,
         data.aws_iam_policy_document.assistant,
         data.aws_iam_policy_document.processor,
+        data.aws_iam_policy_document.reconciler,
         data.aws_iam_policy_document.refunder,
         data.aws_iam_policy_document.timer,
       ] : length(policy.minified_json) <= 9500
@@ -173,13 +177,14 @@ run "every_role_only_reaches_its_own_rows" {
   assert {
     condition = {
       for role, policy in {
-        assistant = data.aws_iam_policy_document.assistant.json
-        canary    = data.aws_iam_policy_document.canary.json
-        notifier  = data.aws_iam_policy_document.notifier.json
-        refunder  = data.aws_iam_policy_document.refunder.json
-        reminder  = data.aws_iam_policy_document.save_steps.json
-        timer     = data.aws_iam_policy_document.timer.json
-        watcher   = data.aws_iam_policy_document.watcher.json
+        assistant  = data.aws_iam_policy_document.assistant.json
+        canary     = data.aws_iam_policy_document.canary.json
+        notifier   = data.aws_iam_policy_document.notifier.json
+        reconciler = data.aws_iam_policy_document.reconciler.json
+        refunder   = data.aws_iam_policy_document.refunder.json
+        reminder   = data.aws_iam_policy_document.save_steps.json
+        timer      = data.aws_iam_policy_document.timer.json
+        watcher    = data.aws_iam_policy_document.watcher.json
         } : role => sort(flatten([
           for statement in jsondecode(policy).Statement : [
             for pair in setproduct(
@@ -199,6 +204,16 @@ run "every_role_only_reaches_its_own_rows" {
       ])
       canary   = tolist(["dynamodb:GetItem CANARY", "dynamodb:PutItem CANARY", "dynamodb:UpdateItem CANARY"])
       notifier = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
+      reconciler = tolist([
+        "dynamodb:GetItem CUSTOMER#*",
+        "dynamodb:GetItem STRIPE#*",
+        "dynamodb:PutItem CUSTOMER#*",
+        "dynamodb:PutItem OUTBOX#*",
+        "dynamodb:PutItem RECONCILIATION",
+        "dynamodb:PutItem STRIPE#*",
+        "dynamodb:Query CUSTOMER#*",
+        "dynamodb:Query CUSTOMERS",
+      ])
       refunder = tolist(["dynamodb:GetItem CUSTOMER#*", "dynamodb:PutItem CUSTOMER#*", "dynamodb:Query CUSTOMER#*"])
       reminder = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
       timer    = tolist(["dynamodb:PutItem WAIT#*", "dynamodb:Query CUSTOMER#*", "dynamodb:UpdateItem WAIT#*"])
@@ -212,6 +227,7 @@ run "every_role_only_reaches_its_own_rows" {
       for policy in [
         data.aws_iam_policy_document.assistant.json,
         data.aws_iam_policy_document.canary.json,
+        data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
         data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
@@ -229,6 +245,7 @@ run "every_role_only_reaches_its_own_rows" {
     condition = alltrue(flatten([
       for policy in [
         data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
         data.aws_iam_policy_document.save_steps.json,
         ] : [
