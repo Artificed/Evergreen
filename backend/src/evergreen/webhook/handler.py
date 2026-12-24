@@ -10,7 +10,7 @@ from aws_lambda_powertools.utilities.data_classes import APIGatewayProxyEventV2
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-from evergreen.adapters.aws import FAIL_FAST
+from evergreen.adapters.aws import FAIL_FAST, PATIENT
 from evergreen.adapters.dynamodb import DynamoEventStore
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_api import API_VERSION
@@ -24,9 +24,9 @@ SECRET_MAX_AGE_SECONDS = 300
 
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 store: EventStore = DynamoEventStore(
-    boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"]
+    boto3.client("dynamodb", config=PATIENT), os.environ["TABLE_NAME"]
 )
-queue: EventQueue = SqsEventQueue(boto3.client("sqs", config=FAIL_FAST), os.environ["QUEUE_URL"])
+queue: EventQueue = SqsEventQueue(boto3.client("sqs", config=PATIENT), os.environ["QUEUE_URL"])
 
 
 def signing_secret() -> str:
