@@ -214,7 +214,7 @@ data "aws_iam_policy_document" "deploy" {
         "lambda:DeleteFunctionUrlConfig",
         "lambda:GetFunctionUrlConfig",
       ]
-      resources = ["${local.drill_functions}-${statement.value}"]
+      resources = ["${local.drill_functions}-${statement.value}:live"]
     }
   }
 
