@@ -33,15 +33,13 @@ CUSTOMERS_OWN = frozenset({"project", "seat"})
 NEVER_CALCULATE = "Leave the whole sentence out, and never calculate an amount."
 ABOUT_THEM = re.compile(r"\b(?:the|this) customer\b(?! before)", re.IGNORECASE)
 ENGLISH = frozenset(
-    (
-        *("a", "about", "after", "all", "an", "and", "any", "are", "as", "at", "be", "because"),
-        *("been", "before", "both", "but", "by", "can", "can't", "do", "don't", "each", "for"),
-        *("from", "has", "have", "hence", "how", "i", "if", "in", "is", "it", "it's", "its"),
-        *("more", "no", "not", "of", "on", "only", "or", "other", "please", "so", "than", "that"),
-        *("the", "then", "there", "therefore", "these", "they", "this", "those", "three", "to"),
-        *("two", "under", "until", "was", "were", "what", "when", "where", "which", "while"),
-        *("will", "with", "you", "you're", "your", "yours"),
-    )
+    """
+    a about after all an and any are as at be because been before both but by can can't
+    do don't each for from has have hence how i if in is it it's its more no not of on
+    only or other please so than that the then there therefore these they this those
+    three to two under until was were what when where which while will with you you're
+    your yours
+    """.split()
 )
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 QUOTED = re.compile(r'"([^"\n]{2,80})"')

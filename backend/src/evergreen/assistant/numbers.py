@@ -3,16 +3,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 
-MONTHS = (
-    *("january", "february", "march", "april", "may", "june"),
-    *("july", "august", "september", "october", "november", "december"),
-)
-ONES = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
-TEENS = (
-    *("ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen"),
-    *("seventeen", "eighteen", "nineteen"),
-)
-TENS = ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+ONES = "one two three four five six seven eight nine".split()
+TEENS = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 WORDS = {word: number for number, word in enumerate(("zero", *ONES, *TEENS))} | {
     word: 10 * number for number, word in enumerate(TENS, 2)
 }
@@ -73,19 +67,10 @@ INVOICE_NUMBER = re.compile(
     r"\b(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{6,16}(?:-\d+)?\b"
 )
 TIMES = "\u00d7"
-SAME_UNIT = dict.fromkeys(
-    (
-        *("person", "people", "user", "member", "colleague", "teammate"),
-        *(f"{TIMES} pro", f"{TIMES} team"),
-    ),
-    "seat",
-) | {"charge": "payment"}
-UNIT = "|".join(
-    (
-        *("minute", "hour", "day", "week", "month", "year", "percent"),
-        *("seat", "project", "payment", "invoice", *SAME_UNIT),
-    )
-)
+SEATS = [*"person people user member colleague teammate".split(), f"{TIMES} pro", f"{TIMES} team"]
+SAME_UNIT = dict.fromkeys(SEATS, "seat") | {"charge": "payment"}
+UNITS = "minute hour day week month year percent seat project payment invoice".split()
+UNIT = "|".join([*UNITS, *SAME_UNIT])
 ADDED = "more|other|further|additional|extra|full|whole|separate|different|business|working"
 COUNT = re.compile(
     rf"\b(?P<count>\d{{1,3}}(?:,\d{{3}})+|\d+|{WRITTEN})[\s-]+"
@@ -144,7 +129,7 @@ class Reader:
 
 
 def read_month(name: str) -> int:
-    return [month[:3] for month in MONTHS].index(name[:3].lower()) + 1
+    return MONTHS.index(name[:3].lower()) + 1
 
 
 def read_date(match: re.Match[str]) -> PartOfDate:

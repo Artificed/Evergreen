@@ -4,7 +4,7 @@ src = ["backend/src", "backend/scripts", "backend/evals"]
 
 [lint]
 select = ["ALL"]
-ignore = ["COM812", "CPY", "D", "EM", "TC", "TRY003"]
+ignore = ["COM812", "CPY", "D", "EM", "SIM905", "TC", "TRY003"]
 logger-objects = ["evergreen.log.logger"]
 
 [lint.per-file-ignores]
