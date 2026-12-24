@@ -42,7 +42,7 @@ The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe
 
 The random orders were tested on 22 December 2026, and everything else was measured on 24 December 2026.
 
-The load and failure tests ran on a copy of staging with a stand-in for Stripe. It had 60 processors for the load and 20 for the failures, while staging and production have 2. The first load test failed with 2.6% errors, and [pull request 38](https://github.com/Artificed/Evergreen/pull/38) has the cause and the fix.
+The load and failure tests ran on a copy of staging with a stand-in for Stripe. It had 60 processors for the load and 20 for the failures, while staging and production have 2. The first load test failed with 2.6% errors, and [the report about it](docs/incidents/2026-12-24-webhooks-refused.md) has the cause and the fix.
 
 ## From a change to production
 
@@ -270,5 +270,6 @@ Docker is the only thing to install.
 | `docs/errors.md` | What each error of the API means |
 | `docs/evals.md` | How good the answers of the assistant are, and which ones were wrong |
 | `docs/alerts.md` | What to do about each alert, and when Stripe is down, a secret has leaked or rows are missing |
+| `docs/incidents` | What went wrong, why, and what changed after it |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
