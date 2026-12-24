@@ -2,9 +2,9 @@
 import { computed } from "vue";
 import type { TimelineEntry } from "@/api/queries";
 import { formatTime } from "@/lib/format";
-import { describeArrival } from "@/timeline/describe-arrival";
 import EntryDate from "@/timeline/entry-date.vue";
 import EventName from "@/timeline/event-name.vue";
+import { describeArrival } from "@/timeline/happenings";
 
 const { day, entries } = defineProps<{
   day: number | null;

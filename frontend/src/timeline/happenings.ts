@@ -11,3 +11,8 @@ export function inOrder(entries: readonly TimelineEntry[]): Happening[] {
     })
     .sort((one, other) => other.at - one.at || other.entry.version - one.entry.version);
 }
+
+export const describeArrival = ({ again, tries }: TimelineEntry) =>
+  `${again ? ", again" : ""}${tries > 1 ? `, after ${tries} tries` : ""}`;
+
+export const emailAnchor = (id: string) => `email-${id}`;
