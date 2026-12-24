@@ -13,7 +13,7 @@ from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import Question, QuestionState
 from evergreen.domain.records import Record, read_question
 from evergreen.domain.refunds import Refund, RefundState
-from evergreen.own_events import Outcome, save_own_event
+from evergreen.own_events import SaveOutcome, save_own_event
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +96,6 @@ class Questions:
             saved = save_own_event(customer.id, lambda *_: event, together, self.clock)
         except OldVersionError as error:
             raise RefusedError(Refusal.REFUND_DECIDED) from error
-        if saved.outcome is not Outcome.SAVED:
+        if saved.outcome is not SaveOutcome.SAVED:
             raise RefusedError(Refusal.REFUND_DECIDED)
         return decided

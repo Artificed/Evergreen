@@ -25,14 +25,7 @@ from evergreen.domain.experiments import Part
 from evergreen.entry import entry
 from evergreen.errors import TemporaryError
 from evergreen.log import log_failure, logger
-from evergreen.processor.process import (
-    Billing,
-    CrashedOnPurposeError,
-    Delivery,
-    Result,
-    Store,
-    process,
-)
+from evergreen.processor.process import CrashedOnPurposeError, Delivery, Result, process
 from evergreen.time_left import TimeLeft
 
 MAX_TRIES = int(os.environ["MAX_TRIES"])
@@ -47,9 +40,9 @@ time_left = TimeLeft()
 stripe_client = stripe_or_stand_in(os.environ, parameters, time_left)
 stripe_client()
 dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
-store: Store = BillingTable(dynamodb, os.environ["TABLE_NAME"])
+store = BillingTable(dynamodb, os.environ["TABLE_NAME"])
 failures = FailedEvents(dynamodb, os.environ["TABLE_NAME"])
-billing: Billing = StripeBilling(stripe_client)
+billing = StripeBilling(stripe_client)
 sqs = boto3.client("sqs", config=FAIL_FAST)
 queue = SqsEventQueue(sqs, os.environ["QUEUE_URL"])
 dead_letters = SqsEventQueue(sqs, os.environ["DEAD_LETTERS_URL"])

@@ -28,7 +28,7 @@ from evergreen.domain.facts import Account
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.questions import ATTACK_CHECK_COSTS, DAILY_BUDGET, MAX_ANSWER_COST, Question
 from evergreen.domain.refunds import RefundState
-from evergreen.own_events import Outcome
+from evergreen.own_events import SaveOutcome
 
 REFUND = ("request_refund", {"invoice_number": "EVER-0001"})
 REQUESTED = "I've requested the refund of $10.00. A person decides about it."
@@ -242,7 +242,7 @@ def test_two_questions_never_ask_for_the_same_refund(assistant: Assistant) -> No
     def ask_too(customer: Customer, now: datetime) -> None:
         other = new_question(now - timedelta(minutes=2), "Refund me.")
         assistant.table._write(question_row(customer, other, IS_NEW))  # noqa: SLF001
-        assert request_refund(customer, other) is Outcome.SAVED
+        assert request_refund(customer, other) is SaveOutcome.SAVED
 
     assistant.meanwhile(ask_too)
     row = assistant.handle(question, FakeModel(uses(REFUND), says(REQUESTED)))

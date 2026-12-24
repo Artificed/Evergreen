@@ -11,9 +11,9 @@ from evergreen.domain.changes import OwnEvent
 from evergreen.domain.notifications import emails_in
 from evergreen.entry import entry
 from evergreen.log import logger
-from evergreen.own_events import Decide, Store, save_own_event
+from evergreen.own_events import Decide, save_own_event
 
-store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
+store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
 
 
 def always(event: OwnEvent) -> Decide:

@@ -9,9 +9,9 @@ from evergreen.clock import now
 from evergreen.domain.late_payments import Step
 from evergreen.entry import entry
 from evergreen.log import logger
-from evergreen.reminder.remind import Reminder, Store, is_late, remind, seconds_to_wait
+from evergreen.reminder.remind import Reminder, is_late, remind, seconds_to_wait
 
-store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
+store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
 
 
 @entry()

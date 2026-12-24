@@ -14,8 +14,7 @@ from evergreen.domain.customers import Customer
 from evergreen.domain.questions import ATTACK_CHECK_COSTS, Question, QuestionState
 from evergreen.domain.records import Record, read_question
 from evergreen.domain.refunds import Refund
-from evergreen.own_events import Outcome as Saving
-from evergreen.own_events import save_own_event
+from evergreen.own_events import SaveOutcome, save_own_event
 
 
 class Ending(StrEnum):
@@ -126,5 +125,5 @@ class Assistant:
         requested = OwnEvent("refund.requested", refund.invoice_id, refund.asked_at)
         together = self.store.with_refund(customer, question, details, refund)
         saved = save_own_event(customer.id, lambda *_: requested, together, self.clock)
-        if saved.outcome is Saving.REPEAT:
+        if saved.outcome is SaveOutcome.REPEAT:
             raise AlreadyDoneError

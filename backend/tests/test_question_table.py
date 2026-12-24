@@ -30,7 +30,7 @@ from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import MAX_QUESTIONS, Question, QuestionState
 from evergreen.domain.records import read_question
 from evergreen.domain.refunds import RefundState
-from evergreen.own_events import Outcome
+from evergreen.own_events import SaveOutcome
 
 SECOND = timedelta(seconds=1)
 CUSTOMER = make_customer()
@@ -164,7 +164,7 @@ def test_repeats_do_not_hide_what_happened(table: QuestionTable) -> None:
 
 def test_a_refund_is_saved_together_with_the_answer(table: QuestionTable) -> None:
     asked = ask_for_a_refund(CUSTOMER, NOW)
-    assert request_refund(CUSTOMER, asked) is Outcome.REPEAT
+    assert request_refund(CUSTOMER, asked) is SaveOutcome.REPEAT
 
     assert table.refund(CUSTOMER.id, "in_1") == refund_for(asked)
     assert table.refund(CUSTOMER.id, "in_2") is None
@@ -191,8 +191,8 @@ def test_a_decision_takes_the_request_off_the_list(
     asked = ask_for_a_refund(CUSTOMER, NOW)
     decided = refund_for(asked, state=state, decided_at=NOW, note="A note.")
 
-    assert decide(CUSTOMER, decided) is Outcome.SAVED
-    assert decide(CUSTOMER, decided) is Outcome.REPEAT
+    assert decide(CUSTOMER, decided) is SaveOutcome.SAVED
+    assert decide(CUSTOMER, decided) is SaveOutcome.REPEAT
 
     assert table.refund(CUSTOMER.id, "in_1") == decided
     assert requests(table) == []

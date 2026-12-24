@@ -7,7 +7,7 @@ from saved_customers import DAY, NOW, make_customer
 
 from evergreen.domain.changes import Change, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
-from evergreen.own_events import TRIES, Outcome, save_own_event
+from evergreen.own_events import TRIES, SaveOutcome, save_own_event
 
 CUSTOMER = make_customer()
 PAID = OwnEvent("late_payment.paid", "in_1", NOW)
@@ -32,7 +32,7 @@ def test_it_is_saved_once(store: MemoryStore) -> None:
     first = save_own_event(CUSTOMER.id, decide, store, clock)
     second = save_own_event(CUSTOMER.id, decide, store, clock)
 
-    assert (first.outcome, second.outcome) == (Outcome.SAVED, Outcome.REPEAT)
+    assert (first.outcome, second.outcome) == (SaveOutcome.SAVED, SaveOutcome.REPEAT)
     assert [entry["id"] for entry in store.timeline] == ["late_payment_paid_in_1"]
 
 
@@ -50,7 +50,7 @@ def test_it_is_decided_again_when_the_customer_changed_in_the_meantime(
 
     result = save_own_event(CUSTOMER.id, decide, store, clock)
 
-    assert result.outcome is Outcome.SAVED
+    assert result.outcome is SaveOutcome.SAVED
     assert store.own_events["late_payment_paid_in_1"].at == NOW + DAY
 
 
@@ -73,5 +73,5 @@ def test_a_customer_who_keeps_changing_is_left_to_the_next_try(
 def test_nothing_happens_for_a_customer_who_is_gone(store: MemoryStore) -> None:
     result = save_own_event(CUSTOMER.id, decide, store, lambda: NOW + DAY)
 
-    assert (result.outcome, result.change) == (Outcome.NO_CUSTOMER, None)
+    assert (result.outcome, result.change) == (SaveOutcome.NO_CUSTOMER, None)
     assert store.timeline == []
