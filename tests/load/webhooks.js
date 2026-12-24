@@ -13,6 +13,8 @@ const events = JSON.parse(open("./events.json")).map((event) =>
   JSON.stringify(event, null, 2).replaceAll('"{{now}}"', "{{now}}"),
 );
 
+const shoppers = Math.floor((RATE * SECONDS) / events.length);
+
 const accepted = new Counter("accepted");
 const lost = new Counter("lost");
 
@@ -65,6 +67,9 @@ function send(body) {
 
 export default function () {
   const number = scenario.iterationInTest;
+  if (number >= shoppers * events.length) {
+    return;
+  }
   const body = write(number);
   for (let tries = 1; tries <= MOST_TRIES; tries += 1) {
     if (send(body).status === 200) {

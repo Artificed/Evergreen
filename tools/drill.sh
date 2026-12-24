@@ -7,7 +7,7 @@ rate=$1
 seconds=$2
 fault=$3
 run=$(($(date +%s) / 60))
-shoppers=$(((rate * seconds + 4) / 5))
+shoppers=$((rate * seconds / 5))
 sent=$(mktemp)
 passed=yes
 
