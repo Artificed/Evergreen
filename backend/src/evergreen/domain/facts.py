@@ -8,7 +8,7 @@ from operator import itemgetter
 from evergreen.domain.access import Access, Banner, grace_ends
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.emails import day, dollars
-from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus
+from evergreen.domain.invoices import PLAN_CHANGE, DueInvoice, Invoice, InvoiceStatus
 from evergreen.domain.plan_changes import ALREADY_REFUNDED, Choice
 from evergreen.domain.plans import FREE, PLANS, Plan
 from evergreen.domain.records import Record, to_moment
@@ -31,7 +31,7 @@ NEVER_STARTED = frozenset({Status.INCOMPLETE, Status.INCOMPLETE_EXPIRED})
 REASONS = {
     "subscription_create": "the start of the plan",
     "subscription_cycle": "a new month of the plan",
-    "subscription_update": "a change of the plan",
+    PLAN_CHANGE: "a change of the plan",
 }
 CHANGED_LINE = re.compile(
     r"^(?P<part>Unused|Remaining) time on (?:(?P<seats>\d+) \u00d7 )?(?P<plan>\w+) after "
@@ -322,7 +322,7 @@ def about_the_sum(invoice: Invoice) -> Iterator[str]:
     refunded = sum(line.amount for line in invoice.lines if line.description == ALREADY_REFUNDED)
     price = sum(max(line.amount, 0) for line in invoice.lines) - refunded
     before = price - invoice.total
-    if invoice.reason == "subscription_update" and invoice.total > 0 and before:
+    if invoice.reason == PLAN_CHANGE and invoice.total > 0 and before:
         yield (
             f"  - So it's {dollars(price)} for the rest of the month at the new price, "
             f"minus {dollars(before)} that was already paid for it."

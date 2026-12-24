@@ -7,7 +7,14 @@ from evergreen.adapters.stripe_payments import Payment
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.events import HANDLED_EVENTS
-from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, Line, first_unpaid
+from evergreen.domain.invoices import (
+    PLAN_CHANGE,
+    DueInvoice,
+    Invoice,
+    InvoiceStatus,
+    Line,
+    first_unpaid,
+)
 from evergreen.domain.plans import PRO, Feature, Plan
 from evergreen.domain.subscriptions import Status, Subscription
 
@@ -65,7 +72,7 @@ class Simulated:
     def end_of_unpaid_change(self) -> datetime | None:
         for invoice in self.invoices:
             if invoice.id == self.unpaid_change:
-                return invoice.finalized_at + UNPAID_CHANGE
+                return min(invoice.finalized_at + UNPAID_CHANGE, self.now.period_end)
         return None
 
     def next_status(self) -> datetime | None:
@@ -193,6 +200,7 @@ class SimulatedStripe:
         self.void_unpaid_change(each)
         paid = plan.monthly_cents < each.now.plan.monthly_cents or self.card_works is True
         self.bill(each, paid=paid)
+        each.invoices[0] = replace(each.invoices[0], reason=PLAN_CHANGE)
         if paid:
             self.set(each, plan=plan, seats=seats)
         else:

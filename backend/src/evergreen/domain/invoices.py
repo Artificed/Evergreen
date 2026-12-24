@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+PLAN_CHANGE = "subscription_update"
+
 
 class InvoiceStatus(StrEnum):
     OPEN = "open"
@@ -60,7 +62,7 @@ def newest_first(invoices: Iterable[Invoice]) -> tuple[Invoice, ...]:
 def first_unpaid(newest_first: Iterable[Invoice]) -> LateInvoice | None:
     first = None
     for invoice in newest_first:
-        if invoice.status is InvoiceStatus.VOID:
+        if invoice.status is InvoiceStatus.VOID or invoice.reason == PLAN_CHANGE:
             continue
         if not invoice.unpaid:
             break
