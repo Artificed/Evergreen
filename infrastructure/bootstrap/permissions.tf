@@ -420,15 +420,19 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
   }
 
-  statement {
-    sid       = "PutAlarms"
-    actions   = ["cloudwatch:PutMetricAlarm"]
-    resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
+  dynamic "statement" {
+    for_each = each.key == "preview" ? [] : [local.alert_topic_arns[local.groups[each.key]]]
 
-    condition {
-      test     = "ForAllValues:StringEquals"
-      variable = "cloudwatch:AlarmActions"
-      values   = [each.key == "preview" ? "previews send no alerts" : local.alert_topic_arns[local.groups[each.key]]]
+    content {
+      sid       = "PutAlarms"
+      actions   = ["cloudwatch:PutMetricAlarm"]
+      resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
+
+      condition {
+        test     = "ForAllValues:StringEquals"
+        variable = "cloudwatch:AlarmActions"
+        values   = [statement.value]
+      }
     }
   }
 

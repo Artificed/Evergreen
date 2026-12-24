@@ -576,7 +576,7 @@ run "alarms_only_use_the_topic_of_their_environment" {
         for statement in policy.statement : [for condition in statement.condition : tolist(condition.values)] if contains(statement.actions, "cloudwatch:PutMetricAlarm")
       ])
       } == {
-      preview    = ["previews send no alerts"]
+      preview    = []
       staging    = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"]
       production = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-production"]
     }
