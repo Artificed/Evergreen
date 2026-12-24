@@ -44,7 +44,7 @@ def connect_assistant() -> Assistant:
 assistant = connect_assistant()
 
 
-def facts(result: Result) -> dict[str, Any]:
+def log_fields(result: Result) -> dict[str, Any]:
     details = {name: result.details[name] for name in WORTH_LOGGING if name in result.details}
     return {"ending": result.ending, "rewrites": len(result.details.get("rejected", [])), **details}
 
@@ -55,4 +55,4 @@ def handler(event: dict[str, Any], _context: LambdaContext) -> None:
         message = json.loads(record["body"])
         logger.append_keys(customer_id=message["customer_id"], question_id=message["question_id"])
         result = assistant.respond(message["customer_id"], message["question_id"])
-        logger.info("Handled a question", extra=facts(result))
+        logger.info("Handled a question", extra=log_fields(result))
