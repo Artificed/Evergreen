@@ -139,6 +139,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "production SavedQueriesOnlyAcceptAllResources",
       "production UseTheRulesThatAwsKeepsUpToDate",
       "production PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne",
+      "production CheckingASiteBeforeItsPlanStartsOnlyAcceptsAllResources",
       "production TheseOnlyAcceptAllResources",
       "production CodeDeployAsksForEveryAlarm",
       "staging ReadTriggerTags",
@@ -151,6 +152,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "staging SavedQueriesOnlyAcceptAllResources",
       "staging UseTheRulesThatAwsKeepsUpToDate",
       "staging PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne",
+      "staging CheckingASiteBeforeItsPlanStartsOnlyAcceptsAllResources",
       "staging TheseOnlyAcceptAllResources",
       "staging CodeDeployAsksForEveryAlarm",
     ]

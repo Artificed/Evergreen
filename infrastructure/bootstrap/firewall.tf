@@ -39,6 +39,15 @@ data "aws_iam_policy_document" "deploy_firewall" {
     ]
     resources = ["*"]
   }
+
+  statement {
+    sid = "CheckingASiteBeforeItsPlanStartsOnlyAcceptsAllResources"
+    actions = [
+      "cloudwatch:GetMetricData",
+      "shield:ListProtections",
+    ]
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_policy" "deploy_firewall" {
