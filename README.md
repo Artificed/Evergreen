@@ -59,11 +59,13 @@ every night            staging and production compared with the code
 ```text
 Browser
   -> CloudFront        one address for the page and the API
+       -> AWS WAF      blocks known attacks and addresses that ask too often
        -> S3           the files of the page, which only CloudFront can read
        -> API Gateway  everything under /v1, checks the token and the rate limit
             -> api     refuses a request that didn't come through CloudFront
 ```
 
+- The firewall belongs to CloudFront's free plan, so it costs nothing. Previews don't have one.
 - The page keeps the access token in memory, and the refresh token is in a cookie that scripts can't read.
 - Its Content Security Policy only allows files and requests from its own address, and no inline scripts or styles.
 - The types of the page come from the API's OpenAPI file, and a check fails when the two don't fit.
