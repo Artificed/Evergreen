@@ -33,21 +33,18 @@ from evergreen.processor.process import (
     Store,
     process,
 )
+from evergreen.time_left import TimeLeft
 
 MOST_TRIES = int(os.environ["MOST_TRIES"])
 MOST_FAILURES = 5
 FIRST_WAIT_SECONDS = 10
 LONGEST_WAIT_SECONDS = 300
-TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
-
-
-class OutOfTimeError(TemporaryError):
-    pass
-
+SECONDS_FOR_ONE_EVENT = 15
 
 batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
-stripe_client = stripe_or_stand_in(os.environ, parameters)
+time_left = TimeLeft()
+stripe_client = stripe_or_stand_in(os.environ, parameters, time_left)
 stripe_client()
 dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
 store: Store = BillingTable(dynamodb, os.environ["TABLE_NAME"])
@@ -60,11 +57,6 @@ dead_letters = SqsEventQueue(sqs, os.environ["DEAD_LETTERS_URL"])
 
 def now() -> datetime:
     return datetime.now(UTC)
-
-
-def check_time(context: LambdaContext) -> None:
-    if context.get_remaining_time_in_millis() < TIME_FOR_ONE_EVENT_MILLISECONDS:
-        raise OutOfTimeError
 
 
 def facts(result: Result, delivery: Delivery) -> dict[str, Any]:
@@ -120,11 +112,11 @@ def read_delivery(record: SQSRecord) -> Delivery:
     return Delivery(int(record.attributes.approximate_receive_count), part and Part(**part))
 
 
-def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
+def handle(record: SQSRecord) -> None:
     message, delivery = record.json_body, read_delivery(record)
     with logger.append_context_keys(**names(record), tries=delivery.tries):
         try:
-            check_time(lambda_context)
+            time_left.check(SECONDS_FOR_ONE_EVENT)
             result = process(message["event_id"], store, billing, now, delivery)
         except CrashedOnPurposeError:
             logger.warning("Crashed on purpose")
@@ -143,6 +135,7 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
 
 @entry()
 def handler(event: dict[str, Any], context: LambdaContext) -> Any:  # noqa: ANN401
+    time_left.follow(context)
     return process_partial_response(
         event=event,
         record_handler=handle,
