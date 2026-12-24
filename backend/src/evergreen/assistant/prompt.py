@@ -30,7 +30,7 @@ def read(name: str) -> str:
 POLICY = Template(read("policy.md")).substitute(
     plans="\n".join(map(describe, PLANS.values())),
     seats_in_a_step=TEAM.seats_per_price,
-    most_seats=MAX_SEATS,
+    max_seats=MAX_SEATS,
     free_projects=FREE.projects,
     trial_days=TRIAL_DAYS,
     grace_days=GRACE.days,

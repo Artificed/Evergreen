@@ -13,7 +13,7 @@ output "dead_letters_arn" {
   value       = "arn:aws:sqs:us-east-1:${var.account_id}:${var.name}-dead-letters.fifo"
 }
 
-output "most_tries" {
+output "max_tries" {
   description = "How often a message is tried before it goes to the dead-letter queue."
   value       = var.max_receive_count
 }
