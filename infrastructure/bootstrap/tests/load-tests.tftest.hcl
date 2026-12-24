@@ -25,7 +25,7 @@ variables {
   budget_email      = "owner@example.com"
 }
 
-run "a_fault_can_only_hit_the_copy_that_drills_run_on" {
+run "faults_only_reach_the_load_test" {
   command = apply
 
   assert {
@@ -41,7 +41,7 @@ run "a_fault_can_only_hit_the_copy_that_drills_run_on" {
       stripe-is-down = tolist(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-0-stripe"])
       stripe-is-slow = tolist(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-0-stripe"])
     }
-    error_message = "Staging and production can't be broken by a drill."
+    error_message = "The faults can only target the functions of the load test."
   }
 
   assert {
@@ -54,48 +54,48 @@ run "a_fault_can_only_hit_the_copy_that_drills_run_on" {
       "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-0-webhook",
       "arn:aws:s3:::evergreen-faults-123456789012-us-east-1-an/evergreen-pr-0/*",
     ])
-    error_message = "The role behind the faults only knows the functions of the drill."
+    error_message = "The role for the faults can only reach the functions of the load test."
   }
 }
 
-run "a_fault_ends_by_itself_after_a_few_minutes" {
+run "experiments_stay_cheap" {
   command = apply
 
   assert {
     condition     = alltrue([for fault in local.faults : fault.minutes * length(fault.functions) <= 4])
-    error_message = "AWS charges $0.10 for every minute and function."
+    error_message = "An experiment can take at most 4 minutes, added up over its functions."
   }
 
   assert {
     condition     = alltrue([for template in aws_fis_experiment_template.faults : length(template.experiment_report_configuration) == 0])
-    error_message = "A report of AWS costs $5."
+    error_message = "An experiment can't have a report, because each one costs $5."
   }
 }
 
-run "the_drill_can_only_touch_its_own_copy" {
+run "the_load_test_only_reaches_its_own_copy" {
   command = apply
 
   assert {
     condition = {
-      for statement in data.aws_iam_policy_document.drill[0].statement : statement.sid => sort(statement.resources)
+      for statement in data.aws_iam_policy_document.load_test[0].statement : statement.sid => sort(statement.resources)
       if anytrue([for action in statement.actions : can(regex("^(dynamodb|sqs|ssm):", action))])
       } == {
       UseTable             = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-0-app"])
       ReadQueues           = tolist(["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-0-events*"])
       ReadTheSigningSecret = tolist(["arn:aws:ssm:us-east-1:123456789012:parameter/evergreen/preview/stripe/webhook-secret"])
     }
-    error_message = "The drill can't read the customers, the queues or the secrets of another environment."
+    error_message = "The load test can only use its own table and queues and the signing secret of previews."
   }
 
   assert {
     condition = [
-      for statement in data.aws_iam_policy_document.drill[0].statement : one(statement.actions) if contains(statement.resources, "*")
+      for statement in data.aws_iam_policy_document.load_test[0].statement : one(statement.actions) if contains(statement.resources, "*")
     ] == ["fis:ListExperimentTemplates"]
-    error_message = "The drill can only use all resources where AWS accepts nothing else."
+    error_message = "The load test can only use all resources to list the experiments."
   }
 }
 
-run "only_a_preview_can_have_a_stand_in_for_stripe" {
+run "only_a_load_test_can_have_a_function_url" {
   command = apply
 
   assert {
@@ -107,11 +107,11 @@ run "only_a_preview_can_have_a_stand_in_for_stripe" {
       preview = ["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-0-stripe:live"]
       staging = []
     }
-    error_message = "Only the stand-in of a drill can get an address of its own."
+    error_message = "Only the fake Stripe of a load test can have a function URL."
   }
 }
 
-run "an_account_without_previews_has_no_drills" {
+run "an_account_without_previews_has_no_load_tests" {
   command   = apply
   state_key = "without_previews"
 
@@ -120,7 +120,7 @@ run "an_account_without_previews_has_no_drills" {
   }
 
   assert {
-    condition     = length(aws_fis_experiment_template.faults) + length(aws_iam_role.drill) + length(aws_iam_role.faults) + length(aws_s3_bucket.faults) == 0
-    error_message = "Nothing in the account of production can be broken on purpose."
+    condition     = length(aws_fis_experiment_template.faults) + length(aws_iam_role.load_test) + length(aws_iam_role.faults) + length(aws_s3_bucket.faults) == 0
+    error_message = "The production account can't have faults or a role for load tests."
   }
 }
