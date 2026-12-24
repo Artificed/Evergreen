@@ -134,6 +134,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "production TheseOnlyAcceptAllResources",
       "production CheckingAWorkflowOnlyAcceptsAllResources",
       "production UseTheRolloutsThatAwsOffers",
+      "production StoppingARolloutOnlyAcceptsAllResources",
       "production SavedQueriesOnlyAcceptAllResources",
       "production TheseOnlyAcceptAllResources",
       "production CodeDeployAsksForEveryAlarm",
@@ -143,6 +144,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "staging TheseOnlyAcceptAllResources",
       "staging CheckingAWorkflowOnlyAcceptsAllResources",
       "staging UseTheRolloutsThatAwsOffers",
+      "staging StoppingARolloutOnlyAcceptsAllResources",
       "staging SavedQueriesOnlyAcceptAllResources",
       "staging TheseOnlyAcceptAllResources",
       "staging CodeDeployAsksForEveryAlarm",
@@ -180,11 +182,12 @@ run "an_environment_can_only_reach_its_own_resources" {
         for statement in policy.statement : sort(statement.actions) if contains(statement.resources, "*")
       ]
       ])) == tolist([
+      "codedeploy:StopDeployment",
       "logs:DeleteQueryDefinition",
       "logs:DescribeQueryDefinitions",
       "logs:PutQueryDefinition",
     ])
-    error_message = "AWS has no way to name a saved query, but everything else has a name."
+    error_message = "AWS has no way to name a saved query or a running rollout, but everything else has a name."
   }
 
   assert {
@@ -715,6 +718,18 @@ run "only_previews_can_stop_workflows" {
       ]
     }
     error_message = "The pipeline can't be allowed to stop the workflow of a real customer."
+  }
+}
+
+run "a_preview_can_not_stop_the_release_of_staging" {
+  command = apply
+
+  assert {
+    condition = toset([
+      for environment, policy in data.aws_iam_policy_document.deploy_rollouts : environment
+      if anytrue([for statement in policy.statement : contains(statement.actions, "codedeploy:StopDeployment")])
+    ]) == toset(["production", "staging"])
+    error_message = "Previews share an AWS account with staging, and AWS only lets a role stop all rollouts of an account or none."
   }
 }
 

@@ -50,6 +50,16 @@ data "aws_iam_policy_document" "deploy_rollouts" {
     actions   = ["codedeploy:GetDeploymentConfig"]
     resources = ["arn:aws:codedeploy:${local.regional}:deploymentconfig:CodeDeployDefault.Lambda*"]
   }
+
+  dynamic "statement" {
+    for_each = each.key == "preview" ? [] : ["StoppingARolloutOnlyAcceptsAllResources"]
+
+    content {
+      sid       = statement.value
+      actions   = ["codedeploy:StopDeployment"]
+      resources = ["*"]
+    }
+  }
 }
 
 resource "aws_iam_policy" "deploy_rollouts" {
