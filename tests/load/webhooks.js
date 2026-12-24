@@ -6,15 +6,15 @@ import { Counter } from "k6/metrics";
 
 const RATE = Number(__ENV.RATE);
 const SECONDS = Number(__ENV.SECONDS);
-const MOST_TRIES = 10;
-const LONGEST_WAIT_SECONDS = 20;
+const MAX_TRIES = 10;
+const MAX_WAIT_SECONDS = 20;
 const SENT_TWICE = 100;
 
 const events = JSON.parse(open("./events.json")).map((event) =>
   JSON.stringify(event, null, 2).replaceAll('"{{now}}"', "{{now}}"),
 );
 
-const shoppers = Math.floor((RATE * SECONDS) / events.length);
+const customers = Math.floor((RATE * SECONDS) / events.length);
 
 const accepted = new Counter("accepted");
 const lost = new Counter("lost");
@@ -44,12 +44,12 @@ export const options = {
 };
 
 function write(number) {
-  const shopper = Math.floor(number / events.length);
-  const kind = (number + shopper) % events.length;
-  const code = `drill${__ENV.RUN}x${shopper}`;
+  const customer = Math.floor(number / events.length);
+  const kind = (number + customer) % events.length;
+  const code = `load${__ENV.RUN}x${customer}`;
   return events[kind]
     .replaceAll("{{event}}", `${code}x${kind}`)
-    .replaceAll("{{shopper}}", code)
+    .replaceAll("{{customer}}", code)
     .replaceAll("{{now}}", String(Math.floor(Date.now() / 1000)));
 }
 
@@ -60,7 +60,7 @@ function send(body) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Stripe-Signature": `t=${now},v1=${signature}`,
-      "User-Agent": "evergreen-drill",
+      "User-Agent": "evergreen-load-test",
     },
     timeout: "30s",
   });
@@ -68,11 +68,11 @@ function send(body) {
 
 export default function () {
   const number = scenario.iterationInTest;
-  if (number >= shoppers * events.length) {
+  if (number >= customers * events.length) {
     return;
   }
   const body = write(number);
-  for (let tries = 1; tries <= MOST_TRIES; tries += 1) {
+  for (let tries = 1; tries <= MAX_TRIES; tries += 1) {
     if (send(body).status === 200) {
       accepted.add(1);
       if (number % SENT_TWICE === 0) {
@@ -80,7 +80,7 @@ export default function () {
       }
       return;
     }
-    sleep(Math.min(5 * tries, LONGEST_WAIT_SECONDS));
+    sleep(Math.min(5 * tries, MAX_WAIT_SECONDS));
   }
   lost.add(1);
 }
