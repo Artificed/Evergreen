@@ -47,13 +47,13 @@ def test_many_customers_are_read_in_the_order_that_was_asked_for(table: Table) -
         table.register(make_customer(number, NOW - DAY if number == 7 else NOW + DAY), NOW)
     wanted = [f"demo-{number}" for number in reversed(range(41))]
 
-    found = table.accounts(wanted, NOW)
+    found = table.customers(wanted, NOW)
 
     assert [each.id for each in found] == [
         each for each in wanted if each not in {"demo-7", "demo-40"}
     ]
-    assert found[0] == table.account("demo-39", NOW)
-    assert table.accounts([], NOW) == []
+    assert found[0] == table.customer("demo-39", NOW)
+    assert table.customers([], NOW) == []
 
 
 def test_what_the_table_left_out_is_asked_for_again(
@@ -62,7 +62,7 @@ def test_what_the_table_left_out_is_asked_for_again(
     table.register(make_customer(1), NOW)
     asked = leave_out(monkeypatch, table, times=2)
 
-    [customer] = table.accounts(["demo-1"], NOW)
+    [customer] = table.customers(["demo-1"], NOW)
 
     assert customer.id == "demo-1"
     assert asked == [6, 1, 1]
@@ -75,7 +75,7 @@ def test_a_customer_is_never_shown_with_missing_rows(
     leave_out(monkeypatch, table, times=3)
 
     with pytest.raises(IncompleteBatchError):
-        table.accounts(["demo-1"], NOW)
+        table.customers(["demo-1"], NOW)
 
 
 def test_a_packed_text_is_smaller_and_comes_back_the_same() -> None:

@@ -103,9 +103,9 @@ def rows(prefix: str) -> list[dict[str, Any]]:
 
 
 def test_a_customer_is_found_by_the_stripe_id_and_by_the_test_clock(store: AnyStore) -> None:
-    assert store.customer("cus_1", NOW) == CUSTOMER
-    assert store.customer("clock_1", NOW) == CUSTOMER
-    assert store.customer("cus_2", NOW) is None
+    assert store.by_stripe_id("cus_1", NOW) == CUSTOMER
+    assert store.by_stripe_id("clock_1", NOW) == CUSTOMER
+    assert store.by_stripe_id("cus_2", NOW) is None
 
 
 @pytest.mark.parametrize(
@@ -122,7 +122,7 @@ def test_a_customer_is_found_by_the_stripe_id_and_by_the_test_clock(store: AnySt
 def test_what_was_saved_is_read_back_with_the_next_version(store: AnyStore, after: State) -> None:
     store.save(change(after=after))
 
-    assert store.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=after)
+    assert store.by_stripe_id("cus_1", NOW) == replace(CUSTOMER, version=1, state=after)
 
 
 def test_a_subscription_with_missing_fields_can_be_read(table: Table) -> None:
@@ -133,7 +133,7 @@ def test_a_subscription_with_missing_fields_can_be_read(table: Table) -> None:
         UpdateExpression="REMOVE subscription.cancel_reason, subscription.ended_at",
     )
 
-    assert table.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=state())
+    assert table.by_stripe_id("cus_1", NOW) == replace(CUSTOMER, version=1, state=state())
 
 
 def test_the_access_is_worked_out_again_when_its_row_is_missing(table: Table) -> None:
@@ -142,7 +142,7 @@ def test_the_access_is_worked_out_again_when_its_row_is_missing(table: Table) ->
         TableName=TABLE, Key={"pk": {"S": "CUSTOMER#customer-1"}, "sk": {"S": "NOW#ACCESS"}}
     )
 
-    assert table.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=state())
+    assert table.by_stripe_id("cus_1", NOW) == replace(CUSTOMER, version=1, state=state())
 
 
 def test_an_event_is_done_in_the_same_write_as_its_change(store: AnyStore) -> None:
@@ -155,25 +155,25 @@ def test_an_event_is_done_in_the_same_write_as_its_change(store: AnyStore) -> No
 
 def test_an_event_that_is_done_changes_nothing_again(store: AnyStore) -> None:
     store.save(change())
-    saved = store.customer("cus_1", NOW)
+    saved = store.by_stripe_id("cus_1", NOW)
     assert saved
 
     with pytest.raises(AlreadyDoneError):
         store.save(change(saved, after=state(None)))
 
-    assert store.customer("cus_1", NOW) == saved
+    assert store.by_stripe_id("cus_1", NOW) == saved
 
 
 def test_an_old_version_changes_nothing_and_leaves_the_event_open(store: AnyStore) -> None:
     second = replace(EVENT, id="evt_2")
     store.receive([second])
     store.save(change())
-    saved = store.customer("cus_1", NOW)
+    saved = store.by_stripe_id("cus_1", NOW)
 
     with pytest.raises(OldVersionError):
         store.save(change(event=second, after=state(None)))
 
-    assert store.customer("cus_1", NOW) == saved
+    assert store.by_stripe_id("cus_1", NOW) == saved
     assert store.event("evt_2") == second
 
 
@@ -181,12 +181,12 @@ def test_a_later_version_replaces_the_one_that_was_read(store: AnyStore) -> None
     second = replace(EVENT, id="evt_2")
     store.receive([second])
     store.save(change())
-    first = store.customer("cus_1", NOW)
+    first = store.by_stripe_id("cus_1", NOW)
     assert first
 
     store.save(change(first, second, after=state(None)))
 
-    assert store.customer("cus_1", NOW) == replace(CUSTOMER, version=2, state=state(None))
+    assert store.by_stripe_id("cus_1", NOW) == replace(CUSTOMER, version=2, state=state(None))
 
 
 def test_a_skipped_event_is_done_too(store: AnyStore) -> None:
@@ -235,7 +235,7 @@ def test_only_the_invoices_that_changed_are_written_again(table: Table) -> None:
     def save(number: int, *invoices: Invoice) -> list[str]:
         event = replace(EVENT, id=f"evt_{number}")
         table.receive([event])
-        customer = table.customer("cus_1", NOW)
+        customer = table.by_stripe_id("cus_1", NOW)
         assert customer
         table.save(change(customer, event, latest_invoices=invoices))
         [entry] = rows(f"CUSTOMER#customer-1/TIMELINE#{NOW.isoformat()}#evt_{number}")
@@ -294,11 +294,11 @@ def test_every_row_of_a_demo_customer_expires_with_the_customer(table: Table) ->
     written = rows("CUSTOMER#customer-2") + rows("OUTBOX#")
     assert len(written) == 6
     assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}
-    saved = table.customer("cus_2", NOW)
+    saved = table.by_stripe_id("cus_2", NOW)
     assert saved
     assert saved == replace(demo, created_at=NOW, version=1, state=state(), invoices=saved.invoices)
-    assert table.account("customer-2", expires - timedelta(seconds=1)) == saved
-    assert table.account("customer-2", expires) is None
+    assert table.customer("customer-2", expires - timedelta(seconds=1)) == saved
+    assert table.customer("customer-2", expires) is None
 
 
 def test_the_stripe_ids_stay_a_few_days_longer_than_the_demo_customer(table: Table) -> None:
@@ -311,21 +311,21 @@ def test_the_stripe_ids_stay_a_few_days_longer_than_the_demo_customer(table: Tab
         int((expires + timedelta(days=3)).timestamp())
     }
     for stripe_id in ("cus_2", "clock_2"):
-        assert table.customer(stripe_id, expires - timedelta(seconds=1)) is not None
+        assert table.by_stripe_id(stripe_id, expires - timedelta(seconds=1)) is not None
         with pytest.raises(ExpiredCustomerError):
-            table.customer(stripe_id, expires)
+            table.by_stripe_id(stripe_id, expires)
 
 
 def test_a_customer_is_found_by_our_own_id(table: Table) -> None:
-    assert table.account("customer-1", NOW) == CUSTOMER
-    assert table.account("customer-2", NOW) is None
+    assert table.customer("customer-1", NOW) == CUSTOMER
+    assert table.customer("customer-2", NOW) is None
 
 
 def test_a_customer_is_registered_only_once(table: Table) -> None:
     with pytest.raises(ClientError, match="TransactionCanceled"):
         table.register(replace(CUSTOMER, id="customer-9"), NOW)
 
-    assert table.customer("cus_1", NOW) == CUSTOMER
+    assert table.by_stripe_id("cus_1", NOW) == CUSTOMER
     assert rows("CUSTOMER#customer-9") == []
 
 
@@ -400,7 +400,7 @@ NEW_CARD = replace(EVENT, id="evt_card", new_card="pm_good", created=NOW + timed
 def save_late_customer(store: AnyStore) -> Customer:
     invoice = make_invoice(2, NOW - timedelta(days=2))
     store.save(change(latest_invoices=(invoice,)))
-    saved = store.account("customer-1", NOW)
+    saved = store.customer("customer-1", NOW)
     assert saved
     return saved
 
@@ -411,7 +411,7 @@ def test_a_step_of_our_own_is_the_next_version_of_the_customer(store: AnyStore) 
 
     store.save_own(own_change(REMINDER, a_week_later, NOW))
 
-    saved = store.account("customer-1", NOW)
+    saved = store.customer("customer-1", NOW)
     assert saved
     assert (saved.version, saved.invoices) == (2, late.invoices)
     assert saved.state.access.banner is Banner.READ_ONLY
@@ -430,13 +430,13 @@ def test_a_step_of_our_own_is_the_next_version_of_the_customer(store: AnyStore) 
 
 def test_a_step_of_our_own_is_only_taken_once(store: AnyStore) -> None:
     store.save_own(own_change(REMINDER, save_late_customer(store), NOW))
-    saved = store.account("customer-1", NOW)
+    saved = store.customer("customer-1", NOW)
     assert saved
 
     with pytest.raises(AlreadyDoneError):
         store.save_own(own_change(replace(REMINDER, at=NOW), saved, NOW))
 
-    assert store.account("customer-1", NOW) == saved
+    assert store.customer("customer-1", NOW) == saved
 
 
 def test_a_step_of_our_own_needs_the_latest_version(store: AnyStore) -> None:
@@ -449,7 +449,7 @@ def test_a_step_of_our_own_needs_the_latest_version(store: AnyStore) -> None:
         store.save_own(own_change(REMINDER, late, NOW))
 
     assert [entry["version"] for entry in store.timeline] == [1, 2]
-    latest = store.account("customer-1", NOW)
+    latest = store.customer("customer-1", NOW)
     assert latest
     store.save_own(own_change(REMINDER, latest, NOW))
 
@@ -458,10 +458,10 @@ def test_an_email_is_one_row_in_the_inbox(table: Table) -> None:
     late = save_late_customer(table)
     first = replace(REMINDER, type="late_payment.first_email", at=NOW - timedelta(days=2))
     table.save_own(own_change(REMINDER, late, NOW))
-    saved = table.account("customer-1", NOW)
+    saved = table.customer("customer-1", NOW)
     assert saved
     table.save_own(own_change(first, saved, NOW))
-    saved = table.account("customer-1", NOW)
+    saved = table.customer("customer-1", NOW)
     assert saved
     table.save_own(own_change(OwnEvent("late_payment.paid", "in_2", NOW), saved, NOW))
 
@@ -500,7 +500,7 @@ def test_a_move_of_the_clock_and_a_failing_card_belong_to_the_customer(table: Ta
     demo.save_move(CUSTOMER, move)
     demo.save_failing_card(CUSTOMER, CARD)
 
-    assert table.account("customer-1", NOW) == replace(CUSTOMER, move=move, failing_card=CARD)
+    assert table.customer("customer-1", NOW) == replace(CUSTOMER, move=move, failing_card=CARD)
 
 
 @pytest.mark.parametrize(
@@ -518,12 +518,12 @@ def test_only_a_newer_card_replaces_the_failing_one(
 ) -> None:
     DemoTable(boto3.client("dynamodb"), TABLE).save_failing_card(CUSTOMER, CARD)
     table.receive([event])
-    customer = table.account("customer-1", NOW)
+    customer = table.customer("customer-1", NOW)
     assert customer
 
     table.save(change(customer, event))
 
-    saved = table.account("customer-1", NOW)
+    saved = table.customer("customer-1", NOW)
     assert saved
     assert saved.failing_card == expected
 
@@ -532,13 +532,13 @@ def test_a_card_that_fails_again_in_the_meantime_is_not_lost(table: Table) -> No
     demo, again = DemoTable(boto3.client("dynamodb"), TABLE), replace(CARD, since=NOW + DAY)
     demo.save_failing_card(CUSTOMER, CARD)
     table.receive([NEW_CARD])
-    read = table.account("customer-1", NOW)
+    read = table.customer("customer-1", NOW)
     assert read
     demo.save_failing_card(CUSTOMER, again)
 
     with pytest.raises(OldVersionError):
         table.save(change(read, NEW_CARD))
 
-    saved = table.account("customer-1", NOW)
+    saved = table.customer("customer-1", NOW)
     assert saved
     assert (saved.version, saved.failing_card) == (0, again)

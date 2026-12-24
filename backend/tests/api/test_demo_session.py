@@ -51,10 +51,10 @@ def test_a_demo_account_has_its_own_customer_clock_and_user(api: Api, stripe: Fa
 
     expires = datetime.fromisoformat(answer.body["expires_at"])
     assert abs(expires - datetime.now(UTC) - timedelta(hours=24)) < timedelta(seconds=5)
-    saved = api.table.customer(customer["id"], datetime.now(UTC))
+    saved = api.table.by_stripe_id(customer["id"], datetime.now(UTC))
     assert saved
     assert (saved.id, saved.clock_id) == (demo, clock["id"])
-    assert saved == api.table.customer(clock["id"], datetime.now(UTC))
+    assert saved == api.table.by_stripe_id(clock["id"], datetime.now(UTC))
 
 
 def test_the_token_says_who_the_guest_is(api: Api) -> None:

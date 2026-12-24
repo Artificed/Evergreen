@@ -136,7 +136,7 @@ def test_the_facts_come_from_the_table(table: QuestionTable) -> None:
     save(Table(), make_subscription(), clock=NOW + 9 * DAY, invoices=invoices)
     asked = ask_for_a_refund(CUSTOMER, NOW)
 
-    customer = table.account(CUSTOMER.id, NOW)
+    customer = table.customer(CUSTOMER.id, NOW)
     assert customer
     account = table.about(customer, NOW)
 

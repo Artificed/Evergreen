@@ -99,7 +99,7 @@ class Run:
 
     @property
     def customer(self) -> Customer:
-        customer = self.store.customer(CUSTOMER, self.stripe.clock())
+        customer = self.store.by_stripe_id(CUSTOMER, self.stripe.clock())
         assert customer
         return customer
 

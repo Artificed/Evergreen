@@ -47,7 +47,7 @@ class Shop:
 
     @property
     def customer(self) -> Customer:
-        customer = self.api.table.account("demo-1", datetime.now(UTC))
+        customer = self.api.table.customer("demo-1", datetime.now(UTC))
         assert customer
         return customer
 

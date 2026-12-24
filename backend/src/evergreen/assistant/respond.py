@@ -66,7 +66,7 @@ class Assistant:
 
     def respond(self, customer_id: str, question_id: str) -> Result:
         started = self.clock()
-        customer = self.store.account(customer_id, started)
+        customer = self.store.customer(customer_id, started)
         saved = self.store.question(customer_id, question_id)
         if customer is None or saved is None:
             return Result(Ending.GONE)

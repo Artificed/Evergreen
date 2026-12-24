@@ -104,7 +104,7 @@ def pipeline(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pipeline]:
 def test_a_webhook_changes_the_access_and_tells_the_others(pipeline: Pipeline) -> None:
     [message] = pipeline.send_webhook()
 
-    customer = Table().customer(CUSTOMER, pipeline.stripe.clock())
+    customer = Table().by_stripe_id(CUSTOMER, pipeline.stripe.clock())
     assert customer
     assert customer.state.access.plan == PRO
     assert (message["detail"]["id"], message["detail"]["version"]) == ("evt_1", 1)

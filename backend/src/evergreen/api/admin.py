@@ -58,7 +58,7 @@ def find_customer(customer_id: str, view: View) -> Customer:
 
 def any_customer(customer_id: CustomerId, who: Operator, services: ServicesDep) -> Customer:
     logger.append_keys(operator=who.id)
-    return require_customer(services.store.account(customer_id, services.clock()))
+    return require_customer(services.store.customer(customer_id, services.clock()))
 
 
 @admin.get("/customers", summary="List or search the customers")

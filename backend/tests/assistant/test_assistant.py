@@ -67,7 +67,7 @@ class Assistant:
 
     @property
     def customer(self) -> Customer:
-        customer = self.table.account("demo-1", datetime.now(UTC))
+        customer = self.table.customer("demo-1", datetime.now(UTC))
         assert customer
         return customer
 

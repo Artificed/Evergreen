@@ -15,7 +15,7 @@ class Report:
 
 
 class Customers(Protocol):
-    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
+    def customer(self, customer_id: str, now: datetime) -> Customer | None: ...
 
 
 class Waits(Protocol):
@@ -42,7 +42,7 @@ class Watcher:
     def check(self, customer_id: str) -> Report:
         waiting = self.waits.waiting(customer_id)
         now = self.clock()
-        customer = self.customers.account(customer_id, now)
+        customer = self.customers.customer(customer_id, now)
         over = [wait for wait in waiting if is_over(wait, customer, now)]
         for wait in over:
             self.steps.resume(wait.token)

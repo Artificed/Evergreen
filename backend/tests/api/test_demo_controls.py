@@ -252,7 +252,7 @@ def test_another_card_ends_the_failing_payment(shop: Shop) -> None:
 
     event = StoredEvent("evt_card", "customer.updated", "cus_1", now, now, new_card="pm_new")
     table.receive([event])
-    customer = table.account("demo-1", now)
+    customer = table.customer("demo-1", now)
     assert customer
     table.save(Change(event, customer, customer.state, now))
 
@@ -285,7 +285,7 @@ def test_a_failing_card_only_counts_for_its_own_subscription(shop: Shop) -> None
     save(shop.api.table, make_subscription(id="sub_new"))
 
     assert not me(shop)["next_payment_fails"]
-    customer = shop.api.table.account("demo-1", NOW)
+    customer = shop.api.table.customer("demo-1", NOW)
     assert customer
     assert customer.failing_card
     assert not replace(customer, state=State()).next_payment_fails

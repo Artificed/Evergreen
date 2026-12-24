@@ -97,13 +97,13 @@ class BillingTable:
         rows = profile_rows(customer, now).values()
         self._client.transact_write_items(TransactItems=list(map(self._item, rows)))
 
-    def customer(self, stripe_id: str, now: datetime) -> Customer | None:
+    def by_stripe_id(self, stripe_id: str, now: datetime) -> Customer | None:
         lookup = self._get(f"STRIPE#{stripe_id}", "STRIPE")
         if lookup is None:
             return None
         if lookup.get("customer_expires_at", math.inf) <= now.timestamp():
             raise ExpiredCustomerError
-        return self.account(lookup["customer_id"], now)
+        return self.customer(lookup["customer_id"], now)
 
     def _current(self, customer_id: str) -> dict[str, Record]:
         found = self._client.query(
@@ -114,10 +114,10 @@ class BillingTable:
         )
         return {row["sk"]: row for row in map(from_row, found["Items"])}
 
-    def account(self, customer_id: str, now: datetime) -> Customer | None:
+    def customer(self, customer_id: str, now: datetime) -> Customer | None:
         return read_customer(customer_id, self._current(customer_id), now)
 
-    def accounts(self, customer_ids: list[str], now: datetime) -> list[Customer]:
+    def customers(self, customer_ids: list[str], now: datetime) -> list[Customer]:
         keys = [key(f"CUSTOMER#{each}", sort) for each in customer_ids for sort in CUSTOMER_ROWS]
         rows: dict[str, dict[str, Record]] = {each: {} for each in customer_ids}
         for row in read_batch(self._client, self._table, keys):

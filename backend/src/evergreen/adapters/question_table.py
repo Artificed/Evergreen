@@ -47,8 +47,8 @@ class SavedTogether:
     table: QuestionTable
     rows: tuple[NewRow | RowUpdate, ...]
 
-    def account(self, customer_id: str, now: datetime) -> Customer | None:
-        return self.table.account(customer_id, now)
+    def customer(self, customer_id: str, now: datetime) -> Customer | None:
+        return self.table.customer(customer_id, now)
 
     def save_own(self, change: Change[OwnEvent]) -> None:
         self.table.save_own(change, *self.rows)

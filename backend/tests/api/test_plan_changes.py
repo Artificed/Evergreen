@@ -562,7 +562,7 @@ def test_a_preview_lasts_fifteen_minutes(shop: Shop) -> None:
     shop.stripe.subscribe("cus_1")
     preview_id = shop.preview()
     subscriptions = shop.api.module.app.state.services.subscriptions
-    customer = shop.api.table.account("demo-1", datetime.now(UTC))
+    customer = shop.api.table.customer("demo-1", datetime.now(UTC))
     assert customer
 
     assert subscriptions.change(customer, preview_id) == (Choice(TEAM, 5), None)

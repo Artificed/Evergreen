@@ -186,7 +186,7 @@ def test_the_next_try_finishes_an_event_that_was_interrupted(shop: Shop, step: i
         return stopped
 
     with pytest.MonkeyPatch.context() as patch:
-        for name in ("event", "customer", "save"):
+        for name in ("event", "by_stripe_id", "save"):
             patch.setattr(shop.store, name, stop_after(getattr(shop.store, name)))
         patch.setattr(shop.stripe, "latest", stop_after(shop.stripe.latest))
         with pytest.raises(StoppedError):

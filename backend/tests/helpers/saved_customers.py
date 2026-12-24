@@ -42,9 +42,9 @@ def save(
     customer: Customer | None = None,
 ) -> None:
     customer = customer or make_customer()
-    if table.account(customer.id, NOW) is None:
+    if table.customer(customer.id, NOW) is None:
         table.register(customer, NOW)
-    saved = table.account(customer.id, NOW)
+    saved = table.customer(customer.id, NOW)
     assert saved
     event_id = f"evt_{customer.stripe_id}_{saved.version + 1}"
     event = StoredEvent(event_id, "invoice.paid", customer.stripe_id, NOW, NOW, "in_1")
@@ -56,7 +56,7 @@ def save(
 
 
 def send_receipt(table: Table, customer_id: str, invoice: Invoice) -> None:
-    customer, receipt = table.account(customer_id, NOW), payment_received(invoice_record(invoice))
+    customer, receipt = table.customer(customer_id, NOW), payment_received(invoice_record(invoice))
     assert customer
     assert receipt
     table.save_own(own_change(receipt, customer, NOW + timedelta(seconds=customer.version)))

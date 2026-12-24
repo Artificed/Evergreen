@@ -43,7 +43,7 @@ class ExperimentHarness:
 
     @property
     def customer(self) -> Customer:
-        customer = self.store.account("customer-1", self.stripe.clock())
+        customer = self.store.customer("customer-1", self.stripe.clock())
         assert customer
         return customer
 

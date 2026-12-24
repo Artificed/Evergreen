@@ -58,7 +58,7 @@ ServicesDep = Annotated[Services, Depends(get_services)]
 
 def account(guest: Guest, services: ServicesDep) -> Customer:
     logger.append_keys(customer_id=guest.id)
-    customer = services.store.account(guest.id, services.clock())
+    customer = services.store.customer(guest.id, services.clock())
     if customer is None:
         raise Problem("account-gone")
     return customer

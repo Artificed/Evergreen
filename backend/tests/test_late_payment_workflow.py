@@ -70,7 +70,7 @@ class World:
 
     @property
     def customer(self) -> Customer:
-        found = self.table.account("customer-1", now())
+        found = self.table.customer("customer-1", now())
         assert found
         return found
 
