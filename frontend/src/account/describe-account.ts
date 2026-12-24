@@ -16,12 +16,12 @@ function tell(me: Me, state: AccountState): Words {
     case "new":
       return {
         title: "You're on the Free plan",
-        text: "Pick a plan and pay with a test card to see what billing does.",
+        text: "Start a paid plan to see what billing does.",
       };
     case "first_payment_failed":
       return {
         title: "Your first payment didn't go through",
-        text: "You're still on Free. Pick a plan again to try another card.",
+        text: "You're still on Free. Choose the plan again to try another card.",
       };
     case "ended":
       return {

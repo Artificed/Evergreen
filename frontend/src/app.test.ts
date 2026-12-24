@@ -556,7 +556,7 @@ describe("a new plan", () => {
 
   it("doesn't wait when the visitor turned back", async () => {
     openPage("/account?checkout=stopped");
-    expect(await screen.findByText(/^Pick a plan and pay with a test card/)).toBeVisible();
+    expect(await screen.findByText("Start a paid plan to see what billing does.")).toBeVisible();
   });
 
   describe("when Stripe is slow", () => {

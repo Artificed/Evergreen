@@ -31,9 +31,7 @@ const account = useAccount();
             <BreakIt :me="account.me" class="mt-7" />
             <EventLedger :happenings="happenings" class="mt-9" has-inbox />
           </template>
-          <p v-else class="mt-3">
-            Nothing yet. Pick a plan, and everything Stripe sends shows up here.
-          </p>
+          <p v-else class="mt-3">Nothing yet. Everything Stripe sends shows up here.</p>
         </LoadedSection>
       </section>
     </div>
