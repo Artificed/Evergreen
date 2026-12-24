@@ -188,6 +188,8 @@ class SimulatedStripe:
         each = self.live
         if each is None or each.now.plan is plan or each.now.status is Status.PAST_DUE:
             return
+        if each.charge_at:
+            return
         self.void_unpaid_change(each)
         paid = plan.monthly_cents < each.now.plan.monthly_cents or self.card_works is True
         self.bill(each, paid=paid)

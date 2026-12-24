@@ -560,6 +560,21 @@ def test_a_plan_can_not_change_in_every_state(
     assert refused(shop.post("/v1/subscription/preview", wanted)) == (409, reason)
 
 
+def test_the_plan_can_not_change_until_a_new_month_is_paid(shop: Shop) -> None:
+    subscription = shop.stripe.subscribe("cus_1")
+    before = shop.preview()
+    charged_at = shop.stripe.clocks["clock_1"]["frozen_time"] + 40 * 60
+    shop.stripe.start_a_month(subscription, charged_at)
+
+    asked = shop.post("/v1/subscription/preview", {"plan": "team"})
+    assert refused(asked) == refused(shop.change(before)) == (409, "payment-due")
+    assert shop.updates == []
+
+    [draft] = [each for each in shop.stripe.invoices.values() if each["status"] == "draft"]
+    draft |= {"status": "paid", "automatically_finalizes_at": None}
+    assert shop.change(shop.preview()).body["status"] == "done"
+
+
 def test_a_customer_without_a_subscription_has_nothing_to_change(shop: Shop) -> None:
     for path, body in {
         "/v1/subscription/preview": {"plan": "team"},

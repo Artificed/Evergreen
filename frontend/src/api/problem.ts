@@ -66,6 +66,7 @@ const EXPLANATIONS: Partial<Record<Code, string>> = {
   "no-subscription": "There's no plan to change yet. Pick one first.",
   "not-allowed": "This login doesn't have operator rights.",
   offline: "The page can't reach Evergreen. Check your connection and try again.",
+  "payment-due": "Your new month is charged within an hour. You can change the plan after that.",
   "payment-overdue": "Your last payment is still open. Fix your card first, then change the plan.",
   "preview-gone": "This price is too old. Check it again before you change the plan.",
   "preview-outdated":

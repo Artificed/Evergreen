@@ -10,6 +10,7 @@ class Refusal(StrEnum):
     NOT_ALLOWED = "not-allowed"
     NO_EVENTS = "no-events"
     NO_SUBSCRIPTION = "no-subscription"
+    PAYMENT_DUE = "payment-due"
     PAYMENT_OVERDUE = "payment-overdue"
     PREVIEW_GONE = "preview-gone"
     PREVIEW_OUTDATED = "preview-outdated"

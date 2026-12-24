@@ -199,6 +199,7 @@ def test_the_payment_of_a_new_month_is_still_to_come() -> None:
         "If the customer cancels today, that payment of $4.00 still happens.\n"
         "Nothing is charged after that, and everything still works until 12 February 2027."
     ) in told
+    assert "- Change the plan or the seats after the payment for the new month: the button" in told
 
 
 def test_a_month_that_started_is_charged_after_a_cancellation_too() -> None:

@@ -82,6 +82,10 @@ Status 403. The account is logged in, but its role can't use this route. An oper
 
 Status 404. There is no route with this address. On AWS, API Gateway answers first here too.
 
+## payment-due
+
+Status 409. Stripe charges a new month about an hour after it started, and the plan can't change in that hour. A change would give credit for a month that nobody has paid yet.
+
 ## payment-overdue
 
 Status 409. The last payment failed. The plan can only change after it is paid, and there is no other payment that could be made to fail. The customer can choose another card on the page from `POST /v1/portal`.

@@ -298,7 +298,8 @@ def about_buttons(account: Account) -> Iterator[str]:
         yield f'- Stay on {name}: the button "Keep {name}" on the account page.'
         yield f'- Change to another plan: press "Keep {name}" first.'
     else:
-        yield '- Change the plan or the seats: the button "Change plan" on the account page.'
+        when = " after the payment for the new month" if subscription.due_invoice else ""
+        yield f'- Change the plan or the seats{when}: the button "Change plan" on the account page.'
         yield f'- Cancel {name}: the button "Change plan", then "Cancel {name}".'
         yield '- Use another card: the button "Change plan", then "Update your card".'
     if account.invoices:

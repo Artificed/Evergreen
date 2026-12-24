@@ -101,6 +101,11 @@ KINDS = {
         "This doesn't exist",
         "There is nothing at this address.",
     ),
+    "payment-due": Kind(
+        HTTPStatus.CONFLICT,
+        "The new month isn't paid yet",
+        "Stripe charges it within an hour. The plan can change after that.",
+    ),
     "payment-overdue": Kind(
         HTTPStatus.CONFLICT,
         "The last payment failed",
