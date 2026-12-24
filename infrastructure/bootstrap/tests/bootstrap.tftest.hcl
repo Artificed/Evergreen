@@ -123,6 +123,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       ]) == [
       "preview ReadTriggerTags",
       "preview FindingDeletedTriggersOnlyAcceptsAllResources",
+      "preview UseTheLayerThatBreaksFunctions",
       "preview ReadUserPoolsWithRandomIds",
       "preview TheseOnlyAcceptAllResources",
       "preview CheckingAWorkflowOnlyAcceptsAllResources",

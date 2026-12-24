@@ -152,6 +152,16 @@ data "aws_iam_policy_document" "environment_boundary" {
     resources = ["arn:aws:ssm:${local.regional}:parameter/evergreen/${each.key}/*"]
   }
 
+  dynamic "statement" {
+    for_each = each.key == "preview" ? [local.faults_bucket_arn] : []
+
+    content {
+      sid       = "ReadFaults"
+      actions   = ["s3:GetObject", "s3:ListBucket"]
+      resources = [statement.value, "${statement.value}/*"]
+    }
+  }
+
   statement {
     sid       = "UseTheKeyWithTheRightAlias"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
