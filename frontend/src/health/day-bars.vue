@@ -6,7 +6,7 @@ const { bars } = defineProps<{ bars: readonly Bar[] }>();
 
 const LOOKS: Readonly<Record<Bar["state"], string>> = {
   empty: "h-6 border-soft",
-  kept: "h-6 border-ink bg-ink",
+  met: "h-6 border-ink bg-ink",
   missed: "h-9 border-alarm bg-alarm",
 };
 </script>

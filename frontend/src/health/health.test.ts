@@ -16,14 +16,14 @@ describe("the health page", () => {
     expect(await heading("The operator page")).toHaveFocus();
   });
 
-  it("shows how well every promise is kept", async () => {
+  it("shows every service level", async () => {
     openPage(HEALTH, { health: makeHealth() });
     await heading("Everything works");
     const webhooks = screen.getByText("99.9% of the valid webhooks get a 200", { selector: "h3" });
     const entry = within(webhooks.closest("li") as HTMLElement);
-    expect(entry.getByText(/it was 99\.96% of 5,230, and 61% of the error budget/)).toBeVisible();
+    expect(entry.getByText(/^99\.96% of 5,230, and 61% of the error budget/)).toBeVisible();
     expect(entry.getByRole("img")).toHaveAccessibleName(/^The goal was missed on \d+ \w+$/);
-    expect(screen.getByText("Nothing was measured in the last 30 days.")).toBeVisible();
+    expect(screen.getByText("Nothing was measured.")).toBeVisible();
     expect(screen.getAllByRole("img")).toHaveLength(2);
   });
 
@@ -62,7 +62,7 @@ describe("the health page", () => {
   it("has nothing to show before the first check", async () => {
     openPage(HEALTH);
     expect(await heading("Nothing is measured yet")).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Promises" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Service levels" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Warnings" })).not.toBeInTheDocument();
     expect(screen.getByText(/No night has been compared yet\.$/)).toBeVisible();
   });

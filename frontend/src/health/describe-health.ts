@@ -34,7 +34,7 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
       text: `These numbers are from ${dayAndTime(checked_at)}, but there should be new ones every 15 minutes.`,
     };
   }
-  const text = `The site checks itself every 15 minutes, and the last time was ${formatAgo(checked_at, now).toLowerCase()}.`;
+  const text = `Last checked ${formatAgo(checked_at, now).toLowerCase()}.`;
   const on = withState(alarms, "alarm").length;
   if (on > 0) {
     return {
@@ -47,7 +47,7 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
   if (broken > 0) {
     return {
       tone: "bad",
-      title: broken === 1 ? "1 promise wasn't kept" : `${broken} promises weren't kept`,
+      title: broken === 1 ? "1 service level was missed" : `${broken} service levels were missed`,
       text,
     };
   }
@@ -56,7 +56,7 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
     return {
       tone: "quiet",
       title: silent === 1 ? "1 warning has no data" : `${silent} warnings have no data`,
-      text: "Either it's new, or something that should run doesn't.",
+      text,
     };
   }
   return { tone: "good", title: "Everything works", text };
@@ -65,9 +65,9 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
 export function describeObjective(objective: Objective): Omit<Summary, "title"> {
   const { budget_used, good, total } = objective;
   if (budget_used === null) {
-    return { tone: "quiet", text: "Nothing was measured in the last 30 days." };
+    return { tone: "quiet", text: "Nothing was measured." };
   }
-  const share = `In the last 30 days it was ${formatShare(good, total)} of ${formatCount(total)}`;
+  const share = `${formatShare(good, total)} of ${formatCount(total)}`;
   if (isUsedUp(objective)) {
     return { tone: "bad", text: `${share}, so the error budget is used up.` };
   }
@@ -75,7 +75,7 @@ export function describeObjective(objective: Objective): Omit<Summary, "title"> 
   return { tone: "good", text: `${share}, and ${left} error budget is left.` };
 }
 
-export type Bar = { day: string; good: number; total: number; state: "empty" | "kept" | "missed" };
+export type Bar = { day: string; good: number; total: number; state: "empty" | "met" | "missed" };
 
 const DAY = 86_400_000;
 const SHOWN_DAYS = 30;
@@ -84,7 +84,7 @@ const stateOf = (good: number, total: number, goal: number): Bar["state"] => {
   if (total === 0) {
     return "empty";
   }
-  return good / total >= goal ? "kept" : "missed";
+  return good / total >= goal ? "met" : "missed";
 };
 
 export function layOutBars({ days, goal }: Objective, until: string): Bar[] {

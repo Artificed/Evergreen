@@ -23,15 +23,15 @@ describe("the health of the site", () => {
     expect(describeHealth(healthy(), NOW)).toEqual({
       tone: "good",
       title: "Everything works",
-      text: "The site checks itself every 15 minutes, and the last time was 5 minutes ago.",
+      text: "Last checked 5 minutes ago.",
     });
   });
 
   it.each([
     ["1 warning is on", { alarms: [on("canary"), silent("failures")] }],
     ["2 warnings are on", { alarms: [on("canary"), on("failures")], objectives: [broken] }],
-    ["1 promise wasn't kept", { objectives: [broken, makeObjective()] }],
-    ["2 promises weren't kept", { objectives: [broken, broken], alarms: [silent("canary")] }],
+    ["1 service level was missed", { objectives: [broken, makeObjective()] }],
+    ["2 service levels were missed", { objectives: [broken, broken], alarms: [silent("canary")] }],
     ["The last check is too old", { checked_at: "2026-12-24T09:15:00Z", alarms: [on("canary")] }],
   ])("is bad when it says: %s", (title, changes) => {
     expect(describeHealth(healthy(changes), NOW)).toMatchObject({ tone: "bad", title });
@@ -52,7 +52,7 @@ describe("the health of the site", () => {
   });
 });
 
-describe("a promise", () => {
+describe("a service level", () => {
   it.each([
     [
       { good: 5_229, total: 5_230, budget_used: 0.2 },
@@ -80,21 +80,18 @@ describe("a promise", () => {
       "99% of 1,000, so the error budget is used up.",
     ],
   ])("with %o is %s", (numbers, tone, text) => {
-    expect(describeObjective(makeObjective(numbers))).toEqual({
-      tone,
-      text: `In the last 30 days it was ${text}`,
-    });
+    expect(describeObjective(makeObjective(numbers))).toEqual({ tone, text });
   });
 
   it("can have nothing to measure", () => {
     expect(describeObjective(makeObjective({ good: 0, total: 0, budget_used: null }))).toEqual({
       tone: "quiet",
-      text: "Nothing was measured in the last 30 days.",
+      text: "Nothing was measured.",
     });
   });
 });
 
-describe("the bars of a promise", () => {
+describe("the bars of a service level", () => {
   const objective = makeObjective({
     days: [
       { day: "2026-11-25", good: 999, total: 1_000 },
@@ -106,10 +103,10 @@ describe("the bars of a promise", () => {
 
   it("are the last 30 days, with today as the last one", () => {
     expect(bars).toHaveLength(30);
-    expect(bars[0]).toEqual({ day: "2026-11-25", good: 999, total: 1_000, state: "kept" });
+    expect(bars[0]).toEqual({ day: "2026-11-25", good: 999, total: 1_000, state: "met" });
     expect(bars[1]).toEqual({ day: "2026-11-26", good: 0, total: 0, state: "empty" });
     expect(bars.at(-3)).toMatchObject({ day: "2026-12-22", state: "missed" });
-    expect(bars.at(-1)).toMatchObject({ day: "2026-12-24", state: "kept" });
+    expect(bars.at(-1)).toMatchObject({ day: "2026-12-24", state: "met" });
   });
 
   it("can be read without seeing them", () => {
