@@ -26,12 +26,7 @@ from evergreen.assistant.prompt import VERSION
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account
 from evergreen.domain.invoices import InvoiceStatus
-from evergreen.domain.questions import (
-    ATTACK_CHECK_COSTS,
-    DAILY_BUDGET,
-    MOST_FOR_ONE_ANSWER,
-    Question,
-)
+from evergreen.domain.questions import ATTACK_CHECK_COSTS, DAILY_BUDGET, MAX_ANSWER_COST, Question
 from evergreen.domain.refunds import RefundState
 from evergreen.own_events import Outcome
 
@@ -266,7 +261,7 @@ def test_the_second_of_two_answers_gives_no_money_back(assistant: Assistant) -> 
     row = assistant.handle(question, FakeModel(says("It's $10.00 a month.")))
 
     assert row["answer"] == "You're on Pro."
-    assert assistant.spent == MOST_FOR_ONE_ANSWER
+    assert assistant.spent == MAX_ANSWER_COST
 
 
 @pytest.mark.parametrize("busy", [1, 3])

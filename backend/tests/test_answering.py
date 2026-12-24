@@ -4,13 +4,7 @@ import pytest
 from fake_model import FakeModel, Seconds, says, uses
 
 from accounts import ACCOUNTS, on
-from evergreen.assistant.answering import (
-    MOST_MODEL_CALLS,
-    MOST_TOOL_CALLS,
-    Outcome,
-    answer,
-    plain,
-)
+from evergreen.assistant.answering import MAX_MODEL_CALLS, MAX_TOOL_CALLS, Outcome, answer, plain
 from evergreen.assistant.conversation import ModelError, Usage
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import TEAM
@@ -124,14 +118,14 @@ def test_a_model_that_is_down_gives_no_answer() -> None:
 
 
 def test_a_model_that_never_answers_is_stopped() -> None:
-    outcome = ask(FakeModel(*[uses(TO_TEAM)] * MOST_MODEL_CALLS))
+    outcome = ask(FakeModel(*[uses(TO_TEAM)] * MAX_MODEL_CALLS))
     assert (outcome.text, outcome.error) == (None, "too_many_calls")
 
 
 def test_only_a_few_tools_run_for_one_question() -> None:
-    model = FakeModel(uses(*[TO_TEAM] * (MOST_TOOL_CALLS + 1)), says(RIGHT))
+    model = FakeModel(uses(*[TO_TEAM] * (MAX_TOOL_CALLS + 1)), says(RIGHT))
     outcome = ask(model)
-    assert len(outcome.tools) == MOST_TOOL_CALLS
+    assert len(outcome.tools) == MAX_TOOL_CALLS
     assert model.told().endswith("That was the last call. Write the answer now.")
 
 

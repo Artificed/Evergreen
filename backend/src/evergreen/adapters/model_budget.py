@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 from evergreen.adapters.table_rows import Row, expiry, from_row, key, to_row
 from evergreen.domain.demo import day_of
-from evergreen.domain.questions import DAILY_BUDGET, MOST_FOR_ONE_ANSWER
+from evergreen.domain.questions import DAILY_BUDGET, MAX_ANSWER_COST
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
@@ -25,12 +25,12 @@ class ModelBudget:
             self._client.update_item(
                 TableName=self._table,
                 Key=budget_key(asked_at),
-                UpdateExpression="ADD used :most SET expires_at = :expires_at",
+                UpdateExpression="ADD used :cost SET expires_at = :expires_at",
                 ConditionExpression="attribute_not_exists(used) OR used <= :left",
                 ExpressionAttributeValues=to_row(
                     {
-                        ":most": MOST_FOR_ONE_ANSWER,
-                        ":left": DAILY_BUDGET - MOST_FOR_ONE_ANSWER,
+                        ":cost": MAX_ANSWER_COST,
+                        ":left": DAILY_BUDGET - MAX_ANSWER_COST,
                         ":expires_at": expiry(asked_at + KEEP_COUNTS)["expires_at"],
                     }
                 ),
@@ -44,7 +44,7 @@ class ModelBudget:
             TableName=self._table,
             Key=budget_key(asked_at),
             UpdateExpression="ADD used :difference",
-            ExpressionAttributeValues=to_row({":difference": spent - MOST_FOR_ONE_ANSWER}),
+            ExpressionAttributeValues=to_row({":difference": spent - MAX_ANSWER_COST}),
             ReturnValues="UPDATED_NEW",
         )
         return float(from_row(answer["Attributes"])["used"] / DAILY_BUDGET)

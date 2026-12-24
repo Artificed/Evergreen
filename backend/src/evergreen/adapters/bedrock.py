@@ -15,13 +15,13 @@ if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime import BedrockRuntimeClient
     from mypy_boto3_bedrock_runtime.type_defs import ConverseResponseTypeDef
 
-LONGEST_REPLY = 1_000
-SHORTEST_TOKEN = 3
-MOST_TRIES = 2
+MAX_REPLY_TOKENS = 1_000
+MIN_TOKEN_LENGTH = 3
+MAX_TRIES = 2
 PATIENT = Config(
     connect_timeout=2,
     read_timeout=12,
-    retries={"mode": "standard", "total_max_attempts": MOST_TRIES},
+    retries={"mode": "standard", "total_max_attempts": MAX_TRIES},
 )
 ATTACK_SCORE = 0.6
 KINDS = ("JAILBREAK", "PROMPT_INJECTION", "PROMPT_LEAKAGE")
@@ -82,17 +82,17 @@ class BedrockModel:
             "system": [{"text": system}],
             "messages": list(messages),
             "toolConfig": {"tools": list(map(tool_spec, tools))},
-            "inferenceConfig": {"maxTokens": LONGEST_REPLY, **self._settings.settings},
+            "inferenceConfig": {"maxTokens": MAX_REPLY_TOKENS, **self._settings.settings},
             "additionalModelRequestFields": self._settings.own_settings,
         }
-        longest = len(json.dumps(request)) // SHORTEST_TOKEN
-        no_answer = self._settings.micro_dollars(longest, LONGEST_REPLY)
+        max_tokens = len(json.dumps(request)) // MIN_TOKEN_LENGTH
+        no_answer = self._settings.micro_dollars(max_tokens, MAX_REPLY_TOKENS)
         try:
             return self._read(self._client.converse(**request), no_answer)
         except ClientError as error:
             raise ModelError(error.response["Error"]["Code"]) from error
         except (ConnectionClosedError, ReadTimeoutError) as error:
-            raise ModelError(type(error).__name__, MOST_TRIES * no_answer) from error
+            raise ModelError(type(error).__name__, MAX_TRIES * no_answer) from error
         except BotoCoreError as error:
             raise ModelError(type(error).__name__) from error
 

@@ -342,7 +342,7 @@ def test_a_new_account_without_events_is_fine(module: ModuleType, monkeypatch: A
 
 
 def test_everybody_is_compared(night: Night, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(comparison_table, "CUSTOMERS_AT_ONCE", 2)
+    monkeypatch.setattr(comparison_table, "PAGE_SIZE", 2)
     names = [f"customer-{number}" for number in range(2, 7)]
     for name in names:
         night.table.register(Customer(name, f"cus_{name}", f"clock_{name}"), night.clock())

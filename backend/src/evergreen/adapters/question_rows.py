@@ -4,7 +4,7 @@ from evergreen.adapters.customer_rows import customer_row
 from evergreen.adapters.lists import List, listed, question_key
 from evergreen.adapters.table_rows import NewRow, RowUpdate, expiry, key, sortable
 from evergreen.domain.customers import Customer
-from evergreen.domain.questions import MOST_QUESTIONS, Question, QuestionState
+from evergreen.domain.questions import MAX_QUESTIONS, Question, QuestionState
 from evergreen.domain.records import Record, question_record, refund_record
 from evergreen.domain.refunds import Refund, RefundState
 
@@ -12,7 +12,7 @@ QUESTION = "QUESTION"
 REFUND = "REFUND"
 ASSISTANT = "NOW#ASSISTANT"
 CAN_ASK = (
-    "(attribute_not_exists(asked) OR asked < :most) AND "
+    "(attribute_not_exists(asked) OR asked < :max) AND "
     "(attribute_not_exists(waits_until) OR waits_until <= :now)"
 )
 STILL_WAITS = "question_state = :waiting AND attribute_not_exists(sent_at)"
@@ -30,7 +30,7 @@ def counted(customer: Customer, question: Question) -> RowUpdate:
         CAN_ASK,
         {
             ":one": 1,
-            ":most": MOST_QUESTIONS,
+            ":max": MAX_QUESTIONS,
             ":now": sortable(question.asked_at),
             ":until": sortable(question.given_up_at),
             **{f":{name}": value for name, value in expires.items()},

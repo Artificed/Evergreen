@@ -5,7 +5,7 @@ import pytest
 
 from accounts import ACCOUNTS, PRO_MONTH, STARTED, TRIAL, account, changed, on, paid, plan, sent
 from evergreen.domain.customers import State
-from evergreen.domain.facts import MOST_EVENTS, MOST_INVOICES, Account, facts
+from evergreen.domain.facts import MAX_LISTED_EVENTS, MAX_LISTED_INVOICES, Account, facts
 from evergreen.domain.invoices import InvoiceStatus, Line
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.refunds import RefundState
@@ -256,8 +256,8 @@ def test_a_long_history_is_cut() -> None:
     invoices = [paid(f"OAKTR9P2-{n:04}", "2027-01-12", STARTED, PRO_MONTH) for n in range(30)]
     entries = [sent("2027-01-12", "email.payment_received")] * 30
     told = facts(account("2027-01-13", ACTIVE, invoices, entries))
-    assert told.count("- Invoice OAKTR9P2-") == MOST_INVOICES
-    assert told.count("Evergreen sent a receipt") == MOST_EVENTS
+    assert told.count("- Invoice OAKTR9P2-") == MAX_LISTED_INVOICES
+    assert told.count("Evergreen sent a receipt") == MAX_LISTED_EVENTS
     assert "All payments so far are $300.00 in total." in told
 
 

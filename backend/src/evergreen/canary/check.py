@@ -14,7 +14,7 @@ from evergreen.domain.records import Record
 DELIVERIES = 2
 APPLIED_WITHIN_SECONDS = 60
 PAUSE_SECONDS = 1
-SHORTEST_SESSION = timedelta(hours=1)
+MIN_SESSION_LENGTH = timedelta(hours=1)
 CLOCK_ARRIVED = "test_helpers.test_clock.ready"
 
 
@@ -58,7 +58,7 @@ class Canary:
             account = replace(account, cookies=session.cookies)
             self.accounts.save(account)
             return account, session.token
-        if now - account.started_at < SHORTEST_SESSION:
+        if now - account.started_at < MIN_SESSION_LENGTH:
             raise CanaryError("The session of a new demo account is already over.")
         return self._start(now)
 

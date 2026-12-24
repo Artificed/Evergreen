@@ -4,7 +4,7 @@ from string import Template
 from evergreen.domain.access import GRACE
 from evergreen.domain.emails import dollars
 from evergreen.domain.plan_changes import TRIAL_DAYS
-from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, TEAM, Feature, Plan
+from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, TEAM, Feature, Plan
 from evergreen.domain.refunds import REFUND_WINDOW
 
 VERSION = 4
@@ -30,7 +30,7 @@ def read(name: str) -> str:
 POLICY = Template(read("policy.md")).substitute(
     plans="\n".join(map(describe, PLANS.values())),
     seats_in_a_step=TEAM.seats_per_price,
-    most_seats=MOST_SEATS,
+    most_seats=MAX_SEATS,
     free_projects=FREE.projects,
     trial_days=TRIAL_DAYS,
     grace_days=GRACE.days,

@@ -12,7 +12,7 @@ from evergreen.domain.records import Record
 NAME = {"User-Agent": "Evergreen canary"}
 CONNECT_SECONDS = 2
 READ_SECONDS = 29
-LONGEST_TEXT = 300
+MAX_TEXT_LENGTH = 300
 
 
 class WrongAnswerError(Exception):
@@ -28,7 +28,7 @@ class Session:
 def check(answer: requests.Response) -> requests.Response:
     if not HTTPStatus(answer.status_code).is_success:
         asked = f"{answer.request.method} {answer.request.path_url}"
-        text = answer.text[:LONGEST_TEXT]
+        text = answer.text[:MAX_TEXT_LENGTH]
         raise WrongAnswerError(f"{asked} answered with {answer.status_code}: {text}")
     return answer
 

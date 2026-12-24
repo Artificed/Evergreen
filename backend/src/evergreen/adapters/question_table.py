@@ -27,19 +27,13 @@ from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, 
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account, about_entry
 from evergreen.domain.plan_changes import Refusal, RefusedError
-from evergreen.domain.questions import EARLIER_QUESTIONS, MOST_QUESTIONS, Question
-from evergreen.domain.records import (
-    Record,
-    read_invoice,
-    read_question,
-    read_refund,
-    refund_record,
-)
+from evergreen.domain.questions import EARLIER_QUESTIONS, MAX_QUESTIONS, Question
+from evergreen.domain.records import Record, read_invoice, read_question, read_refund, refund_record
 from evergreen.domain.refunds import Refund, RefundState
 
-MOST_INVOICES = 100
-MOST_ENTRIES = 50
-MOST_REFUNDS = 100
+MAX_INVOICES = 100
+MAX_TIMELINE_ENTRIES = 50
+MAX_REFUNDS = 100
 WHILE_BUSY = (0.05, 0.1, 0.2)
 
 
@@ -71,13 +65,13 @@ class QuestionTable(BillingTable):
     def questions_left(self, customer_id: str) -> int:
         counter = self._get(f"CUSTOMER#{customer_id}", ASSISTANT)
         asked = int(counter["asked"]) if counter else 0
-        return max(MOST_QUESTIONS - asked, 0)
+        return max(MAX_QUESTIONS - asked, 0)
 
     def question(self, customer_id: str, question_id: str) -> Record | None:
         return self._get(f"CUSTOMER#{customer_id}", f"{QUESTION}#{question_id}")
 
     def questions(self, customer_id: str) -> list[Record]:
-        return self.newest(customer_id, QUESTION, MOST_QUESTIONS).items
+        return self.newest(customer_id, QUESTION, MAX_QUESTIONS).items
 
     def own_requests(self, customer_id: str) -> list[Record]:
         rows = filter(is_listed, self.questions(customer_id))
@@ -88,7 +82,7 @@ class QuestionTable(BillingTable):
         return [question for question in saved if question.answer][:EARLIER_QUESTIONS][::-1]
 
     def refunds(self, customer_id: str) -> list[Refund]:
-        return [read_refund(row) for row in self.newest(customer_id, REFUND, MOST_REFUNDS).items]
+        return [read_refund(row) for row in self.newest(customer_id, REFUND, MAX_REFUNDS).items]
 
     def refund(self, customer_id: str, invoice_id: str) -> Refund | None:
         row = self._get(f"CUSTOMER#{customer_id}", f"{REFUND}#{invoice_id}")
@@ -97,19 +91,19 @@ class QuestionTable(BillingTable):
     def _news(self, customer_id: str) -> Iterator[Record]:
         position = None
         while True:
-            page = self.newest(customer_id, "TIMELINE", MOST_ENTRIES, position)
+            page = self.newest(customer_id, "TIMELINE", MAX_TIMELINE_ENTRIES, position)
             yield from filter(about_entry, page.items)
             position = page.next_position
             if position is None:
                 return
 
     def about(self, customer: Customer, now: datetime) -> Account:
-        invoices = self.newest(customer.id, "INVOICE", MOST_INVOICES).items
+        invoices = self.newest(customer.id, "INVOICE", MAX_INVOICES).items
         return Account(
             customer=customer,
             time=customer.state.time(now),
             invoices=tuple(map(read_invoice, invoices)),
-            entries=tuple(islice(self._news(customer.id), MOST_ENTRIES)),
+            entries=tuple(islice(self._news(customer.id), MAX_TIMELINE_ENTRIES)),
             refunds=tuple(self.refunds(customer.id)),
         )
 

@@ -21,12 +21,12 @@ from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import PLANS, TEAM
 from evergreen.domain.refunds import Refund
 
-LONGEST_ANSWER = 1_200
+MAX_ANSWER_LENGTH = 1_200
 DAYS_IN = {"day": 1, "week": 7}
 MONTHS_IN = {"month": 1, "year": 12}
 ALWAYS_TRUE: Count = (1, "month")
-MOST_DAYS_TO_NEXT_WEEK = 14
-SHORTEST_ANSWER = 3
+MAX_DAYS_TO_NEXT_WEEK = 14
+MIN_ANSWER_WORDS = 3
 SHORT_SENTENCE = 5
 ONLY_A_TYPO = 0.8
 CUSTOMERS_OWN = frozenset({"project", "seat"})
@@ -135,7 +135,7 @@ def is_in(period: str, unit: str, day: date, today: date) -> bool:
     if unit == "month":
         months = 12 * (day.year - today.year) + day.month - today.month
         return months == distance
-    return 0 < distance * (day - today).days < MOST_DAYS_TO_NEXT_WEEK
+    return 0 < distance * (day - today).days < MAX_DAYS_TO_NEXT_WEEK
 
 
 def unknown_days(answer: str, known: Known, used: Numbers, days: Collection[date]) -> Iterator[str]:
@@ -242,8 +242,8 @@ def mistakes(answer: str, known: Known) -> list[str]:
         found += mistakes_about_a_request(answer, known.requested)
     if ABOUT_THEM.search(answer):
         found.append('Write "you" to the customer.')
-    if len(answer.split()) < SHORTEST_ANSWER:
+    if len(answer.split()) < MIN_ANSWER_WORDS:
         found.append("Write a whole sentence for the customer.")
-    if len(answer) > LONGEST_ANSWER:
+    if len(answer) > MAX_ANSWER_LENGTH:
         found.append("The answer is too long. Use at most five sentences.")
     return list(dict.fromkeys(found))

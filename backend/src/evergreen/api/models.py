@@ -13,11 +13,11 @@ from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.late_payments import Step
 from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
-from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, Feature
+from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, Feature
 from evergreen.domain.questions import (
-    LONGEST_NOTE,
-    LONGEST_PERSON_ANSWER,
-    LONGEST_QUESTION,
+    MAX_NOTE_LENGTH,
+    MAX_PERSON_ANSWER_LENGTH,
+    MAX_QUESTION_LENGTH,
     QuestionState,
     visible,
 )
@@ -286,7 +286,7 @@ class FailPaymentResult(Answer):
 
 class PlanRequest(Request):
     plan: PaidPlanName
-    seats: int | None = Field(default=None, ge=1, le=MOST_SEATS)
+    seats: int | None = Field(default=None, ge=1, le=MAX_SEATS)
 
     @model_validator(mode="after")
     def check_seats(self) -> Self:
@@ -386,7 +386,7 @@ def written(text: str) -> str:
 
 
 class QuestionRequest(Request):
-    text: Annotated[str, Field(max_length=LONGEST_QUESTION), AfterValidator(written)]
+    text: Annotated[str, Field(max_length=MAX_QUESTION_LENGTH), AfterValidator(written)]
 
 
 class RefundDecision(Request):
@@ -394,13 +394,13 @@ class RefundDecision(Request):
 
 
 class OperatorDecision(RefundDecision):
-    note: Annotated[str, Field(max_length=LONGEST_NOTE), AfterValidator(written)] | None = Field(
+    note: Annotated[str, Field(max_length=MAX_NOTE_LENGTH), AfterValidator(written)] | None = Field(
         default=None, description="Why, for the customer and for the assistant"
     )
 
 
 class PersonAnswer(Request):
-    text: Annotated[str, Field(max_length=LONGEST_PERSON_ANSWER), AfterValidator(written)]
+    text: Annotated[str, Field(max_length=MAX_PERSON_ANSWER_LENGTH), AfterValidator(written)]
 
 
 class SuggestedChange(Answer):

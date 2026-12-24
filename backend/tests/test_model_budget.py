@@ -8,7 +8,7 @@ from saved_customers import DAY, NOW
 from tables import TABLE, create_table, read_rows
 
 from evergreen.adapters.model_budget import ModelBudget
-from evergreen.domain.questions import DAILY_BUDGET, MOST_FOR_ONE_ANSWER
+from evergreen.domain.questions import DAILY_BUDGET, MAX_ANSWER_COST
 
 TODAY = NOW.replace(hour=12)
 
@@ -27,7 +27,7 @@ def used(day: datetime) -> int:
 
 def test_the_rest_of_the_money_is_given_back(budget: ModelBudget) -> None:
     assert budget.hold(TODAY)
-    assert used(TODAY) == MOST_FOR_ONE_ANSWER
+    assert used(TODAY) == MAX_ANSWER_COST
 
     share = budget.settle(TODAY, 350)
 
@@ -40,7 +40,7 @@ def test_no_question_goes_over_the_money_of_a_day(budget: ModelBudget) -> None:
     while budget.hold(TODAY):
         held += 1
 
-    assert held == DAILY_BUDGET // MOST_FOR_ONE_ANSWER
+    assert held == DAILY_BUDGET // MAX_ANSWER_COST
     assert used(TODAY) <= DAILY_BUDGET
     assert budget.hold(TODAY + DAY)
 
@@ -53,4 +53,4 @@ def test_an_answer_after_midnight_counts_for_the_day_of_the_question(budget: Mod
     budget.settle(late, 100)
 
     assert used(late) == 100
-    assert used(late + timedelta(minutes=2)) == MOST_FOR_ONE_ANSWER
+    assert used(late + timedelta(minutes=2)) == MAX_ANSWER_COST

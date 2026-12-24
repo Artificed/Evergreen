@@ -5,7 +5,7 @@ from typing import Protocol
 from evergreen.clock import Clock
 from evergreen.domain.changes import Change, OwnEvent
 from evergreen.domain.customers import Customer
-from evergreen.domain.late_payments import NEXT, Step, longest_wait, step_event, still_late
+from evergreen.domain.late_payments import NEXT, Step, max_wait, step_event, still_late
 from evergreen.domain.records import Page, Record
 from evergreen.own_events import Result, save_own_event
 
@@ -49,4 +49,4 @@ def seconds_to_wait(reminder: Reminder, result: Result) -> int:
     late = still_late(reminder.invoice_id, change.customer, change.saved_at)
     if late is None:
         return 0
-    return int(longest_wait(late, next_step, change.customer, change.saved_at).total_seconds())
+    return int(max_wait(late, next_step, change.customer, change.saved_at).total_seconds())

@@ -15,10 +15,10 @@ from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.records import Record
 
 RESENDS = 10
-MOST_EVENTS = 50
-MOST_EXPERIMENTS = 20
-A_BILLING_MONTH = timedelta(days=32)
-ENTRIES_AT_ONCE = 100
+MAX_SHUFFLED_EVENTS = 50
+MAX_EXPERIMENTS = 20
+BILLING_MONTH = timedelta(days=32)
+PAGE_SIZE = 100
 
 
 def check_can_start(customer: Customer, now: datetime) -> None:
@@ -29,7 +29,7 @@ def check_can_start(customer: Customer, now: datetime) -> None:
         raise RefusedError(Refusal.CLOCK_MOVING)
     if last and last.is_running(now):
         raise RefusedError(Refusal.EXPERIMENT_RUNNING)
-    if last and last.count >= MOST_EXPERIMENTS:
+    if last and last.count >= MAX_EXPERIMENTS:
         raise RefusedError(Refusal.EXPERIMENT_LIMIT)
 
 
@@ -66,8 +66,8 @@ class Experiments:
         if kind is ExperimentKind.CRASH:
             return []
         if kind is ExperimentKind.RESEND:
-            return self._past_events(customer, now, most=1) * RESENDS
-        events = self._past_events(customer, now, most=MOST_EVENTS)
+            return self._past_events(customer, now, limit=1) * RESENDS
+        events = self._past_events(customer, now, limit=MAX_SHUFFLED_EVENTS)
         SystemRandom().shuffle(events)
         return events
 
@@ -82,11 +82,11 @@ class Experiments:
         )
         self.queue.send_parts(customer.stripe_id, parts)
 
-    def _past_events(self, customer: Customer, now: datetime, most: int) -> list[PastEvent]:
-        since = customer.state.time(now) - A_BILLING_MONTH
+    def _past_events(self, customer: Customer, now: datetime, limit: int) -> list[PastEvent]:
+        since = customer.state.time(now) - BILLING_MONTH
         found: dict[str, PastEvent] = {}
         for entry in self._entries(customer):
-            if len(found) == most or datetime.fromisoformat(entry["at"]) < since:
+            if len(found) == limit or datetime.fromisoformat(entry["at"]) < since:
                 break
             event = entry["event"]
             if event.get("source", "stripe") == "stripe":
@@ -98,7 +98,7 @@ class Experiments:
     def _entries(self, customer: Customer) -> Iterator[Record]:
         position = None
         while True:
-            page = self.timeline.newest(customer.id, "TIMELINE", ENTRIES_AT_ONCE, position)
+            page = self.timeline.newest(customer.id, "TIMELINE", PAGE_SIZE, position)
             yield from page.items
             position = page.next_position
             if position is None:

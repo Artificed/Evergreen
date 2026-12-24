@@ -8,17 +8,17 @@ from botocore.exceptions import ClientError, ConnectTimeoutError, ReadTimeoutErr
 from botocore.stub import ANY, Stubber
 
 from evergreen.adapters.bedrock import (
-    LONGEST_REPLY,
+    MAX_REPLY_TOKENS,
+    MAX_TRIES,
     MODELS,
-    MOST_TRIES,
     PATIENT,
     BedrockModel,
     ModelSettings,
 )
-from evergreen.assistant.answering import MOST_MODEL_CALLS
+from evergreen.assistant.answering import MAX_MODEL_CALLS
 from evergreen.assistant.conversation import ModelError, ToolCall, Usage, customer_says
 from evergreen.assistant.tools import TOOLS
-from evergreen.domain.questions import ATTACK_CHECK_COSTS, MOST_FOR_ONE_ANSWER
+from evergreen.domain.questions import ATTACK_CHECK_COSTS, MAX_ANSWER_COST
 
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime import BedrockRuntimeClient
@@ -123,14 +123,14 @@ def test_a_model_that_breaks_down_names_the_reason_and_the_cost(
 def test_a_try_without_an_answer_counts_as_the_most_it_can_cost() -> None:
     second_try = broken(response({"text": "Hello."}, retries=1))
     no_answer = second_try.reply("Be kind.", ASKED, TOOLS).usage.micro_dollars - 211
-    longest_reply = SETTINGS.micro_dollars(0, LONGEST_REPLY)
+    longest_reply = SETTINGS.micro_dollars(0, MAX_REPLY_TOKENS)
     assert longest_reply < no_answer < 1.5 * longest_reply
 
     with pytest.raises(ModelError, match="ReadTimeoutError") as failed:
         broken(ReadTimeoutError(endpoint_url="https://bedrock.example")).reply(
             "Be kind.", ASKED, TOOLS
         )
-    assert failed.value.micro_dollars == MOST_TRIES * no_answer
+    assert failed.value.micro_dollars == MAX_TRIES * no_answer
 
 
 def test_the_functions_and_the_test_questions_may_use_the_model_that_they_ask() -> None:
@@ -143,9 +143,9 @@ def test_the_functions_and_the_test_questions_may_use_the_model_that_they_ask() 
 
 
 def test_the_money_that_is_set_aside_covers_the_dearest_answer() -> None:
-    dearest_call = MODELS["gpt-oss-120b"].micro_dollars(6_000, LONGEST_REPLY)
+    dearest_call = MODELS["gpt-oss-120b"].micro_dollars(6_000, MAX_REPLY_TOKENS)
 
-    assert MOST_MODEL_CALLS * dearest_call + ATTACK_CHECK_COSTS <= MOST_FOR_ONE_ANSWER
+    assert MAX_MODEL_CALLS * dearest_call + ATTACK_CHECK_COSTS <= MAX_ANSWER_COST
 
 
 def test_a_model_is_not_waited_for_longer_than_the_queue_waits() -> None:

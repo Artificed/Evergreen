@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     )
 
 IS_NEW = "attribute_not_exists(pk)"
-KEYS_AT_ONCE = 100
+MAX_BATCH_SIZE = 100
 WAITS = (0.05, 0.1, 0.2, 0.4)
 
 type Row = dict[str, AttributeValueTypeDef]
@@ -105,7 +105,7 @@ def read_page(
 
 
 def read_batch(client: DynamoDBClient, table: str, keys: Iterable[Row]) -> Iterator[Record]:
-    for some in batched(keys, KEYS_AT_ONCE, strict=False):
+    for some in batched(keys, MAX_BATCH_SIZE, strict=False):
         found: BatchGetItemOutputTypeDef = client.batch_get_item(
             RequestItems={table: {"Keys": list(some), "ConsistentRead": True}}
         )

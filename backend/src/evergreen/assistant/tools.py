@@ -9,14 +9,8 @@ from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, about_the_cr
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.numbers import wished_amounts
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
-from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, PRO
-from evergreen.domain.refunds import (
-    NoRefund,
-    NoRefundError,
-    Refund,
-    check_refund,
-    refund_ends,
-)
+from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, PRO
+from evergreen.domain.refunds import NoRefund, NoRefundError, Refund, check_refund, refund_ends
 from evergreen.domain.subscriptions import Status
 
 
@@ -24,7 +18,7 @@ class ChangeWish(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     plan: Literal["pro", "team"]
-    seats: Annotated[int, Field(ge=1, le=MOST_SEATS)] | None = None
+    seats: Annotated[int, Field(ge=1, le=MAX_SEATS)] | None = None
 
 
 class RefundWish(BaseModel):
@@ -88,9 +82,9 @@ def why_not(reason: NoRefund, account: Account, invoice: Invoice) -> str:
     return f"No refund was requested for invoice {number}, because {why}.{credit}"
 
 
-def wanted(amount: Decimal | None, question: str, most: int) -> int | None:
+def wanted(amount: Decimal | None, question: str, limit: int) -> int | None:
     named = min(wished_amounts(question), default=0)
-    if named > most:
+    if named > limit:
         return named
     return None if amount is None else int(amount * 100)
 
@@ -162,11 +156,11 @@ class Toolbox:
         invoice = self.account.invoice(number)
         if invoice is None:
             return Result("This account has no invoice with that number.", ok=False)
-        account, most = self.account, self.account.refundable(invoice)
+        account, limit = self.account, self.account.refundable(invoice)
         subscription = account.subscription
-        amount = wanted(wish.amount, self.question, most)
+        amount = wanted(wish.amount, self.question, limit)
         try:
-            cents = check_refund(invoice, amount, account.refunds, most, account.time)
+            cents = check_refund(invoice, amount, account.refunds, limit, account.time)
         except NoRefundError as error:
             return Result(why_not(error.reason, account, invoice), ok=False)
         self.refund = Refund(
@@ -183,7 +177,7 @@ class Toolbox:
             f" If they wrote about cancelling, say that {plan.name} isn't cancelled and which "
             "button does that."
         )
-        credit = about_the_credit(account, invoice) if cents == most else ""
+        credit = about_the_credit(account, invoice) if cents == limit else ""
         return Result(
             f"Tell the customer: A refund of {dollars(cents)} for invoice {number} is requested."
             f"{credit} A person at Evergreen decides about it, and the decision shows up right "

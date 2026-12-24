@@ -18,7 +18,7 @@ from questions import EvalCase, read_questions
 from report import Run, summary
 
 ASSISTANT = Path(__file__).parents[2] / "infrastructure/modules/evergreen/assistant.tf"
-MOST_TRIES = 3
+MAX_RETRIES = 3
 
 
 def chosen_model() -> str:
@@ -61,7 +61,7 @@ def ask(test: EvalCase, model: Model) -> Result:
         begin = time.monotonic()
         outcome = answer(test.question, test.customer, model, test.earlier)
         seconds = time.monotonic() - begin
-        if was_answered(outcome) or broken == MOST_TRIES:
+        if was_answered(outcome) or broken == MAX_RETRIES:
             return Result(test, outcome, problems(test, outcome), seconds, broken)
         broken += 1
         time.sleep(2**broken)

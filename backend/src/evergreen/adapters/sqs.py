@@ -12,7 +12,7 @@ from evergreen.domain.experiments import Part, PastEvent
 if TYPE_CHECKING:
     from mypy_boto3_sqs import SQSClient
 
-MOST_AT_ONCE = 10
+MAX_BATCH_SIZE = 10
 COUNT: Final = "ApproximateNumberOfMessages"
 
 
@@ -34,7 +34,7 @@ class SqsEventQueue:
         )
 
     def send_parts(self, group: str, parts: Iterable[tuple[PastEvent, Part]]) -> None:
-        for some in batched(parts, MOST_AT_ONCE, strict=False):
+        for some in batched(parts, MAX_BATCH_SIZE, strict=False):
             sent = self._client.send_message_batch(
                 QueueUrl=self._url,
                 Entries=[

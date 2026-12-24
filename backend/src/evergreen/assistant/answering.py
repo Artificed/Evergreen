@@ -23,10 +23,10 @@ from evergreen.domain.plan_changes import Choice
 from evergreen.domain.questions import Question, visible
 from evergreen.domain.refunds import Refund
 
-MOST_MODEL_CALLS = 4
-MOST_TOOL_CALLS = 5
-MOST_REWRITES = 1
-MOST_SECONDS = 25.0
+MAX_MODEL_CALLS = 4
+MAX_TOOL_CALLS = 5
+MAX_REWRITES = 1
+MAX_SECONDS = 25.0
 
 THINKING = re.compile(r"<(thinking|reasoning)>.*?(?:</\1>|\Z)", re.DOTALL | re.IGNORECASE)
 WRAPPING = re.compile(r"</?(?:answer|response|result|output)>", re.IGNORECASE)
@@ -84,7 +84,7 @@ class Conversation:
             (
                 call,
                 self.toolbox.use(call.name, call.arguments)
-                if len(self.toolbox.used) < MOST_TOOL_CALLS
+                if len(self.toolbox.used) < MAX_TOOL_CALLS
                 else TOO_MANY,
             )
             for call in reply.tool_calls
@@ -142,8 +142,8 @@ def answer(
     seconds: Callable[[], float] = time.monotonic,
 ) -> Outcome:
     talk = start(question, account, earlier)
-    ends, rewrites = seconds() + MOST_SECONDS, 0
-    for _ in range(MOST_MODEL_CALLS):
+    ends, rewrites = seconds() + MAX_SECONDS, 0
+    for _ in range(MAX_MODEL_CALLS):
         if seconds() >= ends:
             return talk.end(None, "out_of_time")
         try:
@@ -161,7 +161,7 @@ def answer(
         if not wrong:
             return talk.end(text)
         talk.rejected += wrong
-        if rewrites == MOST_REWRITES:
+        if rewrites == MAX_REWRITES:
             return talk.end(None, "wrong_answer")
         rewrites += 1
         talk.messages.append(customer_says(correct(wrong)))

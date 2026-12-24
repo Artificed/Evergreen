@@ -15,7 +15,7 @@ from evergreen.domain.late_payments import (
     Wait,
     is_over,
     late_payment,
-    longest_wait,
+    max_wait,
     step_event,
     still_late,
 )
@@ -102,7 +102,7 @@ def test_the_longest_wait_ends_a_bit_after_the_demo_account() -> None:
     assert late
     assert demo.expires_at
 
-    assert longest_wait(late, Step.REMINDER, demo, NOW) == demo.expires_at + SPARE_TIME - NOW
+    assert max_wait(late, Step.REMINDER, demo, NOW) == demo.expires_at + SPARE_TIME - NOW
 
 
 @pytest.mark.parametrize(
@@ -121,7 +121,7 @@ def test_the_longest_wait_of_a_real_customer_ends_a_bit_after_the_day_of_the_ste
     late = late_payment(real, now)
     assert late
 
-    assert longest_wait(late, Step.REMINDER, real, now) == expected
+    assert max_wait(late, Step.REMINDER, real, now) == expected
 
 
 @pytest.mark.parametrize(
