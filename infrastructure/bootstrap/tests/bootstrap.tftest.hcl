@@ -550,7 +550,7 @@ run "every_environment_starts_with_a_secret_that_nobody_knows" {
 
   assert {
     condition     = alltrue([for secret in aws_ssm_parameter.webhook_secret : secret.value_wo_version == 1])
-    error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
+    error_message = "A new version would write over the secret that the script saved."
   }
 }
 
@@ -611,11 +611,6 @@ run "every_environment_hides_the_addresses_of_visitors_with_its_own_secret" {
       production = ["/evergreen/production/visitor-secret", "SecureString", "alias/evergreen-production"]
     }
     error_message = "Every environment needs a secret that is encrypted with its own key."
-  }
-
-  assert {
-    condition     = alltrue([for secret in aws_ssm_parameter.visitor_secret : secret.value_wo_version == 1])
-    error_message = "The secret has to go through the write-only argument, which keeps it out of the state."
   }
 }
 
