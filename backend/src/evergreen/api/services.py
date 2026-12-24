@@ -46,17 +46,17 @@ class Services:
     clock: Clock
 
 
-def services(request: Request) -> Services:
+def get_services(request: Request) -> Services:
     found: Services = request.app.state.services
     return found
 
 
-Used = Annotated[Services, Depends(services)]
+ServicesDep = Annotated[Services, Depends(get_services)]
 
 
-def account(guest: Guest, used: Used) -> Customer:
+def account(guest: Guest, services: ServicesDep) -> Customer:
     logger.append_keys(customer_id=guest.id)
-    customer = used.store.account(guest.id, used.clock())
+    customer = services.store.account(guest.id, services.clock())
     if customer is None:
         raise Problem("account-gone")
     return customer
@@ -65,9 +65,9 @@ def account(guest: Guest, used: Used) -> Customer:
 Account = Annotated[Customer, Depends(account)]
 
 
-def visitor_id(request: Request, used: Used) -> str:
+def visitor_id(request: Request, services: ServicesDep) -> str:
     address = request.client.host if request.client else "0.0.0.0"  # noqa: S104
-    return visitor(address, used.visitor_secret(), day_of(used.clock()))
+    return visitor(address, services.visitor_secret(), day_of(services.clock()))
 
 
 Visitor = Annotated[str, Depends(visitor_id)]
@@ -75,7 +75,7 @@ Visitor = Annotated[str, Depends(visitor_id)]
 
 def once(
     request: Request,
-    used: Used,
+    services: ServicesDep,
     key: Annotated[
         str | None,
         Header(
@@ -87,7 +87,7 @@ def once(
         ),
     ] = None,
 ) -> Once:
-    return Once(used.answers, key, request.scope.get("aws.context"))
+    return Once(services.answers, key, request.scope.get("aws.context"))
 
 
 Repeatable = Annotated[Once, Depends(once)]

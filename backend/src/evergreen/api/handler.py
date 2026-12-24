@@ -30,7 +30,7 @@ from evergreen.api.experiments import Experiments
 from evergreen.api.once import Answers
 from evergreen.api.questions import Questions
 from evergreen.api.services import Services
-from evergreen.api.site import OnlyThroughTheSite
+from evergreen.api.site import OriginCheckMiddleware
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.clock import now
 from evergreen.entry import entry
@@ -121,7 +121,7 @@ def connect_services() -> Services:
 
 app.state.services = connect_services()
 respond = Mangum(
-    OnlyThroughTheSite(app, os.environ["ORIGIN_SECRET_HASHES"].split(",")),
+    OriginCheckMiddleware(app, os.environ["ORIGIN_SECRET_HASHES"].split(",")),
     lifespan="off",
     text_mime_types=["application/json", "application/problem+json"],
 )

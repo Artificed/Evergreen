@@ -70,7 +70,7 @@ def facts(scope: Scope, status: int, started: float) -> dict[str, Any]:
     }
 
 
-class Failures:
+class RequestLogMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 

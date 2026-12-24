@@ -22,7 +22,7 @@ class View(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class Everybody:
+class OperatorView:
     store: QuestionTable
     lists: Lists
     dead_letters: DeadLetterQueue
@@ -55,29 +55,30 @@ class Everybody:
 
 
 @dataclass(frozen=True, slots=True)
-class OnlyMe:
-    me: Customer
+class GuestView:
+    guest: Customer
     store: QuestionTable
     lists: Lists
     now: datetime
 
     def customers(self, _limit: int, _after: str | None) -> Page[Customer]:
-        return Page([self.me])
+        return Page([self.guest])
 
     def customer(self, customer_id: str) -> Customer | None:
-        return self.me if customer_id == self.me.id else None
+        return self.guest if customer_id == self.guest.id else None
 
     def search(self, text: str) -> Customer | None:
-        return self.me if text in {self.me.id, self.me.stripe_id, self.me.clock_id} else None
+        ids = {self.guest.id, self.guest.stripe_id, self.guest.clock_id}
+        return self.guest if text in ids else None
 
     def failed_events(self, limit: int, after: str | None) -> Page[Record]:
-        return self.lists.failed_events_of(self.me.id, self.now, limit, after)
+        return self.lists.failed_events_of(self.guest.id, self.now, limit, after)
 
     def queue(self) -> None:
         return None
 
     def requests(self, _limit: int, _after: str | None) -> Page[Record]:
-        return Page(self.store.own_requests(self.me.id))
+        return Page(self.store.own_requests(self.guest.id))
 
     def may_see(self, customer_id: str) -> bool:
-        return customer_id == self.me.id
+        return customer_id == self.guest.id

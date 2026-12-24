@@ -17,15 +17,20 @@ from evergreen.own_events import Outcome, save_own_event
 
 
 @dataclass(frozen=True, slots=True)
-class Shown:
+class QuestionDetails:
     row: Record
     state: QuestionState
     refund: Refund | None = None
 
 
-def shown(rows: Iterable[Record], refunds: Iterable[Refund], now: datetime) -> list[Shown]:
+def read_details(
+    rows: Iterable[Record], refunds: Iterable[Refund], now: datetime
+) -> list[QuestionDetails]:
     asked_for = {refund.question_id: refund for refund in refunds}
-    return [Shown(row, read_question(row).state_at(now), asked_for.get(row["id"])) for row in rows]
+    return [
+        QuestionDetails(row, read_question(row).state_at(now), asked_for.get(row["id"]))
+        for row in rows
+    ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,7 +40,7 @@ class Questions:
     queue: QuestionQueue
     clock: Clock
 
-    def ask(self, customer: Customer, text: str) -> Shown:
+    def ask(self, customer: Customer, text: str) -> QuestionDetails:
         question = Question(str(uuid7()), text, self.clock())
         self.store.ask(customer, question)
         if self.budget.hold(question.asked_at):
@@ -45,19 +50,19 @@ class Questions:
             self.store.save_answer(customer, refused, {})
         return self.one(customer, question.id)
 
-    def one(self, customer: Customer, question_id: str) -> Shown:
+    def one(self, customer: Customer, question_id: str) -> QuestionDetails:
         row = self.store.question(customer.id, question_id)
         if row is None:
             raise RefusedError(Refusal.QUESTION_NOT_FOUND)
-        [found] = shown([row], self.store.refunds(customer.id), self.clock())
+        [found] = read_details([row], self.store.refunds(customer.id), self.clock())
         return found
 
-    def every(self, customer: Customer) -> tuple[list[Shown], int]:
+    def every(self, customer: Customer) -> tuple[list[QuestionDetails], int]:
         rows = self.store.questions(customer.id)
         refunds = self.store.refunds(customer.id)
-        return shown(rows, refunds, self.clock()), self.store.questions_left(customer.id)
+        return read_details(rows, refunds, self.clock()), self.store.questions_left(customer.id)
 
-    def send_to_a_person(self, customer: Customer, question_id: str) -> Shown:
+    def send_to_a_person(self, customer: Customer, question_id: str) -> QuestionDetails:
         found = self.one(customer, question_id)
         if found.state is QuestionState.WAITING:
             raise RefusedError(Refusal.QUESTION_WAITING)
@@ -66,7 +71,7 @@ class Questions:
         self.store.send_to_a_person(customer, read_question(found.row), self.clock())
         return self.one(customer, question_id)
 
-    def answer(self, customer: Customer, question_id: str, text: str) -> Shown:
+    def answer(self, customer: Customer, question_id: str, text: str) -> QuestionDetails:
         self.one(customer, question_id)
         self.store.answer_as_a_person(customer, question_id, text, self.clock())
         return self.one(customer, question_id)
