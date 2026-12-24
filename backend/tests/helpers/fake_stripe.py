@@ -39,6 +39,11 @@ def fail_with(error: Exception) -> Callable[[Asked], None]:
     return fail
 
 
+def lose_answers(asked: Asked) -> None:
+    if asked.method == "post":
+        raise ConnectionError
+
+
 def missing() -> RefusedError:
     return RefusedError(404, type="invalid_request_error", code="resource_missing")
 
@@ -76,6 +81,7 @@ class FakeStripe(HTTPClient):
     )
     card_works: bool = True
     before: Callable[[Asked], None] = lambda _: None
+    after: Callable[[Asked], None] = lambda _: None
     lock: Any = field(default_factory=Lock)
 
     def __post_init__(self) -> None:
@@ -101,11 +107,13 @@ class FakeStripe(HTTPClient):
         try:
             self.before(asked)
             with self.lock:
-                return json.dumps(self.once(asked)), 200, {"request-id": "req_fake"}
+                answer = json.dumps(self.once(asked))
+            self.after(asked)
         except RefusedError as error:
             return json.dumps({"error": error.error}), error.status, {"request-id": "req_fake"}
         except ConnectionError as error:
             raise APIConnectionError(f"(Network error: {error})") from error  # type: ignore[no-untyped-call]
+        return answer, 200, {"request-id": "req_fake"}
 
     def once(self, asked: Asked) -> Row:
         if asked.method != "post" or asked.key is None:

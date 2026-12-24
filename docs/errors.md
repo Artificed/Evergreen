@@ -24,7 +24,7 @@ Status 409. The customer already has a subscription, so there is no second check
 
 ## billing-unavailable
 
-Status 503. Stripe didn't answer, it was still busy with the same customer, or this environment has no Stripe key yet. The same request can be sent again, with the same `Idempotency-Key`.
+Status 503. Stripe didn't answer in time, it was still busy with the same customer, or this environment has no Stripe key yet. The request may have worked anyway, so the client should look at `GET /v1/me` before sending it again. A plan change is never charged twice, but `POST /v1/demo/time` moves the clock once more, even with the same `Idempotency-Key`.
 
 ## change-in-progress
 

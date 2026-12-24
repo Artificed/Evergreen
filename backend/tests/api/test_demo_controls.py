@@ -5,7 +5,7 @@ from typing import Any
 import boto3
 import pytest
 from api_tools import Api, new_key
-from fake_stripe import RefusedError, Row, fail_with
+from fake_stripe import RefusedError, Row, fail_with, lose_answers
 from saved_customers import NOW, make_subscription, save
 from shop import GUEST, Shop, refused
 from tables import TABLE
@@ -135,6 +135,19 @@ def test_the_same_request_moves_the_clock_once(shop: Shop) -> None:
     assert answers[0].body == answers[1].body
     assert len(moves(shop)) == 1
     assert refused(shop.post(TIME, {"skip": "week"}, key)) == (422, "key-reused")
+
+
+def test_a_second_try_moves_the_clock_once_more(shop: Shop) -> None:
+    time, key = clock_of(shop), new_key()
+
+    shop.stripe.after = lose_answers
+    assert refused(shop.post(TIME, {"skip": "day"}, key)) == (503, "billing-unavailable")
+    shop.stripe.after = lambda _: None
+    assert refused(shop.post(TIME, {"skip": "day"}, key)) == (409, "clock-moving")
+    shop.stripe.arrive("clock_1")
+
+    assert shop.post(TIME, {"skip": "day"}, key).status == 200
+    assert set(moves(shop)) == {time + DAY, time + 2 * DAY}
 
 
 @pytest.mark.parametrize(("path", "body"), [(TIME, {"skip": "day"}), (FAIL, None)])

@@ -56,8 +56,8 @@ KINDS = {
     ),
     "billing-unavailable": Kind(
         HTTPStatus.SERVICE_UNAVAILABLE,
-        "Stripe can't be reached",
-        "Nothing was saved. Send the same request again in a moment.",
+        "There is no answer from Stripe",
+        "The request may have worked anyway. Look at the account before sending it again.",
     ),
     "change-in-progress": Kind(
         HTTPStatus.CONFLICT,
