@@ -25,8 +25,7 @@ const send = useAskPerson();
       {{ question.person ? "Sent to a person" : "Ask a person" }}
     </ActionButton>
     <p v-if="question.person" class="mt-2.5 max-w-[38em]">
-      It's on the operator page now, and the answer will show up here. Nobody watches that page all
-      day in this demo, so it can take a while.
+      It's on the operator page now. It can take a while until the answer shows up here.
     </p>
     <ErrorText :error="send.error" />
   </div>

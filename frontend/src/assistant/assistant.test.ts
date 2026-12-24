@@ -47,7 +47,7 @@ describe("the chat in the corner", () => {
   it("opens over the page, and the page still works", async () => {
     const { api, user } = await openChat({ me: onPro(), questions: [wantsTeam()] }, givePrice);
     const chat = await screen.findByRole("dialog", { name: "Ask about your bill" });
-    expect(chat).toHaveAccessibleDescription(/^An AI assistant answers from your own plan/);
+    expect(chat).toHaveAccessibleDescription(/^An AI assistant answers from your plan/);
     expect(await field()).toHaveFocus();
     await user.click(await link("Change plan"));
     expect(await heading("Change plan")).toHaveFocus();

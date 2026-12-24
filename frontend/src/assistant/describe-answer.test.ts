@@ -75,7 +75,7 @@ describe("a refund", () => {
   });
 
   it.each([
-    ["waiting", null, "Only a person can approve it. In this demo, that can be you."],
+    ["waiting", null, "A person has to approve it first."],
     [
       "approved",
       TRIAL_ENDS,

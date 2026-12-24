@@ -66,9 +66,7 @@ function takeFocus() {
       </div>
       <div ref="conversation" class="relative min-h-0 grow overflow-y-auto overscroll-contain px-5">
         <DialogDescription class="border-b border-ink pt-4 pb-5">
-          An AI assistant answers from your own plan, invoices and payments, and every amount and
-          date is checked before you see it. It never sees another account and can't change anything
-          by itself.
+          An AI assistant answers from your plan, invoices and payments.
         </DialogDescription>
         <LoadedSection v-slot="{ data }" :query="questions" height="my-5 h-28">
           <QuestionList :questions="data.items" />
