@@ -56,7 +56,7 @@ export const makeHealth = (changes: Partial<SiteHealth> = {}): SiteHealth => ({
     makeObjective(),
     makeObjective({
       name: "changes",
-      promise: "99.5% of the events change the access of their customer within 60 seconds",
+      promise: "99.5% of the events are applied within 60 seconds",
       goal: 0.995,
       good: 830,
       total: 830,
