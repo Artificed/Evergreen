@@ -35,6 +35,15 @@ def function(monkeypatch: pytest.MonkeyPatch) -> Function:
     return Function(monkeypatch)
 
 
+def test_a_start_check_answers_with_the_release_and_does_nothing(function: Function) -> None:
+    calls: list[object] = []
+
+    answer = function.run(lambda event, _: calls.append(event), function.module.START_CHECK)
+
+    assert answer == {"release": "abc123"}
+    assert calls == []
+
+
 def test_an_error_is_logged_with_everything_known_about_it_and_goes_on(function: Function) -> None:
     def handle(_event: object, _context: object) -> None:
         function.module.logger.append_keys(customer="demo-1")

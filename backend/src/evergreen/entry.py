@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import wraps
@@ -6,6 +7,7 @@ from typing import Any, Protocol
 
 from evergreen.log import logger
 
+START_CHECK = {"check": "start"}
 LAST_MOMENT_SECONDS = 0.5
 
 
@@ -35,6 +37,8 @@ def entry[Event, Context: Clock](
         @logger.inject_lambda_context(correlation_id_path=correlation_id_path, clear_state=True)
         @wraps(handle)
         def run(event: Event, context: Context) -> Any:  # noqa: ANN401
+            if event == START_CHECK:
+                return {"release": os.environ["RELEASE"]}
             with deadline(context):
                 try:
                     return handle(event, context)
