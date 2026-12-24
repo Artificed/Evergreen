@@ -196,7 +196,7 @@ run "an_environment_can_only_reach_its_own_resources" {
         for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
         ])) == toset([
         "bedrock:InvokeGuardrailChecks",
-        "cloudwatch:GetMetricData",
+        "cloudwatch:GetMetricStatistics",
         "dynamodb:ListStreams",
         "logs:CreateLogDelivery",
         "logs:DeleteLogDelivery",

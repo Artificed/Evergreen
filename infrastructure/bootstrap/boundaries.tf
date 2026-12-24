@@ -11,7 +11,7 @@ data "aws_iam_policy_document" "environment_boundary" {
     sid = "TheseOnlyAcceptAllResources"
     actions = [
       "bedrock:InvokeGuardrailChecks",
-      "cloudwatch:GetMetricData",
+      "cloudwatch:GetMetricStatistics",
       "dynamodb:ListStreams",
       "logs:CreateLogDelivery",
       "logs:DeleteLogDelivery",
