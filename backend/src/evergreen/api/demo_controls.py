@@ -3,8 +3,7 @@ from datetime import datetime
 
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.demo_table import DemoTable
-from evergreen.adapters.stripe_cards import StripeCards
-from evergreen.adapters.stripe_clocks import StripeClocks
+from evergreen.adapters.stripe_demo import StripeCards, StripeClocks
 from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
 from evergreen.clock import Clock
 from evergreen.domain.customers import ClockMove, Customer, FailingCard

@@ -11,7 +11,7 @@ from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.comparison_table import ComparisonTable
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_client import saved_key
-from evergreen.adapters.stripe_subscribers import Subscribers
+from evergreen.adapters.stripe_demo import Subscribers
 from evergreen.clock import now
 from evergreen.domain.reconciliation import Difference, Report, report_record
 from evergreen.entry import entry

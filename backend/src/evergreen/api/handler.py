@@ -19,10 +19,8 @@ from evergreen.adapters.model_budget import ModelBudget
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.sqs import DeadLetterQueue, QuestionQueue, SqsEventQueue
 from evergreen.adapters.step_functions import LatePayments
-from evergreen.adapters.stripe_cards import StripeCards
 from evergreen.adapters.stripe_client import KeyNotSavedYetError, saved_key
-from evergreen.adapters.stripe_clocks import StripeClocks
-from evergreen.adapters.stripe_customers import StripeDemoCustomers
+from evergreen.adapters.stripe_demo import StripeCards, StripeClocks, StripeDemoCustomers
 from evergreen.adapters.stripe_subscriptions import StripePages, StripeSubscriptions
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.app import app
