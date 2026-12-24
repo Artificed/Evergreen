@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from datetime import date, datetime
 from typing import Self
 
@@ -49,10 +48,10 @@ class LastComparison(Answer):
     compared: int
     corrected: int = Field(description="Accounts that were different from Stripe")
     failed: int = Field(description="Accounts that couldn't be compared")
-    accounts: list[DifferentAccount] = Field(description="A visitor only finds their own here")
+    accounts: list[DifferentAccount] = Field(description="Only operators get this list")
 
     @classmethod
-    def of(cls, report: Report, may_see: Callable[[str], bool]) -> Self:
+    def of(cls, report: Report, *, for_operators: bool) -> Self:
         found = [(each.customer_id, list(each.fields)) for each in report.differences]
         found += [(customer_id, []) for customer_id in report.failed]
         return cls(
@@ -63,8 +62,7 @@ class LastComparison(Answer):
             failed=len(report.failed),
             accounts=[
                 DifferentAccount(customer_id=customer_id, fields=fields)
-                for customer_id, fields in found
-                if may_see(customer_id)
+                for customer_id, fields in (found if for_operators else ())
             ],
         )
 
@@ -76,9 +74,7 @@ class SiteHealth(Answer):
     comparison: LastComparison | None = Field(description="The last comparison with Stripe")
 
     @classmethod
-    def of(
-        cls, health: Health | None, report: Report | None, may_see: Callable[[str], bool]
-    ) -> Self:
+    def of(cls, health: Health | None, report: Report | None, *, for_operators: bool) -> Self:
         return cls(
             checked_at=health and health.checked_at,
             objectives=[
@@ -89,5 +85,5 @@ class SiteHealth(Answer):
                 AlarmStatus.model_validate(each, from_attributes=True)
                 for each in (health.alarms if health else ())
             ],
-            comparison=report and LastComparison.of(report, may_see),
+            comparison=report and LastComparison.of(report, for_operators=for_operators),
         )

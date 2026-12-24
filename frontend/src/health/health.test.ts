@@ -4,7 +4,7 @@ import { button, heading, link } from "@/testing/find";
 import { makeHealth, TROUBLED } from "@/testing/health";
 import { openPage } from "@/testing/open-page";
 
-const HEALTH = "/operator/health";
+const HEALTH = "/health";
 
 describe("the health page", () => {
   it("is one step away from the operator page", async () => {
@@ -46,17 +46,21 @@ describe("the health page", () => {
     await heading("1 warning is on");
     expect(screen.getByText("Different in access.plan and subscription.seats")).toBeVisible();
     expect(screen.getByText("Couldn't be compared")).toBeVisible();
-    expect(screen.queryByText(/^Visitors only see/)).not.toBeInTheDocument();
     await user.click(await link("cus-1"));
     expect(await heading("On the Free plan")).toHaveFocus();
   });
 
-  it("tells visitors that the list has more accounts than theirs", async () => {
-    const accounts = TROUBLED.comparison?.accounts.slice(0, 1) ?? [];
-    const comparison = TROUBLED.comparison && { ...TROUBLED.comparison, accounts };
-    openPage(HEALTH, { health: { ...TROUBLED, comparison } });
-    expect(await link("cus-1")).toBeVisible();
-    expect(screen.getByText(/^Visitors only see their own account/)).toBeVisible();
+  it("works without an account, but doesn't name the ones that were different", async () => {
+    openPage(HEALTH, { health: TROUBLED, signedIn: false });
+    expect(await heading("1 warning is on")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Nightly comparison with Stripe" })).toBeVisible();
+    expect(screen.queryByText("Couldn't be compared")).not.toBeInTheDocument();
+  });
+
+  it("still opens when the login can't be checked", async () => {
+    const { api } = openPage(HEALTH, { health: makeHealth(), isOperator: true });
+    api.refuse("POST /v1/session/operator/refresh", "server-error", 500);
+    expect(await heading("Everything works")).toBeVisible();
   });
 
   it("has nothing to show before the first check", async () => {
@@ -69,7 +73,7 @@ describe("the health page", () => {
 
   it("can be loaded again after a problem", async () => {
     const { api, user } = openPage(HEALTH, { health: makeHealth() });
-    api.refuse("GET /v1/admin/health", "server-error", 500);
+    api.refuse("GET /v1/health", "server-error", 500);
     expect(await heading("The health of the site couldn't be loaded")).toBeVisible();
     api.forget();
     await user.click(await button("Try again"));

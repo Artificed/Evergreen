@@ -18,7 +18,7 @@ type Answer = { status: number; body: unknown; changes?: State };
 const MAX_QUESTIONS = 10;
 const DEMO = "demo-token";
 const OPERATOR = "operator-token";
-const PUBLIC = /^\/v1\/(session|demo\/session)/;
+const PUBLIC = /^\/v1\/(health|session|demo\/session)/;
 const FOR_OPERATORS = /^\/v1\/admin\//;
 export const LOGIN_PAGE = "https://login.example/oauth2/authorize?state=state-1";
 export const LOGOUT_PAGE = "https://login.example/logout?client_id=client-1";
@@ -29,6 +29,11 @@ const refusal = (status: number, code: string) => ({
 });
 
 const tokenOf = (token: string) => ({ access_token: token, token_type: "Bearer", expires_in: 900 });
+
+const withoutAccounts = (health: SiteHealth): SiteHealth => ({
+  ...health,
+  comparison: health.comparison && { ...health.comparison, accounts: [] },
+});
 
 export class FakeApi {
   me: Me = makeMe();
@@ -134,6 +139,8 @@ export class FakeApi {
         const { questions: items } = this;
         return { status: 200, body: { items, left: MAX_QUESTIONS - items.length } };
       }
+      case "GET /v1/health":
+        return { status: 200, body: withoutAccounts(this.health) };
       case "GET /v1/admin/health":
         return { status: 200, body: this.health };
       case "GET /v1/admin/requests":

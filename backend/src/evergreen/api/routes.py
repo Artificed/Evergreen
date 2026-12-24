@@ -8,6 +8,7 @@ from evergreen.api.auth import PUBLIC
 from evergreen.api.cookies import COOKIE_SHAPE, GUEST_SESSION
 from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
+from evergreen.api.health import SiteHealth
 from evergreen.api.idempotency import Once
 from evergreen.api.models import (
     AccessToken,
@@ -51,6 +52,12 @@ SavedId = Annotated[str, Path(max_length=255, pattern=r"^[A-Za-z0-9_-]+$")]
 @v1.get("/version", openapi_extra=PUBLIC)
 def version() -> Version:
     return Version(environment=os.environ["ENVIRONMENT"], release=os.environ["RELEASE"])
+
+
+@v1.get("/health", openapi_extra=PUBLIC)
+def health(services: ServicesDep) -> SiteHealth:
+    reports = services.reports
+    return SiteHealth.of(reports.health(), reports.comparison(), for_operators=False)
 
 
 @v1.post("/demo/session", status_code=HTTPStatus.CREATED, openapi_extra=PUBLIC)

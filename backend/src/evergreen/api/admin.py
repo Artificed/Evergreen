@@ -142,8 +142,10 @@ def admin_requests(view: ViewDep, limit: Limit = 20, cursor: Cursor = None) -> R
 
 
 @admin.get("/health")
-def admin_health(view: ViewDep, services: ServicesDep) -> SiteHealth:
-    return SiteHealth.of(services.reports.health(), services.reports.comparison(), view.may_see)
+def admin_health(who: Operator, services: ServicesDep) -> SiteHealth:
+    logger.append_keys(operator=who.id)
+    reports = services.reports
+    return SiteHealth.of(reports.health(), reports.comparison(), for_operators=True)
 
 
 @admin.post("/customers/{customer_id}/refunds/{invoice_id}/decision")

@@ -18,7 +18,6 @@ class View(Protocol):
     def failed_events(self, limit: int, after: str | None) -> Page[Record]: ...
     def queue(self) -> QueueState | None: ...
     def requests(self, limit: int, after: str | None) -> Page[Record]: ...
-    def may_see(self, customer_id: str) -> bool: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,9 +49,6 @@ class OperatorView:
         page = self.lists.requests(self.now, limit, after)
         return Page(list(self.store.requests(page.items)), page.next_position)
 
-    def may_see(self, _customer_id: str) -> bool:
-        return True
-
 
 @dataclass(frozen=True, slots=True)
 class GuestView:
@@ -79,6 +75,3 @@ class GuestView:
 
     def requests(self, _limit: int, _after: str | None) -> Page[Record]:
         return Page(self.store.own_requests(self.guest.id))
-
-    def may_see(self, customer_id: str) -> bool:
-        return customer_id == self.guest.id
