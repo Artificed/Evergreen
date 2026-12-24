@@ -36,26 +36,29 @@ class History:
     def rest_of_the_month(self, price: int) -> int:
         return round(price * (1 - (self.now - self.month_starts) / MONTH))
 
-    def bill(self, *amounts: int) -> None:
+    def bill(self, *amounts: int, card_works: bool = True) -> bool:
+        self.invoices = [each for each in self.invoices if not each.is_declined_change]
         total = sum(amounts)
         due = charged(total - credit_left(self.invoices))
+        is_paid = card_works or not due
         number = len(self.invoices) + 1
         invoice = Invoice(
             id=f"in_{number}",
             number=f"EVER-{number:04}",
             subscription_id="sub_1",
-            status=InvoiceStatus.PAID,
-            unpaid=False,
+            status=InvoiceStatus.PAID if is_paid else InvoiceStatus.OPEN,
+            unpaid=not is_paid,
             finalized_at=self.now,
             reason=PLAN_CHANGE,
             currency="usd",
             total=total,
             amount_due=due,
-            amount_paid=due,
-            paid_at=self.now,
+            amount_paid=due if is_paid else 0,
+            paid_at=self.now if is_paid else None,
             lines=tuple(Line("", amount) for amount in amounts),
         )
         self.invoices.insert(0, invoice)
+        return is_paid
 
     def wait(self, duration: timedelta) -> None:
         until = self.now + duration
@@ -75,12 +78,14 @@ class History:
         self.used += self.price * ((until - self.now) / MONTH)
         self.now = until
 
-    def change(self, price: int) -> None:
+    def change(self, price: int, card_works: bool) -> None:  # noqa: FBT001
         if self.charged_at:
             return
         unused, rest = self.rest_of_the_month(self.price), self.rest_of_the_month(price)
         month = [each for each in self.invoices if each.finalized_at >= self.month_starts]
-        self.bill(-unused, rest, already_refunded(unused, month, self.refunds))
+        owed = already_refunded(unused, month, self.refunds)
+        if not self.bill(-unused, rest, owed, card_works=card_works):
+            return
         self.price = price
         self.rounding += 1
         assert self.kept >= rest - self.rounding
@@ -105,7 +110,11 @@ steps = st.one_of(
         lambda minutes: ("wait_for_the_next_month", timedelta(minutes=minutes)),
         st.integers(-24 * 60, 90),
     ),
-    st.builds(lambda price: ("change", price), st.sampled_from(PRICES)),
+    st.builds(
+        lambda price, card_works: ("change", price, card_works),
+        st.sampled_from(PRICES),
+        st.booleans(),
+    ),
     st.builds(
         lambda place, share: ("refund", place, share),
         st.integers(0, 5),
