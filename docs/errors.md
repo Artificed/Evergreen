@@ -64,7 +64,7 @@ Status 401. The login of an operator couldn't be finished. It has to come back w
 
 ## login-needed
 
-Status 401. The request has no access token.
+Status 401. The request has no access token. On AWS, API Gateway answers first, so this comes from a local API.
 
 ## no-events
 
@@ -80,7 +80,7 @@ Status 403. The account is logged in, but its role can't use this route. An oper
 
 ## not-found
 
-Status 404. There is no route with this address.
+Status 404. There is no route with this address. On AWS, API Gateway answers first here too.
 
 ## payment-overdue
 
