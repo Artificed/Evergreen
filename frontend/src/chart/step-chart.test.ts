@@ -101,6 +101,8 @@ describe("the chart", () => {
     };
     expect(pull(-30)).toBe(false);
     expect(region().scrollLeft).toBe(before + 30);
+    fireEvent.keyDown(mark, { key: "Enter" });
+    expect(fireEvent.click(mark)).toBe(true);
     expect(pull(-2)).toBe(true);
   });
 
