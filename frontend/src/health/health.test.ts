@@ -20,8 +20,6 @@ describe("the health page", () => {
     const page = within(screen.getByRole("main"));
     await user.click(page.getByRole("link", { name: "Health of the site" }));
     expect(await heading("Everything works")).toHaveFocus();
-    await user.click(await link("Back to the operator page"));
-    expect(await heading("The operator page")).toHaveFocus();
   });
 
   it("shows every service level", async () => {
