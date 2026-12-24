@@ -77,9 +77,23 @@ data "aws_iam_policy_document" "environment_boundary" {
     sid     = "StartFunctions"
     actions = ["lambda:InvokeFunction"]
     resources = [
-      for name in ["cleanup", "reminder", "timer", "watcher"] :
-      "arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}${name}"
+      for name in concat(
+        ["cleanup", "reminder", "timer", "watcher"],
+        ["cleanup:live", "reminder:live", "timer:live", "watcher:live"],
+      ) : "arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}${name}"
     ]
+  }
+
+  statement {
+    sid       = "ShiftTrafficToANewVersion"
+    actions   = ["lambda:GetAlias", "lambda:GetProvisionedConcurrencyConfig", "lambda:UpdateAlias"]
+    resources = ["arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}"]
+  }
+
+  statement {
+    sid       = "ReadAlarms"
+    actions   = ["cloudwatch:DescribeAlarms"]
+    resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
   }
 
   statement {

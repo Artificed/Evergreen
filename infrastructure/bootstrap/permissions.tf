@@ -14,6 +14,13 @@ locals {
     production = "production"
   }
 
+  rollout_arns = {
+    for environment, pattern in local.name_patterns : environment => [
+      "arn:aws:codedeploy:${local.regional}:application:${pattern}",
+      "arn:aws:codedeploy:${local.regional}:deploymentgroup:${pattern}",
+    ]
+  }
+
   state_deletes = {
     preview    = "preview/*"
     staging    = "staging/*.tflock"
@@ -30,6 +37,7 @@ locals {
       "events:ListTagsForResource",
     ]
     functions = [
+      "lambda:GetAlias",
       "lambda:GetFunction",
       "lambda:GetFunctionCodeSigningConfig",
       "lambda:GetFunctionEventInvokeConfig",
@@ -47,6 +55,11 @@ locals {
       "iam:ListAttachedRolePolicies",
       "iam:ListInstanceProfilesForRole",
       "iam:ListRolePolicies",
+    ]
+    rollouts = [
+      "codedeploy:GetApplication",
+      "codedeploy:GetDeploymentGroup",
+      "codedeploy:ListTagsForResource",
     ]
     rules = [
       "events:DescribeRule",
@@ -226,7 +239,7 @@ data "aws_iam_policy_document" "deploy" {
     condition {
       test     = "StringEquals"
       variable = "iam:PassedToService"
-      values   = ["lambda.amazonaws.com", "scheduler.amazonaws.com", "states.amazonaws.com"]
+      values   = ["codedeploy.amazonaws.com", "lambda.amazonaws.com", "scheduler.amazonaws.com", "states.amazonaws.com"]
     }
   }
 
@@ -498,6 +511,12 @@ data "aws_iam_policy_document" "drift" {
     sid       = "ReadFunctions"
     actions   = concat(local.read_actions.functions, ["lambda:GetLayerVersion"])
     resources = ["arn:aws:lambda:${local.regional}:function:evergreen-*", "arn:aws:lambda:${local.regional}:layer:evergreen-*"]
+  }
+
+  statement {
+    sid       = "ReadRollouts"
+    actions   = local.read_actions.rollouts
+    resources = ["arn:aws:codedeploy:${local.regional}:application:evergreen-*", "arn:aws:codedeploy:${local.regional}:deploymentgroup:evergreen-*"]
   }
 
   statement {

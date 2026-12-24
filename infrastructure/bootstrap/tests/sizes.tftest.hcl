@@ -20,6 +20,7 @@ run "every_policy_is_small_enough_for_aws" {
   assert {
     condition = alltrue([
       for policy in concat(
+        values(data.aws_iam_policy_document.deploy_rollouts),
         values(data.aws_iam_policy_document.deploy_site),
         values(data.aws_iam_policy_document.deploy_workflows),
         values(data.aws_iam_policy_document.environment_boundary),
@@ -39,7 +40,7 @@ run "every_policy_is_small_enough_for_aws" {
   }
 
   assert {
-    condition     = alltrue([for policy in concat(values(aws_iam_policy.deploy_site), [aws_iam_role_policy.drift_site]) : policy.policy != ""])
+    condition     = alltrue([for policy in concat(values(aws_iam_policy.deploy_rollouts), values(aws_iam_policy.deploy_site), [aws_iam_role_policy.drift_site]) : policy.policy != ""])
     error_message = "A plan has to show every policy in full, so their ARNs can't come from new resources."
   }
 }

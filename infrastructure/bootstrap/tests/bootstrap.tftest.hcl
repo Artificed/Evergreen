@@ -103,10 +103,11 @@ run "an_environment_can_only_reach_its_own_resources" {
         for statement in concat(
           data.aws_iam_policy_document.deploy[environment].statement,
           data.aws_iam_policy_document.deploy_workflows[environment].statement,
+          data.aws_iam_policy_document.deploy_rollouts[environment].statement,
           data.aws_iam_policy_document.environment_boundary[environment].statement,
         ) : "${environment} ${statement.sid}"
         if anytrue([
-          for action in statement.actions : can(regex("^(cloudwatch|cognito-idp|dynamodb|events|iam|lambda|scheduler|sqs|ssm|states):", action))
+          for action in statement.actions : can(regex("^(cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|scheduler|sqs|ssm|states):", action))
           ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
@@ -123,18 +124,21 @@ run "an_environment_can_only_reach_its_own_resources" {
       "preview ReadUserPoolsWithRandomIds",
       "preview TheseOnlyAcceptAllResources",
       "preview CheckingAWorkflowOnlyAcceptsAllResources",
+      "preview UseTheRolloutsThatAwsOffers",
       "preview TheseOnlyAcceptAllResources",
       "production ReadTriggerTags",
       "production FindingDeletedTriggersOnlyAcceptsAllResources",
       "production ReadUserPoolsWithRandomIds",
       "production TheseOnlyAcceptAllResources",
       "production CheckingAWorkflowOnlyAcceptsAllResources",
+      "production UseTheRolloutsThatAwsOffers",
       "production TheseOnlyAcceptAllResources",
       "staging ReadTriggerTags",
       "staging FindingDeletedTriggersOnlyAcceptsAllResources",
       "staging ReadUserPoolsWithRandomIds",
       "staging TheseOnlyAcceptAllResources",
       "staging CheckingAWorkflowOnlyAcceptsAllResources",
+      "staging UseTheRolloutsThatAwsOffers",
       "staging TheseOnlyAcceptAllResources",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
@@ -277,7 +281,9 @@ run "no_role_can_start_the_api_or_the_webhook" {
       ]))
       } == {
       for environment, prefix in { preview = "evergreen-pr-*", staging = "evergreen-staging-*", production = "evergreen-production-*" } : environment => tolist([
-        for name in ["cleanup", "reminder", "timer", "watcher"] : "arn:aws:lambda:us-east-1:123456789012:function:${prefix}${name}"
+        for name in [
+          "cleanup", "cleanup:live", "reminder", "reminder:live", "timer", "timer:live", "watcher", "watcher:live",
+        ] : "arn:aws:lambda:us-east-1:123456789012:function:${prefix}${name}"
       ])
     }
     error_message = "Only the schedules and the workflow start functions, and these are the ones they start."
@@ -628,7 +634,7 @@ run "a_preview_can_only_delete_preview_state" {
   }
 }
 
-run "roles_only_go_to_functions_schedules_and_workflows" {
+run "roles_only_go_to_functions_schedules_workflows_and_rollouts" {
   command = apply
 
   assert {
@@ -638,7 +644,7 @@ run "roles_only_go_to_functions_schedules_and_workflows" {
           for condition in statement.condition : "${condition.test} ${condition.variable} ${join(" ", sort(condition.values))}"
         ] if contains(statement.actions, "iam:PassRole")
       ]
-    ])) == tolist(["StringEquals iam:PassedToService lambda.amazonaws.com scheduler.amazonaws.com states.amazonaws.com"])
+    ])) == tolist(["StringEquals iam:PassedToService codedeploy.amazonaws.com lambda.amazonaws.com scheduler.amazonaws.com states.amazonaws.com"])
     error_message = "A role can't be given to any other service."
   }
 }
