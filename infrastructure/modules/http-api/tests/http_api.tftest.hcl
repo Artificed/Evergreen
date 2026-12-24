@@ -158,3 +158,19 @@ run "access_logs_hold_no_personal_data" {
     error_message = "The access log can't contain anything that points to a person."
   }
 }
+
+run "the_access_log_has_the_latency_as_a_number" {
+  command = apply
+
+  assert {
+    condition = jsondecode(replace(
+      aws_apigatewayv2_stage.default.access_log_settings[0].format, "$context.responseLatency", "123"
+    )).latency == 123
+    error_message = "CloudWatch only compares numbers, so a text can't be measured."
+  }
+
+  assert {
+    condition     = output.access_log_name == "/aws/vendedlogs/apigateway/evergreen-test-http"
+    error_message = "The objectives are measured in this log."
+  }
+}

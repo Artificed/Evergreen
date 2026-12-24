@@ -14,6 +14,8 @@ locals {
     integrationLatency = "$context.integrationLatency"
     integrationError   = "$context.integrationErrorMessage"
   }
+
+  access_log_format = replace(jsonencode(local.access_log_fields), "\"$context.responseLatency\"", "$context.responseLatency")
 }
 
 resource "aws_apigatewayv2_api" "this" {
@@ -103,6 +105,6 @@ resource "aws_apigatewayv2_stage" "default" {
 
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.access.arn
-    format          = jsonencode(local.access_log_fields)
+    format          = local.access_log_format
   }
 }
