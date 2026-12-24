@@ -14,7 +14,7 @@ locals {
       metric  = "EventsApplied"
       log     = "/aws/lambda/${module.processor.name}"
       good    = "{ $.message = \"Handled an event\" && $.seconds <= 60 }"
-      bad     = "{ ($.message = \"Handled an event\" && $.seconds > 60) || $.given_up IS TRUE }"
+      bad     = "{ ($.message = \"Handled an event\" && $.seconds > 60 && $.tries <= 3) || ($.message = \"Could not apply an event\" && $.tries = 3) }"
     }
     access = {
       promise = "99% of the access checks answer in less than 200 milliseconds"
