@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from datetime import datetime
+from typing import ClassVar
 
 from evergreen.domain.customers import Customer, State, access_now
 from evergreen.domain.emails import Email
@@ -18,6 +19,8 @@ class OldVersionError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class StoredEvent:
+    source: ClassVar[str] = "stripe"
+
     id: str
     type: str
     group: str
@@ -31,6 +34,8 @@ class StoredEvent:
 
 @dataclass(frozen=True, slots=True)
 class OwnEvent:
+    source: ClassVar[str] = "evergreen"
+
     type: str
     resource_id: str
     at: datetime
@@ -42,7 +47,16 @@ class OwnEvent:
 
 
 @dataclass(frozen=True, slots=True)
-class Change[Event: StoredEvent | OwnEvent]:
+class Correction:
+    source: ClassVar[str] = "reconciliation"
+    type: ClassVar[str] = "reconciliation.corrected"
+    resource_id: ClassVar[None] = None
+
+    id: str
+
+
+@dataclass(frozen=True, slots=True)
+class Change[Event: StoredEvent | OwnEvent | Correction]:
     event: Event
     customer: Customer
     after: State
@@ -79,9 +93,12 @@ class Change[Event: StoredEvent | OwnEvent]:
     @property
     def replaces_failing_card(self) -> bool:
         event, failing = self.event, self.customer.failing_card
-        if isinstance(event, OwnEvent) or event.new_card is None or failing is None:
+        if not isinstance(event, StoredEvent) or event.new_card is None or failing is None:
             return False
         return event.new_card != failing.id and event.created >= failing.since
+
+
+type AnyChange = Change[StoredEvent] | Change[OwnEvent] | Change[Correction]
 
 
 def own_change(event: OwnEvent, customer: Customer, now: datetime) -> Change[OwnEvent]:
@@ -104,20 +121,16 @@ def changed_fields(before: Record, after: Record) -> list[str]:
     return sorted(name for name in old | new if old.get(name) != new.get(name))
 
 
-def event_record(event: StoredEvent | OwnEvent) -> Record:
-    if isinstance(event, OwnEvent):
-        source, new_card = "evergreen", False
-    else:
-        source, new_card = "stripe", event.new_card is not None
+def event_record(event: StoredEvent | OwnEvent | Correction) -> Record:
     return {
-        "source": source,
+        "source": event.source,
         "type": event.type,
         "resource_id": event.resource_id,
-        "new_card": new_card,
+        "new_card": isinstance(event, StoredEvent) and event.new_card is not None,
     }
 
 
-def change_record(change: Change[StoredEvent] | Change[OwnEvent]) -> Record:
+def change_record(change: AnyChange) -> Record:
     return {
         "id": change.event.id,
         "customer_id": change.customer.id,
