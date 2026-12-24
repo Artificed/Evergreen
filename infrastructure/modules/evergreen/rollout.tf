@@ -27,6 +27,6 @@ module "rollout" {
   functions   = { for group, function in local.functions : group => function.name }
   release     = var.release
   canary      = !local.is_preview
-  namespace   = local.own_metrics
+  namespace   = local.metrics_namespace
   runbook_url = "${local.runbook}#rollout"
 }

@@ -2,15 +2,15 @@ locals {
   name       = "evergreen-${var.environment}"
   boundary   = "evergreen-boundary-${var.environment_type}"
   is_preview = var.environment_type == "preview"
-  shares     = var.environment_type == "production" ? "production" : "nonproduction"
+  group      = var.environment_type == "production" ? "production" : "nonproduction"
   openapi    = jsondecode(file("${var.artifacts}/openapi.json"))
   runbook    = "https://github.com/Artificed/Evergreen/blob/main/docs/runbook.md"
 
-  own_metrics = "Evergreen/${var.environment}"
+  metrics_namespace = "Evergreen/${var.environment}"
 
   operator_page = "${module.site.url}/operator"
 
-  alarm_topic_arns = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
+  alarm_topic_arns = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.group}"]
 
   operations = merge([
     for path, methods in local.openapi.paths : {
@@ -24,22 +24,20 @@ locals {
   }
 
   limits = {
-    strict = { requests_per_second = 5, burst = 10 }
-    usual  = { requests_per_second = 20, burst = 40 }
+    strict  = { requests_per_second = 5, burst = 10 }
+    default = { requests_per_second = 20, burst = 40 }
   }
-
-  logins = toset([for route, roles in local.roles : route if length(roles) == 0 && !startswith(route, "GET ")])
 
   api_routes = {
     for route, roles in local.roles : route => merge(
       { roles = roles },
-      local.limits[contains(local.logins, route) ? "strict" : "usual"],
+      local.limits[length(roles) == 0 && !startswith(route, "GET ") ? "strict" : "default"],
     )
   }
 }
 
 data "aws_kms_key" "data" {
-  key_id = "alias/evergreen-${local.shares}"
+  key_id = "alias/evergreen-${local.group}"
 }
 
 resource "aws_lambda_layer_version" "libraries" {

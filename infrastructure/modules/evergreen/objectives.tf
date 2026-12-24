@@ -34,7 +34,7 @@ module "objective" {
   name             = "${local.name}-${each.key}"
   promise          = each.value.promise
   goal             = each.value.goal
-  namespace        = local.own_metrics
+  namespace        = local.metrics_namespace
   metric           = each.value.metric
   log_group_name   = each.value.log
   good             = each.value.good

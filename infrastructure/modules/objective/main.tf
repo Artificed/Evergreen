@@ -17,9 +17,9 @@ locals {
     }
   }
 
-  fewest_errors = 3
-  error_budget  = format("%.5f", 1 - var.goal)
-  burn_rate     = "IF((total - good) >= ${local.fewest_errors}, (total - good) / total / ${local.error_budget}, 0)"
+  min_errors   = 3
+  error_budget = format("%.5f", 1 - var.goal)
+  burn_rate    = "IF((total - good) >= ${local.min_errors}, (total - good) / total / ${local.error_budget}, 0)"
 }
 
 resource "aws_cloudwatch_log_metric_filter" "events" {

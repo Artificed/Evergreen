@@ -1,13 +1,9 @@
-locals {
-  longest_retention_seconds = 14 * 24 * 60 * 60
-}
-
 resource "aws_sqs_queue" "this" {
   name                       = "${var.name}.fifo"
   fifo_queue                 = true
   deduplication_scope        = "messageGroup"
   fifo_throughput_limit      = "perMessageGroupId"
-  message_retention_seconds  = local.longest_retention_seconds
+  message_retention_seconds  = 14 * 24 * 60 * 60
   visibility_timeout_seconds = var.visibility_timeout_seconds
   kms_master_key_id          = var.key_arn
   redrive_allow_policy       = jsonencode({ redrivePermission = "denyAll" })
@@ -23,7 +19,7 @@ resource "aws_sqs_queue" "dead_letters" {
   fifo_queue                = true
   deduplication_scope       = "messageGroup"
   fifo_throughput_limit     = "perMessageGroupId"
-  message_retention_seconds = local.longest_retention_seconds
+  message_retention_seconds = 14 * 24 * 60 * 60
   kms_master_key_id         = var.key_arn
 }
 

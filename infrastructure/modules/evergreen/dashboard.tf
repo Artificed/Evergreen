@@ -91,8 +91,8 @@ locals {
       period = 3600
       lines  = [{ label = "Alarm", value = 0.8 }]
       metrics = [
-        [local.own_metrics, "AssistantBudgetUsed", { label = "Budget used" }],
-        [local.own_metrics, "AssistantFailures", { label = "Failed questions", stat = "Sum", yAxis = "right" }],
+        [local.metrics_namespace, "AssistantBudgetUsed", { label = "Budget used" }],
+        [local.metrics_namespace, "AssistantFailures", { label = "Failed questions", stat = "Sum", yAxis = "right" }],
       ]
     },
     {
@@ -100,7 +100,7 @@ locals {
       stat    = "Sum"
       period  = 86400
       lines   = []
-      metrics = [[local.own_metrics, "Differences", { label = "Different or not compared" }]]
+      metrics = [[local.metrics_namespace, "Differences", { label = "Different or not compared" }]]
     },
   ]
 

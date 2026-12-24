@@ -143,7 +143,7 @@ resource "aws_cloudwatch_log_metric_filter" "assistant" {
   pattern        = each.value.pattern
 
   metric_transformation {
-    namespace = local.own_metrics
+    namespace = local.metrics_namespace
     name      = each.key
     value     = each.value.value
   }
@@ -154,7 +154,7 @@ resource "aws_cloudwatch_metric_alarm" "assistant_budget" {
 
   alarm_name          = "${local.name}-assistant-budget"
   alarm_description   = "The assistant used 80% of its daily budget. Runbook: ${local.runbook}#assistant"
-  namespace           = local.own_metrics
+  namespace           = local.metrics_namespace
   metric_name         = "AssistantBudgetUsed"
   statistic           = "Maximum"
   comparison_operator = "GreaterThanOrEqualToThreshold"
@@ -171,7 +171,7 @@ resource "aws_cloudwatch_metric_alarm" "assistant_failures" {
 
   alarm_name          = "${local.name}-assistant-failures"
   alarm_description   = "The assistant couldn't answer 3 questions in an hour. Runbook: ${local.runbook}#assistant"
-  namespace           = local.own_metrics
+  namespace           = local.metrics_namespace
   metric_name         = "AssistantFailures"
   statistic           = "Sum"
   comparison_operator = "GreaterThanOrEqualToThreshold"
