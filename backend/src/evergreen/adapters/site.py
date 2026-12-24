@@ -1,9 +1,9 @@
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from http import HTTPStatus
 
 import requests
 
-from evergreen.canary.check import Session
 from evergreen.domain.records import Record
 
 NAME = {"User-Agent": "Evergreen canary"}
@@ -14,6 +14,12 @@ LONGEST_TEXT = 300
 
 class WrongAnswerError(Exception):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class Session:
+    token: str = field(repr=False)
+    cookies: Mapping[str, str] = field(repr=False)
 
 
 def check(answer: requests.Response) -> requests.Response:

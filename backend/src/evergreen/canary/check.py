@@ -1,10 +1,12 @@
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from time import monotonic, sleep
-from typing import Protocol
 from uuid import uuid4
 
+from evergreen.adapters.canary_table import Account, CanaryTable
+from evergreen.adapters.signed_events import SignedEvents
+from evergreen.adapters.site import Site
 from evergreen.clock import Clock
 from evergreen.domain.demo import day_of
 from evergreen.domain.plans import Feature
@@ -22,48 +24,16 @@ class CanaryError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
-class Session:
-    token: str = field(repr=False)
-    cookies: Mapping[str, str] = field(repr=False)
-
-
-@dataclass(frozen=True, slots=True)
-class Account:
-    customer_id: str
-    started_at: datetime
-    expires_at: datetime
-    cookies: Mapping[str, str] = field(repr=False)
-    heard_from_stripe: bool = False
-
-
-@dataclass(frozen=True, slots=True)
 class Checked:
     customer_id: str
     seconds: float
 
 
-class Site(Protocol):
-    def start(self) -> tuple[Record, Session]: ...
-    def come_back(self, cookies: Mapping[str, str]) -> Session | None: ...
-    def skip_a_day(self, token: str) -> None: ...
-    def ask(self, method: str, path: str, token: str) -> Record: ...
-
-
-class Events(Protocol):
-    def deliver(self, event: Record) -> None: ...
-
-
-class Accounts(Protocol):
-    def last(self) -> Account | None: ...
-    def save(self, account: Account) -> None: ...
-    def note_stripe(self, account: Account) -> None: ...
-
-
 @dataclass(frozen=True, slots=True)
 class Canary:
     site: Site
-    events: Events
-    accounts: Accounts
+    events: SignedEvents
+    accounts: CanaryTable
     clock: Clock
     api_version: str
     stripe_is_connected: bool
