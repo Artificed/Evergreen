@@ -1,7 +1,9 @@
 import json
+import re
 import time
 from collections.abc import Iterator
 from io import StringIO
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -29,6 +31,7 @@ from evergreen.domain.plans import PRO
 
 SECRET = "whsec_only_for_tests"  # noqa: S105
 FUNCTIONS = ("webhook", "processor", "publisher", "notifier", "watcher")
+SEARCHES = Path(__file__).parents[2] / "infrastructure/modules/evergreen/searches.tf"
 
 
 class Way:
@@ -123,3 +126,11 @@ def test_one_search_finds_all_that_happened_to_a_webhook(way: Way) -> None:
     assert [line["xray_trace_id"] for line in found] == [f"1-{name}" for name in FUNCTIONS]
     assert [line.get("stripe_customer") for line in found[:2]] == [CUSTOMER] * 2
     assert [line.get("customer_id") for line in found[1:]] == ["customer-1"] * 4
+
+
+def test_every_column_of_the_saved_search_has_a_value(way: Way) -> None:
+    way.go()
+
+    search = SEARCHES.read_text().partition('"One webhook" = ')[2]
+    columns = re.findall(r"fields @timestamp, (.*)", search)[0].split(", ")
+    assert set(columns) <= {name for line in way.log for name in line}

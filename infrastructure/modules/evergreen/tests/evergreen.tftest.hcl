@@ -847,7 +847,7 @@ run "a_preview_is_not_measured" {
   command = apply
 
   assert {
-    condition     = length(module.objective) == 0 && length(aws_cloudwatch_log_metric_filter.assistant) == 0 && length(aws_cloudwatch_dashboard.overview) == 0
+    condition     = length(module.objective) == 0 && length(aws_cloudwatch_log_metric_filter.assistant) == 0 && length(aws_cloudwatch_dashboard.overview) == 0 && length(aws_cloudwatch_query_definition.search) == 0
     error_message = "Every metric has a price, and nobody promises anything about a preview."
   }
 }
@@ -951,6 +951,28 @@ run "one_dashboard_shows_everything" {
       strcontains(one(aws_cloudwatch_dashboard.overview[*].dashboard_body), "IF((total_${name} - good_${name})")
     ])
     error_message = "The graph has to use the same calculation as the alarms."
+  }
+}
+
+run "one_search_finds_the_story_of_a_webhook" {
+  command = apply
+
+  variables {
+    environment      = "production"
+    environment_type = "production"
+  }
+
+  assert {
+    condition     = sort([for search in aws_cloudwatch_query_definition.search : search.name]) == tolist(["evergreen-production/Errors", "evergreen-production/One account", "evergreen-production/One webhook"])
+    error_message = "Staging's searches are in the same AWS account as others, so each name says where it looks."
+  }
+
+  assert {
+    condition = alltrue([
+      for search in aws_cloudwatch_query_definition.search :
+      toset(search.log_group_names) == toset([for function in local.functions : "/aws/lambda/${function.name}"])
+    ])
+    error_message = "The part of a story that happened in another function would be missing."
   }
 }
 
