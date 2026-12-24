@@ -117,6 +117,7 @@ run "names_carry_the_environment" {
         module.webhook.name,
         module.processor.name,
         module.publisher.name,
+        module.canary.name,
         module.cleanup.name,
         module.cleanup_schedule.name,
         module.collector.name,
@@ -668,7 +669,7 @@ run "a_preview_has_no_alarms" {
   command = apply
 
   assert {
-    condition     = length(concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished)) == 0
+    condition     = length(concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished)) == 0
     error_message = "Every alarm after the tenth has a price, and nobody gets the alerts of a preview."
   }
 
@@ -688,7 +689,7 @@ run "staging_sends_alerts" {
 
   assert {
     condition = alltrue([
-      for alarm in concat(aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished) :
+      for alarm in concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished) :
       alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
     ])
     error_message = "Every alarm has to send an alert."
@@ -707,6 +708,39 @@ run "staging_sends_alerts" {
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].threshold) == 3 && one(aws_cloudwatch_metric_alarm.cleanup[*].dimensions).FunctionName == module.cleanup.name
     error_message = "Lambda tries a failed run two more times, so the third failure is the last one."
+  }
+}
+
+run "a_preview_only_has_a_canary_for_the_pipeline" {
+  command = apply
+
+  assert {
+    condition     = length(module.canary_schedule) == 0
+    error_message = "Nobody watches a preview, so its canary only runs when the pipeline starts it."
+  }
+}
+
+run "the_canary_of_staging_runs_by_itself" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = one(module.canary_schedule[*].name) == "evergreen-staging-canary"
+    error_message = "The schedule belongs to the canary."
+  }
+
+  assert {
+    condition     = one(aws_cloudwatch_metric_alarm.canary[*].dimensions) == tomap({ FunctionName = "evergreen-staging-canary", Resource = "evergreen-staging-canary:live" })
+    error_message = "The runs that the pipeline starts to try a new release don't count."
+  }
+
+  assert {
+    condition     = one(aws_cloudwatch_metric_alarm.canary[*].insufficient_data_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
+    error_message = "A canary that doesn't run is a problem too."
   }
 }
 
@@ -783,7 +817,7 @@ run "every_function_takes_part_in_a_rollout" {
       for group, function in output.rollout.functions : group => function.name
       } == {
       for group in [
-        "api", "assistant", "cleanup", "collector", "notifier", "processor",
+        "api", "assistant", "canary", "cleanup", "collector", "notifier", "processor",
         "publisher", "refunder", "reminder", "timer", "watcher", "webhook",
       ] : group => "evergreen-pr-12-${group}"
     }

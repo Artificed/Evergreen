@@ -2,6 +2,7 @@ locals {
   functions = {
     api       = module.api
     assistant = module.assistant
+    canary    = module.canary
     cleanup   = module.cleanup
     collector = module.collector
     notifier  = module.notifier
