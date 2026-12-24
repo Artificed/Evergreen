@@ -21,7 +21,7 @@ resource "aws_cloudwatch_metric_alarm" "unpublished" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = local.unpublished
-  alarm_description   = "A message could not be published for an hour. Runbook: ${local.alerts}#unpublished"
+  alarm_description   = "A message could not be published for an hour. Runbook: ${local.runbook}#unpublished"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   statistic           = "Maximum"

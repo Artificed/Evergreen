@@ -4,7 +4,7 @@ locals {
   is_preview = var.environment_type == "preview"
   shares     = var.environment_type == "production" ? "production" : "nonproduction"
   openapi    = jsondecode(file("${var.artifacts}/openapi.json"))
-  alerts     = "https://github.com/Artificed/Evergreen/blob/main/docs/alerts.md"
+  runbook    = "https://github.com/Artificed/Evergreen/blob/main/docs/runbook.md"
 
   own_metrics = "Evergreen/${var.environment}"
 
@@ -90,7 +90,7 @@ module "events" {
   visibility_timeout_seconds = 6 * local.processor_timeout_seconds
   most_tries                 = 100
   alarm_topic_arns           = local.alarm_topic_arns
-  runbook_url                = "${local.alerts}#events-dead-letters"
+  runbook_url                = "${local.runbook}#events-dead-letters"
 }
 
 module "http_api" {

@@ -12,7 +12,7 @@ module "questions" {
   key_arn                    = data.aws_kms_key.data.arn
   visibility_timeout_seconds = local.assistant_timeout_seconds + 30
   alarm_topic_arns           = local.alarm_topic_arns
-  runbook_url                = "${local.alerts}#assistant"
+  runbook_url                = "${local.runbook}#assistant"
 }
 
 data "aws_iam_policy_document" "assistant" {
@@ -153,7 +153,7 @@ resource "aws_cloudwatch_metric_alarm" "assistant_budget" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = "${local.name}-assistant-budget"
-  alarm_description   = "The assistant has used 80% of the money for one day. Runbook: ${local.alerts}#assistant"
+  alarm_description   = "The assistant has used 80% of the money for one day. Runbook: ${local.runbook}#assistant"
   namespace           = local.own_metrics
   metric_name         = "AssistantBudgetUsed"
   statistic           = "Maximum"
@@ -170,7 +170,7 @@ resource "aws_cloudwatch_metric_alarm" "assistant_failures" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = "${local.name}-assistant-failures"
-  alarm_description   = "The assistant couldn't answer 3 questions within an hour. Runbook: ${local.alerts}#assistant"
+  alarm_description   = "The assistant couldn't answer 3 questions within an hour. Runbook: ${local.runbook}#assistant"
   namespace           = local.own_metrics
   metric_name         = "AssistantFailures"
   statistic           = "Sum"

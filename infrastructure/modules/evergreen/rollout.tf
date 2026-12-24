@@ -28,5 +28,5 @@ module "rollout" {
   release      = var.release
   step_by_step = !local.is_preview
   namespace    = local.own_metrics
-  runbook_url  = "${local.alerts}#rollout"
+  runbook_url  = "${local.runbook}#rollout"
 }

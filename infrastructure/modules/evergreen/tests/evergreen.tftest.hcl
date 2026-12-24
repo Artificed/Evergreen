@@ -246,7 +246,7 @@ run "every_alarm_sends_alerts" {
         aws_cloudwatch_metric_alarm.unpublished,
       ) :
       alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"]) &&
-      strcontains(alarm.alarm_description, "${local.alerts}#")
+      strcontains(alarm.alarm_description, "${local.runbook}#")
     ])
     error_message = "Every alarm has to send an alert with a link to its runbook."
   }
