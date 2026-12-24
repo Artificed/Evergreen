@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.cognito_users import CognitoUsers
-from evergreen.adapters.demo_limits import DemoLimits
+from evergreen.adapters.demo_table import DemoLimits
 from evergreen.adapters.stripe_customers import StripeDemoCustomers
 from evergreen.clock import Clock
 from evergreen.domain.customers import Customer

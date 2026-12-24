@@ -12,8 +12,7 @@ from evergreen.adapters.aws import FAIL_FAST, read_secret
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.dead_letters import DeadLetterQueue
-from evergreen.adapters.demo_limits import DemoLimits
-from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.demo_table import DemoLimits, DemoTable
 from evergreen.adapters.health_table import HealthTable
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.login_page import LoginPage
