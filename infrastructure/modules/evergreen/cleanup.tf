@@ -3,6 +3,8 @@ locals {
 }
 
 data "aws_iam_policy_document" "cleanup" {
+  source_policy_documents = [data.aws_iam_policy_document.read_secrets["cleanup"].json]
+
   statement {
     sid       = "DeleteUsers"
     actions   = ["cognito-idp:AdminDeleteUser", "cognito-idp:ListUsers"]
@@ -12,30 +14,6 @@ data "aws_iam_policy_document" "cleanup" {
       test     = "StringEquals"
       variable = "aws:ResourceTag/Environment"
       values   = [var.environment]
-    }
-  }
-
-  statement {
-    sid       = "ReadTheStripeKey"
-    actions   = ["ssm:GetParameter"]
-    resources = [local.api_key_arn]
-  }
-
-  statement {
-    sid       = "DecryptTheStripeKey"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["ssm.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = [local.api_key_arn]
     }
   }
 }

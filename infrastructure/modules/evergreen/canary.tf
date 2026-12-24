@@ -3,6 +3,8 @@ locals {
 }
 
 data "aws_iam_policy_document" "canary" {
+  source_policy_documents = [data.aws_iam_policy_document.read_secrets["canary"].json]
+
   statement {
     sid       = "UseCanaryAccount"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
@@ -36,30 +38,6 @@ data "aws_iam_policy_document" "canary" {
       test     = "StringEquals"
       variable = "kms:EncryptionContext:aws:dynamodb:tableName"
       values   = ["${local.name}-app"]
-    }
-  }
-
-  statement {
-    sid       = "ReadTheSigningSecret"
-    actions   = ["ssm:GetParameter"]
-    resources = [local.webhook_secret_arn]
-  }
-
-  statement {
-    sid       = "DecryptTheSigningSecret"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["ssm.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = [local.webhook_secret_arn]
     }
   }
 }

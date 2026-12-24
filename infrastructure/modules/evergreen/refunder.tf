@@ -7,6 +7,7 @@ data "aws_iam_policy_document" "refunder" {
   source_policy_documents = [
     data.aws_iam_policy_document.read_customers.json,
     data.aws_iam_policy_document.keep_failures.json,
+    data.aws_iam_policy_document.read_secrets["refunder"].json,
   ]
 
   statement {
@@ -48,30 +49,6 @@ data "aws_iam_policy_document" "refunder" {
       test     = "Null"
       variable = "dynamodb:LeadingKeys"
       values   = ["false"]
-    }
-  }
-
-  statement {
-    sid       = "ReadTheStripeKey"
-    actions   = ["ssm:GetParameter"]
-    resources = [local.refunder_key_arn]
-  }
-
-  statement {
-    sid       = "DecryptTheStripeKey"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["ssm.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = [local.refunder_key_arn]
     }
   }
 }

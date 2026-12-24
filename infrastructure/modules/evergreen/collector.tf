@@ -1,29 +1,8 @@
 data "aws_iam_policy_document" "collector" {
-  source_policy_documents = [data.aws_iam_policy_document.keep_failures.json]
-
-  statement {
-    sid       = "ReadTheStripeKey"
-    actions   = ["ssm:GetParameter"]
-    resources = [local.api_key_arn]
-  }
-
-  statement {
-    sid       = "DecryptTheStripeKey"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["ssm.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = [local.api_key_arn]
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.keep_failures.json,
+    data.aws_iam_policy_document.read_secrets["collector"].json,
+  ]
 }
 
 module "collector" {

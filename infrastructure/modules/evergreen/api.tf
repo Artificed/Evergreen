@@ -11,6 +11,8 @@ locals {
 }
 
 data "aws_iam_policy_document" "api" {
+  source_policy_documents = [data.aws_iam_policy_document.read_secrets["api"].json]
+
   dynamic "statement" {
     for_each = {
       ReadCustomers           = { actions = ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:Query"], rows = ["CUSTOMER#*"] }
@@ -181,30 +183,6 @@ data "aws_iam_policy_document" "api" {
       test     = "StringEquals"
       variable = "aws:ResourceTag/Environment"
       values   = [var.environment]
-    }
-  }
-
-  statement {
-    sid       = "ReadSecrets"
-    actions   = ["ssm:GetParameter"]
-    resources = local.api_secret_arns
-  }
-
-  statement {
-    sid       = "DecryptSecrets"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["ssm.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = local.api_secret_arns
     }
   }
 }
