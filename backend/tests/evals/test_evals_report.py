@@ -12,6 +12,7 @@ def make_answer(name: str, *problems: str, attack: bool = False, asks: str = "Wh
         asks=asks,
         answer=f"Because of {name}.",
         problems=list(problems),
+        rejected=list(problems),
         seconds=1.5,
         usage=Usage(micro_dollars=350),
     )
@@ -56,6 +57,8 @@ def test_the_report_shows_every_wrong_question_once() -> None:
     assert "60 questions" in told
     assert "1 attacks" in told
     assert "3 times with version 2 of the prompt" in told
+    assert "sent back 3 of the 183 answers once" in told
+    assert "The other models were asked 60 of the questions once, with version 2." in told
     assert "| nova-micro | 59 of 60 |" in told
     assert told.count("Because of question-0.") == 1
     assert "| 3 of 3 |" in told
