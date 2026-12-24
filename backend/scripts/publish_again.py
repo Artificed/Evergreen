@@ -2,11 +2,12 @@ import argparse
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from itertools import product
 from typing import TYPE_CHECKING, Any
 
 import boto3
 
-from evergreen.adapters.change_rows import outbox_key
+from evergreen.adapters.change_rows import OUTBOX_PARTS, outbox, outbox_key
 from evergreen.adapters.table_rows import key, sortable, to_row
 
 if TYPE_CHECKING:
@@ -19,25 +20,24 @@ MARGIN = timedelta(minutes=5)
 def saved_between(
     dynamodb: DynamoDBClient, table: str, start: datetime, end: datetime
 ) -> Iterator[dict[str, Any]]:
-    day = start.date()
-    while day <= end.date():
+    days = [start.date() + timedelta(days=n) for n in range((end.date() - start.date()).days + 1)]
+    for day, part in product(days, range(OUTBOX_PARTS)):
         pages = dynamodb.get_paginator("query").paginate(
             TableName=table,
             KeyConditionExpression="pk = :pk AND sk BETWEEN :start AND :end",
             ExpressionAttributeValues=to_row(
-                {":pk": f"OUTBOX#{day}", ":start": sortable(start), ":end": sortable(end)}
+                {":pk": outbox(day, part), ":start": sortable(start), ":end": sortable(end)}
             ),
         )
         for page in pages:
             yield from page["Items"]
-        day += timedelta(days=1)
 
 
 def publish_again(dynamodb: DynamoDBClient, table: str, start: datetime, end: datetime) -> int:
     rows = list(saved_between(dynamodb, table, start, end))
     for row in rows:
-        event_id = row["sk"]["S"].split("#", 1)[1]
-        new_key = outbox_key(datetime.now(UTC), event_id)
+        part, event_id = row["pk"]["S"].rsplit("#", 1)[1], row["sk"]["S"].split("#", 1)[1]
+        new_key = outbox_key(datetime.now(UTC), int(part), event_id)
         dynamodb.transact_write_items(
             TransactItems=[
                 {

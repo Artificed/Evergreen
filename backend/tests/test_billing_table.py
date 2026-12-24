@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -13,6 +14,7 @@ from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
+from evergreen.adapters.change_rows import OUTBOX_PARTS, outbox_part
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.domain.access import Banner, decide
 from evergreen.domain.changes import (
@@ -209,7 +211,7 @@ def test_a_change_is_one_row_for_each_thing_that_has_to_know(table: Table) -> No
     record = json.loads(json.dumps(change_record(change())))
     [message] = rows("OUTBOX#")
     assert (message["pk"], message["sk"]) == (
-        "OUTBOX#2026-12-22",
+        "OUTBOX#2026-12-22#9",
         "2026-12-22T10:30:00.123456+00:00#evt_1",
     )
     assert message["message"] == record
@@ -222,6 +224,13 @@ def test_a_change_is_one_row_for_each_thing_that_has_to_know(table: Table) -> No
 
     [event] = rows("EVENT#")
     assert (event["outcome"], event["done_at"]) == ("applied", NOW.isoformat())
+
+
+def test_the_messages_of_a_day_are_spread_over_all_parts() -> None:
+    found = Counter(outbox_part(f"customer-{number}") for number in range(1000))
+
+    assert sorted(found) == list(range(OUTBOX_PARTS))
+    assert max(found.values()) < 150
 
 
 def invoice_rows() -> dict[str, str]:
