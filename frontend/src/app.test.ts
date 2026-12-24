@@ -18,6 +18,7 @@ import {
   TODAY,
 } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
+import { device } from "@/testing/setup";
 import {
   lateEntries,
   lateInvoices,
@@ -44,6 +45,17 @@ describe("the start page", () => {
     await user.click(await button("Try the demo"));
     expect(await heading("You're on the Free plan")).toBeVisible();
     expect(api.sent.map(({ request }) => request)).toContain("POST /v1/demo/session");
+  });
+
+  it("says that the mouse can point at a day", async () => {
+    openPage("/", { signedIn: false });
+    expect(await screen.findByText(/Point at a day to see its plan\.$/)).toBeVisible();
+  });
+
+  it("doesn't mention pointing at a day on a touchscreen", async () => {
+    device.isTouch = true;
+    openPage("/", { signedIn: false });
+    expect(await screen.findByText("An example of a subscription, day by day")).toBeVisible();
   });
 
   it("leaves visitors where they went before the account was ready", async () => {

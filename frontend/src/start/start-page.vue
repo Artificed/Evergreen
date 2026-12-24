@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
-import { useTemplateRef } from "vue";
+import { computed, useTemplateRef } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { demoQuery } from "@/api/queries";
 import { withChat } from "@/assistant/chat";
 import StepChart from "@/chart/step-chart.vue";
 import { useArrival } from "@/lib/use-arrival";
+import { useMedia } from "@/lib/use-media";
 import { useTabTitle } from "@/lib/use-tab-title";
 import { EXAMPLE, EXAMPLE_BEGINS } from "@/start/example";
 import TryButton from "@/start/try-button.vue";
@@ -32,6 +33,12 @@ const CARDS = [
 
 const router = useRouter();
 const { data: isSignedIn } = useQuery(demoQuery);
+const isTouch = useMedia("(pointer: coarse)");
+const caption = computed(() =>
+  isTouch.value
+    ? "An example of a subscription, day by day"
+    : "An example of a subscription. Point at a day to see its plan.",
+);
 
 useArrival(useTemplateRef<HTMLHeadingElement>("heading"));
 useTabTitle(() => "Evergreen, a subscription you can fast forward");
@@ -59,12 +66,7 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
         </p>
       </div>
     </div>
-    <StepChart
-      :begins="EXAMPLE_BEGINS"
-      :days="EXAMPLE"
-      caption="An example of a subscription, day by day"
-      fit
-    />
+    <StepChart :begins="EXAMPLE_BEGINS" :caption="caption" :days="EXAMPLE" fit />
     <section class="pt-[clamp(2.75rem,5vw,4.25rem)]">
       <h2 class="text-section">What to do in the demo</h2>
       <ul class="mt-6.5 grid gap-x-10 gap-y-9 sm:grid-cols-2 xl:grid-cols-4">
