@@ -167,3 +167,24 @@ resource "aws_lambda_event_source_mapping" "events" {
 
   depends_on = [module.events]
 }
+
+resource "aws_cloudwatch_metric_alarm" "crashes" {
+  count = local.is_preview ? 0 : 1
+
+  alarm_name          = "${local.name}-crashes"
+  alarm_description   = "The function that applies Stripe's events stopped before it was done, three times within 15 minutes. Runbook: ${local.alerts}#crashes"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  statistic           = "Sum"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 3
+  period              = 900
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_topic_arns
+  ok_actions          = local.alarm_topic_arns
+
+  dimensions = {
+    FunctionName = module.processor.name
+  }
+}

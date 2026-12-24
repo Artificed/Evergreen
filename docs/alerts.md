@@ -65,6 +65,15 @@ aws sqs start-message-move-task --source-arn "$arn"
 
 An event is missing on that page when it stopped the whole function. The first command under [failures](#failures) shows its ID, with the name of this queue in it, and `One webhook` shows the rest.
 
+## crashes
+
+The function that applies Stripe's events has stopped before it was done, three times within 15 minutes. It ran out of time or memory, or it couldn't start. The events that it was working on come back every 3 minutes and stop it again, so fix the cause soon. This shows the last thing that each of these runs did, in the log group `/aws/lambda/evergreen-staging-processor`:
+
+```text
+filter message = "Ran out of time" or type = "platform.report" and record.status != "success"
+| display @timestamp, event_id, event_type, record.status, record.errorType, record.metrics.maxMemoryUsedMB
+```
+
 ## failures
 
 An email, a refund, the payment with a new card or a step of a late payment has failed for good. The customer's access is right. The message waits for 14 days:

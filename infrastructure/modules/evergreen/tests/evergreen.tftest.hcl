@@ -736,6 +736,7 @@ run "staging_sends_alerts" {
         aws_cloudwatch_metric_alarm.assistant_failures,
         aws_cloudwatch_metric_alarm.canary,
         aws_cloudwatch_metric_alarm.cleanup,
+        aws_cloudwatch_metric_alarm.crashes,
         aws_cloudwatch_metric_alarm.failures,
         aws_cloudwatch_metric_alarm.flood,
         aws_cloudwatch_metric_alarm.reconciler,
@@ -762,11 +763,17 @@ run "staging_sends_alerts" {
   }
 
   assert {
+    condition     = one(aws_cloudwatch_metric_alarm.crashes[*].dimensions).FunctionName == module.processor.name
+    error_message = "An event that stops the processor every time would only reach the dead-letter queue after hours."
+  }
+
+  assert {
     condition = local.alarms == tolist([
       "evergreen-staging-assistant-budget",
       "evergreen-staging-assistant-failures",
       "evergreen-staging-canary",
       "evergreen-staging-cleanup",
+      "evergreen-staging-crashes",
       "evergreen-staging-events-dead-letters",
       "evergreen-staging-failures",
       "evergreen-staging-flood",
