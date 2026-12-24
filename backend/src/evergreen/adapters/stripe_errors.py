@@ -3,7 +3,7 @@ from contextlib import contextmanager
 
 import stripe
 
-from evergreen.log import TemporaryError
+from evergreen.errors import TemporaryError
 
 
 class StripeFailedError(Exception):
@@ -14,15 +14,25 @@ class StripeBusyError(StripeFailedError, TemporaryError):
     pass
 
 
+class StripeDownError(StripeFailedError, TemporaryError):
+    pass
+
+
+def kind_of(error: stripe.StripeError) -> type[StripeFailedError]:
+    if isinstance(error, stripe.RateLimitError):
+        return StripeBusyError
+    if isinstance(error, stripe.APIConnectionError | stripe.APIError):
+        return StripeDownError
+    return StripeFailedError
+
+
 @contextmanager
 def without_details() -> Iterator[None]:
     try:
         yield
     except stripe.StripeError as error:
         facts = (type(error).__name__, error.http_status, error.code, error.request_id)
-        busy = isinstance(error, stripe.RateLimitError)
-        failure = StripeBusyError if busy else StripeFailedError
-        raise failure(" ".join(str(fact) for fact in facts if fact)) from None
+        raise kind_of(error)(" ".join(str(fact) for fact in facts if fact)) from None
 
 
 def unless_missing[T](ask: Callable[[], T]) -> T | None:

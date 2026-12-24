@@ -22,7 +22,8 @@ from evergreen.adapters.stripe_key import stripe_or_stand_in
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
 from evergreen.entry import entry
-from evergreen.log import TemporaryError, log_failure, logger
+from evergreen.errors import TemporaryError
+from evergreen.log import log_failure, logger
 from evergreen.processor.process import (
     Billing,
     CrashedOnPurposeError,
