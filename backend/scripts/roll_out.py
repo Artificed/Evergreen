@@ -62,13 +62,13 @@ class Rollout:
         self.alarms = alarms
 
     def run(self) -> None:
+        self.check_that_it_starts()
         live = {each: self.live_versions(each)[0] for each in self.release.functions}
         moving = {each: version for each, version in live.items() if version != each.version}
         if not moving:
             print("Every function already has this release.")
             return
 
-        self.check_that_it_starts()
         self.wait_for_quiet()
         self.move(moving)
         print(f"Release {self.release.commit} has all the traffic.")

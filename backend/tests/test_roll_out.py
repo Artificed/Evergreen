@@ -170,6 +170,16 @@ def test_a_release_that_does_not_start_gets_no_traffic(aws: Aws, roll: Callable[
     assert aws.aliases == everything_on("7")
 
 
+def test_the_first_release_with_all_the_traffic_still_has_to_start(
+    aws: Aws, roll: Callable[..., None]
+) -> None:
+    aws.aliases = everything_on("8")
+    aws.broken = {aws_name("api"): {"errorMessage": "No module named 'evergreen'"}}
+
+    with pytest.raises(SystemExit, match="evergreen-test-api: No module named"):
+        roll()
+
+
 @pytest.mark.parametrize("goes_back_by_itself", [True, False])
 def test_a_release_that_logs_an_error_goes_back(
     aws: Aws, roll: Callable[..., None], *, goes_back_by_itself: bool
@@ -260,7 +270,7 @@ def test_a_release_that_is_already_live_changes_nothing(
     roll()
 
     assert (aws.now, aws.deployments) == (0, [])
-    assert capsys.readouterr().out == "Every function already has this release.\n"
+    assert capsys.readouterr().out.splitlines()[-1] == "Every function already has this release."
 
 
 def test_a_preview_has_no_alarm_to_wait_for(aws: Aws, roll: Callable[..., None]) -> None:
