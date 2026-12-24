@@ -63,8 +63,9 @@ def test_the_next_question_waits_for_the_answer(shop: Shop) -> None:
     assert len(queued()) == len(shop.questions) == 1
 
 
-def test_a_demo_account_has_a_few_questions(shop: Shop) -> None:
-    use_up("CUSTOMER#demo-1", "NOW#ASSISTANT", asked=MOST_QUESTIONS)
+@pytest.mark.parametrize("asked", [MOST_QUESTIONS, MOST_QUESTIONS + 5])
+def test_a_demo_account_has_a_few_questions(shop: Shop, asked: int) -> None:
+    use_up("CUSTOMER#demo-1", "NOW#ASSISTANT", asked=asked)
 
     assert refused(ask(shop)) == (429, "question-limit")
     assert shop.api.call("GET", QUESTIONS, claims=GUEST).body == {"items": [], "left": 0}

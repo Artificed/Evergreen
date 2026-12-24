@@ -190,18 +190,18 @@ describe("asking the assistant", () => {
   });
 
   it.each([
-    [17, "This demo account can ask 3 more questions."],
-    [19, "This demo account can ask 1 more question."],
-    [20, "This demo account has used all of its 20 questions."],
+    [7, "This demo account can ask 3 more questions."],
+    [9, "This demo account can ask 1 more question."],
+    [10, "This demo account has used all of its 10 questions."],
   ])("counts down after %i questions", async (count, text) => {
     const questions = Array.from({ length: count }, (_, index) =>
       makeQuestion({ id: `question-${index}`, text: `Question ${index}` }),
     );
     await openChat({ me: onPro(), questions });
     expect(await screen.findByText(text)).toBeVisible();
-    expect(screen.queryAllByRole("textbox")).toHaveLength(count < 20 ? 1 : 0);
+    expect(screen.queryAllByRole("textbox")).toHaveLength(count < 10 ? 1 : 0);
     expect(screen.queryAllByRole("list", { name: "Questions to try" })).toHaveLength(
-      count < 20 ? 1 : 0,
+      count < 10 ? 1 : 0,
     );
   });
 

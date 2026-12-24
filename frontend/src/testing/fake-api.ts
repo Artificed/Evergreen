@@ -15,7 +15,7 @@ type Tools = "answer" | "forget" | "give" | "hold" | "refuse" | "sent" | "wait";
 type State = Partial<Omit<FakeApi, Tools>>;
 type Answer = { status: number; body: unknown; changes?: State };
 
-const MOST_QUESTIONS = 20;
+const MOST_QUESTIONS = 10;
 const DEMO = "demo-token";
 const OPERATOR = "operator-token";
 const PUBLIC = /^\/v1\/(session|demo\/session)/;

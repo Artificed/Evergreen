@@ -100,7 +100,7 @@ Status 409. The question doesn't wait for a person. Somebody answered it already
 
 ## question-limit
 
-Status 429. A demo account can ask the assistant 20 questions, and this one has used them all. `POST /v1/demo/session` starts a new account.
+Status 429. A demo account can ask the assistant 10 questions, and this one has used them all. `POST /v1/demo/session` starts a new account.
 
 ## question-not-found
 

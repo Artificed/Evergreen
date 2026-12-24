@@ -75,7 +75,8 @@ class QuestionTable(BillingTable):
 
     def questions_left(self, customer_id: str) -> int:
         counter = self._get(f"CUSTOMER#{customer_id}", ASSISTANT)
-        return MOST_QUESTIONS - int(counter["asked"]) if counter else MOST_QUESTIONS
+        asked = int(counter["asked"]) if counter else 0
+        return max(MOST_QUESTIONS - asked, 0)
 
     def question(self, customer_id: str, question_id: str) -> Record | None:
         return self._get(f"CUSTOMER#{customer_id}", f"{QUESTION}#{question_id}")
