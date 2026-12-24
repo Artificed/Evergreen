@@ -6,82 +6,11 @@ locals {
 }
 
 data "aws_iam_policy_document" "processor" {
-  source_policy_documents = [data.aws_iam_policy_document.read_secrets["processor"].json]
-
-  dynamic "statement" {
-    for_each = {
-      ReadEventsAndLookups = { action = "dynamodb:GetItem", rows = ["EVENT#*", "STRIPE#*"] }
-      ReadCustomers        = { action = "dynamodb:Query", rows = ["CUSTOMER#*"] }
-      MarkEvents           = { action = "dynamodb:UpdateItem", rows = ["EVENT#*"] }
-    }
-
-    content {
-      sid       = statement.key
-      actions   = [statement.value.action]
-      resources = [module.table.arn]
-
-      condition {
-        test     = "ForAllValues:StringLike"
-        variable = "dynamodb:LeadingKeys"
-        values   = statement.value.rows
-      }
-
-      condition {
-        test     = "Null"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["false"]
-      }
-    }
-  }
-
-  dynamic "statement" {
-    for_each = {
-      SaveChanges      = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*"] }
-      CountExperiments = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
-    }
-
-    content {
-      sid       = statement.key
-      actions   = [statement.value.action]
-      resources = [module.table.arn]
-
-      condition {
-        test     = "ForAnyValue:StringEquals"
-        variable = "dynamodb:EnclosingOperation"
-        values   = ["TransactWriteItems"]
-      }
-
-      condition {
-        test     = "ForAllValues:StringLike"
-        variable = "dynamodb:LeadingKeys"
-        values   = statement.value.rows
-      }
-
-      condition {
-        test     = "Null"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["false"]
-      }
-    }
-  }
-
-  statement {
-    sid       = "DecryptTable"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["dynamodb.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:aws:dynamodb:tableName"
-      values   = ["${local.name}-app"]
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.decrypt_table.json,
+    data.aws_iam_policy_document.read_secrets["processor"].json,
+    data.aws_iam_policy_document.use_rows["processor"].json,
+  ]
 
   statement {
     sid       = "TakeEventsFromTheQueue"

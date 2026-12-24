@@ -1,5 +1,8 @@
 data "aws_iam_policy_document" "reminder" {
-  source_policy_documents = [data.aws_iam_policy_document.save_steps.json]
+  source_policy_documents = [
+    data.aws_iam_policy_document.decrypt_table.json,
+    data.aws_iam_policy_document.use_rows["reminder"].json,
+  ]
 }
 
 module "reminder" {

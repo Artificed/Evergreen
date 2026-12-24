@@ -11,36 +11,10 @@ locals {
 }
 
 data "aws_iam_policy_document" "api" {
-  source_policy_documents = [data.aws_iam_policy_document.read_secrets["api"].json]
-
-  dynamic "statement" {
-    for_each = {
-      ReadCustomers           = { actions = ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:Query"], rows = ["CUSTOMER#*"] }
-      FindCustomersByStripeId = { actions = ["dynamodb:GetItem"], rows = ["STRIPE#*"] }
-      CountDemoAccounts       = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#DEMO#*"] }
-      ReserveAssistantBudget  = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#ASSISTANT#*"] }
-      ReadHealth              = { actions = ["dynamodb:GetItem", "dynamodb:Query"], rows = ["HEALTH", "RECONCILIATION"] }
-      SavePlanChanges         = { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], rows = ["CHANGE#*"] }
-    }
-
-    content {
-      sid       = statement.key
-      actions   = statement.value.actions
-      resources = [module.table.arn]
-
-      condition {
-        test     = "ForAllValues:StringLike"
-        variable = "dynamodb:LeadingKeys"
-        values   = statement.value.rows
-      }
-
-      condition {
-        test     = "Null"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["false"]
-      }
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.read_secrets["api"].json,
+    data.aws_iam_policy_document.use_rows["api"].json,
+  ]
 
   statement {
     sid       = "ReadLists"
@@ -82,37 +56,6 @@ data "aws_iam_policy_document" "api" {
     sid       = "DescribeWorkflows"
     actions   = ["states:DescribeExecution"]
     resources = ["${replace(local.late_payments_arn, ":stateMachine:", ":execution:")}:*"]
-  }
-
-  dynamic "statement" {
-    for_each = {
-      SaveCustomers   = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*", "STRIPE#*"] }
-      UpdateQuestions = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
-    }
-
-    content {
-      sid       = statement.key
-      actions   = [statement.value.action]
-      resources = [module.table.arn]
-
-      condition {
-        test     = "ForAnyValue:StringEquals"
-        variable = "dynamodb:EnclosingOperation"
-        values   = ["TransactWriteItems"]
-      }
-
-      condition {
-        test     = "ForAllValues:StringLike"
-        variable = "dynamodb:LeadingKeys"
-        values   = statement.value.rows
-      }
-
-      condition {
-        test     = "Null"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["false"]
-      }
-    }
   }
 
   statement {

@@ -3,75 +3,11 @@ locals {
 }
 
 data "aws_iam_policy_document" "reconciler" {
-  source_policy_documents = [data.aws_iam_policy_document.read_secrets["reconciler"].json]
-
-  dynamic "statement" {
-    for_each = {
-      ListCustomers = { action = "dynamodb:Query", on = module.table.lists_arn, rows = ["CUSTOMERS"] }
-      ReadCustomers = { action = "dynamodb:Query", on = module.table.arn, rows = ["CUSTOMER#*"] }
-      LookForRows   = { action = "dynamodb:GetItem", on = module.table.arn, rows = ["CUSTOMER#*", "STRIPE#*"] }
-    }
-
-    content {
-      sid       = statement.key
-      actions   = [statement.value.action]
-      resources = [statement.value.on]
-
-      condition {
-        test     = "ForAllValues:StringLike"
-        variable = "dynamodb:LeadingKeys"
-        values   = statement.value.rows
-      }
-
-      condition {
-        test     = "Null"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["false"]
-      }
-    }
-  }
-
-  statement {
-    sid       = "SaveCorrections"
-    actions   = ["dynamodb:PutItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAnyValue:StringEquals"
-      variable = "dynamodb:EnclosingOperation"
-      values   = ["TransactWriteItems"]
-    }
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CUSTOMER#*", "OUTBOX#*", "RECONCILIATION", "STRIPE#*"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
-
-  statement {
-    sid       = "DecryptTable"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["dynamodb.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:aws:dynamodb:tableName"
-      values   = ["${local.name}-app"]
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.decrypt_table.json,
+    data.aws_iam_policy_document.read_secrets["reconciler"].json,
+    data.aws_iam_policy_document.use_rows["reconciler"].json,
+  ]
 }
 
 module "reconciler" {

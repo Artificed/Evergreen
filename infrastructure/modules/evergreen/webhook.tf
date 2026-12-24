@@ -4,43 +4,11 @@ locals {
 }
 
 data "aws_iam_policy_document" "webhook" {
-  source_policy_documents = [data.aws_iam_policy_document.read_secrets["webhook"].json]
-
-  statement {
-    sid       = "StoreEvents"
-    actions   = ["dynamodb:UpdateItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["EVENT#*"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
-
-  statement {
-    sid       = "DecryptTable"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["dynamodb.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:aws:dynamodb:tableName"
-      values   = ["${local.name}-app"]
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.decrypt_table.json,
+    data.aws_iam_policy_document.read_secrets["webhook"].json,
+    data.aws_iam_policy_document.use_rows["webhook"].json,
+  ]
 
   statement {
     sid       = "QueueEvents"
