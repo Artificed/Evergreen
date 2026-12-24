@@ -28,7 +28,7 @@ from evergreen.domain.reconciliation import Difference, Report
 
 OTHER_ADDRESS = "198.51.100.7"
 PUBLIC = {
-    "hello",
+    "version",
     "start_demo",
     "refresh_session",
     "start_login",
@@ -104,7 +104,7 @@ class Someone:
 type Tries = list[dict[str, Any]]
 
 TRIES: dict[str, Callable[[Someone], Tries]] = {
-    "hello": lambda _: [{}],
+    "version": lambda _: [{}],
     "start_demo": lambda other: [{}, {"headers": {"idempotency-key": other.key}}],
     **dict.fromkeys(
         ("refresh_session", "start_login", "refresh_login", "end_login"), lambda _: [{}]

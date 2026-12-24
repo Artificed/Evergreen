@@ -22,7 +22,6 @@ from evergreen.api.models import (
     ExperimentState,
     FailPaymentResult,
     FeatureAccess,
-    Hello,
     InboxPage,
     InvoicePage,
     Me,
@@ -34,6 +33,7 @@ from evergreen.api.models import (
     TimelinePage,
     TimeRequest,
     TimeResult,
+    Version,
     feature_access,
 )
 from evergreen.api.once import Once
@@ -48,13 +48,9 @@ v1 = APIRouter(prefix="/v1")
 SavedId = Annotated[str, Path(max_length=255, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
-@v1.get("/hello", openapi_extra=PUBLIC)
-def hello() -> Hello:
-    return Hello(
-        message="Hello from Evergreen",
-        environment=os.environ["ENVIRONMENT"],
-        release=os.environ["RELEASE"],
-    )
+@v1.get("/version", openapi_extra=PUBLIC)
+def version() -> Version:
+    return Version(environment=os.environ["ENVIRONMENT"], release=os.environ["RELEASE"])
 
 
 @v1.post("/demo/session", status_code=HTTPStatus.CREATED, openapi_extra=PUBLIC)

@@ -274,7 +274,7 @@ def test_a_demo_login_with_a_second_factor_is_over(
 
 @pytest.mark.parametrize("key", ["rk_live_1", "sk_live_1", "a placeholder"])
 def test_the_api_refuses_to_start_without_a_sandbox_key(api: Api, key: str) -> None:
-    assert api.call("GET", "/v1/hello").status == 200
+    assert api.call("GET", "/v1/version").status == 200
     save_parameter(STRIPE_KEY, key)
 
     with pytest.raises(NotASandboxKeyError):
@@ -286,7 +286,7 @@ def test_everything_without_stripe_works_before_the_key_is_saved(api: Api) -> No
     save_parameter(STRIPE_KEY, "not saved yet")
     api.module = load("api")
 
-    assert api.call("GET", "/v1/hello").status == 200
+    assert api.call("GET", "/v1/version").status == 200
     assert api.call("GET", "/v1/me", claims=claims).status == 200
     answer = api.call("POST", "/v1/portal", claims=claims)
     assert (answer.status, answer.body["type"]) == (503, problem("billing-unavailable"))

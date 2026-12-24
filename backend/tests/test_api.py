@@ -13,18 +13,14 @@ from evergreen.domain.refusals import Refusal
 ERRORS = Path(__file__).parents[2] / "docs" / "errors.md"
 
 
-def test_hello_says_which_environment_and_release_answered(api: Api) -> None:
-    answer = api.call("GET", "/v1/hello")
+def test_version_says_which_environment_and_release_answered(api: Api) -> None:
+    answer = api.call("GET", "/v1/version")
 
     assert answer.status == 200
-    assert answer.body == {
-        "message": "Hello from Evergreen",
-        "environment": "test",
-        "release": "abc123",
-    }
+    assert answer.body == {"environment": "test", "release": "abc123"}
 
 
-@pytest.mark.parametrize(("method", "path"), [("GET", "/v1/nothing"), ("DELETE", "/v1/hello")])
+@pytest.mark.parametrize(("method", "path"), [("GET", "/v1/nothing"), ("DELETE", "/v1/version")])
 def test_an_unknown_route_is_a_problem_with_the_request_id(
     api: Api, method: str, path: str
 ) -> None:
@@ -74,7 +70,7 @@ def test_every_route_starts_with_the_version() -> None:
 
 
 def test_operations_are_named_after_their_function() -> None:
-    assert app.openapi()["paths"]["/v1/hello"]["get"]["operationId"] == "hello"
+    assert app.openapi()["paths"]["/v1/version"]["get"]["operationId"] == "version"
 
 
 def test_every_post_that_must_not_happen_twice_accepts_an_idempotency_key() -> None:

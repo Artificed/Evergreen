@@ -345,23 +345,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/hello": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Hello */
-        get: operations["hello"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/inbox": {
         parameters: {
             query?: never;
@@ -576,6 +559,23 @@ export interface paths {
         };
         /** Timeline */
         get: operations["timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Version */
+        get: operations["version"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1015,15 +1015,6 @@ export interface components {
             feature: components["schemas"]["Feature"];
             /** Read Only */
             read_only: boolean;
-        };
-        /** Hello */
-        Hello: {
-            /** Environment */
-            environment: string;
-            /** Message */
-            message: string;
-            /** Release */
-            release: string;
         };
         /** InboxPage */
         InboxPage: {
@@ -1518,6 +1509,13 @@ export interface components {
              * @description Where the test clock moves to
              */
             moving_to: string;
+        };
+        /** Version */
+        Version: {
+            /** Environment */
+            environment: string;
+            /** Release */
+            release: string;
         };
         /** WaitingRequest */
         WaitingRequest: {
@@ -2489,46 +2487,6 @@ export interface operations {
             };
         };
     };
-    hello: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Hello"];
-                };
-            };
-            /** @description What went wrong, in the format of RFC 9457 */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": {
-                        detail: string;
-                        errors?: {
-                            field: string;
-                            message: string;
-                        }[];
-                        request_id: string;
-                        status: number;
-                        title: string;
-                        /** Format: uri */
-                        type: string;
-                    };
-                };
-            };
-        };
-    };
     inbox: {
         parameters: {
             query?: {
@@ -3103,6 +3061,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimelinePage"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        detail: string;
+                        errors?: {
+                            field: string;
+                            message: string;
+                        }[];
+                        request_id: string;
+                        status: number;
+                        title: string;
+                        /** Format: uri */
+                        type: string;
+                    };
+                };
+            };
+        };
+    };
+    version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
                 };
             };
             /** @description What went wrong, in the format of RFC 9457 */

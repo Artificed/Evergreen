@@ -43,8 +43,7 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Hello(Answer):
-    message: str
+class Version(Answer):
     environment: str
     release: str
 
