@@ -179,6 +179,18 @@ data "aws_iam_policy_document" "drift_site" {
     actions   = local.site_read_actions.page_buckets
     resources = values(local.page_buckets)
   }
+
+  statement {
+    sid       = "ReadFirewalls"
+    actions   = local.firewall_read_actions
+    resources = ["arn:aws:wafv2:${local.regional}:global/webacl/evergreen-*/*"]
+  }
+
+  statement {
+    sid       = "PlansOnlyAcceptAllResources"
+    actions   = ["pricingplanmanager:GetSubscription"]
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_role_policy" "drift_site" {

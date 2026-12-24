@@ -105,10 +105,11 @@ run "an_environment_can_only_reach_its_own_resources" {
           data.aws_iam_policy_document.deploy_workflows[environment].statement,
           data.aws_iam_policy_document.deploy_rollouts[environment].statement,
           try(data.aws_iam_policy_document.deploy_monitoring[environment].statement, []),
+          try(data.aws_iam_policy_document.deploy_firewall[environment].statement, []),
           data.aws_iam_policy_document.environment_boundary[environment].statement,
         ) : "${environment} ${statement.sid}"
         if anytrue([
-          for action in statement.actions : can(regex("^(cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|logs|scheduler|sqs|ssm|states):", action))
+          for action in statement.actions : can(regex("^(cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|logs|pricingplanmanager|scheduler|sqs|ssm|states|wafv2):", action))
           ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
@@ -136,6 +137,8 @@ run "an_environment_can_only_reach_its_own_resources" {
       "production UseTheRolloutsThatAwsOffers",
       "production StoppingARolloutOnlyAcceptsAllResources",
       "production SavedQueriesOnlyAcceptAllResources",
+      "production UseTheRulesThatAwsKeepsUpToDate",
+      "production PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne",
       "production TheseOnlyAcceptAllResources",
       "production CodeDeployAsksForEveryAlarm",
       "staging ReadTriggerTags",
@@ -146,6 +149,8 @@ run "an_environment_can_only_reach_its_own_resources" {
       "staging UseTheRolloutsThatAwsOffers",
       "staging StoppingARolloutOnlyAcceptsAllResources",
       "staging SavedQueriesOnlyAcceptAllResources",
+      "staging UseTheRulesThatAwsKeepsUpToDate",
+      "staging PlansOnlyAcceptAllResourcesAndNobodyMayApproveAPaidOne",
       "staging TheseOnlyAcceptAllResources",
       "staging CodeDeployAsksForEveryAlarm",
     ]
