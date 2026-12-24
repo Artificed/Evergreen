@@ -73,7 +73,8 @@ class Account:
 
     @property
     def credit(self) -> int:
-        return credit_left(self.invoices)
+        due = self.subscription and self.subscription.due_invoice
+        return credit_left(self.invoices) - (due.total - due.amount_due if due else 0)
 
     def refundable(self, invoice: Invoice) -> int:
         return refundable(invoice.id, self.invoices, self.refunds)
@@ -137,7 +138,9 @@ def about_next_payment(account: Account, subscription: Subscription) -> Iterator
         yield f"After that payment, {dollars(left)} of the credit is left."
         yield from about_the_end_of_the_credit(credit, monthly, subscription)
     else:
-        yield f"It's paid until {ends}. The next payment of {dollars(monthly)} is on {ends}."
+        yield f"It's paid until {ends}. The next payment of {dollars(due)} is on {ends}."
+        if credit < 0:
+            yield f"{dollars(-credit)} of it is still open from an earlier change."
     yield from about_a_year(credit, 12 * monthly)
     yield f"If the customer cancels today, nothing {'' if trial else 'more '}is charged."
     yield f"Everything still works until {ends} then, and after that the account is on {FREE.name}."

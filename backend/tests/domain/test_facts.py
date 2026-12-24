@@ -229,6 +229,30 @@ def test_a_credit_that_is_smaller_than_the_next_payment() -> None:
     assert "used up" not in told
 
 
+def test_a_few_cents_that_were_never_charged_are_part_of_the_next_payment() -> None:
+    account = ACCOUNTS["credit"]
+    change, payment = account.invoices
+    small = replace(change, total=12, amount_due=0, amount_paid=0)
+    told = facts(replace(account, invoices=(small, payment)))
+    assert (
+        "The next payment of $10.12 is on 8 February 2027.\n"
+        "$0.12 of it is still open from an earlier change.\n"
+    ) in told
+    assert "$0.12, nothing was charged" in told
+
+
+@pytest.mark.parametrize(
+    ("due", "left"),
+    [(0, "A credit of $20.64 is left from an earlier change."), (1000, "A credit of $30.64 is")],
+)
+def test_the_payment_of_a_new_month_uses_the_credit_first(due: int, left: str) -> None:
+    account = ACCOUNTS["credit"]
+    started = replace(ACTIVE, due_invoice=DueInvoice(1000, due, on("2027-01-12")))
+    told = facts(replace(account, customer=replace(account.customer, state=State(started))))
+    assert f"Its payment of ${due / 100:.2f} is charged within an hour." in told
+    assert left in told
+
+
 def test_a_credit_also_pays_after_a_trial() -> None:
     account = ACCOUNTS["credit"]
     told = facts(replace(account, customer=replace(account.customer, state=State(TRIAL))))
