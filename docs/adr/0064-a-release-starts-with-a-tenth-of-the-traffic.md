@@ -20,7 +20,7 @@ For what counts as broken:
 
 ## Choice
 
-Every release is a new version of each function, next to the old one. Everything that starts a function uses its alias `live`, which still leads to the old version. The pipeline first starts each new version once without any traffic, which finds missing files and settings. CodeDeploy then moves 10% of the traffic and the rest after 5 minutes.
+Every release is a new version of each function, next to the old one. Everything that starts a function uses its alias `live`, which still leads to the old version. The pipeline first starts each new version once without any traffic, which finds missing files and settings. CodeDeploy then moves 10% of the traffic and the rest after 5 minutes. All that time, [the canary](0065-a-canary-visits-like-a-customer.md) of the new release uses the site, so there are requests even when nobody visits it.
 
 Every line of the logs has the release that wrote it, and a metric counts the errors of each release. One alarm watches the errors of the new one, and the first error brings all functions back together, so two releases never stay mixed. The errors of the old release don't count, because otherwise a broken release would stop the one that fixes it. The alarm also sees what Lambda doesn't count as an error, like a webhook that got a 500 as its answer. A problem that passes by itself, like Stripe being busy with a customer for a moment, is only a warning and doesn't stop a release.
 

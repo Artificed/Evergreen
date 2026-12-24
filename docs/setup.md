@@ -92,7 +92,7 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 
 ## 3. Stripe
 
-All environments [share one Stripe sandbox](adr/0055-every-environment-shares-one-stripe-sandbox.md), because an environment skips the events of customers that it doesn't know. Without a sandbox an environment still runs, but it answers every webhook with a 400 and nobody can start a demo account.
+All environments [share one Stripe sandbox](adr/0055-every-environment-shares-one-stripe-sandbox.md), because an environment skips the events of customers that it doesn't know. Without a sandbox nobody can start a demo account, and a deployment fails in its last step, because [the canary](adr/0065-a-canary-visits-like-a-customer.md) needs one.
 
 Create the sandbox in the Stripe Dashboard and open its [retry settings](https://dashboard.stripe.com/revenue_recovery/retries). When all retries for a payment fail, the subscription should be canceled.
 
@@ -106,7 +106,7 @@ Each script below asks for a key of that sandbox without showing it, and refuses
 | `save-stripe-key` for the refunder | Write for Credit Notes (`credit_note_write`) |
 | `connect-stripe` | Write for Webhook Endpoints (`webhook_write`) |
 
-Run them in this order. All of them except the first also need AWS.
+Run them in this order. All of them except the first also need AWS. The keys have to be there before the first deployment, and `connect-stripe` comes after it, because it looks for the address of the API. Until then the canary waits for an event that Stripe can't send yet, so the first deployment of staging and production stops in its last step. Run the failed job again after `connect-stripe`.
 
 ```sh
 docker compose run --rm create-catalog

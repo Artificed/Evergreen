@@ -26,6 +26,7 @@ Everything about billing is in one DynamoDB table for each environment, like `ev
 | Which customers are there, newest first? | Operator page | Phase 6 |
 | Which events failed three times, for everybody or for one customer? | Operator page | Phase 6 |
 | Which refunds and questions wait for a person? | Operator page | Phase 7 |
+| Which demo account does the canary have, and how does it come back to it? | Canary | Phase 8 |
 
 ## Keys
 
@@ -50,6 +51,7 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 | Money that the assistant used on a day | `LIMIT#ASSISTANT#<day>` | `EVERYONE` | Built |
 | Lookup by a Stripe ID | `STRIPE#<customer or clock ID>` | `STRIPE` | Built |
 | Message for the event bus | `OUTBOX#<day>` | `<time>#<event ID>` | Built |
+| Demo account of the canary | `CANARY` | `ACCOUNT` | Built |
 
 - An event ID is either from Stripe, like `evt_1`, or from Evergreen, like `late_payment_reminder_in_1`.
 - One query for everything that starts with `NOW#` answers the access check.
@@ -58,6 +60,7 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 - The lookup is a row and not an index, because an index is updated a moment later than the table. A customer's first event could arrive in that moment.
 - Previews and the lock have a key of their own, so the API may write them without a permission for the rows of a customer. It may only write those in the transaction that adds a new customer.
 - The late payment workflow always asks about one customer, so the waits of a customer are stored together and need no index.
+- [The canary](adr/0065-a-canary-visits-like-a-customer.md) keeps its cookies in its row, like a browser, and whether Stripe's event about the skipped day has arrived.
 
 ## Lists
 

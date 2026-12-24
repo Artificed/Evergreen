@@ -4,7 +4,7 @@ The step "Shift the traffic to this release" failed in the pipeline. The new rel
 
 ## 1. Find the error
 
-The log of the failed step shows what stopped the release. When it says that the release doesn't start, the function's name and its error are in the next lines, and no customer ever reached it.
+The log of the failed step shows what stopped the release. When it says that the release doesn't start, the function's name and its error are in the next lines, and no customer ever reached it. When it says that the canary failed, the text after it names the step that didn't work, and [its runbook](canary.md) explains each of them.
 
 For everything else, open CloudWatch Logs Insights, pick all log groups that start with `/aws/lambda/evergreen-staging-`, and search for the errors of the new release:
 

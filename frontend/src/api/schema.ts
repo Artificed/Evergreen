@@ -846,11 +846,11 @@ export interface components {
             resource_id: string | null;
             /**
              * Source
-             * @description Who did it, an event from Stripe or a step of Evergreen
+             * @description An event from Stripe, a step of Evergreen, or the comparison with Stripe
              * @default stripe
              * @enum {string}
              */
-            source: "stripe" | "evergreen";
+            source: "stripe" | "evergreen" | "reconciliation";
             /** Type */
             type: string;
         };

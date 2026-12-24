@@ -45,6 +45,7 @@ run "every_role_can_only_do_its_own_work" {
     condition = {
       for role, policy in {
         assistant     = data.aws_iam_policy_document.assistant.json
+        canary        = data.aws_iam_policy_document.canary.json
         collector     = data.aws_iam_policy_document.collector.json
         late_payments = data.aws_iam_policy_document.late_payments.json
         notifier      = data.aws_iam_policy_document.notifier.json
@@ -68,6 +69,7 @@ run "every_role_can_only_do_its_own_work" {
         "sqs:GetQueueAttributes",
         "sqs:ReceiveMessage",
       ])
+      canary    = tolist(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "kms:Decrypt", "ssm:GetParameter"])
       collector = tolist(["kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage", "ssm:GetParameter"])
       late_payments = tolist([
         "kms:Decrypt",
@@ -125,6 +127,7 @@ run "every_role_can_only_do_its_own_work" {
       for sid, resources in merge([
         for policy in [
           data.aws_iam_policy_document.assistant.json,
+          data.aws_iam_policy_document.canary.json,
           data.aws_iam_policy_document.collector.json,
           data.aws_iam_policy_document.late_payments.json,
           data.aws_iam_policy_document.notifier.json,
@@ -171,6 +174,7 @@ run "every_role_only_reaches_its_own_rows" {
     condition = {
       for role, policy in {
         assistant = data.aws_iam_policy_document.assistant.json
+        canary    = data.aws_iam_policy_document.canary.json
         notifier  = data.aws_iam_policy_document.notifier.json
         refunder  = data.aws_iam_policy_document.refunder.json
         reminder  = data.aws_iam_policy_document.save_steps.json
@@ -193,6 +197,7 @@ run "every_role_only_reaches_its_own_rows" {
         "dynamodb:UpdateItem CUSTOMER#*",
         "dynamodb:UpdateItem LIMIT#ASSISTANT#*",
       ])
+      canary   = tolist(["dynamodb:GetItem CANARY", "dynamodb:PutItem CANARY", "dynamodb:UpdateItem CANARY"])
       notifier = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
       refunder = tolist(["dynamodb:GetItem CUSTOMER#*", "dynamodb:PutItem CUSTOMER#*", "dynamodb:Query CUSTOMER#*"])
       reminder = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
@@ -206,6 +211,7 @@ run "every_role_only_reaches_its_own_rows" {
     condition = alltrue(flatten([
       for policy in [
         data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.canary.json,
         data.aws_iam_policy_document.refunder.json,
         data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
