@@ -157,9 +157,10 @@ def time_table(found: Found, sent: Record) -> Iterator[str]:
 
 
 def problems(found: Found, judged: Judged, sent: Record, dead: int) -> Iterator[str]:
+    stored = len(found.seconds) + found.not_applied
     counts = {
         "webhooks weren't accepted": sent["lost"],
-        "accepted events are missing": sent["accepted"] - len(found.seconds) - found.not_applied,
+        "accepted events are missing": max(0, sent["accepted"] - stored),
         "events weren't applied": found.not_applied,
         "messages are in the dead-letter queue": dead,
         "customers don't have the plan they paid for": judged.wrong_plan,
