@@ -37,6 +37,7 @@ const confirm = () =>
       <AlertDialogOverlay class="fixed inset-0 bg-ink/55" />
       <AlertDialogContent
         class="fixed inset-x-4 bottom-4 mx-auto max-w-md animate-appear rounded-panel bg-paper p-6 motion-reduce:animate-none sm:top-1/4 sm:bottom-auto"
+        @escape-key-down="cancel.isPending && $event.preventDefault()"
       >
         <AlertDialogTitle class="text-section">Cancel {{ name }}?</AlertDialogTitle>
         <AlertDialogDescription class="mt-3">
@@ -48,7 +49,7 @@ const confirm = () =>
             Cancel {{ name }}
           </ActionButton>
           <AlertDialogCancel as-child>
-            <ActionButton look="plain">Keep {{ name }}</ActionButton>
+            <ActionButton :disabled="cancel.isPending" look="plain">Keep {{ name }}</ActionButton>
           </AlertDialogCancel>
         </div>
         <ErrorText :error="cancel.error" />

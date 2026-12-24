@@ -746,6 +746,20 @@ describe("another plan", () => {
     expect(dialog.textContent.includes("This month is still billed.")).toBe(isBilled);
   });
 
+  it("keeps the question open while the plan is being cancelled", async () => {
+    const { user, api } = openPage("/account/plan", { me: onPro() });
+    api.give("POST /v1/subscription/cancel", { ends_at: RENEWS });
+    const answer = api.hold("POST /v1/subscription/cancel");
+    await user.click(await button("Cancel Pro"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
+    await user.click(dialog.getByRole("button", { name: "Keep Pro" }));
+    await user.keyboard("{Escape}");
+    expect(dialog.getByRole("button", { name: "Cancelling…" })).toBeVisible();
+    answer();
+    expect(await screen.findByText("Stripe is cancelling Pro…")).toBeVisible();
+  });
+
   describe("when Stripe's message is there before the page has looked", () => {
     it("goes back to the account after a cancellation", async () => {
       const { user, api } = openPage("/account/plan", { me: onPro() });
