@@ -23,7 +23,12 @@ from tables import TABLE, Table, create_table
 
 from evergreen.adapters.event_store import DynamoEventStore
 from evergreen.adapters.stripe_billing import StripeBilling
-from evergreen.adapters.stripe_client import API_VERSION, STAND_IN_KEY, connect, stripe_or_stand_in
+from evergreen.adapters.stripe_client import (
+    API_VERSION,
+    FAKE_STRIPE_KEY,
+    client_from_settings,
+    connect,
+)
 from evergreen.adapters.stripe_events import read_event
 from evergreen.domain.customers import Customer, Latest, next_state
 from evergreen.domain.events import HANDLED_EVENTS, StripeEvent
@@ -98,7 +103,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def billing() -> StripeBilling:
-    client = connect(STAND_IN_KEY, FakeStripeClient(), ADDRESS)
+    client = connect(FAKE_STRIPE_KEY, FakeStripeClient(), ADDRESS)
     return StripeBilling(lambda: client)
 
 
@@ -169,8 +174,8 @@ def test_fake_stripe_has_nothing_for_other_customers(billing: StripeBilling) -> 
     ("key", "method", "path", "status"),
     [
         ("sk_test_of_somebody_else", "get", "/v1/invoices", 401),
-        (STAND_IN_KEY, "post", "/v1/invoices", 404),
-        (STAND_IN_KEY, "get", "/v1/refunds", 404),
+        (FAKE_STRIPE_KEY, "post", "/v1/invoices", 404),
+        (FAKE_STRIPE_KEY, "get", "/v1/refunds", 404),
     ],
 )
 def test_fake_stripe_refuses_other_requests(key: str, method: str, path: str, status: int) -> None:
@@ -183,9 +188,9 @@ def test_load_test_never_asks_the_real_stripe(monkeypatch: pytest.MonkeyPatch) -
     http = FakeStripeClient()
     monkeypatch.setattr("stripe.ca_bundle_path", "only for Stripe")
     monkeypatch.setattr("evergreen.adapters.stripe_client.RequestsClient", lambda **_: http)
-    settings = {"STRIPE_KEY_PARAMETER": "a/real/key", "STRIPE_STAND_IN_URL": ADDRESS}
+    settings = {"STRIPE_KEY_PARAMETER": "a/real/key", "FAKE_STRIPE_URL": ADDRESS}
 
-    client = stripe_or_stand_in(settings, None, TimeLeft())()  # type: ignore[arg-type]
+    client = client_from_settings(settings, None, TimeLeft())()  # type: ignore[arg-type]
     client.v1.invoices.list({"customer": LoadCustomer(RUN, 1).stripe_id})
 
     assert set(http.asked) == {ADDRESS}

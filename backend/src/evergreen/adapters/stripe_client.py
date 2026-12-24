@@ -16,7 +16,7 @@ from evergreen.time_left import TimeLeft
 API_VERSION = "2026-11-18.endive"
 SANDBOX_KEYS = ("sk_test_", "rk_test_")
 NOT_SAVED_YET = "not saved yet"
-STAND_IN_KEY = "sk_test_stand_in"
+FAKE_STRIPE_KEY = "sk_test_fake"
 CONNECT_SECONDS = 2
 READ_SECONDS = 5
 SECONDS_TO_SAVE = 2
@@ -101,12 +101,12 @@ def client_from_parameter(
     return client
 
 
-def stripe_or_stand_in(
+def client_from_settings(
     settings: Mapping[str, str], parameters: SSMProvider, time_left: TimeLeft
 ) -> Callable[[], StripeClient]:
-    if address := settings.get("STRIPE_STAND_IN_URL"):
+    if address := settings.get("FAKE_STRIPE_URL"):
         stripe.ca_bundle_path = certifi.where()
-        return lambda: client_for(STAND_IN_KEY, READ_SECONDS, address, time_left)
+        return lambda: client_for(FAKE_STRIPE_KEY, READ_SECONDS, address, time_left)
     return client_from_parameter(parameters, settings["STRIPE_KEY_PARAMETER"], time_left=time_left)
 
 

@@ -17,7 +17,7 @@ from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.event_store import FailedEvents
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
-from evergreen.adapters.stripe_client import stripe_or_stand_in
+from evergreen.adapters.stripe_client import client_from_settings
 from evergreen.clock import now
 from evergreen.domain.changes import OldVersionError
 from evergreen.domain.events import Failure
@@ -38,7 +38,7 @@ SECONDS_FOR_ONE_EVENT = 15
 batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 time_left = TimeLeft()
-stripe_client = stripe_or_stand_in(os.environ, parameters, time_left)
+stripe_client = client_from_settings(os.environ, parameters, time_left)
 stripe_client()
 dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
 store = BillingTable(dynamodb, os.environ["TABLE_NAME"])

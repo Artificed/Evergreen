@@ -3,7 +3,7 @@ locals {
   with_faults  = try(var.load_test.faults, false)
 
   fake_stripe = local.is_load_test ? {
-    STRIPE_STAND_IN_URL = trimsuffix(aws_lambda_function_url.fake_stripe[0].function_url, "/")
+    FAKE_STRIPE_URL = trimsuffix(aws_lambda_function_url.fake_stripe[0].function_url, "/")
   } : {}
 
   faults_arn   = "arn:aws:s3:::evergreen-faults-${var.account_id}-us-east-1-an"

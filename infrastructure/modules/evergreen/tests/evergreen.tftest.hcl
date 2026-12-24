@@ -437,7 +437,7 @@ run "a_load_test_uses_the_fake_stripe" {
   }
 
   assert {
-    condition     = keys(local.fake_stripe) == tolist(["STRIPE_STAND_IN_URL"])
+    condition     = keys(local.fake_stripe) == tolist(["FAKE_STRIPE_URL"])
     error_message = "The processor needs the URL of the fake Stripe."
   }
 

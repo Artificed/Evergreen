@@ -8,7 +8,7 @@ from typing import Any
 from load_customers import LoadCustomer
 
 ANSWERS_AFTER_SECONDS = 0.04
-KEY = "sk_test_stand_in"
+KEY = "sk_test_fake"
 MONTH = timedelta(days=30)
 
 type Row = dict[str, Any]
