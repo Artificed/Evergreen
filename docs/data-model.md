@@ -27,7 +27,8 @@ Everything about billing is in one DynamoDB table for each environment, like `ev
 | Which events failed three times, for everybody or for one customer? | Operator page | Phase 6 |
 | Which refunds and questions wait for a person? | Operator page | Phase 7 |
 | Which demo account does the canary have, and how does it come back to it? | Canary | Phase 8 |
-| Is everything about a customer saved the way Stripe has it, and what did the last comparison find? | Nightly comparison | Phase 8 |
+| Is everything about a customer saved the way Stripe has it, and what did the last comparison find? | Nightly comparison, operator page | Phase 8 |
+| How well were the promises kept in the last 30 days, and which alarms are on? | Operator page | Phase 8 |
 
 ## Keys
 
@@ -54,6 +55,7 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 | Message for the event bus | `OUTBOX#<day>` | `<time>#<event ID>` | Built |
 | Demo account of the canary | `CANARY` | `ACCOUNT` | Built |
 | Result of a comparison with Stripe | `RECONCILIATION` | `<time it started>` | Built |
+| Promises and alarms at the last check | `HEALTH` | `LATEST` | Built |
 
 - An event ID is either from Stripe, like `evt_1`, or from Evergreen, like `late_payment_reminder_in_1`.
 - One query for everything that starts with `NOW#` answers the access check.
