@@ -719,6 +719,7 @@ run "staging_sends_alerts" {
         aws_cloudwatch_metric_alarm.canary,
         aws_cloudwatch_metric_alarm.cleanup,
         aws_cloudwatch_metric_alarm.failures,
+        aws_cloudwatch_metric_alarm.flood,
         aws_cloudwatch_metric_alarm.reconciler,
         aws_cloudwatch_metric_alarm.unpublished,
       ) :
@@ -750,12 +751,31 @@ run "staging_sends_alerts" {
       "evergreen-staging-cleanup",
       "evergreen-staging-events-dead-letters",
       "evergreen-staging-failures",
+      "evergreen-staging-flood",
       "evergreen-staging-questions-dead-letters",
       "evergreen-staging-reconciler",
       "evergreen-staging-rollout",
       "evergreen-staging-unpublished",
     ])
     error_message = "The dashboard shows the alarms of this list, so none can be missing."
+  }
+}
+
+run "a_flood_costs_money_even_when_every_request_is_refused" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.flood[*].metric_name) == "Count" &&
+      one(aws_cloudwatch_metric_alarm.flood[*].dimensions) == tomap({ ApiId = module.http_api.id }) &&
+      one(aws_cloudwatch_metric_alarm.flood[*].threshold) == 2500
+    )
+    error_message = "The alarm has to count every request to the API, also the ones that don't come through the site."
   }
 }
 
