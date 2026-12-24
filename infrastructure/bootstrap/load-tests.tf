@@ -40,9 +40,7 @@ locals {
 resource "aws_s3_bucket" "faults" {
   #checkov:skip=CKV_AWS_18:Only load tests use it
   #checkov:skip=CKV_AWS_21:It only has faults that are active
-  #checkov:skip=CKV_AWS_144:Everything runs in one region
   #checkov:skip=CKV_AWS_145:S3 already encrypts it with a key that AWS manages
-  #checkov:skip=CKV2_AWS_62:The functions look for faults by themselves
   count = local.has_load_tests
 
   bucket           = local.faults_bucket

@@ -105,8 +105,6 @@ resource "aws_iam_role_policy" "late_payments" {
 }
 
 resource "aws_cloudwatch_log_group" "late_payments" {
-  #checkov:skip=CKV_AWS_158:CloudWatch already encrypts the logs with a key that AWS manages
-  #checkov:skip=CKV_AWS_338:Each environment sets its own number of days
   name              = "/aws/vendedlogs/states/${local.late_payments}"
   retention_in_days = var.log_retention_days
 }

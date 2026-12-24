@@ -1,6 +1,4 @@
 resource "aws_cloudwatch_log_group" "this" {
-  #checkov:skip=CKV_AWS_158:CloudWatch already encrypts the logs with a key that AWS manages
-  #checkov:skip=CKV_AWS_338:Each environment sets its own number of days
   name              = "/aws/lambda/${var.name}"
   retention_in_days = var.log_retention_days
 }

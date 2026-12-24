@@ -5,9 +5,7 @@ locals {
 
 resource "aws_s3_bucket" "state" {
   #checkov:skip=CKV_AWS_18:Versioning already keeps every change for 90 days
-  #checkov:skip=CKV_AWS_144:Everything runs in one region
   #checkov:skip=CKV_AWS_145:S3 already encrypts it with a key that AWS manages
-  #checkov:skip=CKV2_AWS_62:Nothing has to react when the state changes
   bucket           = local.state_bucket
   bucket_namespace = "account-regional"
 
