@@ -28,7 +28,7 @@ Status 503. Stripe didn't answer, it was still busy with the same customer, or t
 
 ## change-in-progress
 
-Status 409. A checkout, a plan change, a cancellation or one of the demo controls of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
+Status 409. A checkout, the price of a change, a plan change, a cancellation, the start of the customer portal or one of the demo controls of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
 
 ## clock-moving
 

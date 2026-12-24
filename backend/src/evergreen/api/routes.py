@@ -185,7 +185,7 @@ def start_checkout(
 
 @v1.post("/portal")
 def open_portal(customer: Account, used: Used) -> Portal:
-    return Portal(url=used.subscriptions.pages.open_portal(customer))
+    return Portal(url=used.subscriptions.open_portal(customer))
 
 
 @v1.post("/subscription/preview")
