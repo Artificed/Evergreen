@@ -26,6 +26,6 @@ module "rollout" {
   functions    = { for group, function in local.functions : group => function.name }
   release      = var.release
   step_by_step = !local.is_preview
-  namespace    = "Evergreen/${var.environment}"
+  namespace    = local.own_metrics
   runbook_url  = "${local.runbooks}/bad-release.md"
 }

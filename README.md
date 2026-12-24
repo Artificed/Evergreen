@@ -69,6 +69,19 @@ The processor doesn't trust what is inside an event, only what Stripe says at th
 
 Every night, one more function [compares each account with Stripe](docs/adr/0066-a-nightly-comparison-finds-what-the-events-missed.md). It corrects what is different and sends an alert, because an event was missed or handled wrongly.
 
+## What Evergreen promises
+
+| Promise | Goal |
+| --- | --- |
+| Valid webhooks get a 200 | 99.9% |
+| Events change the access of their customer within 60 seconds | 99.5% |
+| Access checks answer in less than 200 milliseconds | 99% |
+
+- CloudWatch [counts them in the logs](docs/adr/0067-the-objectives-are-counted-in-the-logs.md) of staging and production.
+- [An alert](docs/adr/0068-an-alert-means-that-the-error-budget-is-used-too-fast.md) goes off when errors use up what 30 days allow too fast, and not for every single error.
+- A dashboard for each environment shows them next to the queues, the functions, the alarms and the money that the assistant has used.
+- Every alert has a link to [its runbook](docs/runbooks).
+
 ## What happens when a payment fails
 
 ```text
@@ -291,3 +304,5 @@ Docker is the only thing to install.
 64. [A release starts with a tenth of the traffic](docs/adr/0064-a-release-starts-with-a-tenth-of-the-traffic.md)
 65. [A canary visits like a customer](docs/adr/0065-a-canary-visits-like-a-customer.md)
 66. [A nightly comparison finds what the events missed](docs/adr/0066-a-nightly-comparison-finds-what-the-events-missed.md)
+67. [The objectives are counted in the logs](docs/adr/0067-the-objectives-are-counted-in-the-logs.md)
+68. [An alert means that the error budget is used too fast](docs/adr/0068-an-alert-means-that-the-error-budget-is-used-too-fast.md)

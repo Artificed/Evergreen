@@ -141,7 +141,7 @@ resource "aws_cloudwatch_log_metric_filter" "differences" {
   pattern        = "{ $.message = \"${each.value.message}\" }"
 
   metric_transformation {
-    namespace = "Evergreen/${var.environment}"
+    namespace = local.own_metrics
     name      = "Differences"
     value     = each.value.value
   }
@@ -152,7 +152,7 @@ resource "aws_cloudwatch_metric_alarm" "reconciler" {
 
   alarm_name                = local.reconciler
   alarm_description         = "The nightly comparison with Stripe found an account that was different or couldn't be compared, or it didn't run. Runbook: ${local.runbooks}/different-from-stripe.md"
-  namespace                 = "Evergreen/${var.environment}"
+  namespace                 = local.own_metrics
   metric_name               = "Differences"
   statistic                 = "Sum"
   comparison_operator       = "GreaterThanThreshold"

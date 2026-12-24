@@ -296,6 +296,24 @@ def test_an_event_that_failed_three_times_is_listed_until_it_works(
     assert (row["outcome"], row["failed_with"]) == ("applied", "StripeFailedError")
 
 
+def test_the_log_says_when_an_event_is_given_up(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(processor.module, "billing", Down())
+    processor.send(processor.stripe.events[0])
+    [message] = take(processor.queue)
+
+    for tries in range(1, MOST_TRIES + 1):
+        message["Attributes"]["ApproximateReceiveCount"] = str(tries)
+        processor.module.handler(from_queue([message]), context())
+
+    assert [(line["tries"], line["given_up"]) for line in processor.log] == [
+        (1, False),
+        (2, False),
+        (3, True),
+    ]
+
+
 def test_a_repeat_that_fails_is_not_listed(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -386,8 +404,11 @@ def test_events_that_are_sent_again_arrive_one_by_one_in_the_order_they_were_sen
 
     assert processor.customer.experiment
     assert processor.customer.experiment.handled == len(again) == 12
-    handled = [(line["event_id"], line["outcome"]) for line in processor.log[-len(again) :]]
-    assert handled == [(event.id, "applied") for event in again]
+    lines = processor.log[-len(again) :]
+    assert [(line["event_id"], line["outcome"]) for line in lines] == [
+        (event.id, "applied") for event in again
+    ]
+    assert not any("seconds" in line for line in lines)
 
 
 def test_an_event_that_the_queue_did_not_take_is_an_error(processor: Processor) -> None:
@@ -454,6 +475,7 @@ def test_the_log_says_what_happened_without_keys_or_personal_data(
     processor.send(created, times=2)
     processor.run()
     first, second = processor.log
+    assert first["message"] == second["message"] == "Handled an event"
     assert (first["event_id"], first["event_type"]) == (created.id, created.type)
     assert (first["outcome"], first["customer"], first["version"]) == ("applied", "customer-1", 1)
     assert "subscription.status" in first["changed"]

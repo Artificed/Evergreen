@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from evergreen.adapters.table_rows import Row, expiry, key, to_row
+from evergreen.adapters.table_rows import Row, expiry, from_row, key, to_row
 from evergreen.domain.demo import day_of
 from evergreen.domain.questions import DAILY_BUDGET, MOST_FOR_ONE_ANSWER
 
@@ -39,10 +39,12 @@ class ModelBudget:
             return False
         return True
 
-    def settle(self, asked_at: datetime, spent: int) -> None:
-        self._client.update_item(
+    def settle(self, asked_at: datetime, spent: int) -> float:
+        answer = self._client.update_item(
             TableName=self._table,
             Key=budget_key(asked_at),
             UpdateExpression="ADD used :difference",
             ExpressionAttributeValues=to_row({":difference": spent - MOST_FOR_ONE_ANSWER}),
+            ReturnValues="UPDATED_NEW",
         )
+        return float(from_row(answer["Attributes"])["used"] / DAILY_BUDGET)

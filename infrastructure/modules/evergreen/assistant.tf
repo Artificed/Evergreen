@@ -131,3 +131,53 @@ resource "aws_lambda_event_source_mapping" "questions" {
 
   depends_on = [module.questions]
 }
+
+resource "aws_cloudwatch_log_metric_filter" "assistant" {
+  for_each = local.is_preview ? {} : {
+    AssistantBudgetUsed = { pattern = "{ $.budget_used >= 0 }", value = "$.budget_used" }
+    AssistantFailures   = { pattern = "{ $.ending = \"failed\" || $.error = \"too_late\" }", value = "1" }
+  }
+
+  name           = each.key
+  log_group_name = "/aws/lambda/${module.assistant.name}"
+  pattern        = each.value.pattern
+
+  metric_transformation {
+    namespace = local.own_metrics
+    name      = each.key
+    value     = each.value.value
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "assistant_budget" {
+  count = local.is_preview ? 0 : 1
+
+  alarm_name          = "${local.name}-assistant-budget"
+  alarm_description   = "The assistant has used 80% of the money for one day. Runbook: ${local.runbooks}/assistant.md"
+  namespace           = local.own_metrics
+  metric_name         = "AssistantBudgetUsed"
+  statistic           = "Maximum"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 0.8
+  period              = 3600
+  evaluation_periods  = 24
+  datapoints_to_alarm = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_topic_arns
+}
+
+resource "aws_cloudwatch_metric_alarm" "assistant_failures" {
+  count = local.is_preview ? 0 : 1
+
+  alarm_name          = "${local.name}-assistant-failures"
+  alarm_description   = "The assistant couldn't answer 3 questions within an hour. Runbook: ${local.runbooks}/assistant.md"
+  namespace           = local.own_metrics
+  metric_name         = "AssistantFailures"
+  statistic           = "Sum"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 3
+  period              = 3600
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_topic_arns
+}

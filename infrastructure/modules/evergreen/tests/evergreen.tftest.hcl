@@ -670,7 +670,7 @@ run "a_preview_has_no_alarms" {
   command = apply
 
   assert {
-    condition     = length(concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.reconciler, aws_cloudwatch_metric_alarm.unpublished)) == 0
+    condition     = length(local.alarms) == 0
     error_message = "Every alarm after the tenth has a price, and nobody gets the alerts of a preview."
   }
 
@@ -690,7 +690,15 @@ run "staging_sends_alerts" {
 
   assert {
     condition = alltrue([
-      for alarm in concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.reconciler, aws_cloudwatch_metric_alarm.unpublished) :
+      for alarm in concat(
+        aws_cloudwatch_metric_alarm.assistant_budget,
+        aws_cloudwatch_metric_alarm.assistant_failures,
+        aws_cloudwatch_metric_alarm.canary,
+        aws_cloudwatch_metric_alarm.cleanup,
+        aws_cloudwatch_metric_alarm.failures,
+        aws_cloudwatch_metric_alarm.reconciler,
+        aws_cloudwatch_metric_alarm.unpublished,
+      ) :
       alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
     ])
     error_message = "Every alarm has to send an alert."
@@ -709,6 +717,22 @@ run "staging_sends_alerts" {
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].threshold) == 3 && one(aws_cloudwatch_metric_alarm.cleanup[*].dimensions).FunctionName == module.cleanup.name
     error_message = "Lambda tries a failed run two more times, so the third failure is the last one."
+  }
+
+  assert {
+    condition = local.alarms == tolist([
+      "evergreen-staging-assistant-budget",
+      "evergreen-staging-assistant-failures",
+      "evergreen-staging-canary",
+      "evergreen-staging-cleanup",
+      "evergreen-staging-events-dead-letters",
+      "evergreen-staging-failures",
+      "evergreen-staging-questions-dead-letters",
+      "evergreen-staging-reconciler",
+      "evergreen-staging-rollout",
+      "evergreen-staging-unpublished",
+    ])
+    error_message = "The dashboard shows the alarms of this list, so none can be missing."
   }
 }
 
@@ -790,6 +814,131 @@ run "staging_is_compared_with_stripe_every_night" {
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.reconciler[*].insufficient_data_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
     error_message = "A night without a comparison is a problem too."
+  }
+}
+
+run "a_preview_is_not_measured" {
+  command = apply
+
+  assert {
+    condition     = length(module.objective) == 0 && length(aws_cloudwatch_log_metric_filter.assistant) == 0 && length(aws_cloudwatch_dashboard.overview) == 0
+    error_message = "Every metric has a price, and nobody promises anything about a preview."
+  }
+}
+
+run "staging_is_measured_without_alerts" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = { for name, objective in module.objective : name => objective.goal } == { access = 0.99, changes = 0.995, webhooks = 0.999 }
+    error_message = "Every objective has to be measured."
+  }
+
+  assert {
+    condition     = alltrue([for objective in module.objective : objective.namespace == "Evergreen/staging" && length(objective.alarms) == 0])
+    error_message = "Only the customers of the live site were promised something."
+  }
+
+  assert {
+    condition     = alltrue([for objective in local.objectives : startswith(objective.promise, "${objective.goal * 100}% of the ")])
+    error_message = "An alert can't promise something else than what is measured."
+  }
+
+  assert {
+    condition = { for name, objective in local.objectives : name => objective.log } == {
+      access   = "/aws/vendedlogs/apigateway/evergreen-staging-http"
+      changes  = "/aws/lambda/evergreen-staging-processor"
+      webhooks = "/aws/vendedlogs/apigateway/evergreen-staging-http"
+    }
+    error_message = "API Gateway sees what the callers see, and only the processor knows when an event was applied."
+  }
+}
+
+run "the_assistant_warns_before_its_money_is_gone" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition = {
+      for name, filter in aws_cloudwatch_log_metric_filter.assistant : name => [filter.log_group_name, one(filter.metric_transformation).name, one(filter.metric_transformation).value]
+      } == {
+      AssistantBudgetUsed = ["/aws/lambda/evergreen-staging-assistant", "AssistantBudgetUsed", "$.budget_used"]
+      AssistantFailures   = ["/aws/lambda/evergreen-staging-assistant", "AssistantFailures", "1"]
+    }
+    error_message = "Both numbers come from the log of the assistant."
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.assistant_budget[*].metric_name) == "AssistantBudgetUsed" &&
+      one(aws_cloudwatch_metric_alarm.assistant_budget[*].threshold) == 0.8
+    )
+    error_message = "A warning after all the money is gone comes too late."
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.assistant_failures[*].metric_name) == "AssistantFailures" &&
+      one(aws_cloudwatch_metric_alarm.assistant_failures[*].threshold) == 3
+    )
+    error_message = "One wrong answer isn't an outage."
+  }
+}
+
+run "one_dashboard_shows_everything" {
+  command = apply
+
+  variables {
+    environment      = "production"
+    environment_type = "production"
+  }
+
+  assert {
+    condition     = one(aws_cloudwatch_dashboard.overview[*].dashboard_name) == "evergreen-production-overview"
+    error_message = "The pipeline can only change dashboards of its own environment."
+  }
+
+  assert {
+    condition     = length(flatten([for graph in local.graphs : [for metric in graph.metrics : metric[0] if can(tostring(metric[0]))]])) <= 50
+    error_message = "A dashboard is only free with up to 50 metrics."
+  }
+
+  assert {
+    condition = [
+      for widget in jsondecode(one(aws_cloudwatch_dashboard.overview[*].dashboard_body)).widgets : widget.properties.alarms if widget.type == "alarm"
+    ] == [[for alarm in local.alarms : "arn:aws:cloudwatch:us-east-1:123456789012:alarm:${alarm}"]]
+    error_message = "Every alarm has to be on the dashboard."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["access", "changes", "webhooks"] :
+      strcontains(one(aws_cloudwatch_dashboard.overview[*].dashboard_body), "IF((total_${name} - good_${name})")
+    ])
+    error_message = "The graph has to use the same calculation as the alarms."
+  }
+}
+
+run "the_live_site_watches_its_error_budgets" {
+  command = apply
+
+  variables {
+    environment      = "production"
+    environment_type = "production"
+  }
+
+  assert {
+    condition     = { for name, objective in module.objective : name => length(objective.alarms) } == { access = 2, changes = 2, webhooks = 2 }
+    error_message = "Every objective needs a fast and a slow alarm."
   }
 }
 

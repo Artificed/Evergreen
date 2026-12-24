@@ -6,6 +6,8 @@ locals {
   openapi    = jsondecode(file("${var.artifacts}/openapi.json"))
   runbooks   = "https://github.com/Artificed/Evergreen/blob/main/docs/runbooks"
 
+  own_metrics = "Evergreen/${var.environment}"
+
   operator_page = "${module.site.url}/operator"
 
   alarm_topic_arns = local.is_preview ? [] : ["arn:aws:sns:us-east-1:${var.account_id}:evergreen-alerts-${local.shares}"]
