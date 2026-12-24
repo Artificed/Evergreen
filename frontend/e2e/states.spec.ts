@@ -86,7 +86,7 @@ const STATES = {
   "a question for a person": { ...PAID, questions: [forPerson()] },
   "an account without questions left": {
     ...PAID,
-    questions: Array.from({ length: 20 }, (_, index) => makeQuestion({ id: `question-${index}` })),
+    questions: Array.from({ length: 10 }, (_, index) => makeQuestion({ id: `question-${index}` })),
   },
 };
 
