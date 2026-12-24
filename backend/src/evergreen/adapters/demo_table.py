@@ -4,7 +4,13 @@ from typing import TYPE_CHECKING
 from evergreen.adapters.customer_rows import CARD, MOVE, customer_row, experiment_row
 from evergreen.adapters.table_rows import NewRow, Row, expiry, key, put_request, to_row
 from evergreen.domain.customers import ClockMove, Customer, FailingCard
-from evergreen.domain.demo import DEMOS_A_DAY, DEMOS_A_DAY_FOR_ONE_VISITOR, DemoLimitError, day_of
+from evergreen.domain.demo import (
+    DEMOS_A_DAY,
+    DEMOS_A_DAY_FOR_ONE_VISITOR,
+    DemoLimitError,
+    VisitorLimitError,
+    day_of,
+)
 from evergreen.domain.experiments import Experiment
 from evergreen.domain.records import failing_card_record, move_record
 from evergreen.domain.refusals import Refusal, RefusedError
@@ -46,8 +52,10 @@ class DemoLimits:
         self._table = table
 
     def take(self, visitor: str, now: datetime) -> None:
-        self._count(f"VISITOR#{visitor}", now, DEMOS_A_DAY_FOR_ONE_VISITOR)
-        self._count("EVERYONE", now, DEMOS_A_DAY)
+        if not self._count(f"VISITOR#{visitor}", now, DEMOS_A_DAY_FOR_ONE_VISITOR):
+            raise VisitorLimitError
+        if not self._count("EVERYONE", now, DEMOS_A_DAY):
+            raise DemoLimitError
 
     def give_back(self, visitor: str, now: datetime) -> None:
         for counter in (f"VISITOR#{visitor}", "EVERYONE"):
@@ -58,7 +66,7 @@ class DemoLimits:
                 ExpressionAttributeValues=to_row({":one": -1}),
             )
 
-    def _count(self, counter: str, now: datetime, limit: int) -> None:
+    def _count(self, counter: str, now: datetime, limit: int) -> bool:
         try:
             self._client.update_item(
                 TableName=self._table,
@@ -73,5 +81,6 @@ class DemoLimits:
                     }
                 ),
             )
-        except self._client.exceptions.ConditionalCheckFailedException as error:
-            raise DemoLimitError from error
+        except self._client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True

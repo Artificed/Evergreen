@@ -132,19 +132,20 @@ def test_the_same_key_from_another_address_is_another_account(api: Api) -> None:
     assert first.body["customer_id"] != second.body["customer_id"]
 
 
-def test_an_address_gets_three_accounts_a_day(api: Api, stripe: FakeStripe) -> None:
-    assert [api.start_demo().status for _ in range(5)] == [201, 201, 201, 429, 429]
+def test_an_address_gets_ten_accounts_a_day(api: Api, stripe: FakeStripe) -> None:
+    assert [api.start_demo().status for _ in range(12)] == [201] * 10 + [429] * 2
     assert api.start_demo(address="198.51.100.7").status == 201
-    assert len(stripe.customers) == 4
+    assert len(stripe.customers) == 11
 
     refused = api.start_demo()
-    assert (refused.status, refused.body["type"]) == (429, problem("demo-limit"))
+    assert (refused.status, refused.body["type"]) == (429, problem("visitor-limit"))
 
 
 def test_everyone_together_gets_fifty_accounts_a_day(api: Api, stripe: FakeStripe) -> None:
-    answers = [api.start_demo(address=f"198.51.100.{number}").status for number in range(52)]
+    answers = [api.start_demo(address=f"198.51.100.{number}") for number in range(52)]
 
-    assert answers == [201] * 50 + [429] * 2
+    assert [answer.status for answer in answers] == [201] * 50 + [429] * 2
+    assert answers[-1].body["type"] == problem("demo-limit")
     assert len(stripe.customers) == 50
 
 
@@ -153,7 +154,7 @@ def test_an_account_that_could_not_be_made_does_not_count(api: Api, stripe: Fake
     assert [api.start_demo().status for _ in range(4)] == [503] * 4
 
     stripe.before = lambda _: None
-    assert [api.start_demo().status for _ in range(4)] == [201, 201, 201, 429]
+    assert [api.start_demo().status for _ in range(11)] == [201] * 10 + [429]
 
 
 def test_the_address_of_a_visitor_is_never_saved(api: Api) -> None:

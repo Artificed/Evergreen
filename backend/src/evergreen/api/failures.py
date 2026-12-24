@@ -15,7 +15,7 @@ from evergreen.adapters.stripe_client import (
     StripeDownError,
 )
 from evergreen.api.errors import Problem, answer
-from evergreen.domain.demo import DemoLimitError
+from evergreen.domain.demo import DemoLimitError, VisitorLimitError
 from evergreen.domain.refusals import RefusedError
 from evergreen.log import log_failure, logger
 from evergreen.time_left import OutOfTimeError
@@ -31,6 +31,7 @@ def field_errors(error: RequestValidationError) -> list[dict[str, str]]:
 UNREADABLE = {"field": "body", "message": "The body has to be JSON in UTF-8."}
 KNOWN: dict[type[Exception], tuple[str, str | None]] = {
     DemoLimitError: ("demo-limit", None),
+    VisitorLimitError: ("visitor-limit", None),
     HTTPException: ("not-found", None),
     SessionOverError: ("session-over", None),
     MissingStripeKeyError: ("billing-unavailable", "This environment has no Stripe key yet."),

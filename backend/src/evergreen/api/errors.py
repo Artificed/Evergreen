@@ -181,6 +181,11 @@ KINDS = {
         "The subscription is set to cancel",
         "Undo the cancellation with POST /v1/subscription/resume first.",
     ),
+    "visitor-limit": Kind(
+        HTTPStatus.TOO_MANY_REQUESTS,
+        "This network can't start another demo account today",
+        "One address gets 10 a day. The next one is possible after midnight UTC.",
+    ),
     "wrong-address": Kind(
         HTTPStatus.FORBIDDEN,
         "The API doesn't answer at this address",

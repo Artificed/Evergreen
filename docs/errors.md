@@ -40,7 +40,7 @@ Status 404. There is no customer with this ID, or this account may not see it. A
 
 ## demo-limit
 
-Status 429. There can be 50 new demo accounts a day for everyone, and 3 a day from the same address. The day ends at midnight UTC.
+Status 429. There can be 50 new demo accounts a day for everyone. The day ends at midnight UTC.
 
 ## experiment-limit
 
@@ -145,6 +145,10 @@ Status 401. The refresh cookie is missing or too old, or the login of the demo a
 ## set-to-cancel
 
 Status 409. The subscription ends at the end of the period, so its plan can't change and there is no next payment. `POST /v1/subscription/resume` undoes the cancellation.
+
+## visitor-limit
+
+Status 429. There can be 10 new demo accounts a day from the same address. With IPv6, all addresses of a /56 network count as one. The day ends at midnight UTC.
 
 ## wrong-address
 

@@ -81,6 +81,8 @@ const EXPLANATIONS: Partial<Record<Code, string>> = {
   "same-plan": "You already have this plan with this many seats.",
   "set-to-cancel": "Your plan is set to end. Keep it first, then change it.",
   "too-many-requests": "That was a lot at once. Wait a few seconds and try again.",
+  "visitor-limit":
+    "10 demo accounts were already started from your network today. The next one is possible after midnight, UTC time.",
 };
 
 export function explain(error: unknown): string {
