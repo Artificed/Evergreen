@@ -13,7 +13,7 @@ All of these ran on 24 December 2026.
 | Stripe takes 4 seconds longer for 3 minutes | 20 | All 3,600 events applied, 80% of them within 60 seconds and the slowest after 2:14 |
 | A third of the webhook and processor runs crash for 2 minutes | 20 | All 3,600 events applied once, 94% of them within 60 seconds and the slowest after 3:02. 10% of the requests got an error and worked when they were sent again |
 
-Staging and production have 2 processors and take 50 webhooks a second.
+200 webhooks a second only work with the fake Stripe. Evergreen reads three lists from Stripe for every new event, which makes 600 requests a second, and the real one allows [100 in live mode, 25 in a sandbox, and 25 for each endpoint](https://docs.stripe.com/rate-limits). Staging and production take 50 webhooks a second, and their 2 processors stay near Stripe's limit while a burst waits in the queue. For more, Stripe would have to raise the limit, and the processor would have to read the lists once for all events of a customer in its batch.
 
 ## The first one failed
 
