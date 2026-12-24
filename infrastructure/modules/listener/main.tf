@@ -9,16 +9,30 @@ resource "aws_lambda_permission" "this" {
   statement_id  = "event-rule"
   action        = "lambda:InvokeFunction"
   function_name = var.function.name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.this.arn
+}
+
+resource "aws_lambda_permission" "live" {
+  statement_id  = "event-rule"
+  action        = "lambda:InvokeFunction"
+  function_name = var.function.name
   qualifier     = var.function.alias
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.this.arn
-
-  lifecycle {
-    create_before_destroy = true
-  }
 }
 
 resource "aws_lambda_function_event_invoke_config" "this" {
+  function_name = var.function.name
+
+  destination_config {
+    on_failure {
+      destination = var.failures_arn
+    }
+  }
+}
+
+resource "aws_lambda_function_event_invoke_config" "live" {
   function_name = var.function.name
   qualifier     = var.function.alias
 
@@ -26,10 +40,6 @@ resource "aws_lambda_function_event_invoke_config" "this" {
     on_failure {
       destination = var.failures_arn
     }
-  }
-
-  lifecycle {
-    create_before_destroy = true
   }
 }
 
@@ -43,5 +53,5 @@ resource "aws_cloudwatch_event_target" "this" {
     arn = var.failures_arn
   }
 
-  depends_on = [aws_lambda_function_event_invoke_config.this, aws_lambda_permission.this]
+  depends_on = [aws_lambda_function_event_invoke_config.live, aws_lambda_permission.live]
 }

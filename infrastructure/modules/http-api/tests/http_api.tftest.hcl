@@ -137,8 +137,8 @@ run "the_api_only_calls_the_version_with_the_traffic" {
   command = apply
 
   assert {
-    condition     = { for key, permission in aws_lambda_permission.api : key => permission.qualifier } == { api = "live", webhook = "live" }
-    error_message = "API Gateway can only be allowed to call the alias."
+    condition     = { for key, permission in aws_lambda_permission.live : key => permission.qualifier } == { api = "live", webhook = "live" }
+    error_message = "API Gateway has to be allowed to call the alias."
   }
 
   assert {

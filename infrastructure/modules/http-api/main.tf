@@ -41,7 +41,7 @@ resource "aws_apigatewayv2_integration" "function" {
   integration_uri        = each.value.invoke_arn
   payload_format_version = "2.0"
 
-  depends_on = [aws_lambda_permission.api]
+  depends_on = [aws_lambda_permission.live]
 }
 
 resource "aws_apigatewayv2_route" "function" {
@@ -62,13 +62,19 @@ resource "aws_lambda_permission" "api" {
   statement_id  = "http-api"
   action        = "lambda:InvokeFunction"
   function_name = each.value.name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
+}
+
+resource "aws_lambda_permission" "live" {
+  for_each = var.functions
+
+  statement_id  = "http-api"
+  action        = "lambda:InvokeFunction"
+  function_name = each.value.name
   qualifier     = each.value.alias
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
-
-  lifecycle {
-    create_before_destroy = true
-  }
 }
 
 resource "aws_cloudwatch_log_group" "access" {

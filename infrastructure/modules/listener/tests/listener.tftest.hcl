@@ -43,11 +43,10 @@ run "only_this_rule_can_start_the_function" {
   command = apply
 
   assert {
-    condition = (
-      aws_lambda_permission.this.principal == "events.amazonaws.com" &&
-      aws_lambda_permission.this.source_arn == aws_cloudwatch_event_rule.this.arn &&
-      aws_lambda_permission.this.qualifier == "live"
-    )
+    condition = alltrue([
+      for permission in [aws_lambda_permission.this, aws_lambda_permission.live] :
+      permission.principal == "events.amazonaws.com" && permission.source_arn == aws_cloudwatch_event_rule.this.arn
+    ])
     error_message = "A rule of another bus or account can't start the function."
   }
 }
@@ -61,13 +60,16 @@ run "an_event_is_kept_when_it_can_not_be_handled" {
   }
 
   assert {
-    condition     = one(one(aws_lambda_function_event_invoke_config.this.destination_config).on_failure).destination == var.failures_arn
+    condition = alltrue([
+      for config in [aws_lambda_function_event_invoke_config.this, aws_lambda_function_event_invoke_config.live] :
+      one(one(config.destination_config).on_failure).destination == var.failures_arn
+    ])
     error_message = "What the function couldn't handle has to be kept."
   }
 
   assert {
-    condition     = aws_lambda_function_event_invoke_config.this.qualifier == "live"
-    error_message = "Lambda only keeps the failures of the alias that the rule starts."
+    condition     = aws_lambda_permission.live.qualifier == "live" && aws_lambda_function_event_invoke_config.live.qualifier == "live"
+    error_message = "The rule starts the alias, so the alias needs both."
   }
 }
 
