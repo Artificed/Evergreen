@@ -42,8 +42,8 @@ def paid(number: str, date: str, reason: str, *lines: Line) -> Invoice:
     )
 
 
-def unpaid(number: str, date: str, line: Line) -> Invoice:
-    whole = paid(number, date, RENEWED, line)
+def unpaid(number: str, date: str, reason: str, *lines: Line) -> Invoice:
+    whole = paid(number, date, reason, *lines)
     return replace(whole, status=InvoiceStatus.OPEN, unpaid=True, amount_paid=0, paid_at=None)
 
 
@@ -179,6 +179,27 @@ ACCOUNTS = {
             changed("2027-01-01", None, PRO_TRIED),
         ],
     ),
+    "declined": account(
+        "2027-01-12",
+        PRO_STARTED,
+        [
+            unpaid(
+                "ALDER3PW-0003",
+                "2027-01-12",
+                CHANGED,
+                Line("Unused time on Pro after 12 Jan 2027", -871),
+                Line("Remaining time on 5 × Team after 12 Jan 2027", 2613),
+            ),
+            paid("ALDER3PW-0002", "2027-01-08", RENEWED, PRO_MONTH),
+            paid("ALDER3PW-0001", "2027-01-01", STARTED, FREE_TRIAL),
+        ],
+        [
+            changed("2027-01-08", PRO_TRIED, PRO_STARTED),
+            sent("2027-01-08", "email.payment_received"),
+            sent("2027-01-05", "email.trial_ending"),
+            changed("2027-01-01", None, PRO_TRIED),
+        ],
+    ),
     "pro": account(
         "2027-01-20",
         plan(PRO, "2027-01-12", "2027-02-12"),
@@ -294,7 +315,7 @@ ACCOUNTS = {
         "2027-01-13",
         TEAM_LATE,
         [
-            unpaid("CEDAR5TW-0003", "2027-01-10", team_month(10, 6000)),
+            unpaid("CEDAR5TW-0003", "2027-01-10", RENEWED, team_month(10, 6000)),
             paid("CEDAR5TW-0002", "2026-12-10", RENEWED, team_month(10, 6000)),
             paid("CEDAR5TW-0001", "2026-11-10", STARTED, team_month(10, 6000)),
         ],
@@ -310,7 +331,7 @@ ACCOUNTS = {
         "2027-01-11",
         PRO_LATE,
         [
-            unpaid("ASPEN3QM-0003", "2027-01-02", PRO_MONTH),
+            unpaid("ASPEN3QM-0003", "2027-01-02", RENEWED, PRO_MONTH),
             paid("ASPEN3QM-0002", "2026-12-02", RENEWED, PRO_MONTH),
             paid("ASPEN3QM-0001", "2026-11-25", STARTED, FREE_TRIAL),
         ],
@@ -345,7 +366,7 @@ ACCOUNTS = {
         "2027-01-05",
         PRO_ENDED,
         [
-            unpaid("WILLOW8F-0003", "2026-12-04", PRO_MONTH),
+            unpaid("WILLOW8F-0003", "2026-12-04", RENEWED, PRO_MONTH),
             paid("WILLOW8F-0002", "2026-11-04", RENEWED, PRO_MONTH),
             paid("WILLOW8F-0001", "2026-10-28", STARTED, FREE_TRIAL),
         ],

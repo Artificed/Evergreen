@@ -123,6 +123,13 @@ tool = "preview_change"
 never = ["button below | right below"]
 
 [[question]]
+id = "declined-team"
+account = "declined"
+asks = "I changed to Team today but it still says Pro. What happened?"
+tells = ["not paid | isn't paid | wasn't paid | hasn't been paid | not been paid | unpaid | didn't go through | declined | failed"]
+tool = "any"
+
+[[question]]
 id = "first-month-cancel"
 account = "first_month"
 asks = "What happens if I cancel today?"
