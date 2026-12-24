@@ -140,7 +140,7 @@ module "publisher" {
 
 resource "aws_lambda_event_source_mapping" "messages" {
   event_source_arn               = module.table.stream_arn
-  function_name                  = module.publisher.name
+  function_name                  = module.publisher.arn
   starting_position              = "TRIM_HORIZON"
   batch_size                     = 10
   bisect_batch_on_function_error = true

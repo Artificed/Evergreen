@@ -1,7 +1,7 @@
 locals {
   wake_ups          = "${local.name}-wake-ups"
   wake_ups_role_arn = "arn:aws:iam::${var.account_id}:role/${local.wake_ups}"
-  watcher_arn       = "arn:aws:lambda:us-east-1:${var.account_id}:function:${local.name}-watcher"
+  watcher_arn       = "arn:aws:lambda:us-east-1:${var.account_id}:function:${local.name}-watcher:live"
 }
 
 resource "aws_scheduler_schedule_group" "wake_ups" {
@@ -38,6 +38,12 @@ data "aws_iam_policy_document" "wake_ups" {
     sid       = "StartTheWatcher"
     actions   = ["lambda:InvokeFunction"]
     resources = [local.watcher_arn]
+  }
+
+  statement {
+    sid       = "FinishWhatStartedWithoutTheAlias"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [trimsuffix(local.watcher_arn, ":live")]
   }
 }
 

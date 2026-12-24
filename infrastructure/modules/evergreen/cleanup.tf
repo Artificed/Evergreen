@@ -66,11 +66,11 @@ module "cleanup" {
 module "cleanup_schedule" {
   source = "../schedule"
 
-  account_id    = var.account_id
-  name          = local.cleanup
-  boundary      = local.boundary
-  function_name = module.cleanup.name
-  expression    = "cron(17 3 * * ? *)"
+  account_id   = var.account_id
+  name         = local.cleanup
+  boundary     = local.boundary
+  function_arn = module.cleanup.arn
+  expression   = "cron(17 3 * * ? *)"
 }
 
 resource "aws_cloudwatch_metric_alarm" "cleanup" {

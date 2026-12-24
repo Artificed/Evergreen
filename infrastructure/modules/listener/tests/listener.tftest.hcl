@@ -7,20 +7,25 @@ mock_provider "aws" {
 }
 
 variables {
-  account_id    = "123456789012"
-  name          = "evergreen-test-notifier"
-  description   = "Writes the emails."
-  bus_name      = "evergreen-test-billing"
-  pattern       = "{\"source\":[\"evergreen.billing\"]}"
-  function_name = "evergreen-test-notifier"
-  failures_arn  = "arn:aws:sqs:us-east-1:123456789012:evergreen-test-failures"
+  account_id   = "123456789012"
+  name         = "evergreen-test-notifier"
+  description  = "Writes the emails."
+  bus_name     = "evergreen-test-billing"
+  pattern      = "{\"source\":[\"evergreen.billing\"]}"
+  failures_arn = "arn:aws:sqs:us-east-1:123456789012:evergreen-test-failures"
+
+  function = {
+    name  = "evergreen-test-notifier"
+    alias = "live"
+    arn   = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-notifier:live"
+  }
 }
 
 run "the_events_of_the_bus_start_the_function" {
   command = apply
 
   assert {
-    condition     = aws_cloudwatch_event_target.this.arn == "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-notifier"
+    condition     = aws_cloudwatch_event_target.this.arn == var.function.arn
     error_message = "The rule has to start the function it was made for."
   }
 
@@ -40,7 +45,8 @@ run "only_this_rule_can_start_the_function" {
   assert {
     condition = (
       aws_lambda_permission.this.principal == "events.amazonaws.com" &&
-      aws_lambda_permission.this.source_arn == aws_cloudwatch_event_rule.this.arn
+      aws_lambda_permission.this.source_arn == aws_cloudwatch_event_rule.this.arn &&
+      aws_lambda_permission.this.qualifier == "live"
     )
     error_message = "A rule of another bus or account can't start the function."
   }
@@ -57,6 +63,11 @@ run "an_event_is_kept_when_it_can_not_be_handled" {
   assert {
     condition     = one(one(aws_lambda_function_event_invoke_config.this.destination_config).on_failure).destination == var.failures_arn
     error_message = "What the function couldn't handle has to be kept."
+  }
+
+  assert {
+    condition     = aws_lambda_function_event_invoke_config.this.qualifier == "live"
+    error_message = "Lambda only keeps the failures of the alias that the rule starts."
   }
 }
 

@@ -13,8 +13,8 @@ variable "boundary" {
   type        = string
 }
 
-variable "function_name" {
-  description = "Name of the function that the schedule starts."
+variable "function_arn" {
+  description = "ARN of the function that the schedule starts, with the alias that leads to its version with the traffic."
   type        = string
 }
 

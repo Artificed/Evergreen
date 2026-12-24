@@ -717,18 +717,56 @@ run "the_workflow_starts_the_real_functions" {
     condition = {
       for name, state in jsondecode(aws_sfn_state_machine.late_payments.definition).States : name => state.Arguments.FunctionName if state.Type == "Task"
       } == {
-      "First email"    = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
-      "Wait for day 3" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer"
-      "Reminder"       = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
-      "Wait for day 7" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer"
-      "Last email"     = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
+      "First email"    = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live"
+      "Wait for day 3" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer:live"
+      "Reminder"       = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live"
+      "Wait for day 7" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer:live"
+      "Last email"     = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live"
     }
     error_message = "Every step has to start the function of this environment."
   }
 
   assert {
-    condition     = module.watcher.name == "evergreen-pr-12-watcher" && local.watcher_arn == module.watcher.arn
+    condition     = local.watcher_arn == "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher:live" && local.watcher_arn == module.watcher.arn
     error_message = "A schedule has to wake up the watcher of this environment."
+  }
+}
+
+run "everything_starts_the_version_with_the_traffic" {
+  command = apply
+
+  assert {
+    condition = [
+      for trigger in [aws_lambda_event_source_mapping.events, aws_lambda_event_source_mapping.messages, aws_lambda_event_source_mapping.questions] : trigger.function_name
+    ] == [module.processor.arn, module.publisher.arn, module.assistant.arn]
+    error_message = "A queue that skips the alias would start a release that nobody has tried yet."
+  }
+}
+
+run "what_started_without_the_alias_can_still_finish" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in concat(data.aws_iam_policy_document.late_payments.statement, data.aws_iam_policy_document.wake_ups.statement) : one(statement.sid[*]) => sort(statement.resources)
+      if contains(statement.actions, "lambda:InvokeFunction") && statement.sid != "FinishWhatStartedWithoutTheAlias"
+      } == {
+      StartTheSteps   = tolist(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live", "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer:live"])
+      StartTheWatcher = tolist(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher:live"])
+    }
+    error_message = "New workflows and schedules only use the alias."
+  }
+
+  assert {
+    condition = sort(flatten([
+      for statement in concat(data.aws_iam_policy_document.late_payments.statement, data.aws_iam_policy_document.wake_ups.statement) :
+      tolist(statement.resources) if statement.sid == "FinishWhatStartedWithoutTheAlias"
+      ])) == tolist([
+      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder",
+      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer",
+      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher",
+    ])
+    error_message = "A workflow that is still running keeps the ARNs that it started with."
   }
 }
 

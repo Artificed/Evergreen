@@ -13,18 +13,18 @@ mock_provider "aws" {
 }
 
 variables {
-  account_id    = "123456789012"
-  name          = "evergreen-test-cleanup"
-  boundary      = "evergreen-boundary-test"
-  function_name = "evergreen-test-cleanup"
-  expression    = "cron(17 3 * * ? *)"
+  account_id   = "123456789012"
+  name         = "evergreen-test-cleanup"
+  boundary     = "evergreen-boundary-test"
+  function_arn = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-cleanup:live"
+  expression   = "cron(17 3 * * ? *)"
 }
 
 run "the_schedule_starts_the_function" {
   command = apply
 
   assert {
-    condition     = aws_scheduler_schedule.this.target[0].arn == "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-cleanup"
+    condition     = aws_scheduler_schedule.this.target[0].arn == var.function_arn
     error_message = "The schedule has to start the function it was made for."
   }
 
@@ -40,7 +40,7 @@ run "the_role_can_only_start_that_function" {
   assert {
     condition = [
       for statement in data.aws_iam_policy_document.permissions.statement : [statement.actions, statement.resources]
-    ] == [[toset(["lambda:InvokeFunction"]), toset(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-cleanup"])]]
+    ] == [[toset(["lambda:InvokeFunction"]), toset([var.function_arn])]]
     error_message = "The schedule needs nothing else."
   }
 

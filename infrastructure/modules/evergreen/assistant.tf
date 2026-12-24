@@ -122,7 +122,7 @@ module "assistant" {
 
 resource "aws_lambda_event_source_mapping" "questions" {
   event_source_arn = module.questions.arn
-  function_name    = module.assistant.name
+  function_name    = module.assistant.arn
   batch_size       = 1
 
   scaling_config {

@@ -35,7 +35,8 @@ variables {
   functions = {
     api = {
       name       = "evergreen-test-api"
-      invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/api/invocations"
+      alias      = "live"
+      invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/api:live/invocations"
       routes = {
         "GET /v1/hello"           = { roles = [], requests_per_second = 20, burst = 40 }
         "POST /v1/demo/session"   = { roles = [], requests_per_second = 2, burst = 5 }
@@ -46,7 +47,8 @@ variables {
     }
     webhook = {
       name       = "evergreen-test-webhook"
-      invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/webhook/invocations"
+      alias      = "live"
+      invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/webhook:live/invocations"
       routes = {
         "POST /webhooks/stripe" = { roles = [], requests_per_second = 50, burst = 100 }
       }
@@ -128,6 +130,20 @@ run "each_route_goes_to_its_own_function" {
   assert {
     condition     = aws_apigatewayv2_route.function["POST /webhooks/stripe"].target == "integrations/${aws_apigatewayv2_integration.function["webhook"].id}"
     error_message = "The webhook route has to call the webhook function."
+  }
+}
+
+run "the_api_only_calls_the_version_with_the_traffic" {
+  command = apply
+
+  assert {
+    condition     = { for key, permission in aws_lambda_permission.api : key => permission.qualifier } == { api = "live", webhook = "live" }
+    error_message = "API Gateway can only be allowed to call the alias."
+  }
+
+  assert {
+    condition     = alltrue([for integration in aws_apigatewayv2_integration.function : endswith(integration.integration_uri, ":live/invocations")])
+    error_message = "A request without the alias would reach a release that nobody has tried yet."
   }
 }
 

@@ -1,5 +1,5 @@
 variable "account_id" {
-  description = "AWS account that holds the function and the rule."
+  description = "AWS account that holds the rule."
   type        = string
 }
 
@@ -23,9 +23,13 @@ variable "pattern" {
   type        = string
 }
 
-variable "function_name" {
-  description = "Name of the function that gets the events."
-  type        = string
+variable "function" {
+  description = "Function that gets the events, and the alias that leads to its version with the traffic."
+  type = object({
+    name  = string
+    alias = string
+    arn   = string
+  })
 }
 
 variable "failures_arn" {

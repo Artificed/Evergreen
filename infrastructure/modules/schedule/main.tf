@@ -1,7 +1,3 @@
-locals {
-  function_arn = "arn:aws:lambda:us-east-1:${var.account_id}:function:${var.function_name}"
-}
-
 data "aws_iam_policy_document" "trust" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -29,7 +25,7 @@ data "aws_iam_policy_document" "permissions" {
   statement {
     sid       = "StartTheFunction"
     actions   = ["lambda:InvokeFunction"]
-    resources = [local.function_arn]
+    resources = [var.function_arn]
   }
 }
 
@@ -61,7 +57,7 @@ resource "aws_scheduler_schedule" "this" {
   }
 
   target {
-    arn      = local.function_arn
+    arn      = var.function_arn
     role_arn = aws_iam_role.this.arn
 
     retry_policy {

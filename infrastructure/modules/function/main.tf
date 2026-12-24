@@ -60,6 +60,7 @@ resource "aws_lambda_function" "this" {
   layers           = var.layers
   memory_size      = var.memory_mb
   timeout          = var.timeout_seconds
+  publish          = true
 
   environment {
     variables = merge(var.environment_variables, { RELEASE = var.release })
@@ -77,4 +78,15 @@ resource "aws_lambda_function" "this" {
   }
 
   depends_on = [aws_iam_role_policy.this]
+}
+
+resource "aws_lambda_alias" "live" {
+  name             = "live"
+  description      = "Leads to the version that gets the traffic."
+  function_name    = aws_lambda_function.this.function_name
+  function_version = aws_lambda_function.this.version
+
+  lifecycle {
+    ignore_changes = [function_version, routing_config]
+  }
 }

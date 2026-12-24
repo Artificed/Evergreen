@@ -150,7 +150,7 @@ module "processor" {
 
 resource "aws_lambda_event_source_mapping" "events" {
   event_source_arn        = module.events.arn
-  function_name           = module.processor.name
+  function_name           = module.processor.arn
   batch_size              = 5
   function_response_types = ["ReportBatchItemFailures"]
 

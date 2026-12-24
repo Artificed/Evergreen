@@ -8,18 +8,28 @@ resource "aws_cloudwatch_event_rule" "this" {
 resource "aws_lambda_permission" "this" {
   statement_id  = "event-rule"
   action        = "lambda:InvokeFunction"
-  function_name = var.function_name
+  function_name = var.function.name
+  qualifier     = var.function.alias
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.this.arn
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_lambda_function_event_invoke_config" "this" {
-  function_name = var.function_name
+  function_name = var.function.name
+  qualifier     = var.function.alias
 
   destination_config {
     on_failure {
       destination = var.failures_arn
     }
+  }
+
+  lifecycle {
+    create_before_destroy = true
   }
 }
 
@@ -27,7 +37,7 @@ resource "aws_cloudwatch_event_target" "this" {
   rule           = aws_cloudwatch_event_rule.this.name
   event_bus_name = var.bus_name
   target_id      = "function"
-  arn            = "arn:aws:lambda:us-east-1:${var.account_id}:function:${var.function_name}"
+  arn            = var.function.arn
 
   dead_letter_config {
     arn = var.failures_arn
