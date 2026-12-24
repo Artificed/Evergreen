@@ -2,9 +2,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from evergreen.domain.plan_changes import Live, check_paid
+from evergreen.domain.invoices import DueInvoice
+from evergreen.domain.subscriptions import Subscription
 
-UNTIL_THE_INVOICE_IS_CHARGED = timedelta(hours=1, minutes=5)
+DRAFT_LASTS = timedelta(hours=1)
+PAYMENT_LASTS = timedelta(minutes=5)
 MOVE_LASTS = timedelta(minutes=10)
 
 
@@ -20,7 +22,11 @@ class DemoClock:
     is_moving: bool
 
 
-def after(skip: Skip, time: datetime, live: Live | None) -> datetime:
-    if skip is Skip.RENEWAL:
-        return check_paid(live).subscription.period_end + UNTIL_THE_INVOICE_IS_CHARGED
+def days_later(skip: Skip, time: datetime) -> datetime:
     return time + timedelta(days=1 if skip is Skip.DAY else 7)
+
+
+def after_the_next_payment(subscription: Subscription, due: DueInvoice | None) -> datetime:
+    if due and not subscription.cancel_at:
+        return due.charged_at + PAYMENT_LASTS
+    return subscription.period_end + DRAFT_LASTS + PAYMENT_LASTS

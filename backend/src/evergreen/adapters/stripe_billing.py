@@ -1,4 +1,5 @@
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -7,12 +8,13 @@ from stripe import StripeClient
 
 from evergreen.adapters.stripe_client import unless_missing, without_details
 from evergreen.domain.customers import Customer, Latest
-from evergreen.domain.invoices import Invoice, InvoiceStatus, Line, first_unpaid
+from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, Line, first_unpaid
 from evergreen.domain.plans import PAID_PLANS, Feature, Plan
 from evergreen.domain.subscriptions import Status, Subscription
 
 if TYPE_CHECKING:
     from stripe.billing_portal import Configuration
+    from stripe.params import InvoiceListParams
 
 PLAN_OF_PRODUCT = {f"evergreen_{plan.id}": plan for plan in PAID_PLANS}
 REFUNDED_PRODUCT = "evergreen_refunded"
@@ -105,6 +107,22 @@ def read_invoice(invoice: stripe.Invoice, finalized_at: int) -> Invoice:
     )
 
 
+def read_invoices(listed: Iterable[stripe.Invoice]) -> tuple[Invoice, ...]:
+    return tuple(
+        read_invoice(invoice, invoice.status_transitions.finalized_at)
+        for invoice in listed
+        if invoice.status_transitions.finalized_at
+    )
+
+
+def due_invoice(listed: Iterable[stripe.Invoice], subscription_id: str) -> DueInvoice | None:
+    for invoice in listed:
+        charged_at = invoice.automatically_finalizes_at
+        if charged_at and subscription_of(invoice) == subscription_id:
+            return DueInvoice(invoice.total, invoice.amount_due, moment(charged_at))
+    return None
+
+
 def plan_item(subscription: stripe.Subscription) -> stripe.SubscriptionItem:
     for item in subscription.items.data:
         if item.price.product in PLAN_OF_PRODUCT:
@@ -154,13 +172,9 @@ def subscriptions_of(client: StripeClient, customer: Customer) -> list[stripe.Su
     return list(listed.auto_paging_iter())
 
 
-def invoices_of(client: StripeClient, customer: Customer) -> tuple[Invoice, ...]:
-    listed = client.v1.invoices.list({"customer": customer.stripe_id, "limit": NEWEST_INVOICES})
-    return tuple(
-        read_invoice(invoice, invoice.status_transitions.finalized_at)
-        for invoice in listed.data
-        if invoice.status_transitions.finalized_at
-    )
+def invoices_of(client: StripeClient, customer: Customer) -> list[stripe.Invoice]:
+    wanted: InvoiceListParams = {"customer": customer.stripe_id, "limit": NEWEST_INVOICES}
+    return client.v1.invoices.list(wanted).data
 
 
 class StripeBilling:
@@ -170,9 +184,16 @@ class StripeBilling:
     @without_details()
     def latest(self, customer: Customer) -> Latest:
         listed = subscriptions_of(self._client(), customer)
-        invoices = invoices_of(self._client(), customer)
+        found = invoices_of(self._client(), customer)
+        invoices = read_invoices(found)
         return Latest(
-            tuple(read_subscription(subscription, invoices) for subscription in listed),
+            tuple(
+                replace(
+                    read_subscription(subscription, invoices),
+                    due_invoice=due_invoice(found, subscription.id),
+                )
+                for subscription in listed
+            ),
             self._entitled(customer),
             self._clock(customer, listed),
             invoices,

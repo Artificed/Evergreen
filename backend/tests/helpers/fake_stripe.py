@@ -354,6 +354,7 @@ class FakeStripe(HTTPClient):
             "status": "paid" if paid else "open",
             "status_details": None,
             "status_transitions": {"finalized_at": now, "paid_at": now if paid else None},
+            "automatically_finalizes_at": None,
             "billing_reason": reason,
             "currency": "usd",
             "total": total,
@@ -367,6 +368,15 @@ class FakeStripe(HTTPClient):
         self.invoices[invoice["id"]] = invoice
         subscription["latest_invoice"] = invoice["id"]
         return invoice
+
+    def start_a_month(self, subscription: Row, finalizes_at: int) -> None:
+        invoice = self.bill(subscription, [("Pro", 1000)], "subscription_cycle")
+        invoice |= {
+            "status": "draft",
+            "subscription": subscription["id"],
+            "status_transitions": {"finalized_at": None, "paid_at": None},
+            "automatically_finalizes_at": finalizes_at,
+        }
 
     def lines_of_a_change(
         self, subscription: Row, price: str, seats: int, trial_end: str | None

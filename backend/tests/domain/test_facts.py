@@ -6,7 +6,7 @@ import pytest
 from accounts import ACCOUNTS, PRO_MONTH, STARTED, TRIAL, account, changed, on, paid, plan, sent
 from evergreen.domain.customers import State
 from evergreen.domain.facts import MAX_LISTED_EVENTS, MAX_LISTED_INVOICES, Account, facts
-from evergreen.domain.invoices import InvoiceStatus, Line
+from evergreen.domain.invoices import DueInvoice, InvoiceStatus, Line
 from evergreen.domain.plan_changes import ALREADY_REFUNDED
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.refunds import RefundState
@@ -188,6 +188,29 @@ def test_the_sum_leaves_out_what_was_refunded(refunded: int, sentence: str | Non
     assert f"  - So it's {sentence}" in told if sentence else "  - So it's " not in told
 
 
+def test_the_payment_of_a_new_month_is_still_to_come() -> None:
+    started = replace(ACTIVE, due_invoice=DueInvoice(1000, 400, on("2027-01-12")))
+    told = facts(account("2027-01-12", started, [], []))
+    assert (
+        "It isn't cancelled.\n"
+        "A new month started on 12 January 2027 and isn't paid yet.\n"
+        "Its payment of $4.00 is charged within an hour.\n"
+        "The payment after that is on 12 February 2027.\n"
+        "If the customer cancels today, that payment of $4.00 still happens.\n"
+        "Nothing is charged after that, and everything still works until 12 February 2027."
+    ) in told
+
+
+def test_a_month_that_started_is_charged_after_a_cancellation_too() -> None:
+    due = DueInvoice(1000, 1000, on("2027-01-12"))
+    cancelled = replace(ACTIVE, cancel_at=ACTIVE.period_end, due_invoice=due)
+    told = facts(account("2027-01-12", cancelled, [], []))
+    assert (
+        "Its payment of $10.00 is charged within an hour.\n"
+        "The plan was cancelled, so nothing more is charged after that.\n"
+    ) in told
+
+
 def test_a_credit_that_pays_for_more_than_a_year() -> None:
     account = ACCOUNTS["credit"]
     change, payment = account.invoices
@@ -244,7 +267,7 @@ def test_a_payment_that_used_a_credit() -> None:
         (
             TRIAL,
             replace(TRIAL, status=Status.ACTIVE),
-            "The trial ended and the first month was paid",
+            "The trial ended and the first month started",
         ),
     ],
 )

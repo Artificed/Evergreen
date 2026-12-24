@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from evergreen.domain.invoices import LateInvoice
+from evergreen.domain.invoices import DueInvoice, LateInvoice
 from evergreen.domain.plans import Plan
 
 
@@ -32,6 +32,13 @@ class Subscription:
     cancel_reason: str | None = None
     ended_at: datetime | None = None
     late_invoice: LateInvoice | None = None
+    due_invoice: DueInvoice | None = None
+
+    @property
+    def next_payment_at(self) -> datetime | None:
+        if self.due_invoice:
+            return self.due_invoice.charged_at
+        return None if self.cancel_at else self.period_end
 
     def renewal(self, months_later: int) -> datetime:
         years, month = divmod(self.period_end.month - 1 + months_later, 12)

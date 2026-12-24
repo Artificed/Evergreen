@@ -7,7 +7,7 @@ from evergreen.adapters.stripe_payments import Payment
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.events import HANDLED_EVENTS
-from evergreen.domain.invoices import Invoice, InvoiceStatus, Line, first_unpaid
+from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, Line, first_unpaid
 from evergreen.domain.plans import PRO, Feature, Plan
 from evergreen.domain.subscriptions import Status, Subscription
 
@@ -99,9 +99,13 @@ class SimulatedStripe:
         listed = [(each, each.now) for each in self.subscriptions]
         self.interrupt()
         found = tuple(
-            replace(subscription, late_invoice=first_unpaid(each.invoices))
-            if subscription.status is Status.PAST_DUE
-            else subscription
+            replace(
+                subscription,
+                late_invoice=first_unpaid(each.invoices)
+                if subscription.status is Status.PAST_DUE
+                else None,
+                due_invoice=DueInvoice(1000, 1000, each.charge_at) if each.charge_at else None,
+            )
             for each, subscription in listed
         )
         invoices = [invoice for each in self.subscriptions for invoice in each.invoices]

@@ -15,7 +15,7 @@ from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_billing import StripeBilling, UnknownProductError
 from evergreen.adapters.stripe_client import StripeBusyError, StripeDownError, StripeFailedError
 from evergreen.domain.customers import Customer, Latest, State
-from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
+from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plans import PRO, TEAM, Feature
 from evergreen.domain.subscriptions import Status, Subscription
 from evergreen.errors import TemporaryError
@@ -74,6 +74,7 @@ def invoice(
             "finalized_at": None if status == "draft" else CREATED + number,
             "paid_at": NOW if status == "paid" else None,
         },
+        "automatically_finalizes_at": None,
         "billing_reason": "subscription_cycle",
         "currency": "usd",
         "total": 1000,
@@ -222,6 +223,34 @@ def test_a_late_subscription_knows_its_first_unpaid_invoice(
     [late] = latest(server).subscriptions
 
     assert late.late_invoice == (number and LateInvoice(f"in_{number}", at(CREATED + number)))
+
+
+def test_the_draft_of_a_renewal_is_the_next_payment() -> None:
+    draft = {**invoice(2, "draft"), "amount_due": 700, "automatically_finalizes_at": NOW}
+    server = FakeBilling(
+        subscriptions=[subscription()],
+        invoices=[draft, invoice(1, "paid")],
+    )
+
+    found = latest(server)
+
+    assert found.subscriptions[0].due_invoice == DueInvoice(1000, 700, at(NOW))
+    assert [each.id for each in found.invoices] == ["in_1"]
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        invoice(2, "draft"),
+        {**invoice(2, "draft", subscription_id="sub_2"), "automatically_finalizes_at": NOW},
+        {**invoice(2, "draft", subscription_id=None), "automatically_finalizes_at": NOW},
+    ],
+    ids=["not charged by itself", "another subscription", "without a subscription"],
+)
+def test_other_drafts_are_no_payment(draft: dict[str, Any]) -> None:
+    server = FakeBilling(subscriptions=[subscription()], invoices=[draft, invoice(1, "paid")])
+
+    assert latest(server).subscriptions[0].due_invoice is None
 
 
 def test_a_subscription_that_ended_says_when_and_why() -> None:

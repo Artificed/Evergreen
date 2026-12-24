@@ -8,7 +8,7 @@ from operator import itemgetter
 from evergreen.domain.access import Access, Banner, grace_ends
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.emails import day, dollars
-from evergreen.domain.invoices import Invoice, InvoiceStatus
+from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus
 from evergreen.domain.plan_changes import ALREADY_REFUNDED, Choice
 from evergreen.domain.plans import FREE, PLANS, Plan
 from evergreen.domain.records import Record, to_moment
@@ -48,7 +48,7 @@ OWN_STEPS = {
     "refund.rejected": "A person rejected the refund",
 }
 STATUS_CHANGES = {
-    (Status.TRIALING, Status.ACTIVE): "The trial ended and the first month was paid",
+    (Status.TRIALING, Status.ACTIVE): "The trial ended and the first month started",
     (Status.TRIALING, Status.PAST_DUE): "The trial ended and the first payment failed",
     (Status.ACTIVE, Status.PAST_DUE): "A payment failed",
     (Status.PAST_DUE, Status.ACTIVE): "The open payment arrived",
@@ -107,6 +107,20 @@ def about_free(subscription: Subscription | None) -> Iterator[str]:
         unpaid = subscription.cancel_reason == "payment_failed"
         reason = "it wasn't paid" if unpaid else "it was cancelled"
         yield f"{subscription.plan.name} ended on {day(subscription.ended_at)}, because {reason}."
+
+
+def about_due_payment(subscription: Subscription) -> Iterator[str]:
+    if due := subscription.due_invoice:
+        started = day(subscription.period_start)
+        yield f"A new month started on {started} and isn't paid yet."
+        yield f"Its payment of {dollars(due.amount_due)} is charged within an hour."
+
+
+def about_payment_after_due(subscription: Subscription, due: DueInvoice) -> Iterator[str]:
+    ends = day(subscription.period_end)
+    yield f"The payment after that is on {ends}."
+    yield f"If the customer cancels today, that payment of {dollars(due.amount_due)} still happens."
+    yield f"Nothing is charged after that, and everything still works until {ends}."
 
 
 def about_next_payment(account: Account, subscription: Subscription) -> Iterator[str]:
@@ -189,11 +203,17 @@ def about_plan(account: Account) -> Iterator[str]:
     elif subscription.cancel_at:
         what = "trial" if subscription.status is Status.TRIALING else "plan"
         ends = day(subscription.cancel_at)
-        yield f"The {what} was cancelled, so nothing more is charged."
+        yield from about_due_payment(subscription)
+        after = " after that" if subscription.due_invoice else ""
+        yield f"The {what} was cancelled, so nothing more is charged{after}."
         yield f"Everything still works until {ends}. After that the account moves to {FREE.name}."
     else:
         yield "It isn't cancelled."
-        yield from about_next_payment(account, subscription)
+        if due := subscription.due_invoice:
+            yield from about_due_payment(subscription)
+            yield from about_payment_after_due(subscription, due)
+        else:
+            yield from about_next_payment(account, subscription)
 
 
 def about_decision(refund: Refund) -> str:

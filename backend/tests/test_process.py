@@ -100,6 +100,7 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
                 "cancel_reason": None,
                 "ended_at": None,
                 "late_invoice": None,
+                "due_invoice": None,
             },
             "access": {
                 "plan": "pro",

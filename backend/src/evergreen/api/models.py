@@ -110,6 +110,7 @@ class Me(Answer):
     banner: Banner | None
     status: Status | None
     next_payment_at: datetime | None
+    period_ends_at: datetime | None = Field(description="When the running month or trial ends")
     trial_ends_at: datetime | None
     ends_at: datetime | None = Field(description="When a cancelled subscription ends")
     read_only_at: datetime | None = Field(description="When a late payment makes it read only")
@@ -126,7 +127,7 @@ class Me(Answer):
     def of(cls, customer: Customer, now: datetime) -> Self:
         access = access_now(customer.state, now)
         paid = customer.state.subscription if access.plan is not FREE else None
-        renews = paid and paid.status is not Status.PAST_DUE and not paid.cancel_at
+        is_late = paid and paid.status is Status.PAST_DUE
         late = access.banner is Banner.PAYMENT_FAILED
         last = customer.shown_experiment(now)
         return cls.model_validate(
@@ -139,7 +140,8 @@ class Me(Answer):
                 "read_only": access.read_only,
                 "banner": access.banner,
                 "status": customer.state.subscription and customer.state.subscription.status,
-                "next_payment_at": paid.period_end if paid and renews else None,
+                "next_payment_at": paid.next_payment_at if paid and not is_late else None,
+                "period_ends_at": paid and paid.period_end,
                 "trial_ends_at": paid.trial_end
                 if paid and paid.status is Status.TRIALING
                 else None,
@@ -199,6 +201,11 @@ class LateInvoiceState(Answer):
     finalized_at: datetime
 
 
+class DueInvoiceState(Answer):
+    amount_due: int
+    charged_at: datetime
+
+
 class SubscriptionState(Answer):
     id: str
     status: Status
@@ -212,6 +219,9 @@ class SubscriptionState(Answer):
     cancel_reason: str | None = Field(default=None, description="The reason that Stripe gives")
     ended_at: datetime | None = None
     late_invoice: LateInvoiceState | None
+    due_invoice: DueInvoiceState | None = Field(
+        default=None, description="A new month's invoice, which Stripe charges an hour later"
+    )
 
 
 class AccessState(Answer):

@@ -53,6 +53,7 @@ def invoices(customer: LoadCustomer) -> Iterable[Row]:
         "status": "paid",
         "status_details": None,
         "status_transitions": {"finalized_at": signed_up, "paid_at": signed_up},
+        "automatically_finalizes_at": None,
         "billing_reason": "subscription_create",
         "currency": "usd",
         "total": customer.cents,

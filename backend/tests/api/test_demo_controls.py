@@ -64,6 +64,22 @@ def test_the_next_renewal_is_reached_after_its_invoice_was_charged(
     assert moves(shop) == [ends + AFTER_THE_INVOICE]
 
 
+@pytest.mark.parametrize("cancels", [False, True])
+def test_a_payment_that_is_due_already_comes_before_the_next_month(
+    shop: Shop, *, cancels: bool
+) -> None:
+    subscription = shop.stripe.subscribe("cus_1")
+    charged_at = clock_of(shop) + timedelta(minutes=40)
+    shop.stripe.start_a_month(subscription, int(charged_at.timestamp()))
+    ends = period_end(subscription)
+    subscription["cancel_at"] = int(ends.timestamp()) if cancels else None
+
+    shop.post(TIME, {"skip": "renewal"})
+
+    paid = charged_at + timedelta(minutes=5)
+    assert moves(shop) == [ends + AFTER_THE_INVOICE if cancels else paid]
+
+
 def test_without_a_subscription_there_is_no_renewal(shop: Shop) -> None:
     shop.stripe.subscribe("cus_1", status="canceled")
 

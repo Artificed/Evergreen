@@ -10,11 +10,12 @@ from simulated_stripe import make_invoice
 
 from evergreen.api.errors import DOCS
 from evergreen.domain.customers import Customer
-from evergreen.domain.invoices import InvoiceStatus, LateInvoice
+from evergreen.domain.invoices import DueInvoice, InvoiceStatus, LateInvoice
 from evergreen.domain.plans import TEAM, Feature
 from evergreen.domain.subscriptions import Status, Subscription
 
 GUEST = claims_of("demo-1")
+HOUR = timedelta(hours=1)
 
 
 def me(api: Api) -> dict[str, Any]:
@@ -47,6 +48,7 @@ def test_a_new_customer_is_on_the_free_plan(api: Api) -> None:
         "banner": None,
         "status": None,
         "next_payment_at": None,
+        "period_ends_at": None,
         "trial_ends_at": None,
         "ends_at": None,
         "read_only_at": None,
@@ -100,8 +102,28 @@ def test_a_new_customer_is_on_the_free_plan(api: Api) -> None:
             },
         ),
         (make_subscription(status=Status.CANCELED), {"plan": "free", "status": "canceled"}),
+        (
+            make_subscription(due_invoice=DueInvoice(1000, 1000, NOW + HOUR)),
+            {"plan": "pro", "status": "active", "seats": 1, "next": HOUR},
+        ),
+        (
+            make_subscription(
+                cancel_at=NOW + 28 * DAY, due_invoice=DueInvoice(1000, 1000, NOW + HOUR)
+            ),
+            {"plan": "pro", "status": "active", "seats": 1, "next": HOUR, "ends": 28 * DAY},
+        ),
     ],
-    ids=["pro", "team", "trial", "set to cancel", "late", "read only", "cancelled"],
+    ids=[
+        "pro",
+        "team",
+        "trial",
+        "set to cancel",
+        "late",
+        "read only",
+        "cancelled",
+        "a new month",
+        "cancelled in a new month",
+    ],
 )
 def test_the_page_shows_the_plan_and_what_comes_next(
     api: Api, saved: Subscription, expected: dict[str, Any]
@@ -121,6 +143,7 @@ def test_the_page_shows_the_plan_and_what_comes_next(
         expected.get("read_only", False),
     )
     assert page["next_payment_at"] == date("next")
+    assert page["period_ends_at"] == shown(saved.period_end if expected.get("seats") else None)
     assert page["trial_ends_at"] == date("trial")
     assert page["ends_at"] == date("ends")
     assert page["read_only_at"] == date("read_only_at")

@@ -8,11 +8,13 @@ from stripe import StripeClient
 from evergreen.adapters.stripe_billing import (
     REFUNDED_PRODUCT,
     clock_time,
+    due_invoice,
     invoices_of,
     moment,
     plan_item,
     portal_id,
     price_id,
+    read_invoices,
     read_lines,
     read_subscription,
     subscriptions_of,
@@ -20,7 +22,7 @@ from evergreen.adapters.stripe_billing import (
 from evergreen.adapters.stripe_client import without_details
 from evergreen.domain.access import current
 from evergreen.domain.customers import Customer
-from evergreen.domain.invoices import Invoice
+from evergreen.domain.invoices import DueInvoice, Invoice
 from evergreen.domain.plan_changes import (
     ALREADY_REFUNDED,
     ENDED,
@@ -86,7 +88,15 @@ class StripeSubscriptions:
 
     @without_details()
     def invoices(self, customer: Customer) -> tuple[Invoice, ...]:
-        return invoices_of(self._client(), customer)
+        return read_invoices(invoices_of(self._client(), customer))
+
+    @without_details()
+    def due_invoice(self, live: Live) -> DueInvoice | None:
+        subscription_id = live.subscription.id
+        drafts = self._client().v1.invoices.list(
+            {"subscription": subscription_id, "status": "draft"}
+        )
+        return due_invoice(drafts.data, subscription_id)
 
     @without_details()
     def price(

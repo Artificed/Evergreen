@@ -43,6 +43,13 @@ class LateInvoice:
     finalized_at: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class DueInvoice:
+    total: int
+    amount_due: int
+    charged_at: datetime
+
+
 def first_unpaid(newest_first: Iterable[Invoice]) -> LateInvoice | None:
     first = None
     for invoice in newest_first:
