@@ -27,7 +27,7 @@ def always(event: OwnEvent) -> Decide:
 @entry()
 def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     message = event["detail"]
-    logger.append_keys(event_id=message["id"], customer=message["customer_id"])
+    logger.append_keys(event_id=message["id"], customer_id=message["customer_id"])
     for email in emails_in(message):
         result = save_own_event(message["customer_id"], always(email), store, now)
         logger.info("Handled an email", extra={"email": email.id, "outcome": result.outcome})

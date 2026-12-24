@@ -129,7 +129,7 @@ The processor saves everything about an event in one transaction, so either all 
 2. `NOW#SUBSCRIPTION` gets the new state and the next version, if the version is still the one that was read before.
 3. `NOW#ACCESS` gets the new access.
 4. The timeline gets a new entry.
-5. The outbox gets the same entry as a message, which the table's stream passes on to the publisher.
+5. The outbox gets the same entry as a message, together with the trace it belongs to. The table's stream passes both on to the publisher.
 6. Each invoice that is new or different gets saved.
 
 Evergreen's own steps, like a reminder, are saved in the same way. They have a new `DONE#` row in place of `done_at`, so a step that comes again is refused, and an email for the inbox in place of the invoices.

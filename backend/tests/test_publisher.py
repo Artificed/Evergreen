@@ -12,6 +12,7 @@ from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, subscribed
 from tables import Table, create_table
 
+from evergreen.adapters.eventbridge import Message
 from evergreen.domain.customers import Customer
 from evergreen.processor.process import process
 
@@ -101,11 +102,36 @@ def test_only_a_message_that_was_refused_is_tried_again(
     assert sorted(line["version"] for line in lines) == list(range(1, len(lines) + 1))
 
 
+def test_a_message_goes_on_in_the_trace_it_was_saved_in(
+    publisher: Publisher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[Any] = []
+
+    def accept(Entries: list[Any]) -> dict[str, Any]:  # noqa: N803
+        sent.extend(Entries)
+        return {"FailedEntryCount": 0, "Entries": [{} for _ in Entries]}
+
+    client = boto3.client("events")
+    monkeypatch.setattr(client, "put_events", accept)
+    monkeypatch.setattr(publisher.module, "bus", publisher.module.EventBus(client, BUS))
+
+    publisher.publish()
+    assert not any("TraceHeader" in entry for entry in sent)
+
+    sent.clear()
+    monkeypatch.setenv("_X_AMZN_TRACE_ID", "Root=1-of-the-processor;Parent=1;Sampled=1")
+    publisher.save_changes()
+    monkeypatch.setenv("_X_AMZN_TRACE_ID", "Root=1-of-the-publisher;Parent=2;Sampled=1")
+    publisher.publish()
+    traces = {entry.get("TraceHeader") for entry in sent}
+    assert traces == {None, "Root=1-of-the-processor;Parent=1;Sampled=1"}
+
+
 def test_more_messages_than_fit_in_one_request_are_split(publisher: Publisher) -> None:
     queue = listen({"source": ["evergreen.billing"]})
     messages = [{"id": f"evt_{number}", "version": number} for number in range(23)]
 
-    assert publisher.module.bus.publish(messages) == [None] * 23
+    assert publisher.module.bus.publish([Message(each) for each in messages]) == [None] * 23
 
     assert [event["detail"] for event in heard(queue)] == messages
 

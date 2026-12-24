@@ -31,11 +31,11 @@ def log_handlers() -> list[logging.Handler]:
     return handlers
 
 
-def context(seconds_left: float = 30) -> Any:  # noqa: ANN401
+def context(seconds_left: float = 30, name: str = "evergreen-test") -> Any:  # noqa: ANN401
     return SimpleNamespace(
-        function_name="evergreen-test",
+        function_name=name,
         memory_limit_in_mb=1024,
-        invoked_function_arn="arn:aws:lambda:us-east-1:123456789012:function:evergreen-test",
+        invoked_function_arn=f"arn:aws:lambda:us-east-1:123456789012:function:{name}",
         aws_request_id="11111111-2222-3333-4444-555555555555",
         get_remaining_time_in_millis=lambda: round(seconds_left * 1000),
     )

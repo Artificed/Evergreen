@@ -58,6 +58,6 @@ def facts(result: Result) -> dict[str, Any]:
 def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     for record in event["Records"]:
         message = json.loads(record["body"])
-        logger.append_keys(customer=message["customer_id"], question_id=message["question_id"])
+        logger.append_keys(customer_id=message["customer_id"], question_id=message["question_id"])
         result = assistant.respond(message["customer_id"], message["question_id"])
         logger.info("Handled a question", extra=facts(result))

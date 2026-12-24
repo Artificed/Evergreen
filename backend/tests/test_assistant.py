@@ -305,7 +305,7 @@ def test_the_log_has_the_cost_but_no_text(assistant: Assistant) -> None:
 
     line = assistant.log
     assert (line["message"], line["ending"]) == ("Handled a question", "answered")
-    assert (line["customer"], line["question_id"]) == ("demo-1", question.id)
+    assert (line["customer_id"], line["question_id"]) == ("demo-1", question.id)
     assert (line["micro_dollars"], line["rewrites"]) == (290, 0)
     assert line["budget_used"] == round(290 / DAILY_BUDGET, 4)
     assert "Ada" not in str(line)

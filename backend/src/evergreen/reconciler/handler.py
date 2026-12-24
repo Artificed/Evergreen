@@ -39,7 +39,7 @@ comparison = Comparison(
 
 
 def look(suspect: Suspect) -> Suspect | Difference | None:
-    customer = {"customer": suspect.customer_id}
+    customer = {"customer_id": suspect.customer_id}
     try:
         found = comparison.look(suspect)
     except Exception:

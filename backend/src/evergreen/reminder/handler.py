@@ -22,7 +22,7 @@ def now() -> datetime:
 def handler(event: dict[str, str], _context: LambdaContext) -> dict[str, int]:
     reminder = Reminder(event["customer_id"], event["invoice_id"], Step(event["step"]))
     logger.append_keys(
-        customer=reminder.customer_id, invoice_id=reminder.invoice_id, step=reminder.step
+        customer_id=reminder.customer_id, invoice_id=reminder.invoice_id, step=reminder.step
     )
     result = remind(reminder, store, now)
     change = result.change

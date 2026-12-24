@@ -67,7 +67,7 @@ def facts(result: Result, delivery: Delivery) -> dict[str, Any]:
     change = result.change
     known = {
         "outcome": result.outcome,
-        "customer": change.customer.id,
+        "customer_id": change.customer.id,
         "version": change.version,
         "changed": change.changed,
     }
@@ -100,6 +100,12 @@ def after_failing(record: SQSRecord, tries: int, error: Exception) -> None:
         hide_for(0, record)
 
 
+def names(record: SQSRecord) -> dict[str, str]:
+    message, group = record.json_body, str(record.attributes.message_group_id)
+    event = {"event_id": message["event_id"], "event_type": message["type"]}
+    return event | {"stripe_customer": group} if group.startswith("cus_") else event
+
+
 def read_delivery(record: SQSRecord) -> Delivery:
     part = record.json_body.get("part")
     return Delivery(int(record.attributes.approximate_receive_count), part and Part(**part))
@@ -107,8 +113,7 @@ def read_delivery(record: SQSRecord) -> Delivery:
 
 def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
     message, delivery = record.json_body, read_delivery(record)
-    keys = {"event_id": message["event_id"], "event_type": message["type"]}
-    with logger.append_context_keys(**keys, tries=delivery.tries):
+    with logger.append_context_keys(**names(record), tries=delivery.tries):
         try:
             check_time(lambda_context)
             result = process(message["event_id"], store, billing, now, delivery)

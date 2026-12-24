@@ -314,6 +314,16 @@ def test_the_log_says_when_an_event_is_given_up(
     ]
 
 
+def test_the_log_names_the_customer_only_when_the_event_is_about_one(processor: Processor) -> None:
+    processor.stripe.send("test_helpers.test_clock.ready", group=CLOCK)
+    created, *_, ready = processor.stripe.events
+    processor.send(created, ready)
+    processor.run()
+
+    named = {line["event_id"]: line.get("stripe_customer") for line in processor.log}
+    assert named == {created.id: CUSTOMER, ready.id: None}
+
+
 def test_a_repeat_that_fails_is_not_listed(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -477,7 +487,12 @@ def test_the_log_says_what_happened_without_keys_or_personal_data(
     first, second = processor.log
     assert first["message"] == second["message"] == "Handled an event"
     assert (first["event_id"], first["event_type"]) == (created.id, created.type)
-    assert (first["outcome"], first["customer"], first["version"]) == ("applied", "customer-1", 1)
+    assert (first["outcome"], first["customer_id"], first["version"]) == (
+        "applied",
+        "customer-1",
+        1,
+    )
+    assert first["stripe_customer"] == CUSTOMER
     assert "subscription.status" in first["changed"]
     assert first["seconds"] == 0
     assert second["outcome"] == "repeat"

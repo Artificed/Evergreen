@@ -230,7 +230,7 @@ def test_the_log_has_the_event_but_no_secret_or_personal_data(
     written = webhook.output.getvalue()
     lines = [json.loads(line) for line in written.splitlines()]
     assert [line["level"] for line in lines] == ["INFO", "WARNING", "WARNING", "ERROR"]
-    assert (lines[0]["event_id"], lines[0]["customer_id"]) == ("evt_1", CUSTOMER)
+    assert (lines[0]["event_id"], lines[0]["stripe_customer"]) == ("evt_1", CUSTOMER)
     assert lines[0]["correlation_id"] == "request-1"
     assert "event_id" not in lines[1]
     for private in (*PERSONAL, SECRET, SECRET[-4:]):
