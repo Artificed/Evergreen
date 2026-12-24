@@ -243,6 +243,7 @@ run "every_alarm_sends_alerts" {
         aws_cloudwatch_metric_alarm.failures,
         aws_cloudwatch_metric_alarm.flood,
         aws_cloudwatch_metric_alarm.reconciler,
+        aws_cloudwatch_metric_alarm.server_errors,
         aws_cloudwatch_metric_alarm.unpublished,
       ) :
       alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"]) &&
@@ -264,13 +265,14 @@ run "every_alarm_sends_alerts" {
       "evergreen-staging-questions-dead-letters",
       "evergreen-staging-reconciler",
       "evergreen-staging-rollout",
+      "evergreen-staging-server-errors",
       "evergreen-staging-unpublished",
     ])
     error_message = "The list has to have every alarm, because the dashboard and the reporter use it."
   }
 }
 
-run "flood_alarm_counts_every_request" {
+run "api_alarms_count_every_request" {
   command = apply
 
   variables {
@@ -279,11 +281,13 @@ run "flood_alarm_counts_every_request" {
   }
 
   assert {
-    condition = (
-      one(aws_cloudwatch_metric_alarm.flood[*].metric_name) == "Count" &&
-      one(aws_cloudwatch_metric_alarm.flood[*].dimensions) == tomap({ ApiId = module.http_api.id })
-    )
-    error_message = "The alarm has to count every request to the API, also the refused ones."
+    condition = {
+      for alarm in concat(aws_cloudwatch_metric_alarm.flood, aws_cloudwatch_metric_alarm.server_errors) : alarm.metric_name => alarm.dimensions
+      } == {
+      "5xx" = tomap({ ApiId = module.http_api.id })
+      Count = tomap({ ApiId = module.http_api.id })
+    }
+    error_message = "The alarms have to count every request to the API, also the ones that never reach a function."
   }
 }
 

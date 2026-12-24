@@ -151,6 +151,27 @@ resource "aws_cloudwatch_metric_alarm" "flood" {
   }
 }
 
+resource "aws_cloudwatch_metric_alarm" "server_errors" {
+  count = local.is_preview ? 0 : 1
+
+  alarm_name          = "${local.name}-server-errors"
+  alarm_description   = "The API answered with a server error 3 times in 15 minutes. Runbook: ${local.runbook}#server-errors"
+  namespace           = "AWS/ApiGateway"
+  metric_name         = "5xx"
+  statistic           = "Sum"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 3
+  period              = 900
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_topic_arns
+  ok_actions          = local.alarm_topic_arns
+
+  dimensions = {
+    ApiId = module.http_api.id
+  }
+}
+
 module "firewall" {
   source = "../firewall"
   count  = local.is_preview ? 0 : 1

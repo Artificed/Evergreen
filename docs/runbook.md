@@ -108,6 +108,24 @@ The alarm looks at the last 24 hours, so it stays on for a day.
 
 The nightly cleanup of old demo accounts has failed three times. Nobody can use these accounts anymore, and the next night tries again. `Errors` has the reason.
 
+## server-errors
+
+Three requests within 15 minutes got a server error, so a visitor's click didn't work, or Stripe has to send an event again. This shows the routes, in the log group `/aws/vendedlogs/apigateway/evergreen-staging-http`:
+
+```text
+filter status >= 500
+| stats count() as errors by route, status, integrationError
+```
+
+When `integrationError` isn't `-`, the function gave no answer, and the text says why. Otherwise the function answered with the error itself. `Errors` has the reason for `POST /webhooks/stripe`, and this shows it for all other routes, in the log group `/aws/lambda/evergreen-staging-api`:
+
+```text
+filter message = "Could not answer a request"
+| display @timestamp, problem, exception_name, exception
+```
+
+With `StripeDownError`, [Stripe is down](#stripe-is-down). When the errors started with a release, [go back to an older one](#rollout).
+
 ## flood
 
 The API has been getting more than 8 requests a second for 15 minutes. This shows where they go, in the log group `/aws/vendedlogs/apigateway/evergreen-staging-http`:

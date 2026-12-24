@@ -8,6 +8,7 @@ locals {
     aws_cloudwatch_metric_alarm.failures[*].alarm_name,
     aws_cloudwatch_metric_alarm.flood[*].alarm_name,
     aws_cloudwatch_metric_alarm.reconciler[*].alarm_name,
+    aws_cloudwatch_metric_alarm.server_errors[*].alarm_name,
     aws_cloudwatch_metric_alarm.unpublished[*].alarm_name,
     flatten(values(module.objective)[*].alarms),
     [module.events.alarm, module.questions.alarm, module.rollout.alarm],
