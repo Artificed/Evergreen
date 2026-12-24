@@ -10,10 +10,11 @@ COUNT: Final = "ApproximateNumberOfMessages"
 
 
 class DeadLetterQueue:
-    def __init__(self, client: SQSClient, url: str, arn: str) -> None:
+    def __init__(self, client: SQSClient, url: str, arn: str, queue_arn: str) -> None:
         self._client = client
         self._url = url
         self._arn = arn
+        self._queue_arn = queue_arn
 
     def waiting(self) -> int:
         found = self._client.get_queue_attributes(QueueUrl=self._url, AttributeNames=[COUNT])
@@ -34,6 +35,8 @@ class DeadLetterQueue:
         if last and last.is_running:
             raise AlreadyMovingError
         try:
-            self._client.start_message_move_task(SourceArn=self._arn)
+            self._client.start_message_move_task(
+                SourceArn=self._arn, DestinationArn=self._queue_arn
+            )
         except self._client.exceptions.UnsupportedOperation as error:
             raise AlreadyMovingError from error
