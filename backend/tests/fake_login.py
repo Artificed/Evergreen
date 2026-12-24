@@ -50,6 +50,7 @@ class FakeLogin:
     def __init__(self) -> None:
         self.codes: dict[str, tuple[str, User]] = {}
         self.sessions: dict[str, User] = {}
+        self.access_tokens: list[str] = []
         self.asked: list[tuple[str, dict[str, str]]] = []
         self.broken = ""
 
@@ -65,8 +66,9 @@ class FakeLogin:
     def session_of(self, user: User) -> dict[str, Any]:
         refresh = f"{uuid4()}.{uuid4()}"
         self.sessions[refresh] = user
+        self.access_tokens.append(user.token)
         return {
-            "access_token": user.token,
+            "access_token": self.access_tokens[-1],
             "refresh_token": refresh,
             "token_type": "Bearer",
             "expires_in": 900,
@@ -77,6 +79,7 @@ class FakeLogin:
         check(fine=not self.broken, error=self.broken)
         check(fine=form.get("client_id") == OPERATOR_CLIENT, error="invalid_client")
         if path == "/oauth2/revoke":
+            check(fine=form["token"] not in self.access_tokens, error="unsupported_token_type")
             self.sessions.pop(form["token"], None)
             return {}
         if form["grant_type"] == "refresh_token":
