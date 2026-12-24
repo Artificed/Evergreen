@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 from evergreen.adapters.experiment_rows import EXPERIMENT
 from evergreen.adapters.table_rows import is_expired
-from evergreen.domain.customers import Customer, State
+from evergreen.domain.customers import Customer, State, access_now
 from evergreen.domain.plans import Feature
 from evergreen.domain.records import (
     Record,
@@ -42,14 +42,15 @@ def read_customer(customer_id: str, rows: dict[str, Record], now: datetime) -> C
     if SUBSCRIPTION not in rows:
         return customer
     saved = rows[SUBSCRIPTION]
+    state = State(
+        subscription=saved["subscription"] and read_subscription(saved["subscription"]),
+        entitled=frozenset(map(Feature, saved["entitled"])),
+        clock=to_moment(saved["clock"]),
+    )
+    access = read_access(rows[ACCESS]) if ACCESS in rows else access_now(state, now)
     return replace(
         customer,
         version=int(saved["version"]),
         invoices=saved.get("invoices", {}),
-        state=State(
-            subscription=saved["subscription"] and read_subscription(saved["subscription"]),
-            entitled=frozenset(map(Feature, saved["entitled"])),
-            clock=to_moment(saved["clock"]),
-            access=read_access(rows[ACCESS]),
-        ),
+        state=replace(state, access=access),
     )
