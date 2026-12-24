@@ -79,6 +79,7 @@ class FakeStripe(HTTPClient):
     sessions: dict[str, Row] = field(default_factory=dict)
     subscriptions: dict[str, Row] = field(default_factory=dict)
     answers: dict[str, tuple[Row, Row]] = field(default_factory=dict)
+    failures: dict[str, RefusedError] = field(default_factory=dict)
     prices: list[str] = field(default_factory=lambda: ["pro", "team"])
     portals: list[Row] = field(
         default_factory=lambda: [
@@ -112,11 +113,15 @@ class FakeStripe(HTTPClient):
         with self.lock:
             self.asked.append(asked)
         try:
+            if key in self.failures:
+                raise self.failures[key]
             self.before(asked)
             with self.lock:
                 answer = json.dumps(self.once(asked))
             self.after(asked)
         except RefusedError as error:
+            if key and error.status >= 500:
+                self.failures[key] = error
             return json.dumps({"error": error.error}), error.status, {"request-id": "req_fake"}
         except ConnectionError as error:
             raise APIConnectionError(f"(Network error: {error})") from error  # type: ignore[no-untyped-call]
