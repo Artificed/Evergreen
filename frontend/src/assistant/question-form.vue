@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { useQuery } from "@tanstack/vue-query";
-import { computed, ref, useId, useTemplateRef } from "vue";
-import { useAccount } from "@/account/account-context";
-import { invoicesQuery } from "@/api/queries";
-import { useLastLoaded } from "@/api/use-last-loaded";
-import { examplesFor } from "@/assistant/examples";
-import { isWaiting, type Questions, useAsk } from "@/assistant/queries";
+import { ref, useId, useTemplateRef } from "vue";
+import type { useAsk } from "@/assistant/queries";
 import ActionButton from "@/ui/action-button.vue";
 import ErrorText from "@/ui/error-text.vue";
 
-const { questions } = defineProps<{ questions: Questions }>();
+const { ask, isBusy } = defineProps<{
+  ask: ReturnType<typeof useAsk>;
+  isBusy: boolean;
+  left: number;
+}>();
 
 const MOST_CHARACTERS = 500;
 const FEW = 5;
@@ -17,18 +16,12 @@ const FEW = 5;
 const id = useId();
 const field = useTemplateRef("field");
 const text = ref("");
-const ask = useAsk();
 
-const account = useAccount();
-const invoices = useLastLoaded(useQuery(() => invoicesQuery(account.me.version)));
-const examples = computed(() => examplesFor(account.me, invoices.data ?? []));
-const asked = computed(() => new Set(questions.items.map((question) => question.text)));
-const isAnswering = computed(() => questions.items.some(isWaiting));
-const isBusy = computed(() => ask.isPending || isAnswering.value);
+defineExpose({ focus: () => field.value?.focus() });
 
 function submit() {
   const question = text.value.trim();
-  if (isBusy.value || !question) {
+  if (isBusy || !question) {
     return;
   }
   ask.start(question, () => {
@@ -66,7 +59,7 @@ function sendWithEnter(event: KeyboardEvent) {
       </div>
       <ActionButton
         :busy="ask.isPending"
-        :disabled="isAnswering"
+        :disabled="isBusy"
         class="min-w-23"
         type="submit"
         waiting="Asking…"
@@ -74,22 +67,9 @@ function sendWithEnter(event: KeyboardEvent) {
         Ask
       </ActionButton>
     </form>
-    <p v-if="questions.left <= FEW" class="mt-2 text-small text-soft">
-      This demo account can ask {{ questions.left }} more
-      {{ questions.left === 1 ? "question" : "questions" }}.
+    <p v-if="left <= FEW" class="mt-2 text-small text-soft">
+      This demo account can ask {{ left }} more {{ left === 1 ? "question" : "questions" }}.
     </p>
     <ErrorText :error="ask.error" />
-    <ul aria-label="Questions to try" class="mt-3.5 flex flex-wrap gap-2">
-      <li v-for="example in examples" :key="example">
-        <ActionButton
-          :disabled="isBusy || asked.has(example)"
-          look="quiet"
-          size="small"
-          @click="ask.start(example)"
-        >
-          {{ example }}
-        </ActionButton>
-      </li>
-    </ul>
   </div>
 </template>

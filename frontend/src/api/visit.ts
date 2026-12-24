@@ -1,10 +1,4 @@
-function storage(name: "localStorage" | "sessionStorage"): Storage | null {
-  try {
-    return window[name];
-  } catch {
-    return null;
-  }
-}
+import { storage } from "@/lib/storage";
 
 export type Visit = {
   remember: (ends: string) => void;

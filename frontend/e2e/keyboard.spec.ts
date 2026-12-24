@@ -12,7 +12,7 @@ import {
   wantsRefund,
 } from "../src/testing/fixtures";
 import { lateEntries, paidEntries, paidInvoices } from "../src/testing/story";
-import { expect, mainHeading, test } from "./test";
+import { chatButton, chatOn, expect, mainHeading, test } from "./test";
 
 const BUTTON_HEIGHT = 44;
 const MOST_STEPS = 30;
@@ -25,6 +25,13 @@ async function tabTo(page: Page, target: Locator) {
     }
   }
   throw new Error(`The keyboard doesn't reach ${target}`);
+}
+
+async function openChatWithKeyboard(page: Page) {
+  await expect(chatButton(page)).toBeVisible();
+  await tabTo(page, chatButton(page));
+  await page.keyboard.press("Enter");
+  await expect(chatOn(page)).toBeVisible();
 }
 
 test("cancels a plan without a mouse", async ({ api, page }) => {
@@ -94,15 +101,19 @@ test("crashes the server without a mouse and keeps the place", async ({ api, pag
   await expect(button).toBeFocused();
 });
 
-test("asks the assistant and a person without a mouse", async ({ api, page }) => {
+test("asks the assistant and a person without a mouse", async ({ api, hasTouch, page }) => {
   Object.assign(api, { me: onPro(), invoices: paidInvoices });
   const text = "What did I pay?";
   const asked = makeQuestion({ text, state: "waiting", answer: null });
   api.give("POST /v1/assistant/questions", asked, { questions: [asked] });
   await page.goto("/account");
+  await openChatWithKeyboard(page);
   const field = page.getByRole("textbox", { name: "Your question" });
-  await expect(field).toBeVisible();
-  await tabTo(page, field);
+  if (hasTouch) {
+    await expect(page.getByRole("heading", { name: "Ask about your bill" })).toBeFocused();
+    await tabTo(page, field);
+  }
+  await expect(field).toBeFocused();
   await page.keyboard.type(text);
   await page.keyboard.press("Enter");
   await expect(page.getByText("Looking at your account")).toBeVisible();
@@ -124,6 +135,7 @@ test("asks an example without a mouse and keeps the place", async ({ api, page }
   const asked = makeQuestion({ text, state: "waiting", answer: null });
   api.give("POST /v1/assistant/questions", asked, { questions: [asked] });
   await page.goto("/account");
+  await openChatWithKeyboard(page);
   const example = page.getByRole("button", { name: text });
   await expect(example).toBeVisible();
   await tabTo(page, example);
@@ -134,6 +146,20 @@ test("asks an example without a mouse and keeps the place", async ({ api, page }
   const decide = page.getByRole("link", { name: "Decide on the operator page" });
   await expect(decide).toBeVisible();
   await expect(example).toBeFocused();
+});
+
+test("closes the chat without a mouse and keeps the place", async ({ api, page }) => {
+  api.me = onPro();
+  await page.goto("/account");
+  await openChatWithKeyboard(page);
+  await page.keyboard.press("Escape");
+  await expect(chatOn(page)).toBeHidden();
+  await expect(chatButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await tabTo(page, page.getByRole("button", { name: "Close" }));
+  await page.keyboard.press("Enter");
+  await expect(chatOn(page)).toBeHidden();
+  await expect(chatButton(page)).toBeFocused();
 });
 
 test("decides about a refund without a mouse", async ({ api, page }) => {

@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { locks } from "node:worker_threads";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { isChatOpen } from "@/assistant/chat";
 import { unmountAll } from "@/testing/mount";
 import { server } from "@/testing/server";
 
@@ -11,11 +12,21 @@ class NoResizing implements ResizeObserver {
 }
 
 export const motion = { reduced: true };
+export const device = { isSmall: false, isTouch: false };
+
+function look(query: string) {
+  if (query.includes("prefers-reduced-motion")) {
+    return motion.reduced;
+  }
+  return query.includes("pointer") ? device.isTouch : device.isSmall;
+}
 
 const LETTER = 7;
 
 vi.stubGlobal("ResizeObserver", NoResizing);
-vi.stubGlobal("matchMedia", () => ({ matches: motion.reduced }));
+vi.stubGlobal("matchMedia", (query: string) =>
+  Object.assign(new EventTarget(), { matches: look(query) }),
+);
 vi.stubGlobal("scrollTo", vi.fn());
 Element.prototype.scrollIntoView = vi.fn();
 Object.defineProperty(navigator, "locks", { value: locks });
@@ -30,5 +41,7 @@ afterEach(() => {
   server.resetHandlers();
   localStorage.clear();
   sessionStorage.clear();
+  isChatOpen.value = false;
+  Object.assign(device, { isSmall: false, isTouch: false });
 });
 afterAll(() => server.close());

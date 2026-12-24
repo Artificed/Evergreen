@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { describeAccount } from "../src/account/describe-account";
 import {
   forPerson,
@@ -28,7 +29,16 @@ import {
   trialEntries,
   trialInvoices,
 } from "../src/testing/story";
-import { expect, expectAccessible, expectNoSidewaysScroll, mainHeading, test } from "./test";
+import {
+  chatButton,
+  chatOn,
+  expect,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  mainHeading,
+  openChat,
+  test,
+} from "./test";
 
 const PAID = { me: onPro(), entries: paidEntries, invoices: paidInvoices, emails: paidEmails };
 
@@ -87,6 +97,12 @@ for (const [name, state] of Object.entries(STATES)) {
     await expect(page.locator("[aria-busy]")).toHaveCount(0);
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
+    if ("questions" in state) {
+      await openChat(page);
+      await expect(page.locator("[aria-busy]")).toHaveCount(0);
+      await expectNoSidewaysScroll(page);
+      await expectAccessible(page);
+    }
   });
 }
 
@@ -212,8 +228,8 @@ test("an answer with a price fits the smallest phone and is accessible", async (
   api.give("POST /v1/subscription/preview", PREVIEW);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/account");
+  await openChat(page);
   await expect(page.getByRole("heading", { name: "You pay $53.23 today" })).toBeVisible();
-  await page.getByText("One earlier question").click();
   await expect(page.getByRole("link", { name: "EVG-0002" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "A person answered" })).toBeVisible();
   await expectNoSidewaysScroll(page);
@@ -250,6 +266,61 @@ test("a page without updates keeps what it has and says so", async ({ api, page 
   await expectAccessible(page);
   api.forget();
   await expect(notice).toBeHidden();
+});
+
+for (const width of [320, 1280]) {
+  test(`the chat makes room for the notice at ${width} pixels`, async ({ api, page }) => {
+    Object.assign(api, STATES["a paid plan"]);
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto("/account");
+    await expect(chatButton(page)).toBeVisible();
+    api.refuse("GET /v1/me", "server-error", 500);
+    const notice = page.getByText("The page can't get updates right now");
+    await expect(notice).toBeInViewport();
+    const top = await notice.evaluate((element) => element.getBoundingClientRect().top);
+    const bottomOf = (part: Locator) =>
+      part.evaluate((element) => element.getBoundingClientRect().bottom);
+    expect(await bottomOf(chatButton(page))).toBeLessThanOrEqual(top);
+    await openChat(page);
+    expect(await bottomOf(chatOn(page))).toBeLessThanOrEqual(top);
+    await expect(page.getByRole("textbox", { name: "Your question" })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("the chat stays at the newest question until somebody reads another one", async ({
+  api,
+  page,
+}) => {
+  const text = "What would Team cost for 10 people?";
+  const earlier = Array.from({ length: 6 }, (_, index) =>
+    makeQuestion({ id: `question-${6 - index}`, text: `Question ${6 - index}` }),
+  );
+  const asked = makeQuestion({ id: "question-7", text, state: "waiting", answer: null });
+  Object.assign(api, { ...PAID, questions: earlier });
+  api.give("POST /v1/assistant/questions", asked, { questions: [asked, ...earlier] });
+  api.give("POST /v1/subscription/preview", PREVIEW);
+  await page.goto("/account");
+  await openChat(page);
+  const title = (name: string) => page.getByRole("heading", { name });
+  await expect(title("Question 6")).toBeInViewport();
+  await expect(title("Question 1")).not.toBeInViewport();
+
+  await page.getByRole("textbox", { name: "Your question" }).fill(text);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(title(text)).toBeInViewport();
+  const suggestion = { plan: "team", seats: 10 } as const;
+  api.questions = [
+    { ...asked, state: "answered", answer: "It costs $60.00.", suggestion },
+    ...earlier,
+  ];
+  await expect(title("You pay $53.23 today")).toBeInViewport();
+  await expect(title(text)).toBeInViewport();
+
+  await title("Question 1").scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Pay $53.23 and change" }).evaluate((button) => {
+    button.closest("section")?.append("More text. ".repeat(200));
+  });
+  await expect(title("Question 1")).toBeInViewport();
 });
 
 test("an address that doesn't exist is accessible", async ({ page }) => {
