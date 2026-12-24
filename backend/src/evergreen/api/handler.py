@@ -28,9 +28,9 @@ from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
 from evergreen.api.experiments import Experiments
 from evergreen.api.idempotency import Answers
+from evergreen.api.origin_check import OriginCheckMiddleware
 from evergreen.api.questions import Questions
 from evergreen.api.services import Services
-from evergreen.api.site import OriginCheckMiddleware
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.clock import now
 from evergreen.entry import entry
