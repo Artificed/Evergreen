@@ -11,7 +11,7 @@ START_CHECK = {"check": "start"}
 LAST_MOMENT_SECONDS = 0.5
 
 
-class Clock(Protocol):
+class RemainingTime(Protocol):
     def get_remaining_time_in_millis(self) -> int: ...
 
 
@@ -19,8 +19,8 @@ type Handler[Event, Context] = Callable[[Event, Context], Any]
 
 
 @contextmanager
-def deadline(clock: Clock) -> Iterator[None]:
-    seconds = clock.get_remaining_time_in_millis() / 1000 - LAST_MOMENT_SECONDS
+def deadline(context: RemainingTime) -> Iterator[None]:
+    seconds = context.get_remaining_time_in_millis() / 1000 - LAST_MOMENT_SECONDS
     timer = Timer(seconds, logger.error, ["Ran out of time"])
     timer.daemon = True
     timer.start()
@@ -30,7 +30,7 @@ def deadline(clock: Clock) -> Iterator[None]:
         timer.cancel()
 
 
-def entry[Event, Context: Clock](
+def entry[Event, Context: RemainingTime](
     correlation_id_path: str | None = None,
 ) -> Callable[[Handler[Event, Context]], Handler[Event, Context]]:
     def decorate(handle: Handler[Event, Context]) -> Handler[Event, Context]:
