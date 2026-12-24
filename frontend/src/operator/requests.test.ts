@@ -30,7 +30,7 @@ describe("requests on the operator page", () => {
         "You approved the refund. Stripe sends the $10.00 back in a few seconds.",
       ),
     ).toBeVisible();
-    expect(await screen.findByText("None of yours is waiting right now.")).toBeVisible();
+    expect(await screen.findByText("Nothing is waiting right now.")).toBeVisible();
     expect(await requestList()).toHaveFocus();
     expect(sentTo(api, OWN)).toEqual([{ request: OWN, body: { approved: true } }]);
   });
@@ -49,7 +49,7 @@ describe("requests on the operator page", () => {
     expect(await button("Give $10.00 back")).toHaveAttribute("aria-disabled", "true");
     answer();
     expect(await screen.findByText("You rejected the refund.")).toBeVisible();
-    expect(await screen.findByText("Nobody is waiting right now.")).toBeVisible();
+    expect(await screen.findByText("Nothing is waiting right now.")).toBeVisible();
     expect(sentTo(api, DECIDE)).toEqual([
       { request: DECIDE, body: { approved: false, note: "You used it all month." } },
     ]);
@@ -137,7 +137,7 @@ describe("requests on the operator page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
     api.forget();
     await user.click(await button("Try again"));
-    expect(await screen.findByText("None of yours is waiting right now.")).toBeVisible();
+    expect(await screen.findByText("Nothing is waiting right now.")).toBeVisible();
     expect(await link("cus-1")).toBeVisible();
   });
 });

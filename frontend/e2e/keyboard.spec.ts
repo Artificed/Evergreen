@@ -170,7 +170,7 @@ test("decides about a refund", async ({ api, page }) => {
   await expect(approve).toBeVisible();
   await tabTo(page, approve);
   await page.keyboard.press("Enter");
-  await expect(page.getByText("None of yours is waiting right now.")).toBeVisible();
+  await expect(page.getByText("Nothing is waiting right now.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Refunds and questions" })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "You approved" })).toBeVisible();
 });

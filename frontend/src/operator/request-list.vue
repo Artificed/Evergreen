@@ -28,9 +28,7 @@ function finish(text: string) {
       <template v-if="news">{{ news }}</template>
     </p>
     <LoadedSection :query="found" height="mt-6 h-28">
-      <p v-if="requests.length === 0" class="mt-3">
-        {{ onlyMe ? "None of yours is waiting right now." : "Nobody is waiting right now." }}
-      </p>
+      <p v-if="requests.length === 0" class="mt-3">Nothing is waiting right now.</p>
       <ul v-else class="mt-6">
         <li
           v-for="request in requests"
