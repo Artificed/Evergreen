@@ -6,7 +6,7 @@ from fastapi import APIRouter, Cookie, Path, Response
 
 from evergreen.adapters.cognito_users import SessionOverError
 from evergreen.api.auth import PUBLIC
-from evergreen.api.cookies import GUEST_SESSION
+from evergreen.api.cookies import COOKIE_SHAPE, GUEST_SESSION
 from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
 from evergreen.api.models import (
@@ -46,7 +46,7 @@ from evergreen.domain.plans import Feature
 
 v1 = APIRouter(prefix="/v1")
 
-SavedId = Annotated[str, Path(max_length=255)]
+SavedId = Annotated[str, Path(max_length=255, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
 @v1.get("/hello", openapi_extra=PUBLIC)
@@ -132,7 +132,7 @@ def decide_own_refund(
 def refresh_session(
     response: Response,
     used: Used,
-    token: Annotated[str | None, Cookie(alias=GUEST_SESSION.name, pattern=r"^[\w.=-]+$")] = None,
+    token: Annotated[str | None, Cookie(alias=GUEST_SESSION.name, pattern=COOKIE_SHAPE)] = None,
 ) -> AccessToken:
     if token is None:
         raise Problem("session-over")

@@ -247,6 +247,7 @@ def test_a_wrong_setting_is_our_own_error(api: Api, login: FakeLogin, error: str
     "call",
     [
         {"method": "POST", "path": REFRESH, "cookies": [f"{OPERATOR_SESSION.name}=not a token"]},
+        {"method": "POST", "path": REFRESH, "cookies": [f"{OPERATOR_SESSION.name}=caf\xe9"]},
         {"method": "DELETE", "path": SESSION, "cookies": [f"{OPERATOR_SESSION.name}=not a token"]},
         {"method": "POST", "path": SESSION, "body": {"code": "", "state": "a"}},
         {"method": "POST", "path": SESSION, "body": {"code": "a", "state": "not a state"}},

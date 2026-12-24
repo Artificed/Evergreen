@@ -234,13 +234,14 @@ def test_the_session_can_be_refreshed_with_the_cookie(
     assert asked == ["first", "used-before", "too-old"]
 
 
-def test_a_cookie_that_can_not_be_a_token_is_never_sent_to_cognito(api: Api) -> None:
-    cookies = [f"{GUEST_SESSION.name}=not a token"]
+@pytest.mark.parametrize("value", ["not a token", "caf\xe9"])
+def test_a_cookie_that_can_not_be_a_token_is_never_sent_to_cognito(api: Api, value: str) -> None:
+    cookies = [f"{GUEST_SESSION.name}={value}"]
 
     answer = api.call("POST", "/v1/session/refresh", cookies=cookies)
 
     assert (answer.status, answer.body["type"]) == (422, problem("invalid-request"))
-    assert "not a token" not in str(answer.body)
+    assert value not in str(answer.body)
 
 
 @pytest.mark.parametrize("key", ["rk_live_1", "sk_live_1", "a placeholder"])

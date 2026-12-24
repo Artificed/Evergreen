@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pytest
 from api_tools import Api, claims_of
+from operations import OPERATIONS
+from shop import Shop, refused
 
 from evergreen.api.app import app
 from evergreen.api.auth import Role
@@ -45,6 +47,26 @@ def test_a_body_that_isnt_json_is_an_invalid_request(api: Api, body: bytes) -> N
 
     assert (answer.status, answer.body["type"]) == (422, f"{DOCS}#invalid-request")
     assert answer.body["errors"][0]["field"].startswith("body")
+
+
+@pytest.mark.parametrize("wrong", ["\N{GRINNING FACE}" * 255, "\xe9", "a b", "\0", "a" * 256])
+def test_an_id_only_has_the_letters_of_an_id(shop: Shop, wrong: str) -> None:
+    tried = {
+        (operation.name, name): shop.api.call(
+            operation.method,
+            operation.path(**{name: wrong}),
+            claims=claims_of("demo-1", *operation.roles),
+            body=operation.body,
+        )
+        for operation in OPERATIONS.values()
+        for name in ("invoice_id", "question_id")
+        if f"{{{name}}}" in operation.route
+    }
+
+    assert len(tried) == 4
+    for (_, name), answer in tried.items():
+        assert refused(answer) == (422, "invalid-request")
+        assert [error["field"] for error in answer.body["errors"]] == [f"path.{name}"]
 
 
 def test_every_route_starts_with_the_version() -> None:
