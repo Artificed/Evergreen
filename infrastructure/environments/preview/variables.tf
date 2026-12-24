@@ -4,7 +4,7 @@ variable "account_id" {
 }
 
 variable "artifacts" {
-  description = "Folder with the build: api.zip, functions.zip, libraries.zip, openapi.json and the edge folder."
+  description = "Folder with the build: api.zip, functions.zip, drills.zip, libraries.zip, openapi.json and the edge folder."
   type        = string
 }
 
@@ -16,4 +16,14 @@ variable "release" {
 variable "pull_request" {
   description = "Number of the pull request this preview belongs to."
   type        = number
+}
+
+variable "drill" {
+  description = "Turns a preview into a copy for load and failure tests: a stand-in answers instead of Stripe, and the limits fit the test."
+  type = object({
+    webhooks_per_second = number
+    processors          = number
+    faults              = bool
+  })
+  default = null
 }

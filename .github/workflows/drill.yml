@@ -1,0 +1,101 @@
+name: Drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      webhooks-per-second:
+        description: Webhooks a second
+        type: number
+        default: 200
+      seconds:
+        description: Seconds that they come in for
+        type: number
+        default: 300
+      processors:
+        description: Processors that may work at the same time
+        type: number
+        default: 60
+      fault:
+        description: What goes wrong meanwhile
+        type: choice
+        options: [nothing, functions-crash, stripe-is-down, stripe-is-slow]
+        default: nothing
+
+run-name: "Drill: ${{ inputs.webhooks-per-second }} webhooks a second for ${{ inputs.seconds }} seconds, ${{ inputs.fault }}"
+
+permissions: {}
+
+concurrency:
+  group: preview-0
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+
+  deploy:
+    needs: build
+    uses: ./.github/workflows/deploy.yml
+    permissions:
+      attestations: read
+      contents: read
+      id-token: write
+    with:
+      environment: preview
+      pull-request: "0"
+      drill: ${{ format('{{"webhooks_per_second":{0},"processors":{1},"faults":{2}}}', inputs.webhooks-per-second, inputs.processors, inputs.fault != 'nothing') }}
+    secrets:
+      account-id: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
+
+  drill:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: preview
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: backend/pyproject.toml
+          enable-cache: false
+
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: 2.4.0
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::${{ secrets.NONPRODUCTION_ACCOUNT_ID }}:role/evergreen-drill
+          role-duration-seconds: 7200
+          allowed-account-ids: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}
+          mask-aws-account-id: true
+
+      - run: tools/drill.sh "$RATE" "$SECONDS_OF_LOAD" "$FAULT"
+        env:
+          API_URL: ${{ needs.deploy.outputs.api-url }}
+          FAULT: ${{ inputs.fault }}
+          RATE: ${{ inputs.webhooks-per-second }}
+          SECONDS_OF_LOAD: ${{ inputs.seconds }}
+
+  remove:
+    needs: [deploy, drill]
+    if: always() && needs.deploy.result != 'skipped'
+    uses: ./.github/workflows/remove-preview.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      pull-request: "0"
+    secrets:
+      account-id: ${{ secrets.NONPRODUCTION_ACCOUNT_ID }}

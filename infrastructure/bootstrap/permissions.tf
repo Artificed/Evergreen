@@ -204,6 +204,30 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["*"]
   }
 
+  dynamic "statement" {
+    for_each = each.key == "preview" ? ["stripe"] : []
+
+    content {
+      sid = "GiveTheStandInForStripeAnAddress"
+      actions = [
+        "lambda:CreateFunctionUrlConfig",
+        "lambda:DeleteFunctionUrlConfig",
+        "lambda:GetFunctionUrlConfig",
+      ]
+      resources = ["${local.drill_functions}-${statement.value}"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.key == "preview" ? [local.faults_layer] : []
+
+    content {
+      sid       = "UseTheLayerThatBreaksFunctions"
+      actions   = ["lambda:GetLayerVersion"]
+      resources = ["${statement.value}:*"]
+    }
+  }
+
   statement {
     sid = "ManageLayers"
     actions = [

@@ -37,6 +37,11 @@ run "every_policy_is_small_enough_for_aws" {
   }
 
   assert {
+    condition     = length(data.aws_iam_policy_document.drill[0].minified_json) <= 10240
+    error_message = "The inline policies of a role can have 10,240 characters together."
+  }
+
+  assert {
     condition     = length(data.aws_iam_policy_document.drift.minified_json) + length(data.aws_iam_policy_document.drift_site.minified_json) <= 10240
     error_message = "The inline policies of a role can have 10,240 characters together."
   }

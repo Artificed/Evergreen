@@ -92,6 +92,13 @@ def main() -> None:
         compile_for("/var/task", functions)
         write_zip(functions, DIST / "functions.zip")
 
+        drills = Path(temporary) / "drills"
+        copy_code(drills, "api")
+        for name in ("shoppers.py", "stripe_stand_in.py"):
+            shutil.copy(BACKEND / "drills" / name, drills / name)
+        compile_for("/var/task", drills)
+        write_zip(drills, DIST / "drills.zip")
+
     write_openapi()
     (DIST / "sbom.json").write_text(export("--no-dev", "--format", "cyclonedx1.5"))
 

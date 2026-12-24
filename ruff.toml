@@ -9,6 +9,7 @@ logger-objects = ["evergreen.log.logger"]
 
 [lint.per-file-ignores]
 "backend/scripts/*" = ["INP001", "S603", "S607", "T201"]
+"backend/drills/*" = ["INP001", "T201"]
 "backend/evals/*" = ["INP001", "RUF001", "T201"]
 "**/tests/**" = ["INP001", "PLR2004", "S101"]
 "!backend/src/evergreen/domain/**" = ["TID251"]
