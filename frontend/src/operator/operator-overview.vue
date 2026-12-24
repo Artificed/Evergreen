@@ -43,21 +43,7 @@ const isVisitor = computed(() => stuck.value.queue === null);
         </StuckEvents>
         <RequestList :only-me="isVisitor" />
         <CustomerList :only-me="isVisitor" />
-        <template v-if="isVisitor">
-          <section v-if="countStuck(stuck) === 0">
-            <h2 class="text-section">Stuck events</h2>
-            <p class="mt-3 max-w-[38em]">
-              An event from Stripe that keeps failing stops here until an operator sends it back.
-              None of yours is stuck.
-            </p>
-          </section>
-          <section>
-            <p class="mb-4 max-w-[38em]">
-              Operators can log in to see every customer and send stuck events back.
-            </p>
-            <LoginButton look="plain">Log in as an operator</LoginButton>
-          </section>
-        </template>
+        <LoginButton v-if="isVisitor" look="plain">Log in as an operator</LoginButton>
       </div>
     </main>
   </LoadedPage>

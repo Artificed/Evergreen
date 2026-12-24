@@ -10,7 +10,7 @@ const ANSWER = "POST /v1/admin/customers/cus-1/questions/question-1/answer";
 
 const refund = wantsRefund();
 
-const requestList = () => screen.findByRole("heading", { level: 2, name: "Requests" });
+const requestList = () => screen.findByRole("heading", { level: 2, name: "Refunds and questions" });
 
 const sentTo = (api: ReturnType<typeof openPage>["api"], wanted: string) =>
   api.sent.filter(({ request }) => request === wanted);

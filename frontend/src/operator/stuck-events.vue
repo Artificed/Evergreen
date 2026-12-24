@@ -15,9 +15,6 @@ const unexplained = computed(() => (stuck.more ? 0 : countStuck(stuck) - stuck.e
 <template>
   <section>
     <h2 class="text-section">Stuck events</h2>
-    <p class="mt-3 max-w-[38em]">
-      An event that keeps failing stops here until an operator sends it back.
-    </p>
     <SendBack v-if="stuck.queue" :events="stuck.events" :queue="stuck.queue" />
     <ul class="mt-6">
       <li

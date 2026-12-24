@@ -24,15 +24,11 @@ const find = (text: string) => router.push({ query: text ? { search: text } : {}
   <section>
     <h2 class="text-section">Customers</h2>
     <CustomerSearch v-if="!onlyMe" :search="search" class="mt-4.5" @search="find" />
-    <div class="mt-6" role="status">
+    <p class="mt-6" role="status">
       <template v-if="customers?.length === 0">
-        <p v-if="search">
-          There's no customer with this ID. The search needs the whole ID, and demo accounts are
-          deleted after 24 hours.
-        </p>
-        <p v-else>There are no customers right now. Demo accounts are deleted after 24 hours.</p>
+        {{ search ? "There's no customer with this ID." : "There are no customers right now." }}
       </template>
-    </div>
+    </p>
     <LoadedSection :query="found" height="h-28">
       <CustomerTable v-if="customers && customers.length > 0" :customers="customers" />
     </LoadedSection>

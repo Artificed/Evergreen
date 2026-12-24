@@ -18,7 +18,7 @@ const trouble = useTrouble(() => customer);
 <template>
   <MessagePage
     v-if="isMissing(trouble)"
-    text="Demo accounts are deleted after 24 hours."
+    text="The account may already be deleted."
     title="There's no customer with this ID"
   >
     <BackLink />
