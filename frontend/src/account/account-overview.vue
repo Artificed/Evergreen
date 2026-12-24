@@ -25,9 +25,8 @@ const account = useAccount();
         <LoadedSection v-slot="{ data: happenings }" :query="account.timeline" height="mt-4 h-40">
           <template v-if="happenings.length > 0">
             <p class="mt-3 max-w-[38em]">
-              Stripe tells Evergreen about every payment and change with a short message called an
-              event, and often sends several about the same thing. Evergreen asks Stripe for the
-              latest state each time, so the first event to arrive makes the change.
+              Stripe sends an event for every payment and change, often several about the same
+              thing. The first one to arrive makes the change.
             </p>
             <BreakIt :me="account.me" class="mt-7" />
             <EventLedger :happenings="happenings" class="mt-9" has-inbox />
