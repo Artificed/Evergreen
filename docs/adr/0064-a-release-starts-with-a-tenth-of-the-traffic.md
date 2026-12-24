@@ -30,4 +30,4 @@ A preview gets a new release at once, because nobody uses it while it changes.
 
 ## Downside
 
-Only the code and the settings of the functions go back. The tables, queues and permissions stay as the new release needs them, so each release has to work together with the one before it. A release takes about 8 minutes longer in each environment. A function that uses too much memory is killed before it can log an error, so the alarm doesn't see that.
+Only the code and the settings of the functions go back. The tables, queues and permissions stay as the new release needs them, so each release has to work together with the one before it. A release takes about 8 minutes longer in each environment. A function that uses too much memory is killed before it can log an error, so the alarm doesn't see that. CodeDeploy always asks for all alarms, so its role can read every alarm of the account.

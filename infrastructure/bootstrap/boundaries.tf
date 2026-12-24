@@ -92,9 +92,9 @@ data "aws_iam_policy_document" "environment_boundary" {
   }
 
   statement {
-    sid       = "ReadAlarms"
+    sid       = "CodeDeployAsksForEveryAlarm"
     actions   = ["cloudwatch:DescribeAlarms"]
-    resources = ["arn:aws:cloudwatch:${local.regional}:alarm:${local.name_patterns[each.key]}"]
+    resources = ["arn:aws:cloudwatch:${local.regional}:alarm:*"]
   }
 
   statement {

@@ -123,9 +123,9 @@ run "the_role_can_only_shift_traffic" {
           "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-webhook:*",
         ]),
       ]
-      WatchTheAlarm = [
+      CodeDeployAsksForEveryAlarm = [
         tolist(["cloudwatch:DescribeAlarms"]),
-        tolist(["arn:aws:cloudwatch:us-east-1:123456789012:alarm:evergreen-test-rollout"]),
+        tolist(["arn:aws:cloudwatch:us-east-1:123456789012:alarm:*"]),
       ]
     }
     error_message = "CodeDeploy needs nothing else."

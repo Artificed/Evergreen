@@ -34,9 +34,9 @@ data "aws_iam_policy_document" "permissions" {
   }
 
   statement {
-    sid       = "WatchTheAlarm"
+    sid       = "CodeDeployAsksForEveryAlarm"
     actions   = ["cloudwatch:DescribeAlarms"]
-    resources = ["arn:aws:cloudwatch:us-east-1:${var.account_id}:alarm:${var.name}"]
+    resources = ["arn:aws:cloudwatch:us-east-1:${var.account_id}:alarm:*"]
   }
 }
 
