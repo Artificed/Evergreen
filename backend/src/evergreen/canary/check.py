@@ -5,8 +5,7 @@ from time import monotonic, sleep
 from uuid import uuid4
 
 from evergreen.adapters.canary_table import Account, CanaryTable
-from evergreen.adapters.signed_events import SignedEvents
-from evergreen.adapters.site import Site
+from evergreen.adapters.site import SignedEvents, Site
 from evergreen.clock import Clock
 from evergreen.domain.demo import day_of
 from evergreen.domain.plans import Feature
