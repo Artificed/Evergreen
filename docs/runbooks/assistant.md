@@ -50,7 +50,7 @@ There's nothing to repair in Evergreen then, and the next question after the pro
 This stops all answers at once, for example when the assistant says something wrong. Every question is then shown as failed after a minute and can go to a person.
 
 ```sh
-source=$(aws lambda list-event-source-mappings --function-name evergreen-staging-assistant \
+source=$(aws lambda list-event-source-mappings --function-name evergreen-staging-assistant:live \
   --query 'EventSourceMappings[0].UUID' --output text)
 aws lambda update-event-source-mapping --uuid "$source" --no-enabled
 ```
