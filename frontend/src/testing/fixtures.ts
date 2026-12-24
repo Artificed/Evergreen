@@ -32,6 +32,7 @@ export function makeMe(changes: Partial<Me> = {}): Me {
     banner: null,
     status: null,
     next_payment_at: null,
+    period_ends_at: null,
     trial_ends_at: null,
     ends_at: null,
     read_only_at: null,
@@ -52,6 +53,7 @@ export const onTrial = (changes: Partial<Me> = {}) =>
     status: "trialing",
     trial_ends_at: TRIAL_ENDS,
     next_payment_at: TRIAL_ENDS,
+    period_ends_at: TRIAL_ENDS,
     version: 6,
     ...changes,
   });
@@ -62,6 +64,7 @@ export const onPro = (changes: Partial<Me> = {}) =>
     seats: 1,
     status: "active",
     next_payment_at: RENEWS,
+    period_ends_at: RENEWS,
     version: 6,
     ...changes,
   });

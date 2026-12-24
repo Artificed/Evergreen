@@ -21,9 +21,8 @@ const emit = defineEmits<{ news: [text: string] }>();
 
 const cancel = useCancel();
 const name = computed(() => planOf(me.plan).name);
-const ends = computed(() =>
-  me.next_payment_at ? formatLongDay(me.next_payment_at) : "the time you paid for is over",
-);
+const ends = computed(() => me.period_ends_at && formatLongDay(me.period_ends_at));
+const isDue = computed(() => me.next_payment_at !== me.period_ends_at);
 
 const confirm = () =>
   cancel.start(undefined, () => emit("news", `Stripe is cancelling ${name.value}`));
@@ -42,6 +41,7 @@ const confirm = () =>
         <AlertDialogTitle class="text-section">Cancel {{ name }}?</AlertDialogTitle>
         <AlertDialogDescription class="mt-3">
           You keep everything in {{ name }} until {{ ends }} and move to Free after it.
+          <template v-if="isDue">This month is still charged.</template>
         </AlertDialogDescription>
         <div class="mt-6 flex flex-wrap gap-3">
           <ActionButton :busy="cancel.isPending" waiting="Cancelling…" @click="confirm">

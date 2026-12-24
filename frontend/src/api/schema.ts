@@ -917,6 +917,16 @@ export interface components {
              */
             fields: string[];
         };
+        /** DueInvoiceState */
+        DueInvoiceState: {
+            /** Amount Due */
+            amount_due: number;
+            /**
+             * Charged At
+             * Format: date-time
+             */
+            charged_at: string;
+        };
         /**
          * EmailKind
          * @enum {string}
@@ -1143,6 +1153,11 @@ export interface components {
              * @description The time of the customer, which a test clock can move
              */
             now: string;
+            /**
+             * Period Ends At
+             * @description When the running month or trial ends
+             */
+            period_ends_at: string | null;
             plan: components["schemas"]["PlanName"];
             /**
              * Projects
@@ -1461,6 +1476,8 @@ export interface components {
              * Format: date-time
              */
             created: string;
+            /** @description A new month's invoice, which Stripe charges an hour later */
+            due_invoice?: components["schemas"]["DueInvoiceState"] | null;
             /** Ended At */
             ended_at?: string | null;
             /** Id */

@@ -100,6 +100,11 @@ function cancelled({ plan, cancel_at }: Subscription): Story {
   return { tone: "good", title: "The cancellation was undone", label: "Kept" };
 }
 
+function trialEnded({ due_invoice }: Subscription): Story {
+  const due = due_invoice ? ` and ${formatMoney(due_invoice.amount_due)} is due` : "";
+  return { tone: "quiet", title: `The trial ended${due}`, label: "Trial ended" };
+}
+
 function charged(before: Subscription | null, after: Subscription, paid: Invoice): Story {
   const price = amount(paid, paid.amount_paid);
   return {
@@ -188,6 +193,9 @@ function describeChange({ event, before, after, invoices }: TimelineEntry): Stor
   }
   if (paid) {
     return charged(old, now, paid);
+  }
+  if (old.status === "trialing" && now.status === "active") {
+    return trialEnded(now);
   }
   if (event.type === "invoice.payment_failed" && now.status !== "past_due") {
     return {

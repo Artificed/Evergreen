@@ -136,6 +136,14 @@ describe("the marks", () => {
     ]);
   });
 
+  it("counts what else happened on the day of the next payment", () => {
+    const trial = makeState(makeSubscription({ status: "trialing" }));
+    const pro = makeState(makeSubscription());
+    const ended = makeEntry("customer.subscription.updated", trial, pro, { at: TRIAL_ENDS });
+    const me = onPro({ now: TRIAL_ENDS, next_payment_at: TRIAL_ENDS });
+    expect(daysOf(me, [ended]).marks).toMatchObject([{ label: "Next payment", more: 1 }]);
+  });
+
   it("warns about a payment that will fail", () => {
     expect(marksOf(onTrial({ next_payment_fails: true }), trialEntries)[1]).toEqual([
       "12-29",

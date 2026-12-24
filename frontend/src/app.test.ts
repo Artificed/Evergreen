@@ -14,6 +14,7 @@ import {
   onPro,
   onTrial,
   RENEWS,
+  TODAY,
 } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
 import {
@@ -667,6 +668,17 @@ describe("another plan", () => {
     expect(dialog.getByText(/until Friday, 29 January/)).toBeVisible();
     await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
     expect(await screen.findByText("Stripe is cancelling Pro…")).toBeVisible();
+  });
+
+  it.each([
+    ["a month that isn't paid yet", TODAY, true],
+    ["a month that is paid", RENEWS, false],
+  ])("says before a cancellation whether %s is still charged", async (_, next, isCharged) => {
+    const { user } = openPage("/account/plan", { me: onPro({ next_payment_at: next }) });
+    await user.click(await button("Cancel Pro"));
+    const dialog = await screen.findByRole("alertdialog", { name: "Cancel Pro?" });
+    expect(dialog).toHaveTextContent("until Friday, 29 January");
+    expect(dialog.textContent.includes("This month is still charged.")).toBe(isCharged);
   });
 
   describe("when Stripe's message is there before the page has looked", () => {

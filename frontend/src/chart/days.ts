@@ -123,7 +123,8 @@ function placeMarks(
     const next: Pick<Mark, "label" | "tone"> = me.next_payment_fails
       ? { label: "Payment will fail", tone: "bad" }
       : { label: "Next payment", tone: "good" };
-    marks.set(day, { ...next, day, more: 0, planned: true });
+    const known = marks.get(day);
+    marks.set(day, { ...next, day, more: known ? known.more + 1 : 0, planned: true });
   }
   return [...marks.values()].sort((one, other) => one.day - other.day);
 }

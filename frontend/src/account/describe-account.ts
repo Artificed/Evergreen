@@ -71,15 +71,16 @@ function describeState(me: Me): Description {
     }
     case "ending": {
       const ends = `${plan.name} ${state.trial ? "trial" : "plan"} ends on ${formatDay(state.on)}`;
+      const due = me.next_payment_at ? " This month is still charged." : "";
       return {
         tone: "quiet",
         customer: {
           title: `Your ${ends}`,
-          text: "You keep everything until then and move to Free after it.",
+          text: `You keep everything until then and move to Free after it.${due}`,
         },
         operator: {
           title: `The ${ends}`,
-          text: "This customer keeps everything until then and moves to Free after it.",
+          text: `This customer keeps everything until then and moves to Free after it.${due}`,
         },
       };
     }
