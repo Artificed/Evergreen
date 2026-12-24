@@ -329,7 +329,10 @@ class ChangePreview(Answer):
     seats: int
     currency: str
     due_today: int = Field(description="What the customer pays today, in cents")
-    credit: int = Field(description="What stays as credit for the next invoices, in cents")
+    credit: int = Field(
+        description="What stays as credit for the next invoices, in cents. It's below zero when "
+        "today's price is too small to be charged alone and comes on top of the next invoice"
+    )
     monthly_price: int = Field(description="The price of the new plan for a month, in cents")
     lines: list[InvoiceLine]
     ends_trial: bool
@@ -348,7 +351,8 @@ class ChangePreview(Answer):
                 "credit": price.credit,
                 "monthly_price": preview.choice.monthly_cents,
                 "lines": [
-                    {"description": line.description, "amount": line.amount} for line in price.lines
+                    {"description": line.description, "amount": line.amount}
+                    for line in price.all_lines
                 ],
                 "ends_trial": preview.ends_trial,
                 "expires_at": preview.expires_at,

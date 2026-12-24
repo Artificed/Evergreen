@@ -628,6 +628,14 @@ describe("another plan", () => {
     expect(await button("Change seats")).toBeVisible();
   });
 
+  it("adds a few cents to the next payment", async () => {
+    const { user, api } = openPage("/account/plan", { me: onPro() });
+    api.give("POST /v1/subscription/preview", { ...PREVIEW, due_today: 0, credit: -12 });
+    await user.click(await button("Change to Team"));
+    expect(await screen.findByRole("heading", { name: "You pay nothing today" })).toBeVisible();
+    expect(screen.getByText(/^\$0\.12 comes on top of your next payment\./)).toBeVisible();
+  });
+
   it("keeps the plan until the declined payment is paid", async () => {
     const { user, api, look } = openPage("/account/plan", { me: onPro() });
     api.give("POST /v1/subscription/preview", PREVIEW);

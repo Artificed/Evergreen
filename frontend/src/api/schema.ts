@@ -741,7 +741,7 @@ export interface components {
         ChangePreview: {
             /**
              * Credit
-             * @description What stays as credit for the next invoices, in cents
+             * @description What stays as credit for the next invoices, in cents. It's below zero when today's price is too small to be charged alone and comes on top of the next invoice
              */
             credit: number;
             /** Currency */

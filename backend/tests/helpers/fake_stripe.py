@@ -12,6 +12,7 @@ from evergreen.adapters.stripe_billing import PORTAL
 from evergreen.domain.plans import PRO, TEAM, Plan
 
 DAY = 86400
+SMALLEST_PAYMENT = 50
 PRICES = {"price_pro": PRO, "price_team": TEAM}
 
 type Row = dict[str, Any]
@@ -88,6 +89,7 @@ class FakeStripe(HTTPClient):
         ]
     )
     card_works: bool = True
+    month_left: float = 1
     before: Callable[[Asked], None] = lambda _: None
     after: Callable[[Asked], None] = lambda _: None
     lock: Any = field(default_factory=Lock)
@@ -349,6 +351,7 @@ class FakeStripe(HTTPClient):
         customer, number = subscription["customer"], len(self.invoices) + 1
         total = sum(amount for _, amount in lines)
         due = max(total - self.credit(customer), 0)
+        due = due if due >= SMALLEST_PAYMENT else 0
         paid, now = self.card_works or not due, int(time.time())
         invoice = {
             "id": f"in_{number}",
@@ -389,7 +392,7 @@ class FakeStripe(HTTPClient):
         [item] = subscription["items"]["data"]
         old = 0 if trial_end == "now" else monthly(PRICES[item["price"]["id"]], item["quantity"])
         lines = [("Unused time", -old), ("Remaining time", monthly(PRICES[price], seats))]
-        return [line for line in lines if line[1]]
+        return [(text, round(amount * self.month_left)) for text, amount in lines if amount]
 
     def preview(self, fields: dict[str, str]) -> Row:
         row = self.subscriptions[fields["subscription"]]
@@ -403,12 +406,13 @@ class FakeStripe(HTTPClient):
         )
         if amount := fields.get("invoice_items[0][amount]"):
             lines.append((fields["invoice_items[0][description]"], int(amount)))
-        total = sum(amount for _, amount in lines)
+        total, credit = sum(amount for _, amount in lines), self.credit(fields["customer"])
         return {
             "id": "upcoming_in_1",
             "object": "invoice",
             "currency": "usd",
             "total": total,
-            "amount_due": max(total - self.credit(fields["customer"]), 0),
+            "starting_balance": -credit,
+            "amount_due": max(total - credit, 0),
             "lines": line_items(lines),
         }

@@ -11,6 +11,8 @@ from evergreen.domain.subscriptions import Status, Subscription
 PREVIEW_LASTS = timedelta(minutes=15)
 TRIAL_DAYS = 7
 ALREADY_REFUNDED = "Already refunded"
+YOUR_CREDIT = "Your credit"
+STILL_OPEN = "Still open from an earlier change"
 ENDED = frozenset({Status.CANCELED, Status.INCOMPLETE_EXPIRED})
 
 
@@ -52,6 +54,13 @@ class Price:
     @property
     def unused(self) -> int:
         return -sum(min(line.amount, 0) for line in self.lines)
+
+    @property
+    def all_lines(self) -> tuple[Line, ...]:
+        before = self.credit + sum(line.amount for line in self.lines) - self.due_today
+        if not before:
+            return self.lines
+        return *self.lines, Line(YOUR_CREDIT if before > 0 else STILL_OPEN, -before)
 
 
 @dataclass(frozen=True, slots=True)

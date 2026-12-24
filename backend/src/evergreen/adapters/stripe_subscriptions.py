@@ -45,6 +45,7 @@ if TYPE_CHECKING:
     from stripe.params.checkout import SessionCreateParams, SessionCreateParamsBrandingSettings
 
 CHECKOUT_LASTS = timedelta(hours=1)
+SMALLEST_PAYMENT = 50
 BRANDING: SessionCreateParamsBrandingSettings = {
     "display_name": "Evergreen",
     "font_family": "pt_serif",
@@ -121,11 +122,12 @@ class StripeSubscriptions:
                 {"amount": already_refunded, "currency": "usd", "description": ALREADY_REFUNDED}
             ]
         invoice = client.v1.invoices.create_preview(preview)
+        due_today = invoice.amount_due if invoice.amount_due >= SMALLEST_PAYMENT else 0
         return Price(
             price_id=new_price,
             currency=invoice.currency,
-            due_today=invoice.amount_due,
-            credit=max(-invoice.total, 0),
+            due_today=due_today,
+            credit=due_today - invoice.total - invoice.starting_balance,
             lines=read_lines(invoice),
             already_refunded=already_refunded,
         )

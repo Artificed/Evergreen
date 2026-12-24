@@ -270,6 +270,43 @@ def test_a_downgrade_costs_nothing_today_and_leaves_a_credit(shop: Shop) -> None
     assert shop.change(answer.body["id"]).body["plan"] == "pro"
 
 
+@pytest.mark.parametrize(
+    ("seats", "due_today", "credit"), [(5, 0, 1000), (10, 2000, 0)], ids=["all of it", "a part"]
+)
+def test_credit_from_before_pays_first(shop: Shop, seats: int, due_today: int, credit: int) -> None:
+    shop.pay_for(TEAM, 5)
+    shop.stripe.invoices["in_1"] |= {"amount_due": 4000, "amount_paid": 4000}
+    assert shop.change(shop.preview("pro")).status == 200
+
+    answer = shop.post("/v1/subscription/preview", {"plan": "team", "seats": seats}).body
+
+    assert (answer["due_today"], answer["credit"]) == (due_today, credit)
+    assert answer["lines"] == [
+        {"description": "Unused time", "amount": -1000},
+        {"description": "Remaining time", "amount": seats * 600},
+        {"description": "Your credit", "amount": -3000},
+    ]
+    assert shop.change(answer["id"]).status == 200
+    assert shop.stripe.invoices["in_3"]["amount_paid"] == due_today
+
+
+def test_a_change_for_a_few_cents_is_paid_with_the_next_invoice(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    shop.stripe.month_left = 0.004
+    small = shop.post("/v1/subscription/preview", {"plan": "team", "seats": 10}).body
+    assert [line["amount"] for line in small["lines"]] == [-12, 24]
+    assert (small["due_today"], small["credit"]) == (0, -12)
+    assert shop.change(small["id"]).status == 200
+
+    shop.stripe.month_left = 1
+    answer = shop.post("/v1/subscription/preview", {"plan": "team", "seats": 15}).body
+    assert answer["lines"][-1] == {
+        "description": "Still open from an earlier change",
+        "amount": 12,
+    }
+    assert (answer["due_today"], answer["credit"]) == (3012, 0)
+
+
 def test_a_plan_that_was_refunded_is_no_credit_for_the_next_one(shop: Shop) -> None:
     shop.pay_for(TEAM, 5)
     ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)
