@@ -1,7 +1,15 @@
 import { screen } from "@testing-library/dom";
 import { describe, expect, it } from "vitest";
 import { createApp } from "vue";
-import { makeEntry, makeInvoice, makeState, makeSubscription } from "@/testing/fixtures";
+import {
+  makeCorrection,
+  makeEntry,
+  makeInvoice,
+  makeOwnStep,
+  makeState,
+  makeSubscription,
+  REMINDED,
+} from "@/testing/fixtures";
 import { mount } from "@/testing/mount";
 import EventLedger from "@/timeline/event-ledger.vue";
 import { inOrder } from "@/timeline/happenings";
@@ -27,6 +35,9 @@ describe("the columns of the ledger", () => {
       ["Stripe sent", "Changes"],
       ["charge.refunded", "No change"],
     ],
+    ["an email", makeOwnStep("late_payment.reminder", late, REMINDED), [], []],
+    ["a correction", makeCorrection(pro, late), ["Changes"], ["Warning on"]],
+    ["a correction behind the scenes", makeCorrection(pro), [], []],
   ])("are right for %s", (_, entry, terms, definitions) => {
     mount(createApp(EventLedger, { happenings: inOrder([entry]) }));
     expect(screen.getByRole("article")).toBeVisible();

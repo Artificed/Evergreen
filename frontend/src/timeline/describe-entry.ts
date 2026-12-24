@@ -255,7 +255,11 @@ function storyOf(entry: TimelineEntry): Story | null | undefined {
   if (isOwnStep(entry)) {
     return OWN_STEPS[entry.event.type];
   }
-  return describeChange(entry) ?? (entry.event.source === "reconciliation" ? CORRECTED : null);
+  const story = describeChange(entry);
+  if (entry.event.source !== "reconciliation") {
+    return story;
+  }
+  return story ? { ...story, text: "A comparison with Stripe found this." } : CORRECTED;
 }
 
 const isOldNews = ({ again, changed, invoices }: TimelineEntry) =>

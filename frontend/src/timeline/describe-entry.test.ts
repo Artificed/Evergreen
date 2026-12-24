@@ -220,6 +220,7 @@ describe("what a comparison with Stripe found", () => {
   it("tells what was missed", () => {
     expect(describeEntry(makeCorrection(pro, team))).toMatchObject({
       title: "Pro changed to Team",
+      text: "A comparison with Stripe found this.",
       changes: [
         "Plan from Pro to Team with 5 seats",
         "Projects from 50 to unlimited",

@@ -10,11 +10,11 @@ const { day, entry, hasInbox, summary } = defineProps<
   Change & { day: number | null; hasInbox: boolean }
 >();
 
-const isOwn = computed(() => entry.event.source !== "stripe");
+const isFromStripe = computed(() => entry.event.source === "stripe");
 const anchor = computed(() => (summary.hasEmail && hasInbox ? emailAnchor(entry.id) : null));
 
 const changes = computed(() =>
-  summary.changes.length > 0 || isOwn.value ? summary.changes : ["No change"],
+  isFromStripe.value && summary.changes.length === 0 ? ["No change"] : summary.changes,
 );
 
 function unfold(id: string) {
@@ -38,18 +38,16 @@ function unfold(id: string) {
       <p v-if="summary.text" class="w-full text-small">{{ summary.text }}</p>
     </div>
     <dl
+      v-if="changes.length > 0"
       class="mt-2 grid gap-y-2 text-small lg:col-span-2 lg:col-start-2 lg:mt-1.5 lg:grid-cols-subgrid"
     >
-      <div>
-        <dt :class="isOwn ? 'lg:inline' : 'lg:sr-only'" class="text-soft">
-          {{ isOwn ? "Evergreen ran" : "Stripe sent" }}
-        </dt>
-        {{ " " }}
-        <dd :class="{ 'lg:inline': isOwn }" class="wrap-anywhere">
+      <div v-if="isFromStripe">
+        <dt class="text-soft lg:sr-only">Stripe sent</dt>
+        <dd class="wrap-anywhere">
           <EventName :name="entry.event.type" />{{ describeArrival(entry) }}
         </dd>
       </div>
-      <div v-if="changes.length > 0">
+      <div class="lg:col-start-2">
         <dt class="text-soft lg:sr-only">Changes</dt>
         <dd v-for="change in changes" :key="change">{{ change }}</dd>
       </div>
