@@ -4,7 +4,6 @@ import {
   describeBars,
   describeComparison,
   describeHealth,
-  describeMissed,
   describeObjective,
   describeQuiet,
   layOutBars,
@@ -114,29 +113,12 @@ describe("the bars of a promise", () => {
   });
 
   it("can be read without seeing them", () => {
-    expect(describeBars(bars)).toBe(
-      "Of the last 30 days, 2 kept the promise, 1 didn't and 27 had nothing to measure",
-    );
+    expect(describeBars(bars)).toBe("The goal was missed on 22 December");
+    expect(describeBars(bars.slice(0, 2))).toBe("No day missed the goal");
     expect(describeBar(layOutBars(objective, CHECKED).at(-3) ?? never())).toBe(
       "22 December: 1,003 of 1,005",
     );
     expect(describeBar(bars[1] ?? never())).toBe("26 November: nothing measured");
-  });
-
-  it("name the days that missed the goal until there are too many", () => {
-    const missed = (...days: number[]) =>
-      describeMissed(
-        layOutBars(
-          { ...objective, days: days.map((day) => ({ day: `2026-12-${day}`, good: 0, total: 1 })) },
-          CHECKED,
-        ),
-      );
-    expect(missed()).toBeNull();
-    expect(missed(22)).toBe("The promise wasn't kept on 22 December.");
-    expect(missed(20, 21, 22)).toBe(
-      "The promise wasn't kept on 20 December, 21 December and 22 December.",
-    );
-    expect(missed(19, 20, 21, 22)).toBe("The promise wasn't kept on 4 days.");
   });
 });
 

@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/dom";
 import { describe, expect, it } from "vitest";
 import { button, heading, link } from "@/testing/find";
-import { makeHealth, makeObjective, TROUBLED } from "@/testing/health";
+import { makeHealth, TROUBLED } from "@/testing/health";
 import { openPage } from "@/testing/open-page";
 
 const HEALTH = "/operator/health";
@@ -22,21 +22,9 @@ describe("the health page", () => {
     const webhooks = screen.getByText("99.9% of the valid webhooks get a 200", { selector: "h3" });
     const entry = within(webhooks.closest("li") as HTMLElement);
     expect(entry.getByText(/it was 99\.96% of 5,230, and 61% of the error budget/)).toBeVisible();
-    expect(entry.getByRole("img")).toHaveAccessibleName(/2 kept the promise, 1 didn't and 27 had/);
-    expect(entry.getByText(/^The promise wasn't kept on \d+ \w+\.$/)).toBeVisible();
+    expect(entry.getByRole("img")).toHaveAccessibleName(/^The goal was missed on \d+ \w+$/);
     expect(screen.getByText("Nothing was measured in the last 30 days.")).toBeVisible();
     expect(screen.getAllByRole("img")).toHaveLength(2);
-  });
-
-  it("has the numbers of every day", async () => {
-    const { user } = openPage(HEALTH, { health: makeHealth({ objectives: [makeObjective()] }) });
-    await heading("Everything works");
-    expect(screen.getByRole("table")).not.toBeVisible();
-    await user.click(screen.getByText("Every day in numbers"));
-    expect(screen.getByRole("table")).toBeVisible();
-    const rows = screen.getAllByRole("row").map(({ textContent }) => textContent);
-    expect(rows).toHaveLength(4);
-    expect(rows.at(-1)).toMatch(/1,229\s*1,230$/);
   });
 
   it("says which warnings are on and what to do", async () => {

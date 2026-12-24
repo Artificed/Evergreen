@@ -10,7 +10,6 @@ import {
 } from "@/lib/format";
 
 const TOO_OLD = 3_600_000;
-const MOST_NAMED_DAYS = 3;
 
 const dayAndTime = (moment: string) => `${formatDay(moment)} at ${formatTime(moment)}`;
 
@@ -105,17 +104,10 @@ export function describeBar({ day, good, total }: Bar): string {
 }
 
 export function describeBars(bars: readonly Bar[]): string {
-  const count = (state: Bar["state"]) => bars.filter((bar) => bar.state === state).length;
-  return `Of the last 30 days, ${count("kept")} kept the promise, ${count("missed")} didn't and ${count("empty")} had nothing to measure`;
-}
-
-export function describeMissed(bars: readonly Bar[]): string | null {
   const missed = bars.filter(({ state }) => state === "missed").map(({ day }) => formatDay(day));
-  if (missed.length === 0) {
-    return null;
-  }
-  const when = missed.length > MOST_NAMED_DAYS ? `${missed.length} days` : formatList(missed);
-  return `The promise wasn't kept on ${when}.`;
+  return missed.length > 0
+    ? `The goal was missed on ${formatList(missed)}`
+    : "No day missed the goal";
 }
 
 export function describeAlarm({ since, state }: Alarm): string {
