@@ -35,10 +35,10 @@ class StripePayments:
         return newest_first[::-1]
 
     @without_details()
-    def pay(self, invoice_id: str, event_id: str) -> Payment:
+    def pay(self, invoice_id: str) -> Payment:
         invoices = self._client().v1.invoices
         try:
-            invoices.pay(invoice_id, {}, {"idempotency_key": f"{event_id}-{invoice_id}"})
+            invoices.pay(invoice_id)
         except stripe.CardError:
             return Payment.DECLINED
         except stripe.InvalidRequestError:

@@ -176,7 +176,7 @@ class World:
         subscription = self.message(number)["after"]["subscription"]
         for invoice_id in self.stripe.late_invoices(subscription["id"]):
             self.interrupt()
-            self.stripe.pay_invoice(invoice_id, number)
+            self.stripe.pay_invoice(invoice_id)
         self.memory.receive(self.stripe.events[self.received :])
         self.received = len(self.stripe.events)
 

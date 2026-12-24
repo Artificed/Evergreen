@@ -6,12 +6,12 @@ from typing import Any
 
 import boto3
 import pytest
-from fake_stripe import FakeStripe, RefusedError
+from fake_stripe import Asked, FakeStripe, RefusedError
 from lambda_tools import context, load
 from moto import mock_aws
 
 from evergreen.adapters import stripe_client
-from evergreen.adapters.stripe_client import StripeFailedError
+from evergreen.adapters.stripe_client import StripeDownError, StripeFailedError
 
 KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/api-key"
@@ -54,9 +54,9 @@ class Collector:
         return [json.loads(line) for line in lines]
 
     @property
-    def paid(self) -> list[tuple[str, str | None]]:
-        asked = [each for each in self.stripe.asked if each.path.endswith("/pay")]
-        return [(each.path.split("/")[1], each.key) for each in asked]
+    def tried(self) -> list[str]:
+        paths = [each.path.split("/") for each in self.stripe.asked]
+        return [path[1] for path in paths if path[-1] == "pay"]
 
 
 @pytest.fixture
@@ -81,15 +81,31 @@ def test_a_new_card_pays_every_late_invoice_starting_with_the_oldest(collector: 
     collector.add_invoice(billing_reason="subscription_update")
 
     assert collector.run() == [(oldest, "paid"), (newest, "paid")]
-    assert collector.paid == [(oldest, f"evt_card-{oldest}"), (newest, f"evt_card-{newest}")]
+    assert collector.tried == [oldest, newest]
 
 
 def test_the_same_message_again_pays_nothing(collector: Collector) -> None:
-    collector.add_invoice()
+    invoice = collector.add_invoice()
     collector.run()
 
     assert collector.run() == []
-    assert len(collector.paid) == 1
+    assert collector.tried == [invoice]
+
+
+def test_a_payment_is_tried_again_after_an_error_that_stripe_keeps(collector: Collector) -> None:
+    invoice, keys = collector.add_invoice(), list[str | None]()
+
+    def answer_the_first_key_with_an_error(asked: Asked) -> None:
+        if asked.path.endswith("/pay"):
+            keys.append(asked.key)
+            if asked.key == keys[0]:
+                raise RefusedError(500, type="api_error")
+
+    collector.stripe.before = answer_the_first_key_with_an_error
+
+    with pytest.raises(StripeDownError):
+        collector.run()
+    assert collector.run() == [(invoice, "paid")]
 
 
 def test_a_card_that_fails_is_only_tried_once(collector: Collector) -> None:
@@ -98,7 +114,7 @@ def test_a_card_that_fails_is_only_tried_once(collector: Collector) -> None:
     collector.stripe.card_works = False
 
     assert collector.run() == [(oldest, "declined")]
-    assert len(collector.paid) == 1
+    assert collector.tried == [oldest]
 
 
 def test_an_invoice_that_was_paid_in_the_same_moment_is_fine(collector: Collector) -> None:
