@@ -350,6 +350,22 @@ def test_a_plan_that_was_refunded_is_no_credit_for_the_next_one(shop: Shop) -> N
     assert (back["due_today"], len(back["lines"])) == (2000, 2)
 
 
+def test_a_refund_of_the_month_before_changes_nothing_in_this_one(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    times = shop.stripe.invoices["in_1"]["status_transitions"]
+    times |= {name: at - 31 * DAY for name, at in times.items() if at}
+    [subscription] = shop.stripe.subscriptions.values()
+    shop.stripe.bill(subscription, [("Team", 3000)], "subscription_cycle")
+    for invoice, amount in (("in_1", 1500), ("in_2", 3000)):
+        ask_for_a_refund(shop.customer, datetime.now(UTC), invoice, amount)
+        answer = shop.post(f"/v1/demo/refunds/{invoice}/decision", {"approved": True})
+        assert answer.status == 200
+
+    preview = shop.post("/v1/subscription/preview", {"plan": "pro"}).body
+
+    assert (preview["due_today"], preview["credit"]) == (1000, 0)
+
+
 def test_a_refund_after_the_preview_makes_it_outdated(shop: Shop) -> None:
     shop.pay_for(TEAM, 5)
     ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)
