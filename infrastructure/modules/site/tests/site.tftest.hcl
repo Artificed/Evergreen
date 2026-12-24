@@ -5,13 +5,6 @@ mock_provider "aws" {
     }
   }
 
-  mock_resource "aws_s3_bucket" {
-    defaults = {
-      arn                         = "arn:aws:s3:::mock"
-      bucket_regional_domain_name = "mock.s3.us-east-1.amazonaws.com"
-    }
-  }
-
   mock_resource "aws_cloudfront_function" {
     defaults = {
       arn = "arn:aws:cloudfront::123456789012:function/mock"

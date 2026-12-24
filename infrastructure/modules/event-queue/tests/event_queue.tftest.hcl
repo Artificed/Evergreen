@@ -1,18 +1,4 @@
-mock_provider "aws" {
-  override_resource {
-    target = aws_sqs_queue.this
-    values = {
-      arn = "arn:aws:sqs:us-east-1:123456789012:evergreen-test-events.fifo"
-    }
-  }
-
-  override_resource {
-    target = aws_sqs_queue.dead_letters
-    values = {
-      arn = "arn:aws:sqs:us-east-1:123456789012:evergreen-test-events-dead-letters.fifo"
-    }
-  }
-}
+mock_provider "aws" {}
 
 variables {
   account_id                 = "123456789012"

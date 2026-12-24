@@ -11,25 +11,6 @@ mock_provider "aws" {
     }
   }
 
-  mock_resource "aws_iam_role" {
-    defaults = {
-      arn = "arn:aws:iam::123456789012:role/mock"
-    }
-  }
-
-  mock_resource "aws_kms_key" {
-    defaults = {
-      arn    = "arn:aws:kms:us-east-1:123456789012:key/mock"
-      key_id = "mock"
-    }
-  }
-
-  mock_resource "aws_kms_alias" {
-    defaults = {
-      arn = "arn:aws:kms:us-east-1:123456789012:alias/mock"
-    }
-  }
-
   mock_resource "aws_sns_topic" {
     defaults = {
       arn = "arn:aws:sns:us-east-1:123456789012:mock"
