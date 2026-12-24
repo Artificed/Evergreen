@@ -1,9 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { locks } from "node:worker_threads";
+import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { isChatOpen } from "@/assistant/chat";
 import { unmountAll } from "@/testing/mount";
-import { server } from "@/testing/server";
 
 class NoResizing implements ResizeObserver {
   observe() {}
@@ -11,6 +11,7 @@ class NoResizing implements ResizeObserver {
   disconnect() {}
 }
 
+export const server = setupServer();
 export const motion = { reduced: true };
 export const device = { isSmall: false, isTouch: false };
 

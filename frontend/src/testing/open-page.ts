@@ -10,7 +10,7 @@ import { makeRouter } from "@/router";
 import { FakeApi } from "@/testing/fake-api";
 import { TOMORROW } from "@/testing/fixtures";
 import { mount } from "@/testing/mount";
-import { server } from "@/testing/server";
+import { server } from "@/testing/setup";
 
 export function openPage(address: string, changes: Partial<FakeApi> = {}) {
   const api = Object.assign(new FakeApi(), changes);

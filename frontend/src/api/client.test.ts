@@ -5,7 +5,7 @@ import { admin, api, demo, finishLogin, logOut, operator, read, startDemo } from
 import { demoVisit, operatorVisit } from "@/api/visit";
 import { LOGOUT_PAGE } from "@/testing/fake-api";
 import { makeMe, TOMORROW } from "@/testing/fixtures";
-import { server } from "@/testing/server";
+import { server } from "@/testing/setup";
 
 const OVER = { type: "errors.md#session-over", title: "The session is over" };
 const CAME_BACK = { code: "code-1", state: "state-1" };
