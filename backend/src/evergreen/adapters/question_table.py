@@ -26,6 +26,7 @@ from evergreen.adapters.table_rows import IS_NEW, NewRow, Row, RowUpdate, read_b
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account, about_entry
+from evergreen.domain.invoices import newest_first
 from evergreen.domain.questions import EARLIER_QUESTIONS, MAX_QUESTIONS, Question
 from evergreen.domain.records import Record, read_invoice, read_question, read_refund, refund_record
 from evergreen.domain.refunds import Refund, RefundState
@@ -104,7 +105,7 @@ class QuestionTable(BillingTable):
         return Account(
             customer=customer,
             time=customer.state.time(now),
-            invoices=tuple(map(read_invoice, invoices)),
+            invoices=newest_first(map(read_invoice, invoices)),
             entries=tuple(islice(self._recent_entries(customer.id), MAX_TIMELINE_ENTRIES)),
             refunds=tuple(self.refunds(customer.id)),
         )

@@ -8,7 +8,14 @@ from stripe import StripeClient
 
 from evergreen.adapters.stripe_client import unless_missing, without_details
 from evergreen.domain.customers import Customer, Latest
-from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, Line, first_unpaid
+from evergreen.domain.invoices import (
+    DueInvoice,
+    Invoice,
+    InvoiceStatus,
+    Line,
+    first_unpaid,
+    newest_first,
+)
 from evergreen.domain.plans import PAID_PLANS, Feature, Plan
 from evergreen.domain.subscriptions import Status, Subscription
 
@@ -108,7 +115,7 @@ def read_invoice(invoice: stripe.Invoice, finalized_at: int) -> Invoice:
 
 
 def read_invoices(listed: Iterable[stripe.Invoice]) -> tuple[Invoice, ...]:
-    return tuple(
+    return newest_first(
         read_invoice(invoice, invoice.status_transitions.finalized_at)
         for invoice in listed
         if invoice.status_transitions.finalized_at

@@ -225,6 +225,20 @@ def test_a_late_subscription_knows_its_first_unpaid_invoice(
     assert late.late_invoice == (number and LateInvoice(f"in_{number}", at(CREATED + number)))
 
 
+def test_invoices_are_in_the_order_of_their_payment_and_not_of_their_creation() -> None:
+    waited, change = invoice(3, "open"), {**invoice(2, "paid"), "number": "EVER-2"}
+    same_moment = {**invoice(1, "paid"), "id": "in_z"}
+    same_moment["status_transitions"] = change["status_transitions"]
+    server = FakeBilling(
+        subscriptions=[subscription(status="past_due")], invoices=[change, waited, same_moment]
+    )
+
+    found = latest(server)
+
+    assert [each.id for each in found.invoices] == ["in_3", "in_2", "in_z"]
+    assert found.subscriptions[0].late_invoice == LateInvoice("in_3", at(CREATED + 3))
+
+
 def test_the_draft_of_a_renewal_is_the_next_payment() -> None:
     draft = {**invoice(2, "draft"), "amount_due": 700, "automatically_finalizes_at": NOW}
     server = FakeBilling(

@@ -50,6 +50,13 @@ class DueInvoice:
     charged_at: datetime
 
 
+def newest_first(invoices: Iterable[Invoice]) -> tuple[Invoice, ...]:
+    def place(invoice: Invoice) -> tuple[datetime, str]:
+        return invoice.finalized_at, invoice.number or ""
+
+    return tuple(sorted(invoices, key=place, reverse=True))
+
+
 def first_unpaid(newest_first: Iterable[Invoice]) -> LateInvoice | None:
     first = None
     for invoice in newest_first:
