@@ -1,10 +1,14 @@
+data "aws_iam_policy_document" "reminder" {
+  source_policy_documents = [data.aws_iam_policy_document.save_steps.json]
+}
+
 module "reminder" {
   source = "../function"
 
   account_id         = var.account_id
   name               = "${local.name}-reminder"
   boundary           = local.boundary
-  permissions        = data.aws_iam_policy_document.save_steps.json
+  permissions        = data.aws_iam_policy_document.reminder.json
   package            = "${var.artifacts}/functions.zip"
   release            = var.release
   handler            = "evergreen.reminder.handler.handler"
