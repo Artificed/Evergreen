@@ -61,17 +61,20 @@ def check_time(context: LambdaContext) -> None:
         raise OutOfTimeError
 
 
-def facts(result: Result) -> dict[str, Any]:
+def facts(result: Result, delivery: Delivery) -> dict[str, Any]:
     if result.change is None:
         return {"outcome": result.outcome}
     change = result.change
-    return {
+    known = {
         "outcome": result.outcome,
         "customer": change.customer.id,
         "version": change.version,
         "changed": change.changed,
-        "seconds": round((change.saved_at - change.event.received_at).total_seconds(), 3),
     }
+    if delivery.again:
+        return known
+    waited = change.saved_at - change.event.received_at
+    return {**known, "seconds": round(waited.total_seconds(), 3)}
 
 
 def hide_for(seconds: int, record: SQSRecord) -> None:
@@ -114,10 +117,10 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
                 logger.warning("Crashed on purpose")
             else:
                 given_up = delivery.tries >= MOST_TRIES
-                log_failure("Could not apply an event", error, for_good=given_up)
+                log_failure("Could not apply an event", error, for_good=given_up, given_up=given_up)
             after_failing(record, delivery.tries, error)
             raise
-        logger.info("Handled an event", extra=facts(result))
+        logger.info("Handled an event", extra=facts(result, delivery))
 
 
 @entry()
