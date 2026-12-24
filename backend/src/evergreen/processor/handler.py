@@ -25,7 +25,8 @@ from evergreen.domain.experiments import Part
 from evergreen.entry import entry
 from evergreen.errors import TemporaryError
 from evergreen.log import log_failure, logger
-from evergreen.processor.process import CrashedOnPurposeError, Delivery, Result, process
+from evergreen.processor.experiments import CrashedOnPurposeError
+from evergreen.processor.process import Delivery, Result, process
 from evergreen.time_left import TimeLeft
 
 MAX_TRIES = int(os.environ["MAX_TRIES"])

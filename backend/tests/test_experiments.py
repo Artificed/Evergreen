@@ -13,7 +13,8 @@ from evergreen.domain.customers import Customer, FailingCard
 from evergreen.domain.experiments import EXPERIMENT_LASTS, Experiment, ExperimentKind, Part
 from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.plans import TEAM
-from evergreen.processor.process import CrashedOnPurposeError, Delivery, Outcome, process
+from evergreen.processor.experiments import CrashedOnPurposeError
+from evergreen.processor.process import Delivery, Outcome, process
 
 
 class Lab:
