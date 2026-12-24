@@ -21,6 +21,13 @@ export type EntrySummary = Omit<Story, "at"> & { at: string; changes: string[] }
 
 const LIVE = new Set(["active", "past_due", "trialing"]);
 
+const CORRECTED: Story = {
+  tone: "quiet",
+  title: "A comparison with Stripe fixed the account",
+  label: "Fixed",
+  decision: "Save again what was missing",
+};
+
 const isLive = (subscription: Subscription | null): subscription is Subscription =>
   subscription !== null && LIVE.has(subscription.status);
 
@@ -243,6 +250,13 @@ function listChanges(before: Access, after: Access): string[] {
 
 export const isOwnStep = ({ event }: TimelineEntry) => event.source === "evergreen";
 
+function storyOf(entry: TimelineEntry): Story | null | undefined {
+  if (isOwnStep(entry)) {
+    return OWN_STEPS[entry.event.type];
+  }
+  return tell(entry) ?? (entry.event.source === "reconciliation" ? CORRECTED : null);
+}
+
 const isOldNews = ({ again, changed, invoices }: TimelineEntry) =>
   again && changed.length === 0 && invoices.length === 0;
 
@@ -250,7 +264,7 @@ export function describeEntry(entry: TimelineEntry): EntrySummary | null {
   if (isOldNews(entry)) {
     return null;
   }
-  const story = isOwnStep(entry) ? OWN_STEPS[entry.event.type] : tell(entry);
+  const story = storyOf(entry);
   if (!story) {
     return null;
   }

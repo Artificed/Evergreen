@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import { formatTime } from "@/lib/format";
 import { describeArrival } from "@/timeline/describe-arrival";
-import { isOwnStep } from "@/timeline/describe-entry";
 import { emailAnchor } from "@/timeline/email-anchor";
 import EntryDate from "@/timeline/entry-date.vue";
 import EventName from "@/timeline/event-name.vue";
@@ -12,7 +11,7 @@ const { day, entry, hasInbox, summary } = defineProps<
   Change & { day: number | null; hasInbox: boolean }
 >();
 
-const isOwn = computed(() => isOwnStep(entry));
+const isOwn = computed(() => entry.event.source !== "stripe");
 const anchor = computed(() => (summary.hasEmail && hasInbox ? emailAnchor(entry.id) : null));
 
 const changes = computed(() =>
