@@ -4,6 +4,7 @@ import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 
+from evergreen.assistant.answer_check import Known, mistakes
 from evergreen.assistant.conversation import (
     Message,
     Model,
@@ -16,7 +17,6 @@ from evergreen.assistant.conversation import (
 )
 from evergreen.assistant.prompt import POLICY, SYSTEM, as_question, ask, correct
 from evergreen.assistant.tools import TOOLS, Result, Toolbox
-from evergreen.domain.answer_check import Known, mistakes
 from evergreen.domain.emails import dollars
 from evergreen.domain.facts import Account, facts
 from evergreen.domain.plan_changes import Choice

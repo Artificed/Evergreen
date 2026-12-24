@@ -4,10 +4,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from difflib import get_close_matches
 
-from evergreen.domain.claims import SENTENCE_END, wrong_claims
-from evergreen.domain.emails import dollars
-from evergreen.domain.facts import ASK_A_PERSON, Account
-from evergreen.domain.numbers import (
+from evergreen.assistant.claims import SENTENCE_END, wrong_claims
+from evergreen.assistant.numbers import (
     MONTH_NAME,
     NUMERIC_DATE,
     WRITTEN,
@@ -17,6 +15,8 @@ from evergreen.domain.numbers import (
     read_numbers,
     without_numbers,
 )
+from evergreen.domain.emails import dollars
+from evergreen.domain.facts import ASK_A_PERSON, Account
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import PLANS, TEAM
 from evergreen.domain.refunds import Refund

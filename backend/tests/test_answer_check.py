@@ -3,8 +3,8 @@ from dataclasses import replace
 import pytest
 
 from accounts import ACCOUNTS
+from evergreen.assistant.answer_check import Known, mistakes
 from evergreen.assistant.prompt import POLICY
-from evergreen.domain.answer_check import Known, mistakes
 from evergreen.domain.facts import Account, facts
 from evergreen.domain.refunds import Refund
 

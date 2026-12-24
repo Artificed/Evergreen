@@ -2,8 +2,8 @@ import re
 from collections.abc import Iterator
 
 from evergreen.assistant.answering import Outcome
-from evergreen.domain.claims import SENTENCE_END
-from evergreen.domain.numbers import read_numbers
+from evergreen.assistant.claims import SENTENCE_END
+from evergreen.assistant.numbers import read_numbers
 from questions import EvalCase
 
 ANSWERED_BADLY = {None, "wrong_answer", "too_many_calls"}

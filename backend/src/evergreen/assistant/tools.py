@@ -4,10 +4,10 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from evergreen.assistant.numbers import wished_amounts
 from evergreen.domain.emails import day, dollars
 from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, about_the_credit, named
 from evergreen.domain.invoices import Invoice
-from evergreen.domain.numbers import wished_amounts
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
 from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, PRO
 from evergreen.domain.refunds import NoRefund, NoRefundError, Refund, check_refund, refund_ends
