@@ -19,7 +19,7 @@ class HealthTable:
         self._client.put_item(TableName=self._table, Item=ROW | to_row(health_record(health)))
 
     def health(self) -> Health | None:
-        found = self._client.get_item(TableName=self._table, Key=ROW)
+        found = self._client.get_item(TableName=self._table, Key=ROW, ConsistentRead=True)
         return read_health(from_row(found["Item"])) if "Item" in found else None
 
     def comparison(self) -> Report | None:
@@ -27,6 +27,7 @@ class HealthTable:
             TableName=self._table,
             KeyConditionExpression="pk = :reports",
             ExpressionAttributeValues=to_row({":reports": "RECONCILIATION"}),
+            ConsistentRead=True,
             ScanIndexForward=False,
             Limit=1,
         )

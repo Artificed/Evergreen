@@ -24,6 +24,7 @@ def saved_between(
     for day, part in product(days, range(OUTBOX_PARTS)):
         pages = dynamodb.get_paginator("query").paginate(
             TableName=table,
+            ConsistentRead=True,
             KeyConditionExpression="pk = :pk AND sk BETWEEN :start AND :end",
             ExpressionAttributeValues=to_row(
                 {":pk": outbox(day, part), ":start": sortable(start), ":end": sortable(end)}

@@ -107,5 +107,7 @@ class FailedEvents:
             )
 
     def _customer_of(self, group: str) -> str | None:
-        found = self._client.get_item(TableName=self._table, Key=key(f"STRIPE#{group}", "STRIPE"))
+        found = self._client.get_item(
+            TableName=self._table, Key=key(f"STRIPE#{group}", "STRIPE"), ConsistentRead=True
+        )
         return from_row(found["Item"])["customer_id"] if "Item" in found else None
