@@ -281,11 +281,6 @@ data "aws_iam_policy_document" "load_test" {
   }
 }
 
-moved {
-  from = aws_iam_role.drill
-  to   = aws_iam_role.load_test
-}
-
 resource "aws_iam_role" "load_test" {
   count = local.has_load_tests
 
@@ -293,11 +288,6 @@ resource "aws_iam_role" "load_test" {
   description          = "Used by GitHub Actions to run a load test and check its results."
   assume_role_policy   = data.aws_iam_policy_document.deploy_trust["preview"].json
   max_session_duration = 7200
-}
-
-moved {
-  from = aws_iam_role_policy.drill
-  to   = aws_iam_role_policy.load_test
 }
 
 resource "aws_iam_role_policy" "load_test" {
