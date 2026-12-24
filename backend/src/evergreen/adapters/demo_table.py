@@ -1,7 +1,6 @@
 from typing import TYPE_CHECKING
 
-from evergreen.adapters.change_rows import customer_row
-from evergreen.adapters.experiment_rows import experiment_row
+from evergreen.adapters.customer_rows import CARD, MOVE, customer_row, experiment_row
 from evergreen.adapters.table_rows import NewRow, put_request
 from evergreen.domain.customers import ClockMove, Customer, FailingCard
 from evergreen.domain.experiments import Experiment
@@ -18,10 +17,10 @@ class DemoTable:
         self._table = table
 
     def save_move(self, customer: Customer, move: ClockMove) -> None:
-        self._save(customer_row(customer, "NOW#MOVE", move_record(move)))
+        self._save(customer_row(customer, MOVE, move_record(move)))
 
     def save_failing_card(self, customer: Customer, card: FailingCard) -> None:
-        self._save(customer_row(customer, "NOW#CARD", failing_card_record(card)))
+        self._save(customer_row(customer, CARD, failing_card_record(card)))
 
     def save_experiment(self, customer: Customer, experiment: Experiment) -> None:
         try:
