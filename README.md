@@ -20,6 +20,7 @@ every night            staging and production compared with the code
 ```
 
 - A merge that only changes the docs doesn't start a release.
+- A new release gets 10% of the traffic for 5 minutes and then the rest. When it logs an error, [the old one comes back by itself](docs/adr/0064-a-release-starts-with-a-tenth-of-the-traffic.md).
 - GitHub Actions logs in to AWS with OIDC, so no AWS keys are saved anywhere. Every environment has its own role, which can only manage the resources of that environment.
 - IAM Access Analyzer checks every IAM policy before it gets applied.
 - Each route has its own rate limit, and the routes in API Gateway come from FastAPI's OpenAPI file.
@@ -199,7 +200,7 @@ Docker is the only thing to install.
 | `docs/data-model.md` | What the app asks the table, and the keys that answer it |
 | `docs/errors.md` | What each error of the API means |
 | `docs/evals.md` | How good the answers of the assistant are, and which ones were wrong |
-| `docs/runbooks` | What to do when an alert goes off or a secret has leaked |
+| `docs/runbooks` | What to do when an alert goes off, a release went back or a secret has leaked |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
 
@@ -284,3 +285,4 @@ Docker is the only thing to install.
 61. [The money for an answer is set aside first](docs/adr/0061-the-money-for-an-answer-is-set-aside-first.md)
 62. [The attack check of AWS is only a first filter](docs/adr/0062-the-attack-check-is-only-a-first-filter.md)
 63. [Pull requests ask the test questions](docs/adr/0063-pull-requests-ask-the-test-questions.md)
+64. [A release starts with a tenth of the traffic](docs/adr/0064-a-release-starts-with-a-tenth-of-the-traffic.md)
