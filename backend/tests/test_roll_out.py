@@ -32,6 +32,10 @@ class Deployment:
     status: str = "InProgress"
     message: str = ""
 
+    @property
+    def way_back(self) -> bool:
+        return self.old == ""
+
 
 @dataclass
 class Aws:
@@ -42,20 +46,31 @@ class Aws:
     alarm_on: Callable[[int], bool] = lambda _: False
     refused: str = ""
     offline_once: bool = False
+    failing_updates: list[str] = field(default_factory=list)
     goes_back_by_itself: bool = True
 
     def wait(self, seconds: int) -> None:
         self.now += seconds
-        for each in self.deployments:
-            if each.status != "InProgress":
-                continue
-            if self.alarm_on(self.now):
+        for each in [each for each in self.deployments if each.status == "InProgress"]:
+            if each.way_back:
+                self.finish(each)
+            elif self.alarm_on(self.now):
                 each.status, each.message = "Stopped", ALARM_MESSAGE
                 if self.goes_back_by_itself:
-                    self.aliases[each.function] = {each.old: 1}
+                    self.deployments.append(Deployment(each.function, "", each.old, self.now))
             elif self.now - each.started >= SHIFT_SECONDS:
-                each.status = "Succeeded"
-                self.aliases[each.function] = {each.new: 1}
+                self.finish(each)
+
+    def finish(self, deployment: Deployment) -> None:
+        deployment.status = "Succeeded"
+        self.aliases[deployment.function] = {deployment.new: 1}
+
+    @property
+    def moves(self) -> list[Deployment]:
+        return [each for each in self.deployments if not each.way_back]
+
+    def last_deployment(self, function: str) -> Deployment | None:
+        return next((each for each in self.deployments[::-1] if each.function == function), None)
 
     def get_alias(self, **asked: str) -> dict[str, Any]:
         assert asked["Name"] == "live"
@@ -68,7 +83,13 @@ class Aws:
     def update_alias(self, **asked: Any) -> None:  # noqa: ANN401
         assert asked["Name"] == "live"
         assert asked["RoutingConfig"] == {"AdditionalVersionWeights": {}}
-        self.aliases[asked["FunctionName"]] = {asked["FunctionVersion"]: 1}
+        function = asked["FunctionName"]
+        last = self.last_deployment(function)
+        assert last is None or last.status != "InProgress"
+        if function in self.failing_updates:
+            self.failing_updates.remove(function)
+            raise ClientError({"Error": {"Code": "Slow", "Message": "Rate exceeded"}}, "Update")
+        self.aliases[function] = {asked["FunctionVersion"]: 1}
 
     def invoke(self, **asked: Any) -> dict[str, Any]:  # noqa: ANN401
         assert asked["Qualifier"] == "8"
@@ -95,6 +116,12 @@ class Aws:
         self.aliases[function] = {old: 0.9, new: 0.1}
         self.deployments.append(Deployment(function, old, new, self.now))
         return {"deploymentId": str(len(self.deployments) - 1)}
+
+    def get_deployment_group(self, **asked: str) -> dict[str, Any]:
+        assert asked["applicationName"] == "evergreen-test-rollout"
+        last = self.last_deployment(aws_name(asked["deploymentGroupName"]))
+        info = {"lastAttemptedDeployment": {"status": last.status}} if last else {}
+        return {"deploymentGroupInfo": info}
 
     def get_deployment(self, **asked: str) -> dict[str, Any]:
         if self.offline_once:
@@ -180,9 +207,9 @@ def test_the_first_release_with_all_the_traffic_still_has_to_start(
         roll()
 
 
-@pytest.mark.parametrize("goes_back_by_itself", [True, False])
+@pytest.mark.parametrize(("goes_back_by_itself", "seconds"), [(True, 100), (False, 90)])
 def test_a_release_that_logs_an_error_goes_back(
-    aws: Aws, roll: Callable[..., None], *, goes_back_by_itself: bool
+    aws: Aws, roll: Callable[..., None], seconds: int, *, goes_back_by_itself: bool
 ) -> None:
     aws.alarm_on = lambda now: now >= 90
     aws.goes_back_by_itself = goes_back_by_itself
@@ -193,7 +220,45 @@ def test_a_release_that_logs_an_error_goes_back(
     assert aws.aliases == everything_on("7")
     [reason, result] = str(stopped.value).splitlines()
     assert reason == ALARM_MESSAGE
-    assert result.startswith("The old release has all the traffic again, 90 seconds after the")
+    assert result.startswith(f"The old release has all the traffic again, {seconds} seconds after")
+
+
+def test_a_release_that_somebody_stops_goes_back(aws: Aws, roll: Callable[..., None]) -> None:
+    def stop(now: int) -> bool:
+        if now == 30:
+            aws.deployments[0].status = "Stopped"
+            aws.aliases[aws.deployments[0].function] = {"7": 1}
+        return False
+
+    aws.alarm_on = stop
+
+    with pytest.raises(SystemExit, match="0 ended as Stopped"):
+        roll()
+
+    assert aws.aliases == everything_on("7")
+
+
+def test_a_failed_call_on_the_way_back_is_repeated(
+    aws: Aws, roll: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    aws.alarm_on = lambda now: now >= SHIFT_SECONDS + 60
+    aws.failing_updates = [aws_name("api")] * 2
+
+    with pytest.raises(SystemExit, match="The old release has all the traffic again, 380 seconds"):
+        roll()
+
+    assert aws.aliases == everything_on("7")
+    assert capsys.readouterr().out.count("evergreen-test-api couldn't go back yet") == 2
+
+
+def test_a_function_that_can_not_go_back_is_named(aws: Aws, roll: Callable[..., None]) -> None:
+    aws.alarm_on = lambda now: now >= SHIFT_SECONDS + 60
+    aws.failing_updates = [aws_name("processor")] * 1000
+
+    with pytest.raises(SystemExit, match=r"still have the new release: evergreen-test-processor\."):
+        roll()
+
+    assert aws.aliases == everything_on("7") | {aws_name("processor"): {"8": 1}}
 
 
 def test_an_error_right_after_the_shift_still_brings_everything_back(
@@ -216,8 +281,7 @@ def test_one_function_that_can_not_move_brings_the_others_back(
     with pytest.raises(SystemExit, match="Already busy"):
         roll()
 
-    assert len(aws.deployments) == 2
-    assert {each.status for each in aws.deployments} == {"Succeeded"}
+    assert [each.status for each in aws.deployments] == ["Succeeded", "Succeeded"]
     assert aws.aliases == everything_on("7")
 
 
@@ -251,6 +315,33 @@ def test_a_release_does_not_start_while_the_alarm_stays_on(
 
     assert aws.now == roll_out.QUIET_WITHIN_SECONDS
     assert aws.aliases == everything_on("7")
+
+
+def test_a_release_waits_until_the_traffic_has_stopped_moving(
+    aws: Aws, roll: Callable[..., None]
+) -> None:
+    api = aws_name("api")
+    aws.aliases[api] = {"6": 0.9, "7": 0.1}
+    aws.deployments = [Deployment(api, "6", "7", started=-100)]
+
+    roll()
+
+    moves = [(each.old, each.new, each.started) for each in aws.deployments if each.function == api]
+    assert moves == [("6", "7", -100), ("7", "8", 200)]
+    assert aws.aliases == everything_on("8")
+
+
+def test_a_release_does_not_wait_forever(
+    aws: Aws, roll: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    aws.deployments = [Deployment(aws_name("api"), "6", "7", started=0)]
+    monkeypatch.setattr(aws, "finish", lambda _: None)
+
+    with pytest.raises(SystemExit, match="still moving to another release"):
+        roll()
+
+    assert aws.now == roll_out.IDLE_WITHIN_SECONDS
+    assert len(aws.deployments) == 1
 
 
 def test_only_functions_with_another_version_move(aws: Aws, roll: Callable[..., None]) -> None:

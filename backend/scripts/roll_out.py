@@ -19,8 +19,11 @@ if TYPE_CHECKING:
     from mypy_boto3_lambda import LambdaClient
 
 PAUSE_SECONDS = 10
+IDLE_WITHIN_SECONDS = 600
 QUIET_WITHIN_SECONDS = 300
 LAST_LOOK_SECONDS = 120
+BACK_WITHIN_SECONDS = 600
+ENDED = ("Failed", "Stopped", "Succeeded")
 
 
 class BrokenReleaseError(Exception):
@@ -63,6 +66,7 @@ class Rollout:
 
     def run(self) -> None:
         self.check_that_it_starts()
+        self.wait_until_idle()
         live = {each: self.live_versions(each)[0] for each in self.release.functions}
         moving = {each: version for each, version in live.items() if version != each.version}
         if not moving:
@@ -97,6 +101,20 @@ class Rollout:
             return None
         return f"{function.name}: {said.get('errorMessage', said)}"
 
+    def wait_until_idle(self) -> None:
+        for _ in range(IDLE_WITHIN_SECONDS // PAUSE_SECONDS):
+            if not any(self.is_moving(each) for each in self.release.functions):
+                return
+            sleep(PAUSE_SECONDS)
+        raise SystemExit("The traffic is still moving to another release.")
+
+    def is_moving(self, function: Function) -> bool:
+        group = self.deployments.get_deployment_group(
+            applicationName=self.release.application, deploymentGroupName=function.group
+        )["deploymentGroupInfo"]
+        last = group.get("lastAttemptedDeployment")
+        return last is not None and last["status"] not in ENDED
+
     def alarm_state(self) -> str:
         if self.release.alarm is None:
             return "OK"
@@ -112,22 +130,23 @@ class Rollout:
 
     def move(self, moving: Mapping[Function, str]) -> None:
         started = monotonic()
-        running: set[str] = set()
         try:
-            self.shift(moving, running)
+            self.shift(moving)
             self.look_once_more()
         except (BotoCoreError, BrokenReleaseError, ClientError) as problem:
-            self.wait_for(running)
-            self.bring_back(moving)
-            seconds = round(monotonic() - started)
+            if left := self.bring_back(moving):
+                result = f"These functions still have the new release: {', '.join(left)}."
+            else:
+                seconds = round(monotonic() - started)
+                result = (
+                    f"The old release has all the traffic again, {seconds} seconds after the start."
+                )
             raise SystemExit(
-                f"{problem}\nThe old release has all the traffic again, {seconds} seconds after the"
-                " start. docs/runbooks/bad-release.md shows how to find the error."
+                f"{problem}\n{result} docs/runbooks/bad-release.md shows what to do."
             ) from problem
 
-    def shift(self, moving: Mapping[Function, str], running: set[str]) -> None:
-        for function, old in moving.items():
-            running.add(self.start(function, old))
+    def shift(self, moving: Mapping[Function, str]) -> None:
+        running = {self.start(function, old) for function, old in moving.items()}
         print(f"The traffic of {len(running)} functions is moving.")
         if problems := self.wait_for(running):
             raise BrokenReleaseError("\n".join(sorted(problems)))
@@ -161,10 +180,11 @@ class Rollout:
             sleep(PAUSE_SECONDS)
             for deployment in sorted(running):
                 info = self.deployments.get_deployment(deploymentId=deployment)["deploymentInfo"]
-                if info["status"] in ("Failed", "Stopped"):
-                    problems.add(info["errorInformation"]["message"])
-                if info["status"] in ("Failed", "Stopped", "Succeeded"):
+                if info["status"] in ENDED:
                     running.remove(deployment)
+                    if info["status"] != "Succeeded":
+                        reason = info.get("errorInformation", {}).get("message")
+                        problems.add(reason or f"{deployment} ended as {info['status']}.")
         return problems
 
     def look_once_more(self) -> None:
@@ -175,8 +195,19 @@ class Rollout:
             if self.alarm_state() == "ALARM":
                 raise BrokenReleaseError(f"{self.release.alarm} is on.")
 
-    def bring_back(self, moving: Mapping[Function, str]) -> None:
-        for function, old in moving.items():
+    def bring_back(self, moving: Mapping[Function, str]) -> list[str]:
+        left = dict(moving)
+        ends = monotonic() + BACK_WITHIN_SECONDS
+        while left := {each: old for each, old in left.items() if not self.is_back(each, old)}:
+            if monotonic() >= ends:
+                break
+            sleep(PAUSE_SECONDS)
+        return [each.name for each in left]
+
+    def is_back(self, function: Function, old: str) -> bool:
+        try:
+            if self.is_moving(function):
+                return False
             if self.live_versions(function) != [old]:
                 self.functions.update_alias(
                     FunctionName=function.name,
@@ -184,6 +215,10 @@ class Rollout:
                     FunctionVersion=old,
                     RoutingConfig={"AdditionalVersionWeights": {}},
                 )
+        except (BotoCoreError, ClientError) as problem:
+            print(f"{function.name} couldn't go back yet. {problem}")
+            return False
+        return True
 
 
 def main() -> None:
