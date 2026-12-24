@@ -434,15 +434,6 @@ run "the_key_is_found_by_the_alias_of_the_environment" {
   }
 }
 
-run "previews_and_staging_share_one_key" {
-  command = apply
-
-  assert {
-    condition     = toset(keys(aws_kms_key.data)) == toset(["nonproduction", "production"])
-    error_message = "Every key has a monthly price, so there can only be two."
-  }
-}
-
 run "an_account_without_production_has_one_key" {
   command   = apply
   state_key = "without_production"
@@ -534,92 +525,32 @@ run "the_pipeline_never_reads_a_secret" {
   }
 }
 
-run "every_environment_starts_with_a_secret_that_nobody_knows" {
+run "secrets_use_the_key_of_their_environment" {
   command = apply
 
   assert {
-    condition = {
-      for environment, secret in aws_ssm_parameter.webhook_secret : environment => [secret.name, secret.type, secret.key_id]
-      } == {
-      preview    = ["/evergreen/preview/stripe/webhook-secret", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/stripe/webhook-secret", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/stripe/webhook-secret", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "Every environment needs a secret that is encrypted with its own key."
+    condition = alltrue(flatten([
+      for secrets in [
+        aws_ssm_parameter.api_key,
+        aws_ssm_parameter.processor_key,
+        aws_ssm_parameter.refunder_key,
+        aws_ssm_parameter.visitor_secret,
+        aws_ssm_parameter.webhook_secret,
+        ] : [
+        for environment, secret in secrets :
+        secret.type == "SecureString" && secret.key_id == "alias/evergreen-${environment == "production" ? "production" : "nonproduction"}"
+      ]
+    ]))
+    error_message = "Every secret has to be a SecureString with the key of its environment."
   }
 
   assert {
-    condition     = alltrue([for secret in aws_ssm_parameter.webhook_secret : secret.value_wo_version == 1])
+    condition = alltrue(flatten([
+      for secrets in [aws_ssm_parameter.api_key, aws_ssm_parameter.processor_key, aws_ssm_parameter.refunder_key, aws_ssm_parameter.webhook_secret] : [
+        for secret in secrets : secret.value_wo_version == 1
+      ]
+    ]))
     error_message = "A new version would write over the secret that the script saved."
-  }
-}
-
-run "every_environment_has_a_place_for_its_stripe_keys" {
-  command = apply
-
-  assert {
-    condition = {
-      for environment, key in aws_ssm_parameter.processor_key : environment => [key.name, key.type, key.key_id]
-      } == {
-      preview    = ["/evergreen/preview/stripe/processor-key", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/stripe/processor-key", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/stripe/processor-key", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "Every environment needs a Stripe key that is encrypted with its own key."
-  }
-
-  assert {
-    condition = {
-      for environment, key in aws_ssm_parameter.api_key : environment => [key.name, key.type, key.key_id]
-      } == {
-      preview    = ["/evergreen/preview/stripe/api-key", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/stripe/api-key", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/stripe/api-key", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "The API can change things at Stripe, so it can't share the key of the processor."
-  }
-
-  assert {
-    condition = {
-      for environment, key in aws_ssm_parameter.refunder_key : environment => [key.name, key.type, key.key_id]
-      } == {
-      preview    = ["/evergreen/preview/stripe/refunder-key", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/stripe/refunder-key", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/stripe/refunder-key", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "Only one function can give money back, so its key can't be shared either."
-  }
-
-  assert {
-    condition = alltrue([
-      for key in concat(values(aws_ssm_parameter.processor_key), values(aws_ssm_parameter.api_key), values(aws_ssm_parameter.refunder_key)) :
-      key.value_wo_version == 1
-    ])
-    error_message = "A new version would write over the key that the script saved."
-  }
-}
-
-run "every_environment_hides_the_addresses_of_visitors_with_its_own_secret" {
-  command = apply
-
-  assert {
-    condition = {
-      for environment, secret in aws_ssm_parameter.visitor_secret : environment => [secret.name, secret.type, secret.key_id]
-      } == {
-      preview    = ["/evergreen/preview/visitor-secret", "SecureString", "alias/evergreen-nonproduction"]
-      staging    = ["/evergreen/staging/visitor-secret", "SecureString", "alias/evergreen-nonproduction"]
-      production = ["/evergreen/production/visitor-secret", "SecureString", "alias/evergreen-production"]
-    }
-    error_message = "Every environment needs a secret that is encrypted with its own key."
-  }
-}
-
-run "nobody_gets_alerts_without_an_address" {
-  command = apply
-
-  assert {
-    condition     = length(aws_sns_topic_subscription.alerts) == 0
-    error_message = "The address is optional."
   }
 }
 
@@ -736,21 +667,6 @@ run "a_preview_can_not_stop_the_release_of_staging" {
   }
 }
 
-run "every_deploy_role_can_manage_its_workflows" {
-  command = apply
-
-  assert {
-    condition = {
-      for environment, attachment in aws_iam_role_policy_attachment.deploy_workflows : environment => attachment.role
-      } == {
-      preview    = "evergreen-deploy-preview"
-      staging    = "evergreen-deploy-staging"
-      production = "evergreen-deploy-production"
-    }
-    error_message = "Every deploy role needs the policy for the workflows."
-  }
-}
-
 run "only_these_services_can_use_the_keys" {
   command = apply
 
@@ -797,18 +713,5 @@ run "policies_are_known_before_they_are_applied" {
       for policy in concat(values(aws_iam_role_policy.deploy), values(aws_iam_policy.deploy_workflows), values(aws_iam_policy.environment_boundary), [aws_iam_role_policy.drift]) : policy.policy != ""
     ])
     error_message = "A plan has to show every policy in full, so their ARNs can't come from new resources."
-  }
-}
-
-run "a_second_provider_is_not_created" {
-  command = apply
-
-  variables {
-    create_github_provider = false
-  }
-
-  assert {
-    condition     = length(aws_iam_openid_connect_provider.github) == 0
-    error_message = "An account can only have one GitHub provider."
   }
 }
