@@ -26,7 +26,7 @@ import {
   trialEntries,
 } from "@/testing/story";
 
-vi.mock("@/lib/leave", () => ({ goTo: vi.fn() }));
+vi.mock(import("@/lib/leave"), async (load) => ({ ...(await load()), goTo: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(goTo).mockClear();

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { type Me, useCheckout } from "@/api/queries";
-import { goTo } from "@/lib/leave";
-import { useLeaving } from "@/lib/use-leaving";
+import { goTo, useLeaving } from "@/lib/leave";
 import PlanRow from "@/plans/plan-row.vue";
 import { type PaidPlan, TRIAL_DAYS } from "@/plans/plans";
 import SeatField from "@/plans/seat-field.vue";

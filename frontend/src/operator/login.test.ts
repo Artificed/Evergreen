@@ -7,7 +7,7 @@ import { button, heading, link } from "@/testing/find";
 import { onPro, summaryOf } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
 
-vi.mock("@/lib/leave", () => ({ goTo: vi.fn() }));
+vi.mock(import("@/lib/leave"), async (load) => ({ ...(await load()), goTo: vi.fn() }));
 
 const OTHER = summaryOf(onPro({ id: "other-customer" }));
 const CAME_BACK = "/operator?code=code-1&state=state-1";

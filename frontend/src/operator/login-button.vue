@@ -2,8 +2,7 @@
 import { useRoute } from "vue-router";
 import type { Schema } from "@/api/client";
 import { rememberPlace } from "@/api/visit";
-import { goTo } from "@/lib/leave";
-import { useLeaving } from "@/lib/use-leaving";
+import { goTo, useLeaving } from "@/lib/leave";
 import { useLogin } from "@/operator/queries";
 import ActionButton from "@/ui/action-button.vue";
 import type { ButtonStyle } from "@/ui/button-style";
