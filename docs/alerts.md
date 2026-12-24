@@ -70,8 +70,9 @@ An event is missing on that page when it stopped the whole function every time. 
 The function that applies Stripe's events has stopped before it was done, three times within 15 minutes. It ran out of time or memory, or it couldn't start. The events that it was working on come back every 3 minutes and stop it again, so fix the cause soon. This shows the last thing that each of these runs did, in the log group `/aws/lambda/evergreen-staging-processor`:
 
 ```text
-filter message = "Ran out of time" or type = "platform.report" and record.status != "success"
-| display @timestamp, event_id, event_type, record.status, record.errorType, record.metrics.maxMemoryUsedMB
+filter message = "Ran out of time" or ispresent(errorType)
+    or (type = "platform.report" and record.status != "success")
+| display @timestamp, event_id, errorType, errorMessage, record.status, record.errorType, record.metrics.maxMemoryUsedMB
 ```
 
 ## failures
