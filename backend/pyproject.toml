@@ -42,12 +42,12 @@ exclude-newer = "7 days"
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-mypy_path = ["src", "scripts", "evals"]
-files = ["src", "scripts", "evals", "tests", "../tests"]
+mypy_path = ["src", "scripts", "evals", "drills"]
+files = ["src", "scripts", "evals", "drills", "tests", "../tests"]
 
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-config", "--strict-markers"]
-pythonpath = ["src", "scripts", "evals"]
+pythonpath = ["src", "scripts", "evals", "drills"]
 testpaths = ["tests"]
 xfail_strict = true
 
