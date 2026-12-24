@@ -353,6 +353,24 @@ run "the_dashboard_is_free_and_shows_every_alarm" {
   }
 }
 
+run "production_says_when_the_demo_is_closed" {
+  command = apply
+
+  variables {
+    environment      = "production"
+    environment_type = "production"
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_log_metric_filter.demo_accounts[*].metric_transformation[0].name) == one(aws_cloudwatch_metric_alarm.demo_accounts[*].metric_name) &&
+      one(aws_cloudwatch_metric_alarm.demo_accounts[*].alarm_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-production"]) &&
+      contains(local.alarms, "evergreen-production-demo-accounts")
+    )
+    error_message = "Somebody has to hear about it when visitors can't start a demo."
+  }
+}
+
 run "production_has_burn_rate_alarms" {
   command = apply
 

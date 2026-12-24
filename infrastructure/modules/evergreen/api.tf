@@ -224,3 +224,33 @@ module "api" {
     VISITOR_SECRET_PARAMETER = local.visitor_secret
   }
 }
+
+resource "aws_cloudwatch_log_metric_filter" "demo_accounts" {
+  count = var.environment_type == "production" ? 1 : 0
+
+  name           = "DemosRefused"
+  log_group_name = "/aws/lambda/${module.api.name}"
+  pattern        = "{ $.problem = \"demo-limit\" }"
+
+  metric_transformation {
+    namespace = local.metrics_namespace
+    name      = "DemosRefused"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "demo_accounts" {
+  count = var.environment_type == "production" ? 1 : 0
+
+  alarm_name          = "${local.name}-demo-accounts"
+  alarm_description   = "A visitor couldn't start a demo, because the accounts of the day are used up. Runbook: ${local.runbook}#demo-accounts"
+  namespace           = local.metrics_namespace
+  metric_name         = "DemosRefused"
+  statistic           = "Sum"
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 0
+  period              = 3600
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_topic_arns
+}
