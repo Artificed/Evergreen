@@ -890,7 +890,8 @@ run "no_listener_hears_what_evergreen_did_itself" {
 
   assert {
     condition = alltrue([
-      for listener in ["notifier", "watcher"] : local.patterns[listener].detail.event.source == ["stripe"]
+      for listener in ["notifier", "watcher"] :
+      local.patterns[listener].detail.event.source == ["stripe", "reconciliation"]
     ])
     error_message = "A step of the workflow would start the function that made it again."
   }
