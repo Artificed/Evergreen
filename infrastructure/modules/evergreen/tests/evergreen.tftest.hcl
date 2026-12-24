@@ -129,7 +129,7 @@ run "names_match_the_deploy_role" {
         module.timer.name,
         module.watcher.name,
         module.table.name,
-        module.answers.name,
+        module.idempotency.name,
         aws_cloudwatch_event_bus.billing.name,
         aws_cloudwatch_event_rule.failed_workflows.name,
         aws_iam_role.late_payments.name,

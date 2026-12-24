@@ -62,7 +62,12 @@ module "table" {
   stream        = true
 }
 
-module "answers" {
+moved {
+  from = module.answers
+  to   = module.idempotency
+}
+
+module "idempotency" {
   source = "../table"
 
   account_id = var.account_id

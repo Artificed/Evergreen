@@ -116,7 +116,7 @@ data "aws_iam_policy_document" "api" {
   statement {
     sid       = "SaveIdempotencyRecords"
     actions   = ["dynamodb:DeleteItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
-    resources = [module.answers.arn]
+    resources = [module.idempotency.arn]
   }
 
   statement {
@@ -228,7 +228,7 @@ module "api" {
     DEAD_LETTERS_ARN         = module.events.dead_letters_arn
     DEAD_LETTERS_URL         = module.events.dead_letters_url
     ENVIRONMENT              = var.environment
-    IDEMPOTENCY_TABLE_NAME   = module.answers.name
+    IDEMPOTENCY_TABLE_NAME   = module.idempotency.name
     LATE_PAYMENTS_ARN        = aws_sfn_state_machine.late_payments.arn
     LOGIN_URL                = module.login.url
     OPERATOR_CLIENT_ID       = module.login.client_ids.operator
