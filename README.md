@@ -4,7 +4,20 @@ The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe
 
 **[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. All payments are tests, and the card 4242 4242 4242 4242 works.
 
-It's being built in phases. So far a visitor can start a demo account on the page, subscribe, change the plan and cancel, and each webhook from Stripe updates what the customer has access to. A visitor can also skip time, let a payment fail and read the emails that a late customer gets. Three buttons try to break it: they send an event again, shuffle all of them, and crash the processor in the middle of one. An AI assistant answers questions about the bill and can ask for a refund, which only a person can approve. An operator can look at every customer, see which events are stuck and why, send them back, and check the health of the site.
+![The start page of the demo with a chart of a subscription, day by day](.github/images/start.png)
+
+## What to try
+
+- Subscribe to a plan, then change it or cancel it.
+- Skip a day, a week or the time until the next payment, and see what happens to the account.
+- Let a payment fail and read the emails that a late customer gets.
+- Send an event again, shuffle all of them, or crash the processor in the middle of one. The account stays right.
+- Ask the AI assistant about the bill, or ask it for a refund, which only a person can approve.
+- Open the operator page to see what happened to the account and how well the site works.
+
+| A payment failed | The assistant asks for a refund |
+| --- | --- |
+| [![The account page after a failed payment, with the date on which the account gets read only](.github/images/late.png)](.github/images/late.png) | [![The assistant's answer to a customer who wants a payment back, with a refund that waits for a person](.github/images/assistant.png)](.github/images/assistant.png) |
 
 ## From a change to production
 
