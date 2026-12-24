@@ -122,6 +122,7 @@ run "names_carry_the_environment" {
         module.cleanup_schedule.name,
         module.collector.name,
         module.notifier.name,
+        module.reconciler.name,
         module.refunder.name,
         module.reminder.name,
         module.timer.name,
@@ -669,7 +670,7 @@ run "a_preview_has_no_alarms" {
   command = apply
 
   assert {
-    condition     = length(concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished)) == 0
+    condition     = length(concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.reconciler, aws_cloudwatch_metric_alarm.unpublished)) == 0
     error_message = "Every alarm after the tenth has a price, and nobody gets the alerts of a preview."
   }
 
@@ -689,7 +690,7 @@ run "staging_sends_alerts" {
 
   assert {
     condition = alltrue([
-      for alarm in concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.unpublished) :
+      for alarm in concat(aws_cloudwatch_metric_alarm.canary, aws_cloudwatch_metric_alarm.cleanup, aws_cloudwatch_metric_alarm.failures, aws_cloudwatch_metric_alarm.reconciler, aws_cloudwatch_metric_alarm.unpublished) :
       alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
     ])
     error_message = "Every alarm has to send an alert."
@@ -741,6 +742,54 @@ run "the_canary_of_staging_runs_by_itself" {
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.canary[*].insufficient_data_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
     error_message = "A canary that doesn't run is a problem too."
+  }
+}
+
+run "nobody_compares_a_preview_with_stripe" {
+  command = apply
+
+  assert {
+    condition     = length(module.reconciler_schedule) == 0 && length(aws_cloudwatch_log_metric_filter.differences) == 0
+    error_message = "Stripe's events don't reach a preview, so every account in it would be different."
+  }
+}
+
+run "staging_is_compared_with_stripe_every_night" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = one(module.reconciler_schedule[*].name) == "evergreen-staging-reconciler"
+    error_message = "The schedule belongs to the comparison."
+  }
+
+  assert {
+    condition = {
+      for filter in aws_cloudwatch_log_metric_filter.differences :
+      "${filter.log_group_name} ${filter.pattern}" => "${one(filter.metric_transformation).namespace} ${one(filter.metric_transformation).name} ${one(filter.metric_transformation).value}"
+      } == {
+      "/aws/lambda/evergreen-staging-reconciler { $.message = \"Corrected a customer\" }" = "Evergreen/staging Differences 1"
+      "/aws/lambda/evergreen-staging-reconciler { $.message = \"Compared with Stripe\" }" = "Evergreen/staging Differences $.failed"
+    }
+    error_message = "A correction counts at once, even when the comparison breaks after it."
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.reconciler[*].threshold) == 0 &&
+      one(aws_cloudwatch_metric_alarm.reconciler[*].metric_name) == "Differences" &&
+      one(aws_cloudwatch_metric_alarm.reconciler[*].namespace) == "Evergreen/staging"
+    )
+    error_message = "One difference is enough, because it means that an event was missed or handled wrongly."
+  }
+
+  assert {
+    condition     = one(aws_cloudwatch_metric_alarm.reconciler[*].insufficient_data_actions) == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"])
+    error_message = "A night without a comparison is a problem too."
   }
 }
 
@@ -818,7 +867,7 @@ run "every_function_takes_part_in_a_rollout" {
       } == {
       for group in [
         "api", "assistant", "canary", "cleanup", "collector", "notifier", "processor",
-        "publisher", "refunder", "reminder", "timer", "watcher", "webhook",
+        "publisher", "reconciler", "refunder", "reminder", "timer", "watcher", "webhook",
       ] : group => "evergreen-pr-12-${group}"
     }
     error_message = "A function that is left out would keep its first version forever."
@@ -890,7 +939,8 @@ run "no_listener_hears_what_evergreen_did_itself" {
 
   assert {
     condition = alltrue([
-      for listener in ["notifier", "watcher"] : local.patterns[listener].detail.event.source == ["stripe"]
+      for listener in ["notifier", "watcher"] :
+      local.patterns[listener].detail.event.source == ["stripe", "reconciliation"]
     ])
     error_message = "A step of the workflow would start the function that made it again."
   }

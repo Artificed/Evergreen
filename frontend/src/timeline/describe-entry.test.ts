@@ -3,6 +3,7 @@ import {
   FAILED,
   FREE_STATE,
   GRACE_ENDS,
+  makeCorrection,
   makeEntry,
   makeInvoice,
   makeOwnStep,
@@ -174,6 +175,23 @@ describe("when it happened", () => {
       invoices,
     });
     expect(describeEntry(entry)?.at).toBe(at);
+  });
+});
+
+describe("what a comparison with Stripe found", () => {
+  it("tells what was missed", () => {
+    expect(describeEntry(makeCorrection(pro, team))).toMatchObject({
+      title: "Pro changed to Team",
+      changes: ["Plan from Pro to Team", "Projects from 50 to unlimited", "API access on"],
+    });
+  });
+
+  it("says that something was fixed when the account itself was right", () => {
+    expect(describeEntry(makeCorrection(pro))).toMatchObject({
+      tone: "quiet",
+      title: "A comparison with Stripe fixed the account",
+      changes: [],
+    });
   });
 });
 

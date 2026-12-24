@@ -11,6 +11,7 @@ import {
 import {
   isLate,
   isReadOnly,
+  makeCorrection,
   makeEntry,
   makeInvoice,
   makeMe,
@@ -104,6 +105,16 @@ describe("the access on each day", () => {
     expect(stretchesOf(me, entries)).toEqual(stretches);
     const later = makeMe({ now: "2027-02-01T10:00:00Z", status: "canceled" });
     expect(stretchesOf(later, entries)).toEqual(stretches);
+  });
+
+  it("believes a comparison with Stripe", () => {
+    const [free, pro] = [makeState(null), makeState(makeSubscription())];
+    const me = onPro({ now: RENEWS });
+    expect(stretchesOf(me, [makeCorrection(free, pro)])).toEqual([
+      "11-07 free",
+      "12-22 pro $10.00 a month",
+    ]);
+    expect(marksOf(me, [makeCorrection(pro)])[0]).toEqual(["12-22", "Fixed", false]);
   });
 
   it("has a new price when seats are added", () => {

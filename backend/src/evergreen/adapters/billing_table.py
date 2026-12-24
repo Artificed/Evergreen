@@ -1,13 +1,12 @@
 import math
 from contextlib import suppress
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
 
 from botocore.exceptions import ClientError
 
 from evergreen.adapters.batches import read_batch
 from evergreen.adapters.change_rows import (
-    IS_NEW,
     NewRow,
     RowUpdate,
     change_rows,
@@ -19,10 +18,11 @@ from evergreen.adapters.change_rows import (
 )
 from evergreen.adapters.customer_rows import CUSTOMER_ROWS, read_customer
 from evergreen.adapters.experiment_rows import crashed, handled_part
-from evergreen.adapters.lists import List, id_in, listed
+from evergreen.adapters.lists import id_in
 from evergreen.adapters.pages import read_page
+from evergreen.adapters.profile_rows import profile_rows
 from evergreen.adapters.stored_events import read_stored_event
-from evergreen.adapters.table_rows import expiry, from_row, key, sortable, to_row
+from evergreen.adapters.table_rows import from_row, key, to_row
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
@@ -42,8 +42,6 @@ if TYPE_CHECKING:
         TransactWriteItemTypeDef,
         UpdateTypeDef,
     )
-
-KEEP_EXPIRED_IDS = timedelta(days=3)
 
 
 class MissingEventError(Exception):
@@ -97,25 +95,7 @@ class BillingTable:
         return read_stored_event(event_id, row)
 
     def register(self, customer: Customer, now: datetime) -> None:
-        expires = expiry(customer.expires_at)
-        profile = {
-            "stripe_id": customer.stripe_id,
-            "clock_id": customer.clock_id,
-            "created_at": now.isoformat(),
-            **listed(List.CUSTOMERS, sortable(now), customer.id),
-        }
-        lookup: Record = {"customer_id": customer.id}
-        if customer.expires_at:
-            lookup |= expiry(customer.expires_at + KEEP_EXPIRED_IDS)
-            lookup["customer_expires_at"] = expires["expires_at"]
-        rows = [
-            NewRow(key(f"CUSTOMER#{customer.id}", "NOW#PROFILE"), profile | expires, IS_NEW),
-            *(
-                NewRow(key(f"STRIPE#{stripe_id}", "STRIPE"), lookup, IS_NEW)
-                for stripe_id in (customer.stripe_id, customer.clock_id)
-                if stripe_id
-            ),
-        ]
+        rows = profile_rows(customer, now).values()
         self._client.transact_write_items(TransactItems=list(map(self._item, rows)))
 
     def customer(self, stripe_id: str, now: datetime) -> Customer | None:
@@ -126,15 +106,17 @@ class BillingTable:
             raise ExpiredCustomerError
         return self.account(lookup["customer_id"], now)
 
-    def account(self, customer_id: str, now: datetime) -> Customer | None:
+    def _current(self, customer_id: str) -> dict[str, Record]:
         found = self._client.query(
             TableName=self._table,
             KeyConditionExpression="pk = :pk AND begins_with(sk, :now)",
             ExpressionAttributeValues=to_row({":pk": f"CUSTOMER#{customer_id}", ":now": "NOW#"}),
             ConsistentRead=True,
         )
-        rows = {row["sk"]: row for row in map(from_row, found["Items"])}
-        return read_customer(customer_id, rows, now)
+        return {row["sk"]: row for row in map(from_row, found["Items"])}
+
+    def account(self, customer_id: str, now: datetime) -> Customer | None:
+        return read_customer(customer_id, self._current(customer_id), now)
 
     def accounts(self, customer_ids: list[str], now: datetime) -> list[Customer]:
         keys = [key(f"CUSTOMER#{each}", sort) for each in customer_ids for sort in CUSTOMER_ROWS]

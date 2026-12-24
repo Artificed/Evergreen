@@ -154,9 +154,12 @@ class FakeStripe(HTTPClient):
         return {"id": "bps_1", "object": "billing_portal.session", "url": url}
 
     def answer_subscriptions(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
-        if method == "get":
-            return listed(self.of_customer(self.subscriptions, fields["customer"]))
-        return self.update(path[0], fields)
+        if method == "post":
+            return self.update(path[0], fields)
+        if clock := fields.get("test_clock"):
+            on_it = {id_ for id_, row in self.customers.items() if row.get("test_clock") == clock}
+            return listed(row for row in self.subscriptions.values() if row["customer"] in on_it)
+        return listed(self.of_customer(self.subscriptions, fields["customer"]))
 
     def answer_credit_notes(self, method: str, _path: list[str], fields: dict[str, str]) -> Row:
         invoice = fields["invoice"]
@@ -174,7 +177,7 @@ class FakeStripe(HTTPClient):
     def answer_invoices(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
         match [method, *path]:
             case ["get"]:
-                wanted = fields.items() - {("limit", "100")}
+                wanted = {(name, value) for name, value in fields.items() if name != "limit"}
                 found = [row for row in self.invoices.values() if wanted <= {*pairs(row)}]
                 return listed(reversed(found))
             case ["get", invoice_id]:

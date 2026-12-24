@@ -1,7 +1,8 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 
 from stripe import StripeClient
+from stripe.test_helpers import TestClock
 
 from evergreen.adapters.stripe_errors import unless_missing, without_details
 from evergreen.domain.customers import Customer
@@ -42,6 +43,13 @@ class StripeDemoCustomers:
         )
 
 
+def clocks_of(client: StripeClient, environment: str) -> Iterator[TestClock]:
+    listed = client.v1.test_helpers.test_clocks.list({"limit": 100})
+    for clock in listed.auto_paging_iter():
+        if (clock.name or "").startswith(clock_name(environment)):
+            yield clock
+
+
 class OldClocks:
     def __init__(self, client: Callable[[], StripeClient], environment: str) -> None:
         self._client = client
@@ -49,13 +57,8 @@ class OldClocks:
 
     @without_details()
     def before(self, moment: datetime) -> list[str]:
-        listed = self._client().v1.test_helpers.test_clocks.list({"limit": 100})
-        return [
-            clock.id
-            for clock in listed.auto_paging_iter()
-            if (clock.name or "").startswith(clock_name(self._environment))
-            and clock.created < moment.timestamp()
-        ]
+        clocks = clocks_of(self._client(), self._environment)
+        return [clock.id for clock in clocks if clock.created < moment.timestamp()]
 
     @without_details()
     def delete(self, clock_id: str) -> None:

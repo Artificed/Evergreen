@@ -140,6 +140,15 @@ def test_a_subscription_that_was_saved_with_fewer_fields_can_still_be_read(table
     assert table.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=state())
 
 
+def test_the_access_is_worked_out_again_when_its_row_is_missing(table: Table) -> None:
+    table.save(change())
+    boto3.client("dynamodb").delete_item(
+        TableName=TABLE, Key={"pk": {"S": "CUSTOMER#customer-1"}, "sk": {"S": "NOW#ACCESS"}}
+    )
+
+    assert table.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=state())
+
+
 def test_an_event_is_done_in_the_same_write_as_its_change(store: AnyStore) -> None:
     assert store.event("evt_1") == EVENT
 

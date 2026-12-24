@@ -6,6 +6,7 @@ import { button, heading } from "@/testing/find";
 import {
   isLate,
   isReadOnly,
+  makeCorrection,
   makeEntry,
   makeExperiment,
   makeInvoice,
@@ -155,6 +156,18 @@ describe("the account", () => {
     expect(email).not.toBeVisible();
     await user.click(step.getByRole("link", { name: "Read the email" }));
     expect(email).toBeVisible();
+  });
+
+  it("says that Evergreen compared the account with Stripe", async () => {
+    const { before, after } = readOnlyEntries[0] as TimelineEntry;
+    openPage("/account", { me: isReadOnly(), entries: [makeCorrection(before, after)] });
+    const title = "A comparison with Stripe fixed the account";
+    const fixed = await screen.findByRole("heading", { name: title });
+    const step = within(fixed.closest("article") as HTMLElement);
+    expect(step.getByText("Evergreen ran")).toBeVisible();
+    expect(step.getByText("reconciliation.corrected")).toBeVisible();
+    expect(step.queryByText("Stripe sent")).not.toBeInTheDocument();
+    expect(step.queryByText("Changed")).not.toBeInTheDocument();
   });
 
   it.each([

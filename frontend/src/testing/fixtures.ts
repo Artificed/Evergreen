@@ -185,6 +185,12 @@ export function makeOwnStep(type: string, state: State, at: string): TimelineEnt
   });
 }
 
+export const makeCorrection = (before: State, after: State = before, at = TODAY): TimelineEntry =>
+  makeEntry("reconciliation.corrected", before, after, {
+    at,
+    event: { source: "reconciliation", type: "reconciliation.corrected", resource_id: null },
+  });
+
 export const STRIPE_ID = "cus_Tn3kQ8Zx1LrW5c";
 export const CLOCK_ID = "clock_1UpWZbFFNWjs9DojQn4tKx2e";
 

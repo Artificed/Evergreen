@@ -89,6 +89,14 @@ def read_access(record: Record) -> Access:
     )
 
 
+def facts_record(state: State) -> Record:
+    return {
+        "subscription": state.subscription and subscription_record(state.subscription),
+        "entitled": sorted(state.entitled),
+        "clock": to_text(state.clock),
+    }
+
+
 def state_record(state: State) -> Record:
     return {
         "subscription": state.subscription and subscription_record(state.subscription),

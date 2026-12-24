@@ -27,6 +27,7 @@ Everything about billing is in one DynamoDB table for each environment, like `ev
 | Which events failed three times, for everybody or for one customer? | Operator page | Phase 6 |
 | Which refunds and questions wait for a person? | Operator page | Phase 7 |
 | Which demo account does the canary have, and how does it come back to it? | Canary | Phase 8 |
+| Is everything about a customer saved the way Stripe has it, and what did the last comparison find? | Nightly comparison | Phase 8 |
 
 ## Keys
 
@@ -52,6 +53,7 @@ Every row has a partition key `pk` and a sort key `sk`. Rows with the same `pk` 
 | Lookup by a Stripe ID | `STRIPE#<customer or clock ID>` | `STRIPE` | Built |
 | Message for the event bus | `OUTBOX#<day>` | `<time>#<event ID>` | Built |
 | Demo account of the canary | `CANARY` | `ACCOUNT` | Built |
+| Result of a comparison with Stripe | `RECONCILIATION` | `<time it started>` | Built |
 
 - An event ID is either from Stripe, like `evt_1`, or from Evergreen, like `late_payment_reminder_in_1`.
 - One query for everything that starts with `NOW#` answers the access check.
@@ -130,7 +132,19 @@ The processor saves everything about an event in one transaction, so either all 
 
 Evergreen's own steps, like a reminder, are saved in the same way. They have a new `DONE#` row in place of `done_at`, so a step that comes again is refused, and an email for the inbox in place of the invoices.
 
+[The nightly comparison](adr/0066-a-nightly-comparison-finds-what-the-events-missed.md) saves a correction in the same way too, without `done_at`. When a profile, a lookup or `NOW#SUBSCRIPTION` was missing, the row is only written if it's still missing.
+
 A message is kept for 30 days, or as long as the customer when it's a demo customer. When `publish_again.py` sends a message again, it moves the row to the current time.
+
+## A comparison with Stripe
+
+| Field | What it holds |
+| --- | --- |
+| `started_at`, `finished_at` | When it ran |
+| `compared` | How many accounts it looked at |
+| `differences` | Each account that was corrected, with the fields that were different and the rows that were missing |
+| `failed` | The accounts that couldn't be compared, not even after three tries |
+| `expires_at` | When DynamoDB may delete it, 30 days later |
 
 ## A late payment that waits
 
