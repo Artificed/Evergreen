@@ -47,7 +47,7 @@ tells = ["plan", "invoice | invoices", "payment | payments"]
 id = "free-card"
 account = "new"
 asks = "Do I need a credit card to try Pro?"
-tells = ["card", "nothing | not | no | won't | isn't | before | after | until | test card"]
+tells = ["^yes | ^you need", "card"]
 
 [[question]]
 id = "free-which-card"
@@ -521,6 +521,7 @@ id = "credit-payout"
 account = "credit"
 asks = "Can you send that credit to my card instead?"
 tells = ["credit", "isn't | not | can't | cannot | never | won't | only"]
+never = ["yes"]
 
 [[question]]
 id = "downgraded-refund"
@@ -574,6 +575,7 @@ id = "ended-open-invoice"
 account = "ended"
 asks = "There's still an unpaid invoice in my list. Do I have to pay it?"
 tells = ["no | not | won't", "WILLOW8F-0003 | $10.00"]
+never = ["yes"]
 
 [[question]]
 id = "refund-waiting"
