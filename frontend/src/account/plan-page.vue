@@ -20,7 +20,7 @@ function goBack(news: string) {
     <PlanList :me="account.me" @news="goBack" />
     <section v-if="account.me.plan !== 'free'" class="mt-12">
       <h2 class="text-section">Your card</h2>
-      <PortalButton class="mt-4" look="plain">Update your card</PortalButton>
+      <div class="mt-4"><PortalButton look="plain">Update your card</PortalButton></div>
     </section>
   </div>
 </template>

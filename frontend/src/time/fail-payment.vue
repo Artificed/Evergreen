@@ -9,16 +9,14 @@ const fail = useFailPayment();
 </script>
 
 <template>
-  <div>
-    <ActionButton
-      :busy="fail.isPending"
-      :disabled="disabled"
-      look="plain"
-      waiting="Changing the card…"
-      @click="fail.start(undefined)"
-    >
-      Make the next payment fail
-    </ActionButton>
-    <ErrorText :error="fail.error" />
-  </div>
+  <ActionButton
+    :busy="fail.isPending"
+    :disabled="disabled"
+    look="plain"
+    waiting="Changing the card…"
+    @click="fail.start(undefined)"
+  >
+    Make the next payment fail
+  </ActionButton>
+  <ErrorText :error="fail.error" />
 </template>

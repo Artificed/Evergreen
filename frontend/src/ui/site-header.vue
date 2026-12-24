@@ -47,7 +47,7 @@ function placeOf(address: string) {
       </RouterLink>
       <div
         :class="{ 'max-sm:order-1 max-sm:basis-full': !isStart }"
-        class="flex flex-wrap gap-x-5.5 sm:gap-x-7.5"
+        class="flex flex-wrap gap-x-5.5 sm:contents"
       >
         <RouterLink
           v-for="{ name, to } in pages"

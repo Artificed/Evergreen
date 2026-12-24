@@ -9,15 +9,13 @@ const demo = useStartDemo(() => emit("started"));
 </script>
 
 <template>
-  <div>
-    <ActionButton
-      :busy="demo.isPending"
-      size="large"
-      waiting="Making your account…"
-      @click="demo.start(undefined)"
-    >
-      <slot />
-    </ActionButton>
-    <ErrorText :error="demo.error" />
-  </div>
+  <ActionButton
+    :busy="demo.isPending"
+    size="large"
+    waiting="Making your account…"
+    @click="demo.start(undefined)"
+  >
+    <slot />
+  </ActionButton>
+  <ErrorText :error="demo.error" />
 </template>

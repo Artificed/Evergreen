@@ -12,10 +12,8 @@ const keep = () => resume.start(undefined, () => emit("news", `Stripe is keeping
 </script>
 
 <template>
-  <div>
-    <ActionButton :busy="resume.isPending" :waiting="`Keeping ${name}…`" @click="keep">
-      Keep {{ name }}
-    </ActionButton>
-    <ErrorText :error="resume.error" />
-  </div>
+  <ActionButton :busy="resume.isPending" :waiting="`Keeping ${name}…`" @click="keep">
+    Keep {{ name }}
+  </ActionButton>
+  <ErrorText :error="resume.error" />
 </template>

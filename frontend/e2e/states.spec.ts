@@ -300,6 +300,43 @@ test("a problem fits the screen and is accessible", async ({ api, page }) => {
   await expectAccessible(page);
 });
 
+const REFUSED = [
+  {
+    name: "a demo that can't start",
+    address: "/",
+    button: "Try the demo",
+    neighbour: "It works without a sign-up",
+    request: "POST /v1/demo/session",
+    hasDemo: false,
+  },
+  {
+    name: "a failed logout",
+    address: "/operator",
+    button: "Log out",
+    neighbour: "Your account",
+    request: "DELETE /v1/session/operator",
+    isOperator: true,
+  },
+];
+
+for (const { address, button, name, neighbour, request, ...visitor } of REFUSED) {
+  test.describe(name, () => {
+    test.use(visitor);
+
+    test("doesn't move what's next to the button", async ({ api, page }) => {
+      api.refuse(request, "server-error", 500);
+      await page.goto(address);
+      await expect(page.getByRole("button", { name: button })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const place = () => page.getByText(neighbour).boundingBox();
+      const before = await place();
+      await page.getByRole("button", { name: button }).click();
+      await expect(page.getByRole("alert")).toBeVisible();
+      expect(await place()).toEqual(before);
+    });
+  });
+}
+
 test("a page without updates keeps what it has and says so", async ({ api, page }) => {
   Object.assign(api, STATES["a paid plan"]);
   await page.goto("/account");

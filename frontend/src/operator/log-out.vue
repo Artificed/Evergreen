@@ -20,5 +20,5 @@ function leave() {
   >
     {{ logout.isPending ? "Logging out…" : "Log out" }}
   </button>
-  <ErrorText :error="logout.error" class="basis-full" />
+  <ErrorText :error="logout.error" class="sm:text-right" />
 </template>

@@ -45,7 +45,9 @@ const isVisitor = computed(() => stuck.value.queue === null);
         </StuckEvents>
         <RequestList :only-me="isVisitor" />
         <CustomerList :only-me="isVisitor" />
-        <LoginButton v-if="isVisitor" look="plain">Log in as an operator</LoginButton>
+        <div v-if="isVisitor">
+          <LoginButton look="plain">Log in as an operator</LoginButton>
+        </div>
       </div>
     </main>
   </LoadedPage>
