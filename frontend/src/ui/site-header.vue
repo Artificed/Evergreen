@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { demoQuery, operatorQuery } from "@/api/queries";
 import { demoVisit } from "@/api/visit";
+import { withChat } from "@/assistant/chat";
 import { formatTimeLeft } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import LogOut from "@/operator/log-out.vue";
@@ -52,7 +53,7 @@ function placeOf(address: string) {
           v-for="{ name, to } in pages"
           :key="to"
           :aria-current="placeOf(to)"
-          :to="to"
+          :to="withChat(to)"
           class="nav-item"
         >
           {{ name }}

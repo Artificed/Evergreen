@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/vue-query";
 import { useTemplateRef } from "vue";
 import { RouterLink } from "vue-router";
 import { demoQuery } from "@/api/queries";
+import { withChat } from "@/assistant/chat";
 import StepChart from "@/chart/step-chart.vue";
 import { useArrival } from "@/lib/use-arrival";
 import { useTabTitle } from "@/lib/use-tab-title";
@@ -40,7 +41,11 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
         see what happens to the payments and to your account.
       </p>
       <div class="mt-7.5 flex flex-wrap items-center gap-x-6.5 gap-y-4">
-        <RouterLink v-if="isSignedIn" :class="buttonStyle({ size: 'large' })" to="/account">
+        <RouterLink
+          v-if="isSignedIn"
+          :class="buttonStyle({ size: 'large' })"
+          :to="withChat('/account')"
+        >
           Back to your demo
         </RouterLink>
         <TryButton v-else>Try the demo</TryButton>

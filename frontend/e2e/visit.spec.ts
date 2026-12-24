@@ -26,7 +26,7 @@ import {
   trialInvoices,
   upgradeEntry,
 } from "../src/testing/story";
-import { expect, mainHeading, openChat, test } from "./test";
+import { chatOn, expect, mainHeading, openChat, test } from "./test";
 
 const CHECKOUT = "https://checkout.stripe.com/c/pay/test";
 const PORTAL = "https://billing.stripe.com/p/session/test";
@@ -173,6 +173,40 @@ test("asks for a refund, approves it and gets the money back", async ({ api, pag
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("cell", { name: "Refunded", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "$10.00 went back to the card" })).toBeVisible();
+});
+
+test("goes back from the chat to the page, and from there to the page before", async ({
+  api,
+  page,
+}) => {
+  api.me = onPro();
+  await page.goto("/operator");
+  await page.getByRole("link", { name: "Your account" }).click();
+  await openChat(page);
+  await expect(page).toHaveURL(/\/account#chat$/);
+  await page.goBack();
+  await expect(chatOn(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/account$/);
+
+  await openChat(page);
+  await page.reload();
+  await expect(chatOn(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chatOn(page)).toBeHidden();
+  await page.goBack();
+  await expect(mainHeading(page)).toHaveText("The operator page");
+});
+
+test("closing the chat keeps the place on the page", async ({ api, page }) => {
+  Object.assign(api, { me: onPro(), entries: paidEntries });
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: "The Pro trial started" })).toBeVisible();
+  await openChat(page);
+  await page.evaluate(() => scrollTo(0, 400));
+  await page.keyboard.press("Escape");
+  await expect(chatOn(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/account$/);
+  expect(await page.evaluate(() => scrollY)).toBe(400);
 });
 
 test("sends everything again and nothing changes", async ({ api, page }) => {

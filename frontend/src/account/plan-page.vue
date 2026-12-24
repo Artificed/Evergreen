@@ -2,6 +2,7 @@
 import { useRouter } from "vue-router";
 import { useAccount } from "@/account/account-context";
 import PortalButton from "@/account/portal-button.vue";
+import { withChat } from "@/assistant/chat";
 import PlanList from "@/plans/plan-list.vue";
 
 const account = useAccount();
@@ -9,7 +10,7 @@ const router = useRouter();
 
 function goBack(news: string) {
   account.waitFor(news);
-  router.push("/account");
+  router.push(withChat("/account"));
 }
 </script>
 

@@ -160,6 +160,23 @@ test("closes the chat and gives the focus back", async ({ api, page }) => {
   await page.keyboard.press("Enter");
   await expect(chatOn(page)).toBeHidden();
   await expect(chatButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(chatOn(page)).toBeVisible();
+  await page.goBack();
+  await expect(chatOn(page)).toBeHidden();
+  await expect(chatButton(page)).toBeFocused();
+});
+
+test("stays on the page when Escape closes the chat more than once", async ({ api, page }) => {
+  api.me = onPro();
+  await page.goto("/operator");
+  await page.getByRole("link", { name: "Your account" }).click();
+  await openChatWithKeyboard(page);
+  const pressEscape = () => page.keyboard.press("Escape");
+  await Promise.all([pressEscape(), pressEscape(), pressEscape()]);
+  await expect(chatOn(page)).toBeHidden();
+  await expect(chatButton(page)).toBeFocused();
+  await expect(page).toHaveURL(/\/account$/);
 });
 
 test("decides about a refund", async ({ api, page }) => {

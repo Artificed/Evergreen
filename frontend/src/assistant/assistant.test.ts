@@ -77,6 +77,28 @@ describe("the chat in the corner", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("closes with Back, and closing it leaves nothing to go back to", async () => {
+    const { goBack, user } = openPage("/operator", { me: onPro() });
+    await user.click(await link("Your account"));
+    await user.click(await launcher());
+    expect(await field()).toHaveFocus();
+    goBack();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await launcher()).toHaveFocus();
+    await user.click(await launcher());
+    await user.click(await button("Close"));
+    goBack();
+    expect(await heading("The operator page")).toHaveFocus();
+  });
+
+  it("opens from its address", async () => {
+    const { user } = openPage("/account#chat", { me: onPro() });
+    expect(await screen.findByRole("dialog", { name: "Ask about your bill" })).toBeVisible();
+    await user.click(await button("Close"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await heading("You're on Pro")).toBeVisible();
+  });
+
   it("covers the page on a phone and keeps the keyboard away", async () => {
     Object.assign(device, { isSmall: true, isTouch: true });
     const { user } = await openChat({ me: onPro() });
