@@ -50,6 +50,20 @@ def test_the_clock_moves_from_where_it_is(shop: Shop, skip: str, days: int) -> N
     assert datetime.fromisoformat(answer.body["moving_to"]) == time + days * DAY
 
 
+@pytest.mark.parametrize(
+    ("minutes", "expected"), [(-1, -1), (0, 65), (30, 65), (64, 65), (65, 65), (90, 90)]
+)
+def test_the_clock_never_stops_between_a_new_month_and_its_payment(
+    shop: Shop, minutes: int, expected: int
+) -> None:
+    ends = clock_of(shop) + 7 * DAY - timedelta(minutes=minutes)
+    save(shop.api.table, make_subscription(period_end=ends))
+
+    shop.post(TIME, {"skip": "week"})
+
+    assert moves(shop) == [ends + timedelta(minutes=expected)]
+
+
 @pytest.mark.parametrize("cancels", [False, True])
 def test_the_next_renewal_is_reached_after_its_invoice_was_charged(
     shop: Shop, *, cancels: bool

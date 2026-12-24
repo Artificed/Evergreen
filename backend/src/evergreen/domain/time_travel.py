@@ -22,11 +22,18 @@ class DemoClock:
     is_moving: bool
 
 
-def days_later(skip: Skip, time: datetime) -> datetime:
-    return time + timedelta(days=1 if skip is Skip.DAY else 7)
+def after_the_renewal(subscription: Subscription) -> datetime:
+    return subscription.period_end + DRAFT_LASTS + PAYMENT_LASTS
 
 
 def after_the_next_payment(subscription: Subscription, due: DueInvoice | None) -> datetime:
     if due and not subscription.cancel_at:
         return due.charged_at + PAYMENT_LASTS
-    return subscription.period_end + DRAFT_LASTS + PAYMENT_LASTS
+    return after_the_renewal(subscription)
+
+
+def days_later(skip: Skip, time: datetime, subscription: Subscription | None) -> datetime:
+    target = time + timedelta(days=1 if skip is Skip.DAY else 7)
+    if subscription and subscription.period_end <= target < after_the_renewal(subscription):
+        return after_the_renewal(subscription)
+    return target

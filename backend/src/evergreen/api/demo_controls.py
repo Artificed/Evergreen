@@ -25,8 +25,10 @@ class DemoControls:
         now = self.clock()
         with self.changes.one_at_a_time(customer.id, now):
             clock_id, time = self._clock_of(customer)
-            renewal = skip is Skip.RENEWAL
-            target = self._next_payment(customer, now) if renewal else days_later(skip, time)
+            if skip is Skip.RENEWAL:
+                target = self._next_payment(customer, now)
+            else:
+                target = days_later(skip, time, customer.state.subscription)
             self.clocks.move(clock_id, target)
             self.store.save_move(customer, ClockMove(target, given_up_at=now + MOVE_LASTS))
             return target
