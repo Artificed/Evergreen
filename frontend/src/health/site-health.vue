@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
+import { operatorQuery } from "@/api/queries";
 import { describeHealth } from "@/health/describe-health";
 import LastComparison from "@/health/last-comparison.vue";
 import ObjectiveEntry from "@/health/objective-entry.vue";
@@ -15,7 +16,11 @@ const NAMES = {
   trouble: "The health of the site couldn't be loaded",
 };
 
-const { state: health } = useQuery(healthQuery);
+const { state: operator } = useQuery(operatorQuery);
+const { state: health } = useQuery(() => ({
+  ...healthQuery(operator.data === true),
+  enabled: operator.status !== "pending",
+}));
 const now = useNow();
 </script>
 

@@ -29,6 +29,7 @@ from evergreen.domain.reconciliation import Difference, Report
 OTHER_ADDRESS = "198.51.100.7"
 PUBLIC = {
     "version",
+    "health",
     "start_demo",
     "refresh_session",
     "start_login",
@@ -40,11 +41,10 @@ VISITORS_TOO = {
     "admin_customers",
     "admin_customer",
     "admin_timeline",
-    "admin_health",
     "admin_requests",
     "dead_letters",
 }
-OPERATORS_ONLY = {"redrive", "decide_refund", "answer_question"}
+OPERATORS_ONLY = {"admin_health", "redrive", "decide_refund", "answer_question"}
 
 
 def as_cursor(position: str) -> str:
@@ -105,6 +105,7 @@ type Tries = list[dict[str, Any]]
 
 TRIES: dict[str, Callable[[CustomerWithData], Tries]] = {
     "version": lambda _: [{}],
+    "health": lambda _: [{}],
     "start_demo": lambda other: [{}, {"headers": {"idempotency-key": other.key}}],
     **dict.fromkeys(
         ("refresh_session", "start_login", "refresh_login", "end_login"), lambda _: [{}]

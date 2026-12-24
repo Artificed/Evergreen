@@ -71,7 +71,7 @@ It's tested with 95 questions and 24 attacks, each asked 6 times. 9 of the 570 a
 
 The first two are from the live site, where two thirds of the events come from a canary that uses the demo every 15 minutes. The load test ran on a copy of staging with a fake Stripe, a higher rate limit and 60 processors, while the live site has 2. The first run failed, and [this was the reason](docs/load-test.md#the-first-one-failed).
 
-The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 60 seconds, and 99% of access checks under 200 ms. Alarms watch the burn rate of the error budgets, and [the health page](https://d2icg8a9q5w7h4.cloudfront.net/operator/health) shows the last 30 days.
+The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 60 seconds, and 99% of access checks under 200 ms. Alarms watch the burn rate of the error budgets, and [the health page](https://d2icg8a9q5w7h4.cloudfront.net/health) shows the last 30 days.
 
 ## Deploys
 

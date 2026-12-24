@@ -29,9 +29,9 @@ export function makeRouter(history: RouterHistory) {
         children: [
           { path: "", component: OperatorOverview },
           { path: "customers/:id", component: CustomerPage, props: true },
-          { path: "health", component: SiteHealth },
         ],
       },
+      { path: "/health", component: SiteHealth },
       { path: "/:address(.*)*", component: MissingPage },
     ],
     scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),

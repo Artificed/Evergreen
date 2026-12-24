@@ -35,7 +35,7 @@ const isVisitor = computed(() => stuck.value.queue === null);
   <LoadedPage :names="NAMES" :query="failedEvents">
     <main class="page-width pb-24">
       <PageTitle v-bind="describeStuck(stuck)" tab="Operator page">
-        <RouterLink :class="buttonStyle({ look: 'plain' })" to="/operator/health">
+        <RouterLink :class="buttonStyle({ look: 'plain' })" to="/health">
           Health of the site
         </RouterLink>
       </PageTitle>

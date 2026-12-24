@@ -3,8 +3,7 @@ from typing import Any
 
 import boto3
 import pytest
-from api_tools import Api, claims_of
-from saved_customers import NOW, make_customer
+from api_tools import Api, Call, claims_of
 from tables import TABLE
 
 from evergreen.adapters.comparison_table import ComparisonTable
@@ -13,9 +12,8 @@ from evergreen.api.auth import Role
 from evergreen.domain.health import Alarm, AlarmState, Day, Health, Objective
 from evergreen.domain.reconciliation import Difference, Report
 
-HEALTH = "/v1/admin/health"
-OPERATOR = claims_of("paul", Role.OPERATOR)
-VISITOR = claims_of("demo-1")
+EVERYBODY = Call("GET", "/v1/health")
+OPERATOR = Call("GET", "/v1/admin/health", claims=claims_of("paul", Role.OPERATOR))
 RUNBOOK = "https://example.com/runbook.md"
 CHECKED = datetime(2026, 12, 24, 3, 15, tzinfo=UTC)
 SAVED = Health(
@@ -33,13 +31,8 @@ SAVED = Health(
 )
 
 
-@pytest.fixture(autouse=True)
-def visitor(api: Api) -> None:
-    api.table.register(make_customer(1), NOW)
-
-
-def look(api: Api, claims: dict[str, str] = OPERATOR) -> dict[str, Any]:
-    answer = api.call("GET", HEALTH, claims=claims)
+def look(api: Api, call: Call = OPERATOR) -> dict[str, Any]:
+    answer = api.send(call)
     assert answer.status == 200, answer.body
     body: dict[str, Any] = answer.body
     return body
@@ -51,9 +44,9 @@ def compare(*differences: Difference, failed: tuple[str, ...] = (), minute: int 
     ComparisonTable(boto3.client("dynamodb"), TABLE).note(report)
 
 
-@pytest.mark.parametrize("claims", [OPERATOR, VISITOR], ids=["operator", "visitor"])
-def test_the_health_is_empty_before_the_first_check(api: Api, claims: dict[str, str]) -> None:
-    assert look(api, claims) == {
+@pytest.mark.parametrize("call", [EVERYBODY, OPERATOR], ids=["everybody", "operator"])
+def test_the_health_is_empty_before_the_first_check(api: Api, call: Call) -> None:
+    assert look(api, call) == {
         "checked_at": None,
         "objectives": [],
         "alarms": [],
@@ -61,11 +54,11 @@ def test_the_health_is_empty_before_the_first_check(api: Api, claims: dict[str, 
     }
 
 
-@pytest.mark.parametrize("claims", [OPERATOR, VISITOR], ids=["operator", "visitor"])
-def test_everybody_sees_the_objectives_and_the_alarms(api: Api, claims: dict[str, str]) -> None:
+@pytest.mark.parametrize("call", [EVERYBODY, OPERATOR], ids=["everybody", "operator"])
+def test_everybody_sees_the_objectives_and_the_alarms(api: Api, call: Call) -> None:
     HealthTable(boto3.client("dynamodb"), TABLE).save(SAVED)
 
-    health = look(api, claims)
+    health = look(api, call)
 
     webhooks, access = health["objectives"]
     assert health["checked_at"] == "2026-12-24T03:15:00Z"
@@ -110,14 +103,10 @@ def test_an_operator_sees_every_account_that_was_different(api: Api) -> None:
     }
 
 
-def test_a_visitor_only_sees_its_own_account_and_the_numbers(api: Api) -> None:
+def test_everybody_else_only_sees_how_many_were_different(api: Api) -> None:
     compare(Difference("demo-1", ("plan",)), Difference("demo-2", ("seats",)), failed=("demo-3",))
 
-    comparison = look(api, VISITOR)["comparison"]
+    comparison = look(api, EVERYBODY)["comparison"]
 
     assert (comparison["corrected"], comparison["failed"]) == (2, 1)
-    assert comparison["accounts"] == [{"customer_id": "demo-1", "fields": ["plan"]}]
-
-
-def test_nobody_sees_the_health_without_a_login(api: Api) -> None:
-    assert api.call("GET", HEALTH).status == 401
+    assert comparison["accounts"] == []

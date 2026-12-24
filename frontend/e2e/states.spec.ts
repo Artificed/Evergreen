@@ -168,20 +168,20 @@ const OPERATOR_PAGES = [
   },
   {
     name: "a healthy site",
-    address: "/operator/health",
+    address: "/health",
     title: "Everything works",
     state: { health: makeHealth() },
   },
   {
     name: "a site with warnings",
-    address: "/operator/health",
+    address: "/health",
     title: "1 warning is on",
     state: { health: TROUBLED },
     isOperator: true,
   },
   {
     name: "a site that was never measured",
-    address: "/operator/health",
+    address: "/health",
     title: "Nothing is measured yet",
     state: {},
   },

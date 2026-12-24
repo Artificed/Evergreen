@@ -9,9 +9,6 @@ import { shortId } from "@/operator/describe-customer";
 const { comparison } = defineProps<{ comparison: Comparison | null }>();
 
 const accounts = computed(() => comparison?.accounts ?? []);
-const others = computed(() =>
-  comparison ? comparison.corrected + comparison.failed - accounts.value.length : 0,
-);
 </script>
 
 <template>
@@ -34,6 +31,5 @@ const others = computed(() =>
         </span>
       </li>
     </ul>
-    <p v-if="others > 0" class="mt-3">Visitors only see their own account in this list.</p>
   </section>
 </template>

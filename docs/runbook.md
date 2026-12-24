@@ -95,7 +95,7 @@ docker compose run --rm script republish_messages staging
 
 ## reconciler
 
-The nightly comparison corrected an account that was different from Stripe, or it couldn't compare one. `/operator/health` shows which one and what was different. These are the usual reasons:
+The nightly comparison corrected an account that was different from Stripe, or it couldn't compare one. `/health` shows an operator which one and what was different. These are the usual reasons:
 
 - Stripe couldn't deliver an event. **Event deliveries** on the page of the endpoint in Stripe's Dashboard shows the answer it got.
 - An event has failed, so it's on the operator page.
