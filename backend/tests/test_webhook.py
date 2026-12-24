@@ -93,7 +93,7 @@ def webhook(monkeypatch: pytest.MonkeyPatch) -> Iterator[Webhook]:
 
 
 @pytest.mark.parametrize("encoded", [False, True])
-def test_a_signed_event_is_stored_as_it_came_and_queued_for_its_customer(
+def test_a_signed_event_is_stored_and_queued_for_its_customer(
     webhook: Webhook, *, encoded: bool
 ) -> None:
     event = stripe_event()
@@ -101,7 +101,7 @@ def test_a_signed_event_is_stored_as_it_came_and_queued_for_its_customer(
     assert webhook.deliver(event, encoded=encoded) == 200
 
     [row] = webhook.stored()
-    assert row["body"] == as_body(event)
+    assert not any(private in str(row) for private in PERSONAL)
     assert (row["pk"], row["type"], row["group"]) == ("EVENT#evt_1", event["type"], CUSTOMER)
     assert (row["resource_id"], row["charge_id"], row["new_card"]) == ("sub_1", None, None)
     assert row["deliveries"] == 1

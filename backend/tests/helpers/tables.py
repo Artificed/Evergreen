@@ -65,13 +65,6 @@ class Table(BillingTable):
     def receive(self, events: Iterable[StoredEvent]) -> None:
         store = DynamoEventStore(boto3.client("dynamodb"), TABLE)
         for event in events:
-            resource = {
-                "id": event.resource_id,
-                "object": "dispute" if event.charge_id else "subscription",
-                "charge": event.charge_id,
-                "default_payment_method": event.new_card,
-            }
-            before = {"default_payment_method": None} if event.new_card else {}
             store.save(
                 StripeEvent(
                     id=event.id,
@@ -80,7 +73,9 @@ class Table(BillingTable):
                     group=event.group,
                     created=int(event.created.timestamp()),
                     api_version=None,
-                    body=json.dumps({"data": {"object": resource, "previous_attributes": before}}),
+                    resource_id=event.resource_id,
+                    charge_id=event.charge_id,
+                    new_card=event.new_card,
                 ),
                 event.received_at,
             )

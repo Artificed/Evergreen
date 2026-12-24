@@ -5,12 +5,12 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from evergreen.adapters.lists import List, index_keys
+from evergreen.adapters.stripe_events import subject
 from evergreen.adapters.table_rows import (
     WAITS,
     RowUpdate,
     from_row,
     key,
-    pack,
     sortable,
     to_row,
     unpack,
@@ -21,11 +21,9 @@ from evergreen.domain.records import Record
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
-    from mypy_boto3_dynamodb.type_defs import AttributeValueTypeDef
 
 KEEP_EVENTS = timedelta(days=30)
 NOT_DONE = "attribute_exists(pk) AND attribute_not_exists(done_at)"
-CARD = "default_payment_method"
 
 
 class DynamoEventStore:
@@ -41,15 +39,16 @@ class DynamoEventStore:
         return self._save_once(event, received_at)
 
     def _save_once(self, event: StripeEvent, received_at: datetime) -> int:
-        fields: dict[str, AttributeValueTypeDef] = {
-            "type": {"S": event.type},
-            "group": {"S": event.group},
-            "created": {"N": str(event.created)},
-            "api_version": {"S": event.api_version or "unknown"},
-            "received_at": {"S": received_at.isoformat()},
-            "expires_at": {"N": str(int((received_at + KEEP_EVENTS).timestamp()))},
-            "body": {"B": pack(event.body)},
-            **to_row(subject(event.body)),
+        fields = {
+            "type": event.type,
+            "group": event.group,
+            "created": event.created,
+            "api_version": event.api_version or "unknown",
+            "resource_id": event.resource_id,
+            "charge_id": event.charge_id,
+            "new_card": event.new_card,
+            "received_at": received_at.isoformat(),
+            "expires_at": int((received_at + KEEP_EVENTS).timestamp()),
         }
         keep_first = ", ".join(f"#{name} = if_not_exists(#{name}, :{name})" for name in fields)
         saved = self._client.update_item(
@@ -57,38 +56,19 @@ class DynamoEventStore:
             Key={"pk": {"S": f"EVENT#{event.id}"}, "sk": {"S": "EVENT"}},
             UpdateExpression=f"SET {keep_first} ADD deliveries :one",
             ExpressionAttributeNames={f"#{name}": name for name in fields},
-            ExpressionAttributeValues={
-                ":one": {"N": "1"},
-                **{f":{name}": value for name, value in fields.items()},
-            },
+            ExpressionAttributeValues=to_row(
+                {":one": 1, **{f":{name}": value for name, value in fields.items()}}
+            ),
             ReturnValues="UPDATED_NEW",
         )
         return int(saved["Attributes"]["deliveries"]["N"])
-
-
-def new_card(data: Record) -> str | None:
-    resource, before = data["object"], data.get("previous_attributes") or {}
-    if resource["object"] == "customer":
-        resource = resource.get("invoice_settings", {})
-        before = before.get("invoice_settings", {})
-    return resource[CARD] if CARD in before else None
-
-
-def subject(body: str) -> Record:
-    data = json.loads(body)["data"]
-    resource = data["object"]
-    return {
-        "resource_id": resource.get("id"),
-        "charge_id": resource["charge"] if resource["object"] == "dispute" else None,
-        "new_card": new_card(data),
-    }
 
 
 def saved_subject(row: Record) -> Record:
     if "resource_id" in row:
         return row
     body = row["body"]
-    return subject(body if isinstance(body, str) else unpack(bytes(body)))
+    return subject(json.loads(body if isinstance(body, str) else unpack(bytes(body)))["data"])
 
 
 def read_stored_event(event_id: str, row: Record) -> StoredEvent:

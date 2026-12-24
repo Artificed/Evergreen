@@ -52,13 +52,12 @@ def test_events_are_grouped_by_customer_and_otherwise_by_their_own_object(
     assert (event.customer_id, event.group) == (customer_id, group)
 
 
-def test_printing_an_event_does_not_show_its_body() -> None:
+def test_an_event_keeps_no_personal_data() -> None:
     body = as_body(stripe_event())
     event = read_event(
         body.encode(), WebhookSignature.generate_signature_header(body, SECRET), SECRET
     )
 
-    assert event.body == body
     assert not any(private in repr(event) for private in PERSONAL)
 
 
