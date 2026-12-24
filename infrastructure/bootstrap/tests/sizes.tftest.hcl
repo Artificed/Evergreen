@@ -20,6 +20,7 @@ run "every_policy_is_small_enough_for_aws" {
   assert {
     condition = alltrue([
       for policy in concat(
+        values(data.aws_iam_policy_document.deploy_monitoring),
         values(data.aws_iam_policy_document.deploy_rollouts),
         values(data.aws_iam_policy_document.deploy_site),
         values(data.aws_iam_policy_document.deploy_workflows),

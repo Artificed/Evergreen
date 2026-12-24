@@ -104,10 +104,11 @@ run "an_environment_can_only_reach_its_own_resources" {
           data.aws_iam_policy_document.deploy[environment].statement,
           data.aws_iam_policy_document.deploy_workflows[environment].statement,
           data.aws_iam_policy_document.deploy_rollouts[environment].statement,
+          try(data.aws_iam_policy_document.deploy_monitoring[environment].statement, []),
           data.aws_iam_policy_document.environment_boundary[environment].statement,
         ) : "${environment} ${statement.sid}"
         if anytrue([
-          for action in statement.actions : can(regex("^(cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|scheduler|sqs|ssm|states):", action))
+          for action in statement.actions : can(regex("^(cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|logs|scheduler|sqs|ssm|states):", action))
           ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
@@ -132,6 +133,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "production TheseOnlyAcceptAllResources",
       "production CheckingAWorkflowOnlyAcceptsAllResources",
       "production UseTheRolloutsThatAwsOffers",
+      "production SavedQueriesOnlyAcceptAllResources",
       "production TheseOnlyAcceptAllResources",
       "staging ReadTriggerTags",
       "staging FindingDeletedTriggersOnlyAcceptsAllResources",
@@ -139,6 +141,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "staging TheseOnlyAcceptAllResources",
       "staging CheckingAWorkflowOnlyAcceptsAllResources",
       "staging UseTheRolloutsThatAwsOffers",
+      "staging SavedQueriesOnlyAcceptAllResources",
       "staging TheseOnlyAcceptAllResources",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
@@ -166,6 +169,19 @@ run "an_environment_can_only_reach_its_own_resources" {
       ])
     ])
     error_message = "The pipeline can only use all resources where AWS accepts nothing else."
+  }
+
+  assert {
+    condition = distinct(flatten([
+      for policy in concat(values(data.aws_iam_policy_document.deploy_rollouts), values(data.aws_iam_policy_document.deploy_monitoring)) : [
+        for statement in policy.statement : sort(statement.actions) if contains(statement.resources, "*")
+      ]
+      ])) == tolist([
+      "logs:DeleteQueryDefinition",
+      "logs:DescribeQueryDefinitions",
+      "logs:PutQueryDefinition",
+    ])
+    error_message = "AWS has no way to name a saved query, but everything else has a name."
   }
 
   assert {
@@ -216,6 +232,15 @@ run "triggers_only_start_functions_of_the_same_environment" {
       }
     }
     error_message = "The ARN of a trigger doesn't say whose it is, so its function and its tag have to."
+  }
+}
+
+run "a_pull_request_cant_change_dashboards_or_saved_queries" {
+  command = apply
+
+  assert {
+    condition     = keys(aws_iam_policy.deploy_monitoring) == ["production", "staging"]
+    error_message = "Previews have no monitoring, and AWS can't tell whose a saved query is."
   }
 }
 
