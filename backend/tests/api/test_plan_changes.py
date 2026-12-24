@@ -139,7 +139,7 @@ def test_a_page_that_can_not_be_closed_stops_the_checkout(
 
     monkeypatch.setattr(shop.stripe, "answer", refuse)
 
-    assert refused(shop.post("/v1/checkout", {"plan": "team"})) == (503, "billing-unavailable")
+    assert refused(shop.post("/v1/checkout", {"plan": "team"})) == (500, "server-error")
     assert len(shop.stripe.sessions) == 1
 
 

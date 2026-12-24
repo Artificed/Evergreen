@@ -12,7 +12,7 @@ from evergreen.adapters.cognito_users import SessionOverError
 from evergreen.adapters.stripe_client import (
     MissingStripeKeyError,
     StripeBusyError,
-    StripeFailedError,
+    StripeDownError,
 )
 from evergreen.api.errors import Problem, answer
 from evergreen.domain.demo import DemoLimitError
@@ -37,7 +37,7 @@ KNOWN: dict[type[Exception], tuple[str, str | None]] = {
         "billing-unavailable",
         "Stripe is still busy with this customer. Try again in a few seconds.",
     ),
-    StripeFailedError: ("billing-unavailable", None),
+    StripeDownError: ("billing-unavailable", None),
 }
 
 

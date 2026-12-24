@@ -136,7 +136,7 @@ Status 409. The customer already has this plan with this number of seats.
 
 ## server-error
 
-Status 500. Something went wrong in the API. The logs have the details under the request ID.
+Status 500. Something went wrong in the API, or Stripe refused its request. The logs have the details under the request ID.
 
 ## session-over
 
