@@ -4,7 +4,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Path, Response
 
-from evergreen.adapters.cognito_users import SessionOverError
 from evergreen.api.auth import PUBLIC
 from evergreen.api.cookies import COOKIE_SHAPE, GUEST_SESSION
 from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
@@ -136,10 +135,7 @@ def refresh_session(
 ) -> AccessToken:
     if token is None:
         raise Problem("session-over")
-    try:
-        tokens = used.users.refresh(token)
-    except SessionOverError:
-        raise Problem("session-over") from None
+    tokens = used.users.refresh(token)
     GUEST_SESSION.keep(response, tokens.refresh)
     return AccessToken(access_token=tokens.access, expires_in=tokens.expires_in)
 

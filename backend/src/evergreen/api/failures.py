@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from evergreen.adapters.cognito_users import SessionOverError
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_errors import StripeBusyError, StripeFailedError
 from evergreen.api.errors import Problem, answer
@@ -27,6 +28,7 @@ UNREADABLE = {"field": "body", "message": "The body has to be JSON in UTF-8."}
 KNOWN: dict[type[Exception], tuple[str, str | None]] = {
     DemoLimitError: ("demo-limit", None),
     HTTPException: ("not-found", None),
+    SessionOverError: ("session-over", None),
     KeyNotSavedYetError: ("billing-unavailable", "This environment has no Stripe key yet."),
     StripeBusyError: (
         "billing-unavailable",

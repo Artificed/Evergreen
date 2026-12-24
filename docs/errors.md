@@ -140,7 +140,7 @@ Status 500. Something went wrong on our side. The logs have the details under th
 
 ## session-over
 
-Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` starts a new demo account, and `POST /v1/session/operator/start` the next login of an operator.
+Status 401. The refresh cookie is missing or too old, or the login of the demo account was changed or deleted. `POST /v1/demo/session` with a new key starts a new demo account, and `POST /v1/session/operator/start` the next login of an operator.
 
 ## set-to-cancel
 

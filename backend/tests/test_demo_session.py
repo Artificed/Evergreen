@@ -1,3 +1,4 @@
+import os
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -242,6 +243,33 @@ def test_a_cookie_that_can_not_be_a_token_is_never_sent_to_cognito(api: Api, val
 
     assert (answer.status, answer.body["type"]) == (422, problem("invalid-request"))
     assert value not in str(answer.body)
+
+
+def test_the_same_key_does_not_bring_a_deleted_login_back(api: Api) -> None:
+    key = new_key()
+    demo = api.start_demo(key=key).body["customer_id"]
+    api.module.app.state.services.users._client.admin_delete_user(  # noqa: SLF001
+        UserPoolId=os.environ["USER_POOL_ID"], Username=demo
+    )
+
+    answer = api.start_demo(key=key)
+
+    assert (answer.status, answer.body["type"]) == (401, problem("session-over"))
+    assert users() == []
+
+
+def test_a_demo_login_with_a_second_factor_is_over(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    key = new_key()
+    api.start_demo(key=key)
+    client = api.module.app.state.services.users._client  # noqa: SLF001
+    asks_for_a_code = {"ChallengeName": "SOFTWARE_TOKEN_MFA", "ChallengeParameters": {}}
+    monkeypatch.setattr(client, "admin_initiate_auth", lambda **_: asks_for_a_code)
+
+    answer = api.start_demo(key=key)
+
+    assert (answer.status, answer.body["type"]) == (401, problem("session-over"))
 
 
 @pytest.mark.parametrize("key", ["rk_live_1", "sk_live_1", "a placeholder"])
