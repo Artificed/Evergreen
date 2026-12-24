@@ -17,7 +17,7 @@ from evergreen.processor.experiments import CrashedOnPurposeError
 from evergreen.processor.process import Delivery, Outcome, process
 
 
-class Lab:
+class ExperimentHarness:
     def __init__(self, store: MemoryStore | Table) -> None:
         self.stripe = subscribed()
         self.store = store
@@ -70,193 +70,205 @@ class Lab:
 
 
 @pytest.fixture(params=[MemoryStore, Table])
-def lab(request: pytest.FixtureRequest) -> Iterator[Lab]:
+def harness(request: pytest.FixtureRequest) -> Iterator[ExperimentHarness]:
     with mock_aws():
         create_table()
-        yield Lab(request.param())
+        yield ExperimentHarness(request.param())
 
 
-def test_a_webhook_that_arrives_ten_more_times_changes_nothing(lab: Lab) -> None:
-    before = lab.customer
-    lab.start(ExperimentKind.RESEND, sent=10)
-
-    outcomes = {lab.deliver(lab.events[-1], part=lab.part(number)) for number in range(1, 11)}
-
-    assert outcomes == {Outcome.REPEAT}
-    assert (lab.experiment.handled, lab.experiment.changed) == (10, 0)
-    assert replace(lab.customer, experiment=None) == before
-    assert not lab.experiment.is_running(lab.stripe.clock())
-
-
-def test_a_part_that_arrives_twice_counts_once(lab: Lab) -> None:
-    lab.start(ExperimentKind.RESEND, sent=10)
-
-    for _ in range(2):
-        lab.deliver(lab.events[-1], part=lab.part(1))
-
-    assert lab.experiment.handled == 1
-    assert lab.experiment.is_running(lab.stripe.clock())
-
-
-def test_a_part_of_an_earlier_experiment_does_not_count(lab: Lab) -> None:
-    lab.start(ExperimentKind.RESEND, sent=10)
-    lab.start(ExperimentKind.SHUFFLE, sent=10, name="experiment-2")
-    version = lab.customer.version
-
-    lab.deliver(lab.events[-1], part=lab.part(1))
-    late = lab.deliver(lab.events[-1], part=lab.part(2, again=True))
-
-    assert late is Outcome.REPEAT
-    assert (lab.experiment.id, lab.experiment.handled) == ("experiment-2", 0)
-    assert lab.customer.version == version
-
-
-def test_every_event_again_is_really_applied_and_changes_nothing(lab: Lab) -> None:
-    before, events = lab.customer, lab.events
-    lab.start(ExperimentKind.SHUFFLE, sent=len(events))
+def test_a_webhook_that_arrives_ten_more_times_changes_nothing(harness: ExperimentHarness) -> None:
+    before = harness.customer
+    harness.start(ExperimentKind.RESEND, sent=10)
 
     outcomes = {
-        lab.deliver(event_id, part=lab.part(number, again=True))
+        harness.deliver(harness.events[-1], part=harness.part(number)) for number in range(1, 11)
+    }
+
+    assert outcomes == {Outcome.REPEAT}
+    assert (harness.experiment.handled, harness.experiment.changed) == (10, 0)
+    assert replace(harness.customer, experiment=None) == before
+    assert not harness.experiment.is_running(harness.stripe.clock())
+
+
+def test_a_part_that_arrives_twice_counts_once(harness: ExperimentHarness) -> None:
+    harness.start(ExperimentKind.RESEND, sent=10)
+
+    for _ in range(2):
+        harness.deliver(harness.events[-1], part=harness.part(1))
+
+    assert harness.experiment.handled == 1
+    assert harness.experiment.is_running(harness.stripe.clock())
+
+
+def test_a_part_of_an_earlier_experiment_does_not_count(harness: ExperimentHarness) -> None:
+    harness.start(ExperimentKind.RESEND, sent=10)
+    harness.start(ExperimentKind.SHUFFLE, sent=10, name="experiment-2")
+    version = harness.customer.version
+
+    harness.deliver(harness.events[-1], part=harness.part(1))
+    late = harness.deliver(harness.events[-1], part=harness.part(2, again=True))
+
+    assert late is Outcome.REPEAT
+    assert (harness.experiment.id, harness.experiment.handled) == ("experiment-2", 0)
+    assert harness.customer.version == version
+
+
+def test_every_event_again_is_really_applied_and_changes_nothing(
+    harness: ExperimentHarness,
+) -> None:
+    before, events = harness.customer, harness.events
+    harness.start(ExperimentKind.SHUFFLE, sent=len(events))
+
+    outcomes = {
+        harness.deliver(event_id, part=harness.part(number, again=True))
         for number, event_id in enumerate(reversed(events), start=1)
     }
 
     assert outcomes == {Outcome.APPLIED}
-    assert (lab.experiment.handled, lab.experiment.changed) == (len(events), 0)
-    after = replace(lab.customer, version=before.version, experiment=None)
+    assert (harness.experiment.handled, harness.experiment.changed) == (len(events), 0)
+    after = replace(harness.customer, version=before.version, experiment=None)
     assert after == before
-    again = lab.store.timeline[len(events) :]
+    again = harness.store.timeline[len(events) :]
     assert [entry["id"] for entry in again] == list(reversed(events))
     assert [(entry["changed"], entry["invoices"]) for entry in again] == [([], [])] * len(events)
-    marks = [entry["again"] for entry in lab.store.timeline]
+    marks = [entry["again"] for entry in harness.store.timeline]
     assert marks == [False] * len(events) + [True] * len(events)
 
 
-def test_an_event_that_is_applied_again_is_applied_once_for_every_part(lab: Lab) -> None:
-    lab.start(ExperimentKind.SHUFFLE, sent=2)
-    version = lab.customer.version
+def test_an_event_that_is_applied_again_is_applied_once_for_every_part(
+    harness: ExperimentHarness,
+) -> None:
+    harness.start(ExperimentKind.SHUFFLE, sent=2)
+    version = harness.customer.version
 
-    outcomes = [lab.deliver(lab.events[0], part=lab.part(1, again=True)) for _ in range(2)]
+    outcomes = [
+        harness.deliver(harness.events[0], part=harness.part(1, again=True)) for _ in range(2)
+    ]
 
     assert outcomes == [Outcome.APPLIED, Outcome.REPEAT]
-    assert (lab.experiment.handled, lab.customer.version) == (1, version + 1)
+    assert (harness.experiment.handled, harness.customer.version) == (1, version + 1)
 
 
-def test_news_at_stripe_shows_up_when_an_event_is_applied_again(lab: Lab) -> None:
-    lab.start(ExperimentKind.SHUFFLE, sent=2)
-    lab.stripe.change_plan(TEAM)
+def test_news_at_stripe_shows_up_when_an_event_is_applied_again(harness: ExperimentHarness) -> None:
+    harness.start(ExperimentKind.SHUFFLE, sent=2)
+    harness.stripe.change_plan(TEAM)
 
     for number in (1, 2):
-        lab.deliver(lab.events[0], part=lab.part(number, again=True))
+        harness.deliver(harness.events[0], part=harness.part(number, again=True))
 
-    assert lab.customer.state.access.plan is TEAM
-    assert (lab.experiment.handled, lab.experiment.changed) == (2, 1)
+    assert harness.customer.state.access.plan is TEAM
+    assert (harness.experiment.handled, harness.experiment.changed) == (2, 1)
 
 
 def test_an_old_card_does_not_count_as_a_new_one_again() -> None:
     store = MemoryStore()
-    lab = Lab(store)
-    lab.stripe.use_card(works=True)
-    [card] = lab.receive()
-    lab.deliver(card)
+    harness = ExperimentHarness(store)
+    harness.stripe.use_card(works=True)
+    [card] = harness.receive()
+    harness.deliver(card)
     failing = FailingCard("pm_bad", "sub_1", since=START - timedelta(days=1))
-    store.customers["customer-1"] = replace(lab.customer, failing_card=failing)
-    lab.start(ExperimentKind.SHUFFLE, sent=1)
+    store.customers["customer-1"] = replace(harness.customer, failing_card=failing)
+    harness.start(ExperimentKind.SHUFFLE, sent=1)
 
-    lab.deliver(card, part=lab.part(1, again=True))
+    harness.deliver(card, part=harness.part(1, again=True))
 
-    assert [entry["event"]["new_card"] for entry in lab.store.timeline[-2:]] == [True, False]
-    assert lab.customer.failing_card == failing
+    assert [entry["event"]["new_card"] for entry in harness.store.timeline[-2:]] == [True, False]
+    assert harness.customer.failing_card == failing
 
 
-def test_a_crash_saves_nothing_and_the_next_try_finishes_the_event(lab: Lab) -> None:
-    lab.start(ExperimentKind.CRASH, sent=1)
-    before = lab.customer
-    lab.stripe.change_plan(TEAM)
-    first, second, *_ = lab.receive()
+def test_a_crash_saves_nothing_and_the_next_try_finishes_the_event(
+    harness: ExperimentHarness,
+) -> None:
+    harness.start(ExperimentKind.CRASH, sent=1)
+    before = harness.customer
+    harness.stripe.change_plan(TEAM)
+    first, second, *_ = harness.receive()
 
     with pytest.raises(CrashedOnPurposeError):
-        lab.deliver(first)
+        harness.deliver(first)
 
-    crashed = lab.experiment
-    assert (crashed.crashed_event_id, crashed.event_type) == (first, lab.stripe.events[-2].type)
+    crashed = harness.experiment
+    assert (crashed.crashed_event_id, crashed.event_type) == (first, harness.stripe.events[-2].type)
     assert crashed.crashed_at
-    assert crashed.is_running(lab.stripe.clock())
-    assert replace(lab.customer, experiment=before.experiment) == before
+    assert crashed.is_running(harness.stripe.clock())
+    assert replace(harness.customer, experiment=before.experiment) == before
 
-    assert lab.deliver(second) is Outcome.APPLIED
-    assert lab.experiment.handled == 0
-    assert lab.deliver(first, tries=2) is Outcome.APPLIED
+    assert harness.deliver(second) is Outcome.APPLIED
+    assert harness.experiment.handled == 0
+    assert harness.deliver(first, tries=2) is Outcome.APPLIED
 
-    assert lab.experiment.handled == 1
-    assert not lab.experiment.is_running(lab.stripe.clock())
-    assert lab.customer.state.access.plan is TEAM
-    assert [(entry["id"], entry["tries"]) for entry in lab.store.timeline[-2:]] == [
+    assert harness.experiment.handled == 1
+    assert not harness.experiment.is_running(harness.stripe.clock())
+    assert harness.customer.state.access.plan is TEAM
+    assert [(entry["id"], entry["tries"]) for entry in harness.store.timeline[-2:]] == [
         (second, 1),
         (first, 2),
     ]
 
 
-def test_an_event_that_already_failed_is_never_crashed(lab: Lab) -> None:
-    lab.start(ExperimentKind.CRASH, sent=1)
-    lab.stripe.change_plan(TEAM)
-    first, second, *_ = lab.receive()
+def test_an_event_that_already_failed_is_never_crashed(harness: ExperimentHarness) -> None:
+    harness.start(ExperimentKind.CRASH, sent=1)
+    harness.stripe.change_plan(TEAM)
+    first, second, *_ = harness.receive()
 
-    assert lab.deliver(first, tries=2) is Outcome.APPLIED
+    assert harness.deliver(first, tries=2) is Outcome.APPLIED
 
-    assert lab.experiment.crashed_at is None
+    assert harness.experiment.crashed_at is None
     with pytest.raises(CrashedOnPurposeError):
-        lab.deliver(second)
+        harness.deliver(second)
 
 
 def test_only_one_of_two_events_at_the_same_time_crashes(
-    lab: Lab, monkeypatch: pytest.MonkeyPatch
+    harness: ExperimentHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lab.start(ExperimentKind.CRASH, sent=1)
-    lab.stripe.change_plan(TEAM)
-    first, second, *_ = lab.receive()
-    latest = lab.stripe.latest
+    harness.start(ExperimentKind.CRASH, sent=1)
+    harness.stripe.change_plan(TEAM)
+    first, second, *_ = harness.receive()
+    latest = harness.stripe.latest
 
     def let_the_second_go_first(customer: Customer) -> object:
-        monkeypatch.setattr(lab.stripe, "latest", latest)
+        monkeypatch.setattr(harness.stripe, "latest", latest)
         with suppress(CrashedOnPurposeError):
-            lab.deliver(second)
+            harness.deliver(second)
         return latest(customer)
 
-    monkeypatch.setattr(lab.stripe, "latest", let_the_second_go_first)
+    monkeypatch.setattr(harness.stripe, "latest", let_the_second_go_first)
 
-    assert lab.deliver(first) is Outcome.APPLIED
+    assert harness.deliver(first) is Outcome.APPLIED
 
-    assert lab.experiment.crashed_event_id == second
-
-
-def test_a_crash_that_nobody_needed_for_ten_minutes_is_forgotten(lab: Lab) -> None:
-    lab.start(ExperimentKind.CRASH, sent=1, started_at=START - EXPERIMENT_LASTS)
-    lab.stripe.change_plan(TEAM)
-
-    [first, *_] = lab.receive()
-
-    assert lab.deliver(first) is Outcome.APPLIED
+    assert harness.experiment.crashed_event_id == second
 
 
-def test_an_experiment_only_replaces_the_one_that_was_read(lab: Lab) -> None:
-    before = lab.customer
-    lab.start(ExperimentKind.RESEND, sent=10)
-    first = lab.customer
-    lab.start(ExperimentKind.RESEND, sent=10, name="experiment-2")
+def test_a_crash_that_nobody_needed_for_ten_minutes_is_forgotten(
+    harness: ExperimentHarness,
+) -> None:
+    harness.start(ExperimentKind.CRASH, sent=1, started_at=START - EXPERIMENT_LASTS)
+    harness.stripe.change_plan(TEAM)
+
+    [first, *_] = harness.receive()
+
+    assert harness.deliver(first) is Outcome.APPLIED
+
+
+def test_an_experiment_only_replaces_the_one_that_was_read(harness: ExperimentHarness) -> None:
+    before = harness.customer
+    harness.start(ExperimentKind.RESEND, sent=10)
+    first = harness.customer
+    harness.start(ExperimentKind.RESEND, sent=10, name="experiment-2")
 
     for read in (before, first):
         with pytest.raises(RefusedError) as refused:
-            lab.store.save_experiment(
+            harness.store.save_experiment(
                 read, Experiment("experiment-3", ExperimentKind.CRASH, START, sent=1)
             )
         assert refused.value.reason is Refusal.EXPERIMENT_RUNNING
 
-    assert lab.experiment.id == "experiment-2"
+    assert harness.experiment.id == "experiment-2"
 
 
-def test_an_experiment_that_was_given_up_is_not_running(lab: Lab) -> None:
-    lab.start(ExperimentKind.CRASH, sent=0)
+def test_an_experiment_that_was_given_up_is_not_running(harness: ExperimentHarness) -> None:
+    harness.start(ExperimentKind.CRASH, sent=0)
 
-    assert not lab.experiment.is_running(START)
-    assert not lab.experiment.is_recent(START)
-    assert not lab.experiment.wants_a_crash(START)
+    assert not harness.experiment.is_running(START)
+    assert not harness.experiment.is_recent(START)
+    assert not harness.experiment.wants_a_crash(START)

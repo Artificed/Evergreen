@@ -34,7 +34,7 @@ FUNCTIONS = ("webhook", "processor", "publisher", "notifier", "watcher")
 SEARCHES = Path(__file__).parents[2] / "infrastructure/modules/evergreen/searches.tf"
 
 
-class Way:
+class Pipeline:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, queue: str) -> None:
         self.monkeypatch = monkeypatch
         self.queue = queue
@@ -56,7 +56,7 @@ class Way:
         self.monkeypatch.setenv("_X_AMZN_TRACE_ID", f"Root=1-{name};Parent=1;Sampled=1")
         return self.modules[name].handler(event, context(name=name))
 
-    def go(self) -> list[dict[str, Any]]:
+    def send_webhook(self) -> list[dict[str, Any]]:
         subscription = {"id": "sub_1", "object": "subscription", "customer": CUSTOMER}
         body = as_body(stripe_event("customer.subscription.created", subscription))
         signature = WebhookSignature.generate_signature_header(body, SECRET, int(time.time()))
@@ -78,7 +78,7 @@ class Way:
 
 
 @pytest.fixture
-def way(monkeypatch: pytest.MonkeyPatch) -> Iterator[Way]:
+def pipeline(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pipeline]:
     with mock_aws():
         create_table()
         create_bus()
@@ -98,13 +98,13 @@ def way(monkeypatch: pytest.MonkeyPatch) -> Iterator[Way]:
             "TABLE_NAME": TABLE,
         }.items():
             monkeypatch.setenv(name, value)
-        yield Way(monkeypatch, queue)
+        yield Pipeline(monkeypatch, queue)
 
 
-def test_a_webhook_changes_the_access_and_tells_the_others(way: Way) -> None:
-    [message] = way.go()
+def test_a_webhook_changes_the_access_and_tells_the_others(pipeline: Pipeline) -> None:
+    [message] = pipeline.send_webhook()
 
-    customer = Table().customer(CUSTOMER, way.stripe.clock())
+    customer = Table().customer(CUSTOMER, pipeline.stripe.clock())
     assert customer
     assert customer.state.access.plan == PRO
     assert (message["detail"]["id"], message["detail"]["version"]) == ("evt_1", 1)
@@ -112,11 +112,11 @@ def test_a_webhook_changes_the_access_and_tells_the_others(way: Way) -> None:
     assert message["detail"]["after"]["access"]["plan"] == "pro"
 
 
-def test_one_search_finds_all_that_happened_to_a_webhook(way: Way) -> None:
-    way.go()
+def test_one_search_finds_all_that_happened_to_a_webhook(pipeline: Pipeline) -> None:
+    pipeline.send_webhook()
 
-    found = [line for line in way.log if line["event_id"] == "evt_1"]
-    assert found == way.log
+    found = [line for line in pipeline.log if line["event_id"] == "evt_1"]
+    assert found == pipeline.log
     assert [(line["function_name"], line["message"]) for line in found] == [
         ("webhook", "Stored and queued an event"),
         ("processor", "Handled an event"),
@@ -129,9 +129,9 @@ def test_one_search_finds_all_that_happened_to_a_webhook(way: Way) -> None:
     assert [line.get("customer_id") for line in found[1:]] == ["customer-1"] * 4
 
 
-def test_every_column_of_the_saved_search_has_a_value(way: Way) -> None:
-    way.go()
+def test_every_column_of_the_saved_search_has_a_value(pipeline: Pipeline) -> None:
+    pipeline.send_webhook()
 
     search = SEARCHES.read_text().partition('"One webhook" = ')[2]
     columns = re.findall(r"fields @timestamp, (.*)", search)[0].split(", ")
-    assert set(columns) <= {name for line in way.log for name in line}
+    assert set(columns) <= {name for line in pipeline.log for name in line}

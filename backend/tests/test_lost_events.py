@@ -18,7 +18,7 @@ from evergreen.reconciler.compare import Comparison, Suspect
 ABOUT_THE_CUSTOMER = {"CUSTOMER#customer-1", f"STRIPE#{CUSTOMER}", f"STRIPE#{CLOCK}"}
 
 
-class NobodyElse:
+class NoUnknownSubscribers:
     def unknown(self, _known: Container[str], _now: datetime) -> list[Customer]:
         return []
 
@@ -53,7 +53,7 @@ def test_a_comparison_repairs_whatever_got_lost(
         lose_some_events(run, random)
         lose_some_rows(random)
         table = ComparisonTable(boto3.client("dynamodb"), TABLE)
-        comparison = Comparison(run.stripe, NobodyElse(), table, run.clock)
+        comparison = Comparison(run.stripe, NoUnknownSubscribers(), table, run.clock)
 
         found = comparison.look(suspect)
         if isinstance(found, Suspect):

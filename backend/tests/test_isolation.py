@@ -52,7 +52,7 @@ def as_cursor(position: str) -> str:
 
 
 @dataclass(frozen=True)
-class Someone:
+class CustomerWithData:
     customer: Customer
     subscription_id: str
     invoice_ids: tuple[str, str]
@@ -103,7 +103,7 @@ class Someone:
 
 type Tries = list[dict[str, Any]]
 
-TRIES: dict[str, Callable[[Someone], Tries]] = {
+TRIES: dict[str, Callable[[CustomerWithData], Tries]] = {
     "version": lambda _: [{}],
     "start_demo": lambda other: [{}, {"headers": {"idempotency-key": other.key}}],
     **dict.fromkeys(
@@ -227,7 +227,7 @@ def forged_token(customer_id: str) -> str:
     return ".".join([*encoded, ""])
 
 
-def pretend_to_be(other: Someone, attempt: dict[str, Any]) -> dict[str, Any]:
+def pretend_to_be(other: CustomerWithData, attempt: dict[str, Any]) -> dict[str, Any]:
     names = f"customer_id={other.id}&customer={other.customer.stripe_id}&id={other.id}"
     return {
         **attempt,
@@ -241,7 +241,7 @@ def pretend_to_be(other: Someone, attempt: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
+def sign_up(api: Api, stripe: FakeStripe, number: int) -> CustomerWithData:
     customer = replace(make_customer(number), id=f"demo-saved-{number}")
     clock = {"id": customer.clock_id, "frozen_time": int(NOW.timestamp()), "status": "ready"}
     stripe.clocks[str(customer.clock_id)] = {**clock, "object": "test_helpers.test_clock"}
@@ -280,7 +280,7 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
     for_a_person = new_question(NOW + timedelta(seconds=1))
     ask_and_answer(customer, for_a_person)
     question_table().send_to_a_person(customer, for_a_person, NOW)
-    return Someone(
+    return CustomerWithData(
         customer=customer,
         subscription_id=subscription["id"],
         invoice_ids=(invoices[0].id, invoices[1].id),
@@ -292,14 +292,14 @@ def sign_up(api: Api, stripe: FakeStripe, number: int) -> Someone:
     )
 
 
-def belongings(stripe: FakeStripe, someone: Someone) -> str:
-    rows = [row for row in read_rows() if any(each in str(row) for each in someone.everything)]
+def belongings(stripe: FakeStripe, customer: CustomerWithData) -> str:
+    rows = [row for row in read_rows() if any(each in str(row) for each in customer.everything)]
     tables = (stripe.customers, stripe.cards, stripe.subscriptions, stripe.sessions, stripe.clocks)
     at_stripe = [
         row
         for table in tables
         for row in table.values()
-        if any(each in str(row) for each in someone.everything)
+        if any(each in str(row) for each in customer.everything)
     ]
     return json.dumps([rows, at_stripe], default=str, sort_keys=True)
 

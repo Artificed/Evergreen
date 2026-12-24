@@ -18,7 +18,7 @@ from evergreen.timer.start_waiting import Outcome, Timer
 from evergreen.watcher.watch import Report, Watcher
 
 
-class Meanwhile:
+class InterruptAfter:
     def __init__(self, target: object, method: str, act: Callable[[], object]) -> None:
         self._target = target
         self._method = method
@@ -114,7 +114,7 @@ def test_a_payment_before_the_workflow_starts_sends_no_email(race: Race) -> None
 def test_a_payment_while_the_reminder_is_decided_sends_no_email(race: Race) -> None:
     race.take_step()
     race.skip(3)
-    race.store = Meanwhile(race.memory, "newest", race.pay)
+    race.store = InterruptAfter(race.memory, "newest", race.pay)
 
     assert race.take_step() == "late_payment.paid"
     assert race.emails == [EmailKind.PAYMENT_FAILED]
@@ -123,7 +123,7 @@ def test_a_payment_while_the_reminder_is_decided_sends_no_email(race: Race) -> N
 def test_a_payment_right_after_the_reminder_ends_the_next_wait(race: Race) -> None:
     race.take_step()
     race.skip(3)
-    race.store = Meanwhile(race.memory, "save_own", race.pay)
+    race.store = InterruptAfter(race.memory, "save_own", race.pay)
 
     assert race.take_step() == "late_payment.reminder"
     assert race.wait() is Outcome.OVER
@@ -136,9 +136,9 @@ def test_a_payment_right_after_the_reminder_ends_the_next_wait(race: Race) -> No
 def test_a_payment_while_the_timer_starts_is_never_missed(race: Race, moment: str) -> None:
     race.take_step()
     if moment.startswith("before"):
-        race.store = Meanwhile(race.memory, "account", race.pay_and_look)
+        race.store = InterruptAfter(race.memory, "account", race.pay_and_look)
     else:
-        race.waits = Meanwhile(race.rows, "save", race.pay_and_look)
+        race.waits = InterruptAfter(race.rows, "save", race.pay_and_look)
 
     assert race.wait() is Outcome.OVER
     assert (race.phase(), race.rows.rows) == ("email", {})
@@ -161,9 +161,9 @@ def test_the_watcher_never_ends_a_wait_that_is_newer_than_what_it_read(
         assert race.wait("in_3") is Outcome.WAITS_FOR_CLOCK
 
     if method == "waiting":
-        race.waits = Meanwhile(race.rows, method, go_on_with_the_next_invoice)
+        race.waits = InterruptAfter(race.rows, method, go_on_with_the_next_invoice)
     else:
-        race.store = Meanwhile(race.memory, method, go_on_with_the_next_invoice)
+        race.store = InterruptAfter(race.memory, method, go_on_with_the_next_invoice)
     race.look()
 
     assert race.phase("in_3") == "waiting"
@@ -195,7 +195,7 @@ def test_a_wake_up_while_the_timer_is_called_again_is_never_missed() -> None:
         race.skip(3)
         race.look()
 
-    race.store = Meanwhile(race.memory, "account", wake_up)
+    race.store = InterruptAfter(race.memory, "account", wake_up)
 
     assert race.wait() is Outcome.OVER
     assert (race.phase(), race.rows.rows) == ("email", {})
