@@ -22,7 +22,7 @@ from evergreen.adapters.stripe_billing import (
 from evergreen.adapters.stripe_client import without_details
 from evergreen.domain.access import current
 from evergreen.domain.customers import Customer
-from evergreen.domain.invoices import DueInvoice, Invoice
+from evergreen.domain.invoices import DueInvoice, Invoice, charged
 from evergreen.domain.plan_changes import (
     ALREADY_REFUNDED,
     ENDED,
@@ -45,7 +45,6 @@ if TYPE_CHECKING:
     from stripe.params.checkout import SessionCreateParams, SessionCreateParamsBrandingSettings
 
 CHECKOUT_LASTS = timedelta(hours=1)
-SMALLEST_PAYMENT = 50
 BRANDING: SessionCreateParamsBrandingSettings = {
     "display_name": "Evergreen",
     "font_family": "pt_serif",
@@ -122,7 +121,7 @@ class StripeSubscriptions:
                 {"amount": already_refunded, "currency": "usd", "description": ALREADY_REFUNDED}
             ]
         invoice = client.v1.invoices.create_preview(preview)
-        due_today = invoice.amount_due if invoice.amount_due >= SMALLEST_PAYMENT else 0
+        due_today = charged(invoice.amount_due)
         return Price(
             price_id=new_price,
             currency=invoice.currency,

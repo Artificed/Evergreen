@@ -12,7 +12,7 @@ PREVIEW_LASTS = timedelta(minutes=15)
 TRIAL_DAYS = 7
 ALREADY_REFUNDED = "Already refunded"
 YOUR_CREDIT = "Your credit"
-STILL_OPEN = "Still open from an earlier change"
+STILL_OPEN = "Still open from an earlier invoice"
 ENDED = frozenset({Status.CANCELED, Status.INCOMPLETE_EXPIRED})
 
 

@@ -4,6 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 
 PLAN_CHANGE = "subscription_update"
+SMALLEST_PAYMENT = 50
 
 
 class InvoiceStatus(StrEnum):
@@ -50,6 +51,10 @@ class DueInvoice:
     total: int
     amount_due: int
     charged_at: datetime
+
+
+def charged(cents: int) -> int:
+    return cents if cents >= SMALLEST_PAYMENT else 0
 
 
 def newest_first(invoices: Iterable[Invoice]) -> tuple[Invoice, ...]:

@@ -13,6 +13,7 @@ from evergreen.domain.invoices import (
     Invoice,
     InvoiceStatus,
     Line,
+    charged,
     first_unpaid,
     newest_first,
 )
@@ -126,7 +127,7 @@ def due_invoice(listed: Iterable[stripe.Invoice], subscription_id: str) -> DueIn
     for invoice in listed:
         charged_at = invoice.automatically_finalizes_at
         if charged_at and subscription_of(invoice) == subscription_id:
-            return DueInvoice(invoice.total, invoice.amount_due, moment(charged_at))
+            return DueInvoice(invoice.total, charged(invoice.amount_due), moment(charged_at))
     return None
 
 

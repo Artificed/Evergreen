@@ -8,7 +8,7 @@ from operator import itemgetter
 from evergreen.domain.access import Access, Banner, grace_ends
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.emails import day, dollars
-from evergreen.domain.invoices import PLAN_CHANGE, DueInvoice, Invoice, InvoiceStatus
+from evergreen.domain.invoices import PLAN_CHANGE, DueInvoice, Invoice, InvoiceStatus, charged
 from evergreen.domain.plan_changes import ALREADY_REFUNDED, Choice
 from evergreen.domain.plans import FREE, PLANS, Plan
 from evergreen.domain.records import Record, to_moment
@@ -127,7 +127,7 @@ def about_payment_after_due(subscription: Subscription, due: DueInvoice) -> Iter
 def about_next_payment(account: Account, subscription: Subscription) -> Iterator[str]:
     monthly = Choice(subscription.plan, subscription.seats).monthly_cents
     ends, credit = day(subscription.period_end), account.credit
-    due, left = max(monthly - credit, 0), max(credit - monthly, 0)
+    due, left = charged(monthly - credit), max(credit - monthly, 0)
     trial = subscription.status is Status.TRIALING
     if trial:
         yield f"It's in the free trial until {ends}, so nothing was paid for it yet."
@@ -140,7 +140,7 @@ def about_next_payment(account: Account, subscription: Subscription) -> Iterator
     else:
         yield f"It's paid until {ends}. The next payment of {dollars(due)} is on {ends}."
         if credit < 0:
-            yield f"{dollars(-credit)} of it is still open from an earlier change."
+            yield f"{dollars(-credit)} of it is still open from an earlier invoice."
     yield from about_a_year(credit, 12 * monthly)
     yield f"If the customer cancels today, nothing {'' if trial else 'more '}is charged."
     yield f"Everything still works until {ends} then, and after that the account is on {FREE.name}."
@@ -150,9 +150,12 @@ def about_the_end_of_the_credit(
     credit: int, monthly: int, subscription: Subscription
 ) -> Iterator[str]:
     payments = ceil(credit / monthly)
+    rest = payments * monthly - credit
+    if rest and not charged(rest):
+        payments, rest = payments + 1, rest + monthly
     if payments > 1:
         last = day(subscription.renewal(payments - 1))
-        price = dollars(payments * monthly - credit)
+        price = dollars(rest)
         yield (
             f"The credit is used up with the payment on {last}. "
             f"That one is {price}, and every payment before it is $0.00."
@@ -163,8 +166,8 @@ def about_a_year(credit: int, year: int) -> Iterator[str]:
     yield f"If nothing changes, 12 months cost {dollars(year)}."
     if credit > 0:
         covered = min(credit, year)
-        charged = dollars(year - covered)
-        yield f"The credit pays {dollars(covered)} of that, so {charged} is charged."
+        rest = dollars(year - covered)
+        yield f"The credit pays {dollars(covered)} of that, so {rest} is charged."
 
 
 def about_the_credit_left(account: Account) -> Iterator[str]:
@@ -232,7 +235,8 @@ def about_decision(refund: Refund) -> str:
 
 
 def about_the_credit(account: Account, invoice: Invoice) -> str:
-    credit = still_paid(invoice) - account.refundable(invoice)
+    paid = min(still_paid(invoice), invoice.total - invoice.refunded)
+    credit = paid - account.refundable(invoice)
     return f" More isn't possible, because {dollars(credit)} of it became credit." if credit else ""
 
 

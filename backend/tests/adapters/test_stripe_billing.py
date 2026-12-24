@@ -239,8 +239,9 @@ def test_invoices_are_in_the_order_of_their_payment_and_not_of_their_creation() 
     assert found.subscriptions[0].late_invoice == LateInvoice("in_3", at(CREATED + 3))
 
 
-def test_the_draft_of_a_renewal_is_the_next_payment() -> None:
-    draft = {**invoice(2, "draft"), "amount_due": 700, "automatically_finalizes_at": NOW}
+@pytest.mark.parametrize(("amount_due", "is_charged"), [(700, 700), (50, 50), (49, 0), (0, 0)])
+def test_the_draft_of_a_renewal_is_the_next_payment(amount_due: int, is_charged: int) -> None:
+    draft = {**invoice(2, "draft"), "amount_due": amount_due, "automatically_finalizes_at": NOW}
     server = FakeBilling(
         subscriptions=[subscription()],
         invoices=[draft, invoice(1, "paid")],
@@ -248,7 +249,7 @@ def test_the_draft_of_a_renewal_is_the_next_payment() -> None:
 
     found = latest(server)
 
-    assert found.subscriptions[0].due_invoice == DueInvoice(1000, 700, at(NOW))
+    assert found.subscriptions[0].due_invoice == DueInvoice(1000, is_charged, at(NOW))
     assert [each.id for each in found.invoices] == ["in_1"]
 
 

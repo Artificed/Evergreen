@@ -3,7 +3,20 @@ from datetime import timedelta
 
 import pytest
 
-from accounts import ACCOUNTS, PRO_MONTH, STARTED, TRIAL, account, changed, on, paid, plan, sent
+from accounts import (
+    ACCOUNTS,
+    CHANGED,
+    PRO_MONTH,
+    RENEWED,
+    STARTED,
+    TRIAL,
+    account,
+    changed,
+    on,
+    paid,
+    plan,
+    sent,
+)
 from evergreen.domain.customers import State
 from evergreen.domain.facts import MAX_LISTED_EVENTS, MAX_LISTED_INVOICES, Account, facts
 from evergreen.domain.invoices import DueInvoice, InvoiceStatus, Line
@@ -244,6 +257,39 @@ def test_a_credit_that_is_smaller_than_the_next_payment() -> None:
     assert "used up" not in told
 
 
+@pytest.mark.parametrize(
+    ("credit", "seats", "next_payment", "last_payment"),
+    [
+        (950, None, "$0.50.", None),
+        (951, None, "$0.00.", "12 March 2027. That one is $10.49,"),
+        (1950, None, "$0.00.", "12 March 2027. That one is $0.50,"),
+        (1997, None, "$0.00.", "12 April 2027. That one is $10.03,"),
+        (2000, None, "$0.00.", "12 March 2027. That one is $0.00,"),
+        (2996, 5, "$0.00.", "12 March 2027. That one is $30.04,"),
+    ],
+)
+def test_less_than_fifty_cents_wait_for_the_payment_after_that(
+    credit: int, seats: int | None, next_payment: str, last_payment: str | None
+) -> None:
+    now = plan(TEAM if seats else PRO, "2027-01-12", "2027-02-12", seats=seats or 1)
+    change = paid("OAKTR9P2-0002", "2027-01-12", CHANGED, Line("Unused time", -credit))
+    told = facts(account("2027-01-12", now, [change], []))
+    assert f"the next payment on 12 February 2027 is {next_payment}" in told
+    if last_payment:
+        assert f"The credit is used up with the payment on {last_payment}" in told
+    else:
+        assert "used up" not in told
+
+
+def test_cents_from_an_earlier_invoice_are_no_credit() -> None:
+    before = paid("OAKTR9P2-0001", "2026-12-12", RENEWED, PRO_MONTH)
+    before = replace(before, amount_due=0, amount_paid=0)
+    invoice = paid("OAKTR9P2-0002", "2027-01-12", RENEWED, PRO_MONTH)
+    invoice = replace(invoice, amount_due=1003, amount_paid=1003)
+    told = facts(account("2027-01-13", ACTIVE, [invoice, before], []))
+    assert "A refund of up to $10.00 is possible until 26 January 2027.\n" in told
+
+
 def test_a_few_cents_that_were_never_charged_are_part_of_the_next_payment() -> None:
     account = ACCOUNTS["credit"]
     change, payment = account.invoices
@@ -251,7 +297,7 @@ def test_a_few_cents_that_were_never_charged_are_part_of_the_next_payment() -> N
     told = facts(replace(account, invoices=(small, payment)))
     assert (
         "The next payment of $10.12 is on 8 February 2027.\n"
-        "$0.12 of it is still open from an earlier change.\n"
+        "$0.12 of it is still open from an earlier invoice.\n"
     ) in told
     assert "$0.12, nothing was charged" in told
 

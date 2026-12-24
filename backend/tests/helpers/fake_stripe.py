@@ -9,10 +9,10 @@ from urllib.parse import parse_qsl, urlsplit
 from stripe import APIConnectionError, HTTPClient
 
 from evergreen.adapters.stripe_billing import PORTAL
+from evergreen.domain.invoices import charged
 from evergreen.domain.plans import PRO, TEAM, Plan
 
 DAY = 86400
-SMALLEST_PAYMENT = 50
 PRICES = {"price_pro": PRO, "price_team": TEAM}
 
 type Row = dict[str, Any]
@@ -350,8 +350,7 @@ class FakeStripe(HTTPClient):
     def bill(self, subscription: Row, lines: Lines, reason: str = "subscription_create") -> Row:
         customer, number = subscription["customer"], len(self.invoices) + 1
         total = sum(amount for _, amount in lines)
-        due = max(total - self.credit(customer), 0)
-        due = due if due >= SMALLEST_PAYMENT else 0
+        due = charged(total - self.credit(customer))
         paid, now = self.card_works or not due, int(time.time())
         invoice = {
             "id": f"in_{number}",

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
-from evergreen.domain.invoices import PLAN_CHANGE, Invoice, InvoiceStatus, Line
+from evergreen.domain.invoices import PLAN_CHANGE, Invoice, InvoiceStatus, Line, charged
 from evergreen.domain.refunds import (
     Refund,
     RefundState,
@@ -16,7 +16,6 @@ from evergreen.domain.refunds import (
 START = datetime(2027, 1, 1, tzinfo=UTC)
 MONTH = timedelta(days=30)
 DRAFT_LASTS = timedelta(hours=1)
-SMALLEST_PAYMENT = 50
 PRICES = (1000, 3000, 6000, 30_000)
 
 
@@ -39,8 +38,7 @@ class History:
 
     def bill(self, *amounts: int) -> None:
         total = sum(amounts)
-        due = max(total - credit_left(self.invoices), 0)
-        due = due if due >= SMALLEST_PAYMENT else 0
+        due = charged(total - credit_left(self.invoices))
         number = len(self.invoices) + 1
         invoice = Invoice(
             id=f"in_{number}",

@@ -301,7 +301,7 @@ def test_a_change_for_a_few_cents_is_paid_with_the_next_invoice(shop: Shop) -> N
     shop.stripe.month_left = 1
     answer = shop.post("/v1/subscription/preview", {"plan": "team", "seats": 15}).body
     assert answer["lines"][-1] == {
-        "description": "Still open from an earlier change",
+        "description": "Still open from an earlier invoice",
         "amount": 12,
     }
     assert (answer["due_today"], answer["credit"]) == (3012, 0)
