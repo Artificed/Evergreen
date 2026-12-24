@@ -49,7 +49,7 @@ queue = SqsEventQueue(sqs, os.environ["QUEUE_URL"])
 dead_letters = SqsEventQueue(sqs, os.environ["DEAD_LETTERS_URL"])
 
 
-def facts(result: Result, delivery: Delivery) -> dict[str, Any]:
+def log_fields(result: Result, delivery: Delivery) -> dict[str, Any]:
     if result.change is None:
         return {"outcome": result.outcome}
     change = result.change
@@ -120,7 +120,7 @@ def handle(record: SQSRecord) -> None:
                 return
             wait_after(delivery.tries, record)
             raise
-        logger.info("Handled an event", extra=facts(result, delivery))
+        logger.info("Handled an event", extra=log_fields(result, delivery))
 
 
 @entry()
