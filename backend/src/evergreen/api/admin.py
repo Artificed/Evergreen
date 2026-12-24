@@ -48,7 +48,7 @@ CustomerId = Annotated[str, Path(max_length=255)]
 def existing(customer: Customer | None) -> Customer:
     if customer is None:
         raise Problem("customer-not-found")
-    logger.append_keys(customer=customer.id)
+    logger.append_keys(customer_id=customer.id)
     return customer
 
 

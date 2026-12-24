@@ -46,7 +46,7 @@ def test_a_start_check_answers_with_the_release_and_does_nothing(function: Funct
 
 def test_an_error_is_logged_with_everything_known_about_it_and_goes_on(function: Function) -> None:
     def handle(_event: object, _context: object) -> None:
-        function.module.logger.append_keys(customer="demo-1")
+        function.module.logger.append_keys(customer_id="demo-1")
         raise ValueError("no")
 
     with pytest.raises(ValueError, match="no"):
@@ -54,7 +54,7 @@ def test_an_error_is_logged_with_everything_known_about_it_and_goes_on(function:
 
     [line] = function.log
     assert (line["level"], line["message"]) == ("ERROR", "Stopped with an error")
-    assert (line["release"], line["customer"]) == ("abc123", "demo-1")
+    assert (line["release"], line["customer_id"]) == ("abc123", "demo-1")
     assert line["exception_name"] == "ValueError"
 
 
@@ -73,14 +73,14 @@ def test_a_problem_that_passes_by_itself_is_only_a_warning(function: Function) -
 
 def test_running_out_of_time_is_an_error_too(function: Function) -> None:
     def handle(_event: object, _context: object) -> None:
-        function.module.logger.append_keys(customer="demo-1")
+        function.module.logger.append_keys(customer_id="demo-1")
         time.sleep(0.3)
 
     function.run(handle, {}, seconds=function.module.LAST_MOMENT_SECONDS + 0.1)
 
     [line] = function.log
     assert (line["level"], line["message"]) == ("ERROR", "Ran out of time")
-    assert (line["release"], line["customer"]) == ("abc123", "demo-1")
+    assert (line["release"], line["customer_id"]) == ("abc123", "demo-1")
 
 
 def test_a_function_that_finishes_in_time_logs_nothing(function: Function) -> None:

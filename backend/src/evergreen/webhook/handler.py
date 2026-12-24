@@ -52,7 +52,7 @@ def handle(request: APIGatewayProxyEventV2) -> dict[str, Any]:
         logger.warning("Rejected a webhook", extra={"reason": str(error)})
         return answer(HTTPStatus.BAD_REQUEST, str(error))
 
-    logger.append_keys(event_id=event.id, event_type=event.type, customer_id=event.customer_id)
+    logger.append_keys(event_id=event.id, event_type=event.type, stripe_customer=event.customer_id)
     if event.type not in HANDLED_EVENTS:
         logger.warning("Ignored an event that the endpoint should not listen to")
         return answer(HTTPStatus.OK, "Ignored")

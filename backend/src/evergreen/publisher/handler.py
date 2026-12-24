@@ -21,7 +21,11 @@ def handler(event: dict[str, Any], _context: LambdaContext) -> dict[str, Any]:
 
     failures = []
     for change, message, error in zip(changes, messages, errors, strict=True):
-        facts = {"event_id": message["id"], "version": int(message["version"])}
+        facts = {
+            "event_id": message["id"],
+            "customer_id": message["customer_id"],
+            "version": int(message["version"]),
+        }
         if error:
             logger.error("Could not publish a message", extra={**facts, "error": error})
             failures.append({"itemIdentifier": change.sequence_number})

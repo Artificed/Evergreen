@@ -305,4 +305,4 @@ def test_the_log_says_which_operator_looked_at_whom(api: Api) -> None:
 
     look(api, f"{CUSTOMERS}/demo-1")
 
-    assert (api.log[-1]["operator"], api.log[-1]["customer"]) == ("paul", "demo-1")
+    assert (api.log[-1]["operator"], api.log[-1]["customer_id"]) == ("paul", "demo-1")

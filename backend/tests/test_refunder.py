@@ -178,7 +178,7 @@ def test_the_log_leads_to_the_customer_but_not_to_the_key(refunder: Refunder) ->
         1000,
         "usd",
     )
-    assert (line["customer"], line["invoice_id"]) == (CUSTOMER.id, "in_1")
+    assert (line["customer_id"], line["invoice_id"]) == (CUSTOMER.id, "in_1")
     assert KEY not in refunder.output.getvalue()
 
 

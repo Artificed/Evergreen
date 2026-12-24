@@ -32,7 +32,7 @@ watcher = Watcher(
 @entry()
 def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     message = event["detail"]
-    logger.append_keys(event_id=message["id"], customer=message["customer_id"])
+    logger.append_keys(event_id=message["id"], customer_id=message["customer_id"])
     report = watcher.look(message["customer_id"])
     logger.info(
         "Looked for late payments",

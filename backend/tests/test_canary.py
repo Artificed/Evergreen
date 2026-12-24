@@ -96,7 +96,7 @@ def test_the_first_run_does_what_a_new_visitor_does(canary: Canary) -> None:
     types = [entry["event"]["type"] for entry in canary.site.api.table.timeline]
     assert types == ["test_helpers.test_clock.ready", "customer.updated"]
     assert canary.log[-1]["message"] == "Everything works for a visitor"
-    assert canary.log[-1]["customer"] == checked["customer_id"] == canary.row["customer_id"]
+    assert canary.log[-1]["customer_id"] == checked["customer_id"] == canary.row["customer_id"]
 
 
 def test_later_runs_come_back_to_the_same_account(canary: Canary) -> None:

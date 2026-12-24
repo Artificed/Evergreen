@@ -131,5 +131,5 @@ def test_the_log_leads_to_the_customer_and_the_event(collector: Collector) -> No
     collector.run()
 
     [line] = collector.log
-    assert (line["customer"], line["event_id"]) == ("customer-1", "evt_card")
+    assert (line["customer_id"], line["event_id"]) == ("customer-1", "evt_card")
     assert KEY not in collector.output.getvalue()

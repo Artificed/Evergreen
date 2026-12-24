@@ -45,6 +45,6 @@ def handler(_event: object, _context: LambdaContext) -> dict[str, Any]:
     checked = canary.check()
     logger.info(
         "Everything works for a visitor",
-        extra={"customer": checked.customer_id, "seconds": round(checked.seconds, 3)},
+        extra={"customer_id": checked.customer_id, "seconds": round(checked.seconds, 3)},
     )
     return asdict(checked)

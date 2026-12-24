@@ -87,7 +87,7 @@ Used = Annotated[Services, Depends(services)]
 
 
 def account(guest: Guest, used: Used) -> Customer:
-    logger.append_keys(customer=guest.id)
+    logger.append_keys(customer_id=guest.id)
     customer = used.store.account(guest.id, used.clock())
     if customer is None:
         raise Problem("account-gone")

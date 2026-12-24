@@ -211,7 +211,7 @@ def test_every_request_has_one_line_with_what_is_needed_to_find_it(guest: Guest)
     guest.call("change_plan")
     guest.api.call("GET", "/v1/nothing")
 
-    fields = ("route", "status", "problem", "customer", "correlation_id")
+    fields = ("route", "status", "problem", "customer_id", "correlation_id")
     lines = [tuple(line.get(field) for field in fields) for line in guest.api.log]
     assert lines == [
         ("/v1/me", 200, None, guest.id, "request-1"),

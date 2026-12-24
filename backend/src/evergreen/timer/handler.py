@@ -38,5 +38,5 @@ timer = Timer(
 @entry()
 def handler(event: dict[str, str], _context: LambdaContext) -> None:
     wait = Wait(event["customer_id"], event["invoice_id"], Step(event["step"]), event["token"])
-    logger.append_keys(customer=wait.customer_id, invoice_id=wait.invoice_id, step=wait.step)
+    logger.append_keys(customer_id=wait.customer_id, invoice_id=wait.invoice_id, step=wait.step)
     logger.info("Looked at a waiting step", extra={"outcome": timer.start(wait)})

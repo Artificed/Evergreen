@@ -1,4 +1,9 @@
+import json
 import time
+from collections.abc import Iterator
+from io import StringIO
+from types import ModuleType
+from typing import Any
 
 import boto3
 import pytest
@@ -23,10 +28,54 @@ from evergreen.domain.customers import Customer
 from evergreen.domain.plans import PRO
 
 SECRET = "whsec_only_for_tests"  # noqa: S105
+FUNCTIONS = ("webhook", "processor", "publisher", "notifier", "watcher")
 
 
-def test_a_webhook_changes_the_access_and_tells_the_others(monkeypatch: pytest.MonkeyPatch) -> None:
-    stripe = subscribed()
+class Way:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, queue: str) -> None:
+        self.monkeypatch = monkeypatch
+        self.queue = queue
+        self.listener = listen({"source": ["evergreen.billing"]})
+        self.output = StringIO()
+        self.stripe = subscribed()
+        self.modules = {name: self.load(name) for name in FUNCTIONS}
+        monkeypatch.setattr(self.modules["processor"], "billing", self.stripe)
+        monkeypatch.setattr(self.modules["processor"], "now", self.stripe.clock)
+        Table().register(Customer("customer-1", CUSTOMER, CLOCK), self.stripe.clock())
+
+    def load(self, name: str) -> ModuleType:
+        module = load(name)
+        for handler in module.logger.handlers:
+            self.monkeypatch.setattr(handler, "stream", self.output)
+        return module
+
+    def run(self, name: str, event: dict[str, Any]) -> Any:  # noqa: ANN401
+        self.monkeypatch.setenv("_X_AMZN_TRACE_ID", f"Root=1-{name};Parent=1;Sampled=1")
+        return self.modules[name].handler(event, context(name=name))
+
+    def go(self) -> list[dict[str, Any]]:
+        subscription = {"id": "sub_1", "object": "subscription", "customer": CUSTOMER}
+        body = as_body(stripe_event("customer.subscription.created", subscription))
+        signature = WebhookSignature.generate_signature_header(body, SECRET, int(time.time()))
+        request = {"requestId": "request-1"}
+        headers = {"stripe-signature": signature}
+        event = {"headers": headers, "body": body, "requestContext": request}
+        assert self.run("webhook", event)["statusCode"] == 200
+        assert self.run("processor", from_queue(take(self.queue))) == {"batchItemFailures": []}
+        assert self.run("publisher", from_stream()) == {"batchItemFailures": []}
+        messages = heard(self.listener)
+        for message in messages:
+            self.run("notifier", message)
+            self.run("watcher", message)
+        return messages
+
+    @property
+    def log(self) -> list[dict[str, Any]]:
+        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+
+
+@pytest.fixture
+def way(monkeypatch: pytest.MonkeyPatch) -> Iterator[Way]:
     with mock_aws():
         create_table()
         create_bus()
@@ -37,6 +86,7 @@ def test_a_webhook_changes_the_access_and_tells_the_others(monkeypatch: pytest.M
             boto3.client("ssm").put_parameter(Name=f"/{name}", Value=value, Type="SecureString")
         for name, value in {
             "EVENT_BUS_NAME": BUS,
+            "LATE_PAYMENTS_ARN": "arn:aws:states:us-east-1:123456789012:stateMachine:late",
             "MOST_TRIES": "3",
             "QUEUE_URL": queue,
             "STRIPE_KEY_PARAMETER": "/processor-key",
@@ -44,24 +94,32 @@ def test_a_webhook_changes_the_access_and_tells_the_others(monkeypatch: pytest.M
             "TABLE_NAME": TABLE,
         }.items():
             monkeypatch.setenv(name, value)
-        webhook, processor, publisher = map(load, ("webhook", "processor", "publisher"))
-        monkeypatch.setattr(processor, "billing", stripe)
-        monkeypatch.setattr(processor, "now", stripe.clock)
-        Table().register(Customer("customer-1", CUSTOMER, CLOCK), stripe.clock())
-        listener = listen({"source": ["evergreen.billing"]})
+        yield Way(monkeypatch, queue)
 
-        subscription = {"id": "sub_1", "object": "subscription", "customer": CUSTOMER}
-        body = as_body(stripe_event("customer.subscription.created", subscription))
-        signature = WebhookSignature.generate_signature_header(body, SECRET, int(time.time()))
-        request = {"headers": {"stripe-signature": signature}, "body": body}
-        assert webhook.handler(request | {"requestContext": {}}, context())["statusCode"] == 200
-        assert processor.handler(from_queue(take(queue)), context()) == {"batchItemFailures": []}
-        assert publisher.handler(from_stream(), context()) == {"batchItemFailures": []}
 
-        customer = Table().customer(CUSTOMER, stripe.clock())
-        assert customer
-        assert (customer.version, customer.state.access.plan) == (1, PRO)
-        [event] = heard(listener)
-        assert event["detail"]["id"] == "evt_1"
-        assert event["detail"]["customer_id"] == "customer-1"
-        assert event["detail"]["after"]["access"]["plan"] == "pro"
+def test_a_webhook_changes_the_access_and_tells_the_others(way: Way) -> None:
+    [message] = way.go()
+
+    customer = Table().customer(CUSTOMER, way.stripe.clock())
+    assert customer
+    assert customer.state.access.plan == PRO
+    assert (message["detail"]["id"], message["detail"]["version"]) == ("evt_1", 1)
+    assert message["detail"]["customer_id"] == "customer-1"
+    assert message["detail"]["after"]["access"]["plan"] == "pro"
+
+
+def test_one_search_finds_all_that_happened_to_a_webhook(way: Way) -> None:
+    way.go()
+
+    found = [line for line in way.log if line["event_id"] == "evt_1"]
+    assert found == way.log
+    assert [(line["function_name"], line["message"]) for line in found] == [
+        ("webhook", "Stored and queued an event"),
+        ("processor", "Handled an event"),
+        ("publisher", "Published a message"),
+        ("notifier", "Handled an email"),
+        ("watcher", "Looked for late payments"),
+    ]
+    assert [line["xray_trace_id"] for line in found] == [f"1-{name}" for name in FUNCTIONS]
+    assert [line.get("stripe_customer") for line in found[:2]] == [CUSTOMER] * 2
+    assert [line.get("customer_id") for line in found[1:]] == ["customer-1"] * 4
