@@ -82,7 +82,6 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 | --- | --- |
 | `NONPRODUCTION_ACCOUNT_ID` | The AWS account with the previews and staging |
 | `PRODUCTION_ACCOUNT_ID` | The AWS account with production |
-| `INFRACOST_CLI_AUTHENTICATION_TOKEN` | A CLI v2 token from the Infracost dashboard, under Organization settings > CLI tokens, for the cost comment on pull requests |
 
 **A ruleset for `main`**, in Settings > Rulesets > New ruleset > Import a ruleset, with [`ruleset.json`](../.github/ruleset.json). It only allows changes through a pull request that has passed every check, and it blocks force pushes. The check `evals` also counts as passed when a pull request can't change the assistant's answers and skips it.
 
