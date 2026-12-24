@@ -4,6 +4,7 @@ import { FLAG, layOutChart, scaleFor, scaleToFit, topOf, type View } from "@/cha
 
 const MONDAY = toDay("2027-01-04");
 const FIRST = MONDAY - 40;
+const TODAY = MONDAY + 20;
 const WIDE = scaleFor(1_000);
 const ROOM = 1_400;
 const LATE_DAYS = 7;
@@ -27,11 +28,10 @@ const mark = (day: number, label: string, changes: Partial<Mark> = {}): Mark => 
 });
 
 function layOut(stretches: Stretch[], marks: Mark[], view: Partial<View> = {}) {
-  const days: Days = { first: FIRST, last: MONDAY + 79, today: MONDAY, stretches, marks };
-  const today = MONDAY + 20;
+  const days: Days = { first: FIRST, last: MONDAY + 79, today: TODAY, stretches, marks };
   return layOutChart(days, {
     ...WIDE,
-    day: today,
+    day: TODAY,
     room: ROOM,
     widthOf: (text) => text.length * 7,
     ...view,
@@ -90,6 +90,19 @@ describe("the labels", () => {
       expect(marks[0]?.at).toBeLessThan(left + 700);
       expect(marks[0]?.label?.right).toBeLessThanOrEqual(left + 700);
     }
+  });
+
+  it("turn to the left when they would cross the line for today", () => {
+    const { marks, today } = layOut([PRO], [mark(2, "Trial started"), mark(17, "Paid $10.00")]);
+    const [far, near] = marks;
+    expect(far?.label?.left).toBe((far?.at ?? 0) - 4);
+    expect(near?.label?.right).toBeLessThanOrEqual((near?.at ?? 0) + 4);
+    expect(layOut([PRO], [mark(20, "Paid $10.00")]).marks[0]?.label?.right).toBeLessThan(today);
+  });
+
+  it("cross the line for today when the screen has no room on the left", () => {
+    const { marks } = layOut([PRO], [mark(17, "Trial ends soon")], { ...scaleFor(260), room: 260 });
+    expect(marks[0]?.label?.left).toBe((marks[0]?.at ?? 0) - 4);
   });
 
   it("leave the screen together with their dot", () => {

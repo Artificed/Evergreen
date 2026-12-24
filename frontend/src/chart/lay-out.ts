@@ -11,7 +11,7 @@ const ROW = 24;
 const ABOVE_LINE = 8;
 const BESIDE = 10;
 const NOW = 0.6;
-const NOTE_ROOM = 6;
+const TEXT_ROOM = 6;
 const FADE = 28;
 const TICK_ROOM = 62;
 const TICK_TEXT = 46;
@@ -99,9 +99,9 @@ function placeNotes(stretches: readonly Stretch[], xOf: XOf, today: number, widt
     }
     const width = widthOf(note, false);
     const usual = Math.max(start, 0) + 9;
-    const isCrossed = today > usual - NOTE_ROOM && today < usual + width + NOTE_ROOM;
+    const isCrossed = today > usual - TEXT_ROOM && today < usual + width + TEXT_ROOM;
     const left = isCrossed ? today + 8 : usual;
-    if (left + width + NOTE_ROOM > xOf(from + days)) {
+    if (left + width + TEXT_ROOM > xOf(from + days)) {
       return [];
     }
     const base = topOf(level) + (isReadOnly ? -9 : 21);
@@ -109,7 +109,7 @@ function placeNotes(stretches: readonly Stretch[], xOf: XOf, today: number, widt
   });
 }
 
-type Sight = { edge: number; from: number; to: number };
+type Sight = { edge: number; from: number; to: number; today: number };
 
 function placeTicks(days: Days, dayWidth: number, xOf: XOf, flag: number, sight: Sight): Tick[] {
   const { first, last } = days;
@@ -131,9 +131,13 @@ function placeLabel(at: number, line: number, width: number, sight: Sight, taken
   const ends = at - 4 + width;
   const isCut = at <= sight.to && ends > sight.to;
   const isLeaving = at < sight.from && ends > sight.from;
+  const beforeToday = Math.min(at + 4, sight.today - TEXT_ROOM);
+  const isCrossed =
+    at <= sight.today && ends > sight.today - TEXT_ROOM && beforeToday - width >= sight.from;
+  const right = isCrossed ? beforeToday : Math.min(at + 4, sight.to);
   const sides =
-    isCut || isLeaving
-      ? [Math.min(at + 4, sight.to) - width, at - BESIDE - 1 - width]
+    isCut || isLeaving || isCrossed
+      ? [right - width, at - BESIDE - 1 - width]
       : [at - 4, at + BESIDE + 1];
   const places = Array.from({ length: Math.floor((line - ABOVE_LINE) / ROW) }, (_, row) => {
     const bottom = line - ABOVE_LINE - row * ROW;
@@ -149,7 +153,12 @@ export function layOutChart(days: Days, view: View): Chart {
   const width = xOf(last + 1);
   const today = Math.round(xOf(day + NOW));
   const left = share === null ? 0 : today - Math.round(room * share);
-  const sight = { edge: left, from: share === null ? 0 : left + FADE, to: left + room };
+  const sight = {
+    edge: left,
+    from: share === null ? 0 : left + FADE,
+    to: left + room,
+    today: xOf(days.today + NOW),
+  };
   const flag = clamp(today, FLAG.width / 2, width - FLAG.width / 2);
   const notes = placeNotes(stretches, xOf, today, widthOf);
   const drawn = [...boxesAround(stretches, xOf), ...notes];
