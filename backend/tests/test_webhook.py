@@ -152,6 +152,36 @@ def test_a_live_event_is_refused(webhook: Webhook) -> None:
 
 
 @pytest.mark.parametrize(
+    "kind",
+    [
+        "charge.dispute.created",
+        "charge.refunded",
+        "checkout.session.completed",
+        "customer.subscription.created",
+        "customer.subscription.deleted",
+        "customer.subscription.paused",
+        "customer.subscription.resumed",
+        "customer.subscription.trial_will_end",
+        "customer.subscription.updated",
+        "customer.updated",
+        "entitlements.active_entitlement_summary.updated",
+        "invoice.finalization_failed",
+        "invoice.marked_uncollectible",
+        "invoice.paid",
+        "invoice.payment_action_required",
+        "invoice.payment_failed",
+        "invoice.voided",
+        "test_helpers.test_clock.ready",
+    ],
+)
+def test_an_event_that_can_change_an_account_is_stored_and_queued(
+    webhook: Webhook, kind: str
+) -> None:
+    assert webhook.deliver(stripe_event(kind)) == 200
+    assert len(webhook.stored()) == len(webhook.queued()) == 1
+
+
+@pytest.mark.parametrize(
     ("kind", "resource"),
     [
         ("payment_method.attached", {"id": "pm_1", "object": "payment_method"}),
