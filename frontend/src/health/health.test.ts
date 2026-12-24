@@ -64,7 +64,7 @@ describe("the health page", () => {
     expect(await heading("Nothing is measured yet")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Service levels" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Warnings" })).not.toBeInTheDocument();
-    expect(screen.getByText(/No night has been compared yet\.$/)).toBeVisible();
+    expect(screen.getByText("There hasn't been one yet.")).toBeVisible();
   });
 
   it("can be loaded again after a problem", async () => {
