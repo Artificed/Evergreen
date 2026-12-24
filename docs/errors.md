@@ -32,7 +32,7 @@ Status 409. A checkout, the price of a change, a plan change, a cancellation, th
 
 ## clock-moving
 
-Status 409. The customer's test clock is still moving, which takes a few seconds and up to two minutes for a long jump. `GET /v1/me` has the target in `moving_to` until the clock has arrived, and then the same request works.
+Status 409. The customer's test clock is still moving, which takes a few seconds and up to two minutes for a long jump, and Stripe refuses every change in that time. `GET /v1/me` has the target in `moving_to` until the clock has arrived, and then the same request works.
 
 ## customer-not-found
 

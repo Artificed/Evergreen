@@ -134,19 +134,33 @@ def test_a_move_that_never_arrives_is_forgotten_after_ten_minutes(
     assert me(shop)["moving_to"] is None
 
 
-@pytest.mark.parametrize(("path", "body"), [(TIME, {"skip": "day"}), (FAIL, None)])
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        (TIME, {"skip": "day"}),
+        (FAIL, None),
+        ("/v1/checkout", {"plan": "pro"}),
+        ("/v1/portal", None),
+        ("/v1/subscription/preview", {"plan": "team"}),
+        ("/v1/subscription/change", {"preview_id": new_key()}),
+        ("/v1/subscription/cancel", None),
+        ("/v1/subscription/resume", None),
+        ("/v1/demo/refunds/in_1/decision", {"approved": True}),
+    ],
+)
 def test_nothing_else_happens_while_the_clock_moves(
-    shop: Shop, path: str, body: dict[str, str] | None
+    shop: Shop, path: str, body: dict[str, Any] | None
 ) -> None:
-    shop.stripe.subscribe("cus_1")
-    shop.post(TIME, {"skip": "day"})
+    subscription = shop.stripe.subscribe("cus_1")
+    target = datetime.fromisoformat(shop.post(TIME, {"skip": "day"}).body["moving_to"])
     before = shop.stripe.asked.copy()
 
     assert refused(shop.post(path, body)) == (409, "clock-moving")
-    assert [each for each in shop.stripe.asked[len(before) :] if each.method == "post"] == []
+    assert shop.stripe.asked == before
 
     shop.stripe.arrive("clock_1")
-    assert shop.post(path, body).status == 200
+    save(shop.api.table, make_subscription(id=subscription["id"]), clock=target)
+    assert "clock-moving" not in str(shop.post(path, body).body)
 
 
 def test_a_clock_that_starts_to_move_in_the_same_moment_is_not_saved(shop: Shop) -> None:

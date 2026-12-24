@@ -447,31 +447,31 @@ def test_only_one_action_of_a_customer_runs_at_a_time(shop: Shop, path: str) -> 
     }.get(path)
     changes = shop.api.module.app.state.services.subscriptions.changes
 
-    with changes.one_at_a_time("demo-1", datetime.now(UTC)):
+    with changes.one_at_a_time(shop.customer, datetime.now(UTC)):
         assert refused(shop.post(path, body)) == (409, "change-in-progress")
-    with changes.one_at_a_time("demo-2", datetime.now(UTC)):
+    with changes.one_at_a_time(replace(shop.customer, id="demo-2"), datetime.now(UTC)):
         assert "change-in-progress" not in str(shop.post(path, body).body)
 
 
 def test_a_lock_that_was_left_behind_ends_after_a_minute(shop: Shop) -> None:
     changes = shop.api.module.app.state.services.subscriptions.changes
     now = datetime.now(UTC)
-    left_behind = changes.one_at_a_time("demo-1", now)
+    left_behind = changes.one_at_a_time(shop.customer, now)
     left_behind.__enter__()
 
     with (
         pytest.raises(Exception, match="change-in-progress"),
-        changes.one_at_a_time("demo-1", now + timedelta(seconds=59)),
+        changes.one_at_a_time(shop.customer, now + timedelta(seconds=59)),
     ):
         pytest.fail("two changes at once")
-    with changes.one_at_a_time("demo-1", now + timedelta(seconds=60)):
+    with changes.one_at_a_time(shop.customer, now + timedelta(seconds=60)):
         pass
 
 
 def test_a_change_counts_even_when_the_lock_can_not_be_removed(shop: Shop) -> None:
     changes = shop.api.module.app.state.services.subscriptions.changes
 
-    with changes.one_at_a_time("demo-1", datetime.now(UTC)):
+    with changes.one_at_a_time(shop.customer, datetime.now(UTC)):
         boto3.client("dynamodb").delete_table(TableName=TABLE)
 
 

@@ -23,7 +23,7 @@ class DemoControls:
 
     def skip(self, customer: Customer, skip: Skip) -> datetime:
         now = self.clock()
-        with self.changes.one_at_a_time(customer.id, now):
+        with self.changes.one_at_a_time(customer, now):
             clock_id, time = self._clock_of(customer)
             if skip is Skip.RENEWAL:
                 target = self._next_payment(customer, now)
@@ -35,7 +35,7 @@ class DemoControls:
 
     def fail_the_next_payment(self, customer: Customer) -> None:
         now = self.clock()
-        with self.changes.one_at_a_time(customer.id, now):
+        with self.changes.one_at_a_time(customer, now):
             self._clock_of(customer)
             live = check_renews(self.billing.live(customer, now))
             card = self.cards.use_failing_card(customer)

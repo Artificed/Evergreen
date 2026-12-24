@@ -34,7 +34,7 @@ class Subscriptions:
 
     def start(self, customer: Customer, choice: Choice) -> CheckoutPage:
         now = self.clock()
-        with self.changes.one_at_a_time(customer.id, now):
+        with self.changes.one_at_a_time(customer, now):
             self.pages.close_checkouts(customer)
             subscriptions = self.billing.every(customer)
             if still_running(subscriptions):
@@ -43,12 +43,12 @@ class Subscriptions:
             return self.pages.open_checkout(customer, choice, days, now)
 
     def open_portal(self, customer: Customer) -> str:
-        with self.changes.one_at_a_time(customer.id, self.clock()):
+        with self.changes.one_at_a_time(customer, self.clock()):
             return self.pages.open_portal(customer)
 
     def preview(self, customer: Customer, choice: Choice) -> Preview:
         now = self.clock()
-        with self.changes.one_at_a_time(customer.id, now):
+        with self.changes.one_at_a_time(customer, now):
             live = check_change(self.billing.live(customer, now), choice)
             preview = Preview(
                 id=str(uuid4()),
@@ -66,7 +66,7 @@ class Subscriptions:
 
     def change(self, customer: Customer, preview_id: str) -> tuple[Choice, str | None]:
         now = self.clock()
-        with self.changes.one_at_a_time(customer.id, now):
+        with self.changes.one_at_a_time(customer, now):
             preview = self.changes.preview(customer.id, preview_id, now)
             if preview is None:
                 raise RefusedError(Refusal.PREVIEW_GONE)
@@ -90,7 +90,7 @@ class Subscriptions:
 
     def set_to_cancel(self, customer: Customer, *, cancel: bool) -> Subscription:
         now = self.clock()
-        with self.changes.one_at_a_time(customer.id, now):
+        with self.changes.one_at_a_time(customer, now):
             live = check_paid(self.billing.live(customer, now))
             if bool(live.subscription.cancel_at) == cancel:
                 return live.subscription

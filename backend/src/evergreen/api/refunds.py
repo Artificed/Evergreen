@@ -32,7 +32,7 @@ class Refunds:
         self, customer: Customer, invoice_id: str, *, approved: bool, note: str | None = None
     ) -> Refund:
         now = self.clock()
-        with self.changes.one_at_a_time(customer.id, now):
+        with self.changes.one_at_a_time(customer, now):
             refunds = self.store.refunds(customer.id)
             refund = waiting(refunds, invoice_id)
             if approved and refund.amount > self._refundable(customer, refund, decided(refunds)):
