@@ -682,25 +682,3 @@ data "aws_iam_policy_document" "drift" {
     resources = ["*"]
   }
 }
-
-data "aws_iam_policy_document" "boundary" {
-  statement {
-    sid     = "WriteLogs"
-    actions = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = [
-      "arn:aws:logs:${local.regional}:log-group:/aws/lambda/evergreen-*",
-    ]
-  }
-
-  statement {
-    sid       = "XRayOnlyAcceptsAllResources"
-    actions   = ["xray:PutTelemetryRecords", "xray:PutTraceSegments"]
-    resources = ["*"]
-  }
-}
-
-resource "aws_iam_policy" "boundary" {
-  name        = "evergreen-boundary"
-  description = "The most that any role created by the pipeline can ever do."
-  policy      = data.aws_iam_policy_document.boundary.json
-}
