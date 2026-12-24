@@ -4,7 +4,7 @@ variable "name" {
 }
 
 variable "functions" {
-  description = "Functions behind the API and their routes, like \"GET /v1/hello\", with the roles and the limits of each one."
+  description = "Functions behind the API and their routes, like \"GET /v1/version\", with the roles and the limits of each one."
   type = map(object({
     name       = string
     alias      = string

@@ -38,7 +38,7 @@ variables {
       alias      = "live"
       invoke_arn = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/api:live/invocations"
       routes = {
-        "GET /v1/hello"           = { roles = [], requests_per_second = 20, burst = 40 }
+        "GET /v1/version"         = { roles = [], requests_per_second = 20, burst = 40 }
         "POST /v1/demo/session"   = { roles = [], requests_per_second = 2, burst = 5 }
         "POST /v1/portal"         = { roles = ["guest"], requests_per_second = 20, burst = 40 }
         "GET /v1/admin/customers" = { roles = ["guest", "operator"], requests_per_second = 20, burst = 40 }
@@ -72,7 +72,7 @@ run "every_route_only_accepts_the_tokens_of_its_roles" {
     condition = {
       for key, route in aws_apigatewayv2_route.function : key => route.authorization_type
       } == {
-      "GET /v1/hello"           = "NONE"
+      "GET /v1/version"         = "NONE"
       "POST /v1/demo/session"   = "NONE"
       "POST /v1/portal"         = "JWT"
       "GET /v1/admin/customers" = "JWT"

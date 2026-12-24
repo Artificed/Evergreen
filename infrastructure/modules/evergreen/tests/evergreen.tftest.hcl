@@ -187,7 +187,7 @@ run "roles_and_limits_come_from_the_openapi_file" {
 
   assert {
     condition = { for route, settings in local.api_routes : route => join(" ", settings.roles) } == {
-      "GET /v1/hello"               = ""
+      "GET /v1/version"             = ""
       "POST /v1/demo/session"       = ""
       "DELETE /v1/session/operator" = ""
       "GET /v1/invoices"            = "operator"
@@ -199,7 +199,7 @@ run "roles_and_limits_come_from_the_openapi_file" {
 
   assert {
     condition = { for route, settings in local.api_routes : route => settings.burst } == {
-      "GET /v1/hello"               = 40
+      "GET /v1/version"             = 40
       "POST /v1/demo/session"       = 10
       "DELETE /v1/session/operator" = 10
       "GET /v1/invoices"            = 40
