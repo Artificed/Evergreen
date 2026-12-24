@@ -59,6 +59,7 @@ describe("the chat in the corner", () => {
     const { api } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
     expect(await launcher()).toBeVisible();
     await waitFor(() => expect(askedFor(api, "GET /v1/assistant/questions")).toHaveLength(1));
+    expect(await screen.findByText("1 new")).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(askedFor(api, PRICE)).toEqual([]);
   });
@@ -96,6 +97,34 @@ describe("the chat in the corner", () => {
     await user.click(await link("Your account"));
     expect(await screen.findByRole("dialog", { name: "Ask about your bill" })).toBeVisible();
     expect(await heading("You're on Pro")).toHaveFocus();
+  });
+
+  it("says when there's something new, until somebody looks", async () => {
+    const person = { sent_at: TRIAL_ENDS, answer: null, answered_at: null };
+    const question = makeQuestion({ person });
+    const { look, user } = await openChat({ me: onPro(), questions: [question] });
+    await user.click(await button("Close"));
+    expect(await button("Ask about your bill")).toBeVisible();
+
+    const answered = { ...person, answer: "It was a mistake.", answered_at: TRIAL_ENDS };
+    await look({ questions: [{ ...question, person: answered }] }, "questions");
+    expect(await button("Ask about your bill 1 new")).toBeVisible();
+    expect(screen.getByText("The assistant has something new for you.")).toBeInTheDocument();
+    await user.click(await button("Ask about your bill 1 new"));
+    expect(await screen.findByText("It was a mistake.")).toBeVisible();
+    await user.click(await button("Close"));
+    expect(await button("Ask about your bill")).toBeVisible();
+  });
+
+  it("starts counting again for a new demo account", async () => {
+    localStorage.setItem("answers-seen", "12");
+    const { look } = openPage("/account", { me: onPro() });
+    await waitFor(() => expect(localStorage.getItem("answers-seen")).toBe("0"));
+    await look(
+      { questions: [wantsRefund({ state: "refunded", decided_at: TRIAL_ENDS })] },
+      "questions",
+    );
+    expect(await button("Ask about your bill 3 new")).toBeVisible();
   });
 });
 
