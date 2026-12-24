@@ -128,7 +128,9 @@ describe("the account", () => {
       me: makeMe({ status: "canceled", version: 20 }),
       invoices: lateInvoices,
     });
-    expect(await screen.findByText(/Your card won't be charged for it anymore\.$/)).toBeVisible();
+    expect(
+      await screen.findByText(/your card won't be charged for unpaid invoices anymore\.$/),
+    ).toBeVisible();
     expect(screen.getByRole("cell", { name: "Not paid" })).not.toHaveClass("text-alarm");
   });
 
@@ -705,7 +707,7 @@ describe("another plan", () => {
   });
 
   it.each([
-    ["is late", isLate(), "Fix your card first."],
+    ["is late", isLate(), "Fix your card before you change your plan."],
     ["was cancelled", onPro({ ends_at: RENEWS }), "Keep it first, then you can change it."],
   ])("has no buttons when the plan %s", async (_, me, reason) => {
     openPage("/account/plan", { me });

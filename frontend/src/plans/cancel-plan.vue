@@ -13,7 +13,7 @@ const emit = defineEmits<{ news: [text: string] }>();
 const cancel = useCancel();
 const name = computed(() => planOf(me.plan).name);
 const ends = computed(() =>
-  me.next_payment_at ? `until ${formatLongDay(me.next_payment_at)}` : "for now",
+  me.next_payment_at ? formatLongDay(me.next_payment_at) : "the time you paid for is over",
 );
 
 const confirm = () =>
@@ -22,7 +22,7 @@ const confirm = () =>
 
 <template>
   <AlertDialog
-    :text="`You keep everything in ${name} ${ends}, and no more payments are taken. Nothing gets deleted, and you can change your mind before then.`"
+    :text="`You keep everything in ${name} until ${ends} and move to Free after it.`"
     :title="`Cancel ${name}?`"
   >
     <template #trigger>

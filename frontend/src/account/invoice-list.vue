@@ -64,7 +64,7 @@ const hasLeftovers = computed(
       </tbody>
     </table>
     <p v-if="hasLeftovers" class="mt-3">
-      What isn't paid is from a plan that has ended. Your card won't be charged for it anymore.
+      Your plan has ended, so your card won't be charged for unpaid invoices anymore.
     </p>
   </LoadedSection>
 </template>

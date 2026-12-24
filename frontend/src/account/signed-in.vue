@@ -16,7 +16,7 @@ const { state: visit } = useQuery(demoQuery);
     <slot v-if="isSignedIn" />
     <MessagePage
       v-else
-      text="Demo accounts are deleted after 24 hours. A new one starts on the Free plan."
+      text="Demo accounts are deleted after 24 hours."
       title="There's no demo account here"
     >
       <TryButton>Start a new demo</TryButton>

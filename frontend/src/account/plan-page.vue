@@ -19,10 +19,7 @@ function goBack(news: string) {
     <PlanList :me="account.me" @news="goBack" />
     <section v-if="account.me.plan !== 'free'" class="mt-12">
       <h2 class="text-section">Your card</h2>
-      <p class="mt-3 mb-5 max-w-[34em]">
-        Stripe keeps your card, so you change it on Stripe's page.
-      </p>
-      <PortalButton look="plain">Update your card</PortalButton>
+      <PortalButton class="mt-4" look="plain">Update your card</PortalButton>
     </section>
   </div>
 </template>
