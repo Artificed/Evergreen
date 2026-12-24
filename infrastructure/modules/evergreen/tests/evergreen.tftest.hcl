@@ -418,32 +418,32 @@ run "listeners_ignore_events_of_the_workflow" {
   }
 }
 
-run "a_preview_works_with_the_real_stripe" {
+run "only_a_load_test_uses_the_fake_stripe" {
   command = apply
 
   assert {
-    condition     = length(module.stripe_stand_in) + length(local.stripe_stand_in) + length(local.faults_settings) + length(local.faults_layer) == 0
-    error_message = "Only a drill can have a stand-in for Stripe."
+    condition     = length(module.fake_stripe) + length(local.fake_stripe) + length(local.faults_settings) + length(local.faults_layer) == 0
+    error_message = "Without a load test, there can't be a fake Stripe or any faults."
   }
 }
 
-run "a_drill_never_reaches_the_real_stripe" {
+run "a_load_test_uses_the_fake_stripe" {
   command   = apply
-  state_key = "drill"
+  state_key = "load_test"
 
   variables {
     environment = "pr-0"
-    drill       = { webhooks_per_second = 200, processors = 60, faults = true }
+    load_test   = { webhooks_per_second = 200, processors = 60, faults = true }
   }
 
   assert {
-    condition     = keys(local.stripe_stand_in) == tolist(["STRIPE_STAND_IN_URL"])
-    error_message = "The processor has to ask the stand-in."
+    condition     = keys(local.fake_stripe) == tolist(["STRIPE_STAND_IN_URL"])
+    error_message = "The processor needs the URL of the fake Stripe."
   }
 
   assert {
     condition     = toset(keys(aws_iam_role_policy.faults)) == toset(["processor", "stripe", "webhook"])
-    error_message = "Only these functions take part in a drill."
+    error_message = "Only these functions can read the faults."
   }
 
   assert {
@@ -455,18 +455,18 @@ run "a_drill_never_reaches_the_real_stripe" {
       "s3:GetObject arn:aws:s3:::evergreen-faults-123456789012-us-east-1-an/evergreen-pr-0/*",
       "s3:ListBucket arn:aws:s3:::evergreen-faults-123456789012-us-east-1-an",
     ])
-    error_message = "A function can only read the faults of its own drill."
+    error_message = "A function can only read the faults of its own load test."
   }
 }
 
-run "staging_and_production_can_not_be_used_for_a_drill" {
+run "only_a_preview_can_run_a_load_test" {
   command = plan
 
   variables {
     environment      = "staging"
     environment_type = "staging"
-    drill            = { webhooks_per_second = 200, processors = 60, faults = false }
+    load_test        = { webhooks_per_second = 200, processors = 60, faults = false }
   }
 
-  expect_failures = [var.drill]
+  expect_failures = [var.load_test]
 }

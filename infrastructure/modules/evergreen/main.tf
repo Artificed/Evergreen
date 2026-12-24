@@ -119,8 +119,8 @@ module "http_api" {
       routes = {
         "POST /webhooks/stripe" = {
           roles               = []
-          requests_per_second = try(2 * var.drill.webhooks_per_second, 50)
-          burst               = try(4 * var.drill.webhooks_per_second, 100)
+          requests_per_second = try(2 * var.load_test.webhooks_per_second, 50)
+          burst               = try(4 * var.load_test.webhooks_per_second, 100)
         }
       }
     }

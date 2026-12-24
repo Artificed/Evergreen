@@ -145,7 +145,7 @@ module "processor" {
   timeout_seconds    = local.processor_timeout_seconds
   log_retention_days = var.log_retention_days
 
-  environment_variables = merge(local.stripe_stand_in, local.faults_settings, {
+  environment_variables = merge(local.fake_stripe, local.faults_settings, {
     DEAD_LETTERS_URL        = module.events.dead_letters_url
     MOST_TRIES              = module.events.most_tries
     POWERTOOLS_SERVICE_NAME = "processor"
@@ -162,7 +162,7 @@ resource "aws_lambda_event_source_mapping" "events" {
   function_response_types = ["ReportBatchItemFailures"]
 
   scaling_config {
-    maximum_concurrency = try(var.drill.processors, 2)
+    maximum_concurrency = try(var.load_test.processors, 2)
   }
 
   depends_on = [module.events]
