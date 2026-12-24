@@ -40,5 +40,5 @@ def handler(_event: object, _context: LambdaContext) -> dict[str, Any]:
     health = check(now())
     table.save(health)
     on = [alarm.name for alarm in health.alarms if alarm.state is AlarmState.ALARM]
-    logger.info("Saved the health", extra={"alarms": on})
+    logger.info("Health saved", extra={"alarms": on})
     return health_record(health)

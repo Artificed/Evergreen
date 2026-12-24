@@ -122,7 +122,7 @@ def test_one_search_finds_all_that_happened_to_a_webhook(way: Way) -> None:
         ("processor", "Handled an event"),
         ("publisher", "Published a message"),
         ("notifier", "Handled an email"),
-        ("watcher", "Looked for late payments"),
+        ("watcher", "Late payments checked"),
     ]
     assert [line["xray_trace_id"] for line in found] == [f"1-{name}" for name in FUNCTIONS]
     assert [line.get("stripe_customer") for line in found[:2]] == [CUSTOMER] * 2

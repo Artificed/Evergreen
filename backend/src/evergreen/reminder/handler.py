@@ -23,5 +23,5 @@ def handler(event: dict[str, str], _context: LambdaContext) -> dict[str, int]:
     result = remind(reminder, store, now)
     change = result.change
     facts = {"event_id": change.event.id, "version": change.version} if change else {}
-    logger.info("Took a step", extra={"outcome": result.outcome, **facts})
+    logger.info("Reminder step finished", extra={"outcome": result.outcome, **facts})
     return {"late": is_late(reminder, result), "seconds_to_wait": seconds_to_wait(reminder, result)}

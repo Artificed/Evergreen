@@ -135,7 +135,7 @@ def test_the_log_names_the_alarms_that_are_on(
     run(reporter)
 
     line: dict[str, Any] = json.loads(output.getvalue())
-    assert (line["message"], line["alarms"]) == ("Saved the health", ["canary"])
+    assert (line["message"], line["alarms"]) == ("Health saved", ["canary"])
 
 
 @pytest.mark.parametrize(
