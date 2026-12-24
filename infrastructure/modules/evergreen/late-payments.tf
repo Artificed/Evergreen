@@ -5,6 +5,27 @@ locals {
   failed_workflows_rule_arn = "arn:aws:events:us-east-1:${var.account_id}:rule/${local.failed_workflows}"
 }
 
+module "reminder" {
+  source = "../function"
+
+  account_id         = var.account_id
+  name               = "${local.name}-reminder"
+  boundary           = local.boundary
+  permissions        = data.aws_iam_policy_document.save_steps.json
+  package            = "${var.artifacts}/functions.zip"
+  release            = var.release
+  handler            = "evergreen.reminder.handler.handler"
+  layers             = [aws_lambda_layer_version.libraries.arn]
+  memory_mb          = 1024
+  timeout_seconds    = 30
+  log_retention_days = var.log_retention_days
+
+  environment_variables = {
+    POWERTOOLS_SERVICE_NAME = "reminder"
+    TABLE_NAME              = module.table.name
+  }
+}
+
 data "aws_iam_policy_document" "late_payments_trust" {
   statement {
     actions = ["sts:AssumeRole"]
