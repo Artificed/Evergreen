@@ -1,7 +1,7 @@
 import os
 from collections.abc import Iterable
 from contextlib import suppress
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Protocol
 
 import boto3
@@ -13,6 +13,7 @@ from evergreen.adapters.cognito_users import OldGuests
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_customers import OldClocks
 from evergreen.adapters.stripe_key import saved_key
+from evergreen.clock import now
 from evergreen.domain.demo import DEMO_LASTS
 from evergreen.entry import entry
 from evergreen.log import logger
@@ -39,10 +40,6 @@ LEFTOVERS: dict[str, Leftovers] = {
     "clocks": OldClocks(stripe_client, os.environ["ENVIRONMENT"]),
     "guests": OldGuests(boto3.client("cognito-idp", config=FAIL_FAST), os.environ["USER_POOL_ID"]),
 }
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def clean(kind: str, leftovers: Leftovers, moment: datetime) -> int:

@@ -1,9 +1,9 @@
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.late_payments import Wait, is_over, still_late
 
@@ -37,7 +37,7 @@ class Timer:
     waits: Waits
     steps: Steps
     schedules: Schedules
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def start(self, wait: Wait) -> Outcome:
         now = self.clock()

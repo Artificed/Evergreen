@@ -1,5 +1,4 @@
 import os
-from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -9,14 +8,10 @@ from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.step_functions import LatePayments, WaitingSteps
 from evergreen.adapters.wait_table import WaitTable
+from evergreen.clock import now
 from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.watcher.watch import Watcher
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
-
 
 dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
 step_functions = boto3.client("stepfunctions", config=FAIL_FAST)

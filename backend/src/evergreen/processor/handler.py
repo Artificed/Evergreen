@@ -1,5 +1,4 @@
 import os
-from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -19,6 +18,7 @@ from evergreen.adapters.failed_events import FailedEvents
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import stripe_or_stand_in
+from evergreen.clock import now
 from evergreen.domain.changes import OldVersionError
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
@@ -53,10 +53,6 @@ billing: Billing = StripeBilling(stripe_client)
 sqs = boto3.client("sqs", config=FAIL_FAST)
 queue = SqsEventQueue(sqs, os.environ["QUEUE_URL"])
 dead_letters = SqsEventQueue(sqs, os.environ["DEAD_LETTERS_URL"])
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def facts(result: Result, delivery: Delivery) -> dict[str, Any]:

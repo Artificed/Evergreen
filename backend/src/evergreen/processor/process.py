@@ -1,10 +1,10 @@
-from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
+from evergreen.clock import Clock
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, StoredEvent
 from evergreen.domain.customers import Customer, ExpiredCustomerError, Latest, next_state
 from evergreen.domain.experiments import Part
@@ -55,9 +55,6 @@ class Store(Protocol):
     def count_repeat(self, event: StoredEvent) -> None: ...
     def count_part(self, part: Part, now: datetime) -> None: ...
     def note_crash(self, part: Part, event: StoredEvent, now: datetime) -> bool: ...
-
-
-type Clock = Callable[[], datetime]
 
 
 def process(

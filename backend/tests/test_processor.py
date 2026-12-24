@@ -1,9 +1,8 @@
-import importlib
 import json
 import os
 from collections.abc import Callable, Iterator
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from io import StringIO
 from types import ModuleType
 from typing import Any
@@ -667,9 +666,3 @@ def test_the_log_says_what_happened_without_keys_or_personal_data(
     assert "AuthenticationError 401" in written
     for private in (*PERSONAL, KEY, KEY[-4:]):
         assert private not in written
-
-
-def test_the_clock_is_the_real_time(processor: Processor) -> None:
-    module = importlib.reload(processor.module)
-
-    assert abs(module.now() - datetime.now(UTC)) < timedelta(seconds=5)

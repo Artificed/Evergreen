@@ -1,9 +1,10 @@
-from collections.abc import Callable, Container, Iterable
+from collections.abc import Container, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Protocol
 from uuid import uuid4
 
+from evergreen.clock import Clock
 from evergreen.domain.changes import AlreadyDoneError, Change, Correction, OldVersionError
 from evergreen.domain.customers import Customer, Latest, next_state
 from evergreen.domain.reconciliation import Difference, Saved, differences
@@ -36,7 +37,7 @@ class Comparison:
     billing: Billing
     subscribers: Subscribers
     table: Table
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def everybody(self) -> list[Suspect]:
         now = self.clock()

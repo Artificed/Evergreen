@@ -1,10 +1,11 @@
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from random import SystemRandom
 from typing import Protocol
 from uuid import uuid4
 
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.experiments import Experiment, ExperimentKind, Part, PastEvent
 from evergreen.domain.plan_changes import Refusal, RefusedError
@@ -53,7 +54,7 @@ class Experiments:
     store: Store
     queue: Queue
     marks: Marks
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def start(self, customer: Customer, kind: ExperimentKind) -> Experiment:
         now, last = self.clock(), customer.experiment

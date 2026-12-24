@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
@@ -7,6 +6,7 @@ from typing import Protocol
 from evergreen.assistant.answering import Outcome, answer
 from evergreen.assistant.conversation import Model
 from evergreen.assistant.prompt import VERSION
+from evergreen.clock import Clock
 from evergreen.domain.changes import AlreadyDoneError, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account
@@ -79,7 +79,7 @@ class Assistant:
     model: Model
     model_name: str
     budget: Budget
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def respond(self, customer_id: str, question_id: str) -> Result:
         started = self.clock()

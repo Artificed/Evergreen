@@ -1,10 +1,11 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 from uuid import uuid4
 
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import (
     PREVIEW_LASTS,
@@ -50,7 +51,7 @@ class Subscriptions:
     pages: Pages
     billing: Billing
     changes: Changes
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def start(self, customer: Customer, choice: Choice) -> CheckoutPage:
         now = self.clock()

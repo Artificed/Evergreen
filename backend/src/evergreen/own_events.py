@@ -4,6 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
+from evergreen.clock import Clock
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
@@ -15,7 +16,6 @@ from evergreen.domain.customers import Customer
 
 TRIES = 5
 
-type Clock = Callable[[], datetime]
 type Decide = Callable[[Customer, datetime], OwnEvent]
 
 

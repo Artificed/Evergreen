@@ -1,7 +1,6 @@
 import logging
 import os
 from contextlib import suppress
-from datetime import UTC, datetime
 
 import boto3
 from aws_lambda_powertools.logging import correlation_paths
@@ -40,6 +39,7 @@ from evergreen.api.questions import Questions
 from evergreen.api.services import Services
 from evergreen.api.site import OnlyThroughTheSite
 from evergreen.api.subscriptions import Subscriptions
+from evergreen.clock import now
 from evergreen.entry import entry
 
 SECRET_MAX_AGE_SECONDS = 300
@@ -56,10 +56,6 @@ with suppress(KeyNotSavedYetError):
 def visitor_secret() -> str:
     name = os.environ["VISITOR_SECRET_PARAMETER"]
     return str(parameters.get(name, max_age=SECRET_MAX_AGE_SECONDS, decrypt=True))
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def connect_services() -> Services:

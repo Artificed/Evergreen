@@ -1,9 +1,10 @@
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Protocol
 from uuid import uuid7
 
+from evergreen.clock import Clock
 from evergreen.domain.changes import OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account
@@ -56,7 +57,7 @@ class Questions:
     store: Store
     budget: Budget
     queue: Queue
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def ask(self, customer: Customer, text: str) -> Shown:
         question = Question(str(uuid7()), text, self.clock())

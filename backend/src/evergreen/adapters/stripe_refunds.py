@@ -1,16 +1,16 @@
 from collections.abc import Callable
-from datetime import datetime
 
 from stripe import StripeClient
 
 from evergreen.adapters.stripe_errors import without_details
+from evergreen.clock import Clock
 from evergreen.domain.refunds import Refund
 
 QUESTION_ID = "question_id"
 
 
 class StripeRefunds:
-    def __init__(self, client: Callable[[], StripeClient], clock: Callable[[], datetime]) -> None:
+    def __init__(self, client: Callable[[], StripeClient], clock: Clock) -> None:
         self._client = client
         self._clock = clock
 

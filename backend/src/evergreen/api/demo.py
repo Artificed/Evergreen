@@ -1,9 +1,9 @@
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 from uuid import uuid4
 
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import DEMO_LASTS, DEMO_PREFIX
 
@@ -31,7 +31,7 @@ class DemoAccounts:
     stripe: DemoCustomers
     store: Store
     users: Users
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def create(self, visitor: str) -> Customer:
         now = self.clock()

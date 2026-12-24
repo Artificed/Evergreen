@@ -1,6 +1,5 @@
 import os
 from base64 import b64decode
-from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Any
 
@@ -15,6 +14,7 @@ from evergreen.adapters.dynamodb import DynamoEventStore
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_api import API_VERSION
 from evergreen.adapters.stripe_events import RejectedEventError, read_event
+from evergreen.clock import now
 from evergreen.domain.events import HANDLED_EVENTS
 from evergreen.entry import entry
 from evergreen.log import logger
@@ -59,7 +59,7 @@ def handle(request: APIGatewayProxyEventV2) -> dict[str, Any]:
     if event.api_version != API_VERSION:
         logger.warning("The event has another API version", extra={"version": event.api_version})
 
-    deliveries = receive(event, store, queue, datetime.now(UTC))
+    deliveries = receive(event, store, queue, now())
     logger.info("Stored and queued an event", extra={"deliveries": deliveries})
     return answer(HTTPStatus.OK, "Received")
 

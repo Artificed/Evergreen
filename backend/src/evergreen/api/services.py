@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Annotated, Protocol
 
 from fastapi import Depends, Header, Request
@@ -16,6 +15,7 @@ from evergreen.api.once import Answers, Once
 from evergreen.api.questions import Questions
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.api.views import Customers, DeadLetters, Lists
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import day_of, visitor
 from evergreen.domain.health import Health
@@ -75,7 +75,7 @@ class Services:
     login_page: Logins
     answers: Answers
     visitor_secret: Callable[[], str]
-    clock: Callable[[], datetime]
+    clock: Clock
 
 
 def services(request: Request) -> Services:

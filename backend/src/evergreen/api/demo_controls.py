@@ -1,9 +1,9 @@
-from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from evergreen.clock import Clock
 from evergreen.domain.customers import ClockMove, Customer, FailingCard
 from evergreen.domain.plan_changes import Live, Refusal, RefusedError, check_renews
 from evergreen.domain.time_travel import MOVE_LASTS, DemoClock, Skip, after
@@ -38,7 +38,7 @@ class DemoControls:
     billing: Billing
     changes: Changes
     store: Store
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def skip(self, customer: Customer, skip: Skip) -> datetime:
         now = self.clock()

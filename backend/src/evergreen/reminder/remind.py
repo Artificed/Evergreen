@@ -2,11 +2,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from evergreen.clock import Clock
 from evergreen.domain.changes import Change, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.late_payments import NEXT, Step, longest_wait, step_event, still_late
 from evergreen.domain.records import Page, Record
-from evergreen.own_events import Clock, Result, save_own_event
+from evergreen.own_events import Result, save_own_event
 
 NEWEST_INVOICES = 50
 

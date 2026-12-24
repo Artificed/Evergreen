@@ -5,6 +5,7 @@ from time import monotonic, sleep
 from typing import Protocol
 from uuid import uuid4
 
+from evergreen.clock import Clock
 from evergreen.domain.demo import day_of
 from evergreen.domain.plans import Feature
 from evergreen.domain.records import Record
@@ -63,7 +64,7 @@ class Canary:
     site: Site
     events: Events
     accounts: Accounts
-    clock: Callable[[], datetime]
+    clock: Clock
     api_version: str
     stripe_is_connected: bool
 

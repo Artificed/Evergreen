@@ -1,5 +1,4 @@
 import os
-from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -10,16 +9,12 @@ from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.adapters.stripe_refunds import StripeRefunds
+from evergreen.clock import now
 from evergreen.domain.refunds import RefundState
 from evergreen.entry import entry
 from evergreen.log import logger
 
 STRIPE_READ_SECONDS = 20
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
-
 
 store = QuestionTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))

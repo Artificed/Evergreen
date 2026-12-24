@@ -138,12 +138,6 @@ def test_the_log_names_the_alarms_that_are_on(
     assert (line["message"], line["alarms"]) == ("Saved the health", ["canary"])
 
 
-def test_the_clock_is_the_real_one(monkeypatch: pytest.MonkeyPatch, reporter: ModuleType) -> None:
-    monkeypatch.undo()
-
-    assert abs(reporter.now() - datetime.now(UTC)) < timedelta(seconds=5)
-
-
 @pytest.mark.parametrize(
     ("good", "total", "used"), [(1000, 1000, 0), (999, 1000, 1), (998, 1000, 2), (0, 0, None)]
 )

@@ -1,6 +1,5 @@
 import os
 from dataclasses import asdict
-from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -13,6 +12,7 @@ from evergreen.adapters.signed_events import SignedEvents
 from evergreen.adapters.site import Site
 from evergreen.adapters.stripe_api import API_VERSION
 from evergreen.canary.check import Canary
+from evergreen.clock import now
 from evergreen.entry import entry
 from evergreen.log import logger
 
@@ -24,10 +24,6 @@ parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 def signing_secret() -> str:
     name = os.environ["STRIPE_WEBHOOK_SECRET_PARAMETER"]
     return str(parameters.get(name, max_age=SECRET_MAX_AGE_SECONDS, decrypt=True))
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 canary = Canary(

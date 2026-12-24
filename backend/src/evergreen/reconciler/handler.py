@@ -1,6 +1,5 @@
 import os
 from dataclasses import replace
-from datetime import UTC, datetime
 from time import sleep
 from typing import Any
 
@@ -13,6 +12,7 @@ from evergreen.adapters.comparison_table import ComparisonTable
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.adapters.stripe_subscribers import Subscribers
+from evergreen.clock import now
 from evergreen.domain.reconciliation import Difference, Report, report_record
 from evergreen.entry import entry
 from evergreen.log import logger
@@ -21,11 +21,6 @@ from evergreen.reconciler.compare import Comparison, Suspect
 LOOKS = 3
 PAUSE_SECONDS = 90
 STRIPE_READ_SECONDS = 10
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
-
 
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS)

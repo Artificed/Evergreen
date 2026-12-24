@@ -1,7 +1,7 @@
 import json
 import time
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from io import StringIO
 from types import ModuleType
 from typing import Any
@@ -168,7 +168,3 @@ def test_the_cleanup_refuses_a_live_key(cleanup: Cleanup) -> None:
     with pytest.raises(NotASandboxKeyError):
         load("cleanup")
     assert cleanup.stripe.asked == []
-
-
-def test_the_clock_is_the_real_time(cleanup: Cleanup) -> None:
-    assert abs(cleanup.module.now() - datetime.now(UTC)) < timedelta(seconds=5)

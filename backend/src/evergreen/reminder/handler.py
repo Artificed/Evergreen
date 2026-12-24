@@ -1,21 +1,17 @@
 import os
-from datetime import UTC, datetime
 
 import boto3
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
+from evergreen.clock import now
 from evergreen.domain.late_payments import Step
 from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.reminder.remind import Reminder, Store, is_late, remind, seconds_to_wait
 
 store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 @entry()

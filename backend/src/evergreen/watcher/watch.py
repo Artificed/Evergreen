@@ -1,8 +1,8 @@
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.late_payments import Step, Wait, is_over, late_payment
 
@@ -37,7 +37,7 @@ class Watcher:
     waits: Waits
     steps: Steps
     workflow: Workflow
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def look(self, customer_id: str) -> Report:
         waiting = self.waits.waiting(customer_id)
