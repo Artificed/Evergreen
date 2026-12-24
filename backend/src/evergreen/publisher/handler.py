@@ -7,12 +7,13 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.eventbridge import EventBus
+from evergreen.entry import entry
 from evergreen.log import logger
 
 bus = EventBus(boto3.client("events", config=FAIL_FAST), os.environ["EVENT_BUS_NAME"])
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, Any], _context: LambdaContext) -> dict[str, Any]:
     changes = [record.dynamodb for record in DynamoDBStreamEvent(event).records if record.dynamodb]
     messages = [change.new_image["message"] for change in changes]

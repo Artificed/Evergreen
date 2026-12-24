@@ -16,6 +16,7 @@ from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_api import API_VERSION
 from evergreen.adapters.stripe_events import RejectedEventError, read_event
 from evergreen.domain.events import HANDLED_EVENTS
+from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.webhook.receive import EventQueue, EventStore, receive
 
@@ -63,9 +64,7 @@ def handle(request: APIGatewayProxyEventV2) -> dict[str, Any]:
     return answer(HTTPStatus.OK, "Received")
 
 
-@logger.inject_lambda_context(
-    correlation_id_path=correlation_paths.API_GATEWAY_HTTP, clear_state=True
-)
+@entry(correlation_paths.API_GATEWAY_HTTP)
 def handler(event: dict[str, Any], _context: LambdaContext) -> dict[str, Any]:
     try:
         return handle(APIGatewayProxyEventV2(event))

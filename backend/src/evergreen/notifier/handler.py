@@ -9,6 +9,7 @@ from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.domain.changes import OwnEvent
 from evergreen.domain.notifications import emails_in
+from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.own_events import Decide, Store, save_own_event
 
@@ -23,7 +24,7 @@ def always(event: OwnEvent) -> Decide:
     return lambda _customer, _now: event
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     message = event["detail"]
     logger.append_keys(event_id=message["id"], customer=message["customer_id"])

@@ -10,6 +10,7 @@ from evergreen.adapters.scheduler import WakeUpSchedules
 from evergreen.adapters.step_functions import WaitingSteps
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.domain.late_payments import Step, Wait
+from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.timer.start_waiting import Timer
 
@@ -34,7 +35,7 @@ timer = Timer(
 )
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, str], _context: LambdaContext) -> None:
     wait = Wait(event["customer_id"], event["invoice_id"], Step(event["step"]), event["token"])
     logger.append_keys(customer=wait.customer_id, invoice_id=wait.invoice_id, step=wait.step)

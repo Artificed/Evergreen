@@ -12,6 +12,7 @@ from evergreen.adapters.bedrock import MODELS, PATIENT, BedrockModel
 from evergreen.adapters.model_budget import ModelBudget
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.assistant.respond import Assistant, Result
+from evergreen.entry import entry
 from evergreen.log import logger
 
 MODEL = os.environ["MODEL"]
@@ -52,7 +53,7 @@ def facts(result: Result) -> dict[str, Any]:
     return {"ending": result.ending, "rewrites": len(result.details.get("rejected", [])), **details}
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     for record in event["Records"]:
         message = json.loads(record["body"])

@@ -7,6 +7,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.domain.late_payments import Step
+from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.reminder.remind import Reminder, Store, is_late, remind, seconds_to_wait
 
@@ -17,7 +18,7 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, str], _context: LambdaContext) -> dict[str, int]:
     reminder = Reminder(event["customer_id"], event["invoice_id"], Step(event["step"]))
     logger.append_keys(

@@ -21,6 +21,7 @@ from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
+from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.processor.process import (
     Billing,
@@ -118,7 +119,7 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
         logger.info("Handled an event", extra=facts(result))
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, Any], context: LambdaContext) -> Any:  # noqa: ANN401
     return process_partial_response(
         event=event,

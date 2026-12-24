@@ -8,6 +8,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.adapters.stripe_payments import Payment, StripePayments
+from evergreen.entry import entry
 from evergreen.log import logger
 
 STRIPE_READ_SECONDS = 20
@@ -18,7 +19,7 @@ payments = StripePayments(
 )
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     message = event["detail"]
     logger.append_keys(event_id=message["id"], customer=message["customer_id"])

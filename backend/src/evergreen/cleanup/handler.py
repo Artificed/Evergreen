@@ -14,6 +14,7 @@ from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_customers import OldClocks
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.domain.demo import DEMO_LASTS
+from evergreen.entry import entry
 from evergreen.log import logger
 
 SPARE_TIME = timedelta(hours=1)
@@ -57,7 +58,7 @@ def clean(kind: str, leftovers: Leftovers, moment: datetime) -> int:
     return failed
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(_event: object, _context: LambdaContext) -> None:
     moment = now() - DEMO_LASTS - SPARE_TIME
     failed = 0
