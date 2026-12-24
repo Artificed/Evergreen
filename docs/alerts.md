@@ -53,17 +53,17 @@ CodeDeploy finishes a release that is still moving, even when somebody changes a
 
 ## events-dead-letters
 
-An event has failed three times. The access of its customer can be wrong until their next event. The message waits in the queue for 14 days.
+An event has failed five times, or Stripe or AWS was down for 8 hours. The access of its customer can be wrong until their next event. The message waits in the queue for 14 days.
 
 The operator page at `/operator` lists the events that failed, with their errors. Fix the cause and press **Send everything back** there. This does the same without a login:
 
 ```sh
 queue=$(aws sqs get-queue-url --queue-name evergreen-staging-events-dead-letters.fifo --query QueueUrl --output text)
 arn=$(aws sqs get-queue-attributes --queue-url "$queue" --attribute-names QueueArn --query Attributes.QueueArn --output text)
-aws sqs start-message-move-task --source-arn "$arn"
+aws sqs start-message-move-task --source-arn "$arn" --destination-arn "${arn/-dead-letters/}"
 ```
 
-An event is missing on that page when it stopped the whole function. The first command under [failures](#failures) shows its ID, with the name of this queue in it, and `One webhook` shows the rest.
+An event is missing on that page when it stopped the whole function every time. The first command under [failures](#failures) shows its ID, with the name of this queue in it, and `One webhook` shows the rest.
 
 ## crashes
 
@@ -163,6 +163,8 @@ filter seconds > 60 or message = "Could not apply an event"
 | display @timestamp, event_id, event_type, tries, seconds, exception_name
 ```
 
+An event counts as late as soon as its third try has failed. With `StripeDownError` for many customers, [Stripe is down](#stripe-is-down) and nothing has to be done.
+
 When the alarm says `INSUFFICIENT_DATA`, nothing was measured for a day. The canary's visits count too, so look at [its alarm](#canary) first.
 
 ## assistant
@@ -201,7 +203,8 @@ aws sqs purge-queue --queue-url "$queue"
 
 | Error | What it means |
 | --- | --- |
-| `StripeFailedError` | Stripe didn't answer or refused the request. The text has the status and Stripe's request ID. A 401 means that the key doesn't work anymore, a 403 that it misses a permission, and a 500 that Stripe has a problem |
+| `StripeFailedError` | Stripe refused the request. The text has the status and Stripe's request ID. A 401 means that the key doesn't work anymore, and a 403 that it misses a permission |
+| `StripeDownError` | Stripe didn't answer, or only with an error of its own |
 | `StripeBusyError` | Stripe got too many requests, or the test clock of the customer was still moving |
 | `KeyNotSavedYetError`, `NotASandboxKeyError` | The environment has no Stripe key yet, or a live one. [Setup](setup.md#3-stripe) explains how to save it |
 | `UnknownProductError` | The customer has a subscription for a product that isn't one of the plans |
@@ -214,11 +217,14 @@ The same error for many customers points to a bad release, or to a problem at St
 
 ## Stripe is down
 
-[status.stripe.com](https://status.stripe.com) shows it. Customers keep the access they have, and the page still shows their plan, invoices and timeline. Nobody can start a demo account or change a plan, and what needs Stripe waits in the queues for up to 14 days. When Stripe works again:
+[status.stripe.com](https://status.stripe.com) shows it. Customers keep the access they have, and the page still shows their plan, invoices and timeline. Nobody can start a demo account or change a plan. Stripe's events are tried again for 8 hours, and the last ones are applied within 5 minutes after Stripe is back.
+
+When it took longer than that:
 
 1. Press **Send everything back** on the operator page.
-2. Try [the failures](#failures) again.
-3. Start `reconciler` by hand, which corrects every account that is still different.
+2. Start `reconciler` by hand, which corrects every account that is still different.
+
+A refund or a payment with a new card is only tried for a few minutes, so look at [the failures](#failures) in any case.
 
 ## A secret has leaked
 
