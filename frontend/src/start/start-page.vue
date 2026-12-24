@@ -11,21 +11,17 @@ import TryButton from "@/start/try-button.vue";
 import { buttonStyle } from "@/ui/button-style";
 import { CODE } from "@/ui/site-links";
 
-const STEPS = [
+const CARDS = [
   {
-    title: "1. Start a plan",
-    text: "You pay on Stripe's own page with a test card, and your account follows a moment later.",
+    title: "Skip ahead",
+    text: "Jump a day, a week or a month ahead and see what gets charged.",
   },
   {
-    title: "2. Skip ahead",
-    text: "Skip a day, a week or a whole month and watch trials end, payments come in and plans renew.",
+    title: "Make it go wrong",
+    text: "Let a payment fail and see what happens in the next seven days.",
   },
   {
-    title: "3. Make it go wrong",
-    text: "Let a payment fail and see the reminders, the seven days to fix it, and what happens after them.",
-  },
-  {
-    title: "4. Ask about your bill",
+    title: "Ask about your bill",
     text: "An AI assistant answers from your invoices and can ask for a refund.",
   },
 ];
@@ -62,15 +58,14 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
     />
     <section class="pt-[clamp(2.75rem,5vw,4.25rem)]">
       <h2 class="text-section">What to do in the demo</h2>
-      <ol class="mt-6.5 grid gap-x-14 gap-y-9 md:grid-cols-2">
-        <li v-for="{ text, title } in STEPS" :key="title" class="border-t border-ink pt-4">
+      <ul class="mt-6.5 grid gap-x-10 gap-y-9 lg:grid-cols-3">
+        <li v-for="{ text, title } in CARDS" :key="title" class="border-t border-ink pt-4">
           <h3 class="text-lead">{{ title }}</h3>
           <p class="mt-1.5">{{ text }}</p>
         </li>
-      </ol>
+      </ul>
       <p class="mt-14 max-w-[41em]">
-        Behind the page, Stripe sends events that can arrive twice or in the wrong order. Your
-        account shows each one, what Evergreen decided, and what changed.
+        Your account lists the events from Stripe and what each one changed.
         <a :href="CODE">See how it's built</a>
       </p>
     </section>
