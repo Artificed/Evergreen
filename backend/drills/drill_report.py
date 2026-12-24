@@ -24,6 +24,8 @@ EVENTS_EACH = 5
 IN_TIME_SECONDS = 60
 PAUSE_SECONDS = 10
 QUIET_LOOKS = 3
+RECEIPT_PAUSE_SECONDS = 30
+RECEIPT_SECONDS = 300
 SEGMENTS = 8
 FIELDS = ("pk", "sk", "received_at", "done_at", "plan", "features", "subscription")
 WAITING: Any = [
@@ -109,6 +111,17 @@ def read(dynamodb: DynamoDBClient, table: str, run: int) -> Found:
     return found
 
 
+def read_when_receipts_are_there(
+    dynamodb: DynamoDBClient, table: str, run: int, shoppers: int
+) -> Found:
+    until = monotonic() + RECEIPT_SECONDS
+    found = read(dynamodb, table, run)
+    while found.receipts.total() < shoppers and monotonic() < until:
+        sleep(RECEIPT_PAUSE_SECONDS)
+        found = read(dynamodb, table, run)
+    return found
+
+
 def has_the_right_plan(shopper: Shopper, rows: Record) -> bool:
     if not rows:
         return False
@@ -161,6 +174,7 @@ def report(found: Found, sent: Record, wrong: list[str], waited: float) -> str:
     in_time = sum(each <= IN_TIME_SECONDS for each in found.seconds) / max(applied, 1)
     summary = (
         f"{sent['rate']} webhooks a second for {sent['seconds']} seconds: "
+        f"{1 - sent['failed'] / sent['requests']:.2%} got a 200, "
         f"{sent['accepted']:,} accepted, {applied:,} applied, {in_time:.2%} of them within "
         f"{IN_TIME_SECONDS} seconds. The queue was empty {waited:,.0f} seconds after the last one."
     )
@@ -179,7 +193,8 @@ def main() -> None:
     name, run = f"evergreen-{arguments.environment}", arguments.run
     sqs = boto3.client("sqs")
     after = wait_until_empty(sqs, f"{name}-events.fifo", arguments.minutes)
-    found = read(boto3.client("dynamodb"), f"{name}-app", run)
+    dynamodb = boto3.client("dynamodb")
+    found = read_when_receipts_are_there(dynamodb, f"{name}-app", run, arguments.shoppers)
     sent = json.loads(arguments.sent.read_text())
     dead = waiting(sqs, f"{name}-events-dead-letters.fifo")
     wrong = list(problems(found, judge(found, run, arguments.shoppers), sent, dead))

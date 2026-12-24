@@ -39,9 +39,11 @@ RUN = int(NOW.timestamp()) // 60
 SECRET = "whsec_only_for_tests_3mBd"  # noqa: S105
 SENT = {
     "accepted": 15,
+    "failed": 1,
     "lost": 0,
     "milliseconds": {"median": 21.4, "p95": 40, "p99": 90, "longest": 1300},
     "rate": 200,
+    "requests": 16,
     "seconds": 300,
 }
 
@@ -91,6 +93,7 @@ def write(shopper: Shopper) -> Iterator[StripeEvent]:
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stripe_stand_in, "ANSWERS_AFTER_SECONDS", 0)
     monkeypatch.setattr(drill_report, "PAUSE_SECONDS", 0)
+    monkeypatch.setattr(drill_report, "RECEIPT_SECONDS", 0)
 
 
 @pytest.fixture
@@ -206,7 +209,7 @@ def test_a_drill_where_nothing_gets_lost(
     assert ended.value.code == 0
     printed = capsys.readouterr().out
     assert "Saved 3 customers in 6 rows of evergreen-test-app." in printed
-    assert "15 accepted, 15 applied, 100.00% of them within 60 seconds." in printed
+    assert "300 seconds: 93.75% got a 200, 15 accepted, 15 applied, 100.00% of them" in printed
     assert "| Webhook answered | 21 ms | 40 ms | 90 ms | 1,300 ms |" in printed
     assert "Every customer has the right plan, each event once and one receipt." in printed
 
@@ -247,6 +250,26 @@ def test_a_drill_shows_everything_that_went_wrong(
         "- 2 customers have an event twice or not at all",
         "- 1 customers didn't get exactly one receipt",
     ]
+
+
+@pytest.mark.usefixtures("aws")
+def test_the_report_waits_for_a_receipt_that_is_tried_again(
+    billing: StripeBilling, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run(monkeypatch, seed_drill)
+    apply_everything(billing)
+    dynamodb = boto3.client("dynamodb")
+    rows = dynamodb.scan(TableName=TABLE)["Items"]
+    late = next(row for row in rows if row["sk"]["S"].startswith("INBOX#"))
+    dynamodb.delete_item(TableName=TABLE, Key={"pk": late["pk"], "sk": late["sk"]})
+    monkeypatch.setattr(drill_report, "RECEIPT_SECONDS", 60)
+    monkeypatch.setattr(
+        drill_report, "sleep", lambda _: dynamodb.put_item(TableName=TABLE, Item=late)
+    )
+
+    found = drill_report.read_when_receipts_are_there(dynamodb, TABLE, RUN, 3)
+
+    assert found.receipts.total() == 3
 
 
 @pytest.mark.usefixtures("aws")
