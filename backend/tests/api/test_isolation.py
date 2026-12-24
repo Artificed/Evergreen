@@ -175,7 +175,7 @@ TRIES: dict[str, Callable[[CustomerWithData], Tries]] = {
     ],
     "dead_letters": lambda other: [
         {},
-        {"query": f"cursor={as_cursor(other.failed_position.removeprefix(f'{other.id}#'))}"},
+        {"query": f"cursor={as_cursor(other.failed_position)}"},
     ],
     "redrive": lambda other: [
         {},

@@ -73,7 +73,7 @@ def fail(table: Table, event_id: str, group: str, at: datetime) -> None:
     failures.note(Failure(event_id, group, "StripeFailedError", 3, at))
 
 
-def test_failed_events_are_together_for_each_customer(table: Table, lists: Lists) -> None:
+def test_the_newest_failed_event_comes_first(table: Table, lists: Lists) -> None:
     table.register(Customer("demo-1", "cus_1", clock_id="clock_1"), NOW)
     table.register(Customer("demo-10", "cus_10"), NOW)
     fail(table, "evt_1", "cus_1", NOW)
@@ -82,11 +82,23 @@ def test_failed_events_are_together_for_each_customer(table: Table, lists: Lists
     fail(table, "evt_4", "cus_2", NOW + 3 * HOUR)
 
     mine = partial(lists.failed_events_of, "demo-1")
-    assert every_page(lists.failed_events) == [["evt_2", "evt_3"], ["evt_1", "evt_4"]]
+    assert every_page(lists.failed_events) == [["evt_4", "evt_3"], ["evt_2", "evt_1"]]
     assert every_page(mine) == [["evt_3", "evt_1"]]
     assert every_page(mine, limit=1) == [["evt_3"], ["evt_1"]]
     assert every_page(partial(lists.failed_events_of, "demo-2")) == [[]]
     assert every_page(partial(lists.failed_events_of, "")) == [[]]
+
+
+def test_failed_events_of_others_only_take_a_few_queries(table: Table) -> None:
+    client, queries = boto3.client("dynamodb"), []
+    client.meta.events.register("before-call.dynamodb.Query", lambda **call: queries.append(call))
+    table.register(Customer("demo-1", "cus_1"), NOW)
+    fail(table, "evt_0", "cus_1", NOW)
+    for number in range(1, 41):
+        fail(table, f"evt_{number}", "cus_2", NOW + number * HOUR)
+
+    assert every_page(partial(Lists(client, TABLE).failed_events_of, "demo-1")) == [["evt_0"]]
+    assert len(queries) == 4
 
 
 def test_a_failed_event_only_shows_a_few_values(table: Table, lists: Lists) -> None:

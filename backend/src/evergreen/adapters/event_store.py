@@ -88,15 +88,12 @@ class FailedEvents:
         self._table = table
 
     def note(self, failure: Failure) -> None:
-        customer_id, moment = self._customer_of(failure.group), sortable(failure.at)
         facts = {
-            "customer_id": customer_id,
+            "customer_id": self._customer_of(failure.group),
             "failed_at": failure.at.isoformat(),
             "failed_with": failure.error,
             "tries": failure.tries,
-            **index_keys(
-                List.FAILED_EVENTS, customer_id or failure.group, moment, failure.event_id
-            ),
+            **index_keys(List.FAILED_EVENTS, sortable(failure.at), failure.event_id),
         }
         with suppress(self._client.exceptions.ConditionalCheckFailedException):
             self._client.update_item(
