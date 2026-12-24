@@ -7,7 +7,6 @@ import { demoVisit } from "@/api/visit";
 import { formatTimeLeft } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import LogOut from "@/operator/log-out.vue";
-import { CODE } from "@/ui/site-links";
 
 const ACCOUNT = { name: "Your account", to: "/account" };
 const OPERATOR = { name: "Operator page", to: "/operator" };
@@ -58,7 +57,13 @@ function placeOf(address: string) {
         >
           {{ name }}
         </RouterLink>
-        <a v-if="isStart" :href="CODE" class="nav-item max-sm:hidden">Code on GitHub</a>
+        <a
+          v-if="isStart"
+          class="nav-item max-sm:hidden"
+          href="https://github.com/Artificed/Evergreen"
+        >
+          Code on GitHub
+        </a>
         <LogOut v-else-if="isLoggedIn" />
       </div>
       <span v-if="demoEnds && !isStart && !isLoggedIn" class="text-soft max-sm:text-small">

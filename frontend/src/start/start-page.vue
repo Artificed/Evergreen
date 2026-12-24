@@ -9,7 +9,6 @@ import { useTabTitle } from "@/lib/use-tab-title";
 import { EXAMPLE, EXAMPLE_BEGINS } from "@/start/example";
 import TryButton from "@/start/try-button.vue";
 import { buttonStyle } from "@/ui/button-style";
-import { CODE } from "@/ui/site-links";
 
 const CARDS = [
   {
@@ -66,7 +65,7 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
       </ul>
       <p class="mt-14 max-w-[41em]">
         Your account lists the events from Stripe and what each one changed.
-        <a :href="CODE">See how it's built</a>
+        <a href="https://github.com/Artificed/Evergreen">See how it's built</a>
       </p>
     </section>
   </main>
