@@ -12,7 +12,11 @@ from shop import GUEST, QUESTIONS, Shop, refused
 from tables import TABLE
 
 from evergreen.domain.demo import day_of
-from evergreen.domain.questions import DAILY_BUDGET, MAX_QUESTION_LENGTH, MAX_QUESTIONS
+from evergreen.domain.questions import (
+    DAILY_BUDGET_MICRO_DOLLARS,
+    MAX_QUESTION_LENGTH,
+    MAX_QUESTIONS,
+)
 
 MINUTE = timedelta(minutes=1)
 
@@ -73,7 +77,7 @@ def test_a_demo_account_has_a_few_questions(shop: Shop, asked: int) -> None:
 
 def test_a_question_without_budget_left_can_still_go_to_a_person(shop: Shop) -> None:
     today = day_of(datetime.now(UTC))
-    use_up(f"LIMIT#ASSISTANT#{today}", "EVERYONE", used=DAILY_BUDGET)
+    use_up(f"LIMIT#ASSISTANT#{today}", "EVERYONE", used=DAILY_BUDGET_MICRO_DOLLARS)
 
     answer = ask(shop)
 

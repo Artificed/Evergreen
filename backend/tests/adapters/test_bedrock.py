@@ -18,7 +18,7 @@ from evergreen.adapters.bedrock import (
 from evergreen.assistant.answering import MAX_MODEL_CALLS
 from evergreen.assistant.conversation import ModelError, ToolCall, Usage, customer_says
 from evergreen.assistant.tools import TOOLS
-from evergreen.domain.questions import ATTACK_CHECK_COSTS, MAX_ANSWER_COST
+from evergreen.domain.questions import ATTACK_CHECK_MICRO_DOLLARS, MAX_ANSWER_MICRO_DOLLARS
 
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime import BedrockRuntimeClient
@@ -145,7 +145,7 @@ def test_lambda_and_the_evals_may_use_the_chosen_model() -> None:
 def test_the_reserved_budget_covers_the_most_expensive_answer() -> None:
     dearest_call = MODELS["gpt-oss-120b"].micro_dollars(6_000, MAX_REPLY_TOKENS)
 
-    assert MAX_MODEL_CALLS * dearest_call + ATTACK_CHECK_COSTS <= MAX_ANSWER_COST
+    assert MAX_MODEL_CALLS * dearest_call + ATTACK_CHECK_MICRO_DOLLARS <= MAX_ANSWER_MICRO_DOLLARS
 
 
 def test_a_model_is_not_waited_for_longer_than_the_queue_waits() -> None:
