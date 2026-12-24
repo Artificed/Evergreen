@@ -7,11 +7,19 @@ import { openPage } from "@/testing/open-page";
 const HEALTH = "/health";
 
 describe("the health page", () => {
-  it("is one step away from the operator page", async () => {
-    const { user } = openPage("/operator", { health: makeHealth() });
+  it("is one step away from every page", async () => {
+    const { user } = openPage("/", { health: makeHealth(), signedIn: false });
     await user.click(await link("Health of the site"));
     expect(await heading("Everything works")).toHaveFocus();
     expect(document.title).toBe("Health of the site - Evergreen");
+  });
+
+  it("is a button on the operator page", async () => {
+    const { user } = openPage("/operator", { health: makeHealth() });
+    await heading("The operator page");
+    const page = within(screen.getByRole("main"));
+    await user.click(page.getByRole("link", { name: "Health of the site" }));
+    expect(await heading("Everything works")).toHaveFocus();
     await user.click(await link("Back to the operator page"));
     expect(await heading("The operator page")).toHaveFocus();
   });

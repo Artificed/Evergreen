@@ -92,10 +92,9 @@ const STATES = {
 
 async function expectNoButtonUnderChat(page: Page) {
   const chat = await chatButton(page).evaluate((button) => button.getBoundingClientRect().left);
-  const others = page.getByRole("main").getByRole("button");
-  const edges = await others.evaluateAll((buttons) =>
-    buttons.map((button) => button.getBoundingClientRect().right),
-  );
+  const edges = await page
+    .locator("main button, footer a")
+    .evaluateAll((others) => others.map((other) => other.getBoundingClientRect().right));
   expect(Math.max(...edges)).toBeLessThan(chat);
 }
 

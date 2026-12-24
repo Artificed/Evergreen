@@ -285,7 +285,7 @@ test("the notice about missing updates never covers what has the focus", async (
       },
       { edge, max: BUTTON_HEIGHT },
     );
-  const last = page.locator("summary").last();
+  const last = page.getByRole("link", { name: "Health of the site" });
   while (!(await last.evaluate((element) => element === document.activeElement))) {
     await page.keyboard.press("Tab");
     await expect.poll(roomOfFocused).toBeGreaterThanOrEqual(0);
