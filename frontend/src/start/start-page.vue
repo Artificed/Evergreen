@@ -15,7 +15,7 @@ import { buttonStyle } from "@/ui/button-style";
 const CARDS = [
   {
     title: "Skip ahead",
-    text: "Skip a day, a week or to the next payment and see what gets charged.",
+    text: "Skip to the next payment and see what gets charged, or cancel and skip to the day your plan ends.",
   },
   {
     title: "Make a payment fail",
