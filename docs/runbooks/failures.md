@@ -32,7 +32,7 @@ filter level = "ERROR"
 | Error | What it means |
 | --- | --- |
 | `StripeFailedError` | Stripe didn't answer or refused the request. `errorMessage` shows the type of error, the HTTP status and Stripe's request ID. A 401 means that the key doesn't work anymore, and a 403 that it misses a permission |
-| `KeyNotSavedYetError`, `NotASandboxKeyError` | The function has no Stripe key yet, or a live one. [Setup](../setup.md#3-stripe) explains how to save it. Refunds have [a key of their own](../adr/0060-a-person-decides-about-every-refund.md) |
+| `KeyNotSavedYetError`, `NotASandboxKeyError` | The function has no Stripe key yet, or a live one. [Setup](../setup.md#3-stripe) explains how to save it. Refunds have a key of their own |
 | `OldVersionError` | Other events of this customer were saved at the same moment, five times in a row |
 | `ClientError` | AWS refused a request, and `errorMessage` shows which one |
 

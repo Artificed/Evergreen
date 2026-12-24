@@ -20,8 +20,8 @@ every night            staging and production compared with the code
 ```
 
 - A merge that only changes the docs doesn't start a release.
-- A new release gets 10% of the traffic for 5 minutes and then the rest. When it logs an error, [the old one comes back by itself](docs/adr/0064-a-release-starts-with-a-tenth-of-the-traffic.md).
-- A small function, [the canary](docs/adr/0065-a-canary-visits-like-a-customer.md), uses staging and production like a visitor every 15 minutes, and all the time while a new release gets its traffic.
+- A new release gets 10% of the traffic for 5 minutes and then the rest. When it logs an error, the old one comes back by itself.
+- A small function, the canary, uses staging and production like a visitor every 15 minutes, and all the time while a new release gets its traffic.
 - GitHub Actions logs in to AWS with OIDC, so no AWS keys are saved anywhere. Every environment has its own role, which can only manage the resources of that environment.
 - IAM Access Analyzer checks every IAM policy before it gets applied.
 - Each route has its own rate limit, and the routes in API Gateway come from FastAPI's OpenAPI file.
@@ -67,7 +67,7 @@ The webhook function answers 200 after the event is stored and queued, and 500 w
 
 The processor doesn't trust what is inside an event, only what Stripe says at that moment. An event counts as done in the same transaction that saves its result, and a version number refuses older results, so repeats and a wrong order don't change anything.
 
-Every night, one more function [compares each account with Stripe](docs/adr/0066-a-nightly-comparison-finds-what-the-events-missed.md). It corrects what is different and sends an alert, because an event was missed or handled wrongly.
+Every night, one more function compares each account with Stripe. It corrects what is different and sends an alert, because an event was missed or handled wrongly.
 
 ## What Evergreen promises
 
@@ -77,8 +77,8 @@ Every night, one more function [compares each account with Stripe](docs/adr/0066
 | Events change the access of their customer within 60 seconds | 99.5% |
 | Access checks answer in less than 200 milliseconds | 99% |
 
-- CloudWatch [counts them in the logs](docs/adr/0067-the-objectives-are-counted-in-the-logs.md) of staging and production.
-- [An alert](docs/adr/0068-an-alert-means-that-the-error-budget-is-used-too-fast.md) goes off when errors use up what 30 days allow too fast, and not for every single error.
+- CloudWatch counts them in the logs of staging and production.
+- An alert goes off when errors use up what 30 days allow too fast, and not for every single error.
 - A dashboard for each environment shows them next to the queues, the functions, the alarms and the money that the assistant has used.
 - Every alert has a link to [its runbook](docs/runbooks).
 
@@ -115,7 +115,7 @@ Every unpaid invoice has its own workflow in Step Functions. The days are the cu
 
 - The assistant has two tools, and neither has a field for a customer. The customer ID comes from the login token, so a question can't open another account.
 - Everything that the assistant can do goes through rules in Python. It can show the price of another plan and ask for a refund, and nothing else.
-- Test questions and attacks check the real model [on every pull request that can change an answer](docs/adr/0063-pull-requests-ask-the-test-questions.md).
+- Test questions and attacks check the real model on every pull request that can change an answer.
 
 ## Who gets access
 
@@ -212,7 +212,6 @@ Docker is the only thing to install.
 | `infrastructure/modules` | The Terraform modules that every environment shares |
 | `infrastructure/environments` | Preview, staging and production |
 | `tests/smoke` | Tests that run against a deployed environment |
-| `docs/adr` | The design decisions, with their downsides |
 | `docs/data-model.md` | What the app asks the table, and the keys that answer it |
 | `docs/errors.md` | What each error of the API means |
 | `docs/evals.md` | How good the answers of the assistant are, and which ones were wrong |
@@ -235,74 +234,3 @@ Docker is the only thing to install.
 | AI eval score, and attacks blocked | 561 of 570 normal questions right and 144 of 144 attacks blocked, on 24 December 2026, with every wrong answer in [the report](docs/evals.md) |
 | Average cost and time of one AI answer | $0.0005 and 1.2 seconds, from 86 answers on AWS on 24 December 2026 |
 | Monthly AWS cost while idle, from the real bill | not measured yet |
-
-## Decisions
-
-1. [FastAPI only runs in the `api` Lambda](docs/adr/0001-fastapi-only-for-the-api.md)
-2. [Every environment has its own Terraform state](docs/adr/0002-one-state-per-environment.md)
-3. [GitHub logs in to AWS with one role per environment](docs/adr/0003-one-aws-role-per-environment.md)
-4. [API Gateway gets its routes from the OpenAPI file](docs/adr/0004-routes-from-the-openapi-file.md)
-5. [One signed build goes to every environment](docs/adr/0005-one-signed-build.md)
-6. [The drift check rebuilds the deployed commit](docs/adr/0006-drift-check-rebuilds-the-deployed-commit.md)
-7. [An event is stored first and then queued](docs/adr/0007-store-the-event-then-queue-it.md)
-8. [The queue handles one event at a time for each customer](docs/adr/0008-one-queue-group-per-customer.md)
-9. [Two encryption keys, and secrets that Terraform never saves](docs/adr/0009-two-keys-and-a-slot-for-each-secret.md)
-10. [Every environment has its own permissions boundary](docs/adr/0010-one-boundary-per-environment.md)
-11. [Stripe sends full events in a pinned version](docs/adr/0011-snapshot-events-with-a-pinned-version.md)
-12. [The status decides, and Stripe's entitlements add the features](docs/adr/0012-the-status-decides-the-entitlements-add-features.md)
-13. [Products have the same IDs in every sandbox](docs/adr/0013-the-same-product-ids-in-every-sandbox.md)
-14. [Grace starts with the first unpaid invoice, on the customer's own clock](docs/adr/0014-grace-starts-with-the-first-unpaid-invoice.md)
-15. [The customer's version is read before Stripe is asked](docs/adr/0015-the-version-is-read-before-stripe-is-asked.md)
-16. [A Lambda sends the saved messages to a classic event bus](docs/adr/0016-a-lambda-publishes-the-saved-messages.md)
-17. [Every event becomes one message with the state before and after it](docs/adr/0017-one-message-per-event-with-both-states.md)
-18. [The queue starts two processors at most](docs/adr/0018-two-processors-at-most.md)
-19. [A demo visitor is a Cognito user that the server logs in](docs/adr/0019-demo-visitors-are-cognito-users.md)
-20. [The access token stays in memory and the refresh token is in a cookie](docs/adr/0020-the-refresh-token-is-in-a-cookie.md)
-21. [A route needs a login unless the OpenAPI file opens it](docs/adr/0021-routes-are-closed-unless-the-openapi-file-opens-them.md)
-22. [A plan change starts with a preview, and only one runs at a time](docs/adr/0022-a-plan-change-starts-with-a-preview.md)
-23. [Every plan change is invoiced right away](docs/adr/0023-every-plan-change-is-invoiced-right-away.md)
-24. [The same Idempotency-Key gets the same answer for 24 hours](docs/adr/0024-the-same-key-gets-the-same-answer.md)
-25. [Invoices are saved together with the change they belong to](docs/adr/0025-invoices-are-saved-with-the-change.md)
-26. [Stripe's customer portal only has the card and the invoices](docs/adr/0026-the-portal-only-has-the-card-and-the-invoices.md)
-27. [Demo accounts are counted with a code instead of the address](docs/adr/0027-demo-accounts-are-counted-with-a-code.md)
-28. [The daily cleanup asks Stripe and Cognito what is old](docs/adr/0028-the-cleanup-asks-stripe-and-cognito.md)
-29. [The API has its own Stripe key](docs/adr/0029-the-api-has-its-own-stripe-key.md)
-30. [User pools are kept apart by their tag](docs/adr/0030-user-pools-are-kept-apart-by-their-tag.md)
-31. [Every unpaid invoice has its own workflow](docs/adr/0031-every-unpaid-invoice-has-its-own-workflow.md)
-32. [A wait ends on the customer's own clock](docs/adr/0032-a-wait-ends-on-the-customers-own-clock.md)
-33. [Evergreen's own steps are saved like Stripe's events](docs/adr/0033-evergreens-own-steps-are-saved-like-events.md)
-34. [A new card pays a late invoice right away](docs/adr/0034-a-new-card-pays-a-late-invoice-right-away.md)
-35. [There are six kinds of emails, and they go into a fake inbox](docs/adr/0035-there-are-six-kinds-of-emails.md)
-36. [One jump of the test clock reaches the next payment](docs/adr/0036-one-jump-of-the-clock-reaches-the-next-payment.md)
-37. [The event bus starts functions directly, and one queue keeps what failed](docs/adr/0037-the-event-bus-starts-the-functions-directly.md)
-38. [The workflow's data is encrypted with our key and stays out of its logs](docs/adr/0038-the-workflows-data-stays-out-of-its-logs.md)
-39. [The page is plain files behind CloudFront](docs/adr/0039-the-page-is-plain-files-behind-cloudfront.md)
-40. [The page and the API share one address](docs/adr/0040-the-page-and-the-api-share-one-address.md)
-41. [The API only answers through the site](docs/adr/0041-the-api-only-answers-through-the-site.md)
-42. [A function adds the security headers](docs/adr/0042-a-function-adds-the-security-headers.md)
-43. [The page gets its types from the OpenAPI file](docs/adr/0043-the-page-gets-its-types-from-the-openapi-file.md)
-44. [The page asks again instead of waiting for a message](docs/adr/0044-the-page-asks-again-instead-of-waiting.md)
-45. [Every price is in dollars](docs/adr/0045-every-price-is-in-dollars.md)
-46. [A failed event is tried again after ten seconds](docs/adr/0046-a-failed-event-is-tried-again-after-ten-seconds.md)
-47. [Experiments use the real queue](docs/adr/0047-experiments-use-the-real-queue.md)
-48. [Everything is shown on the day it happened](docs/adr/0048-everything-is-shown-on-the-day-it-happened.md)
-49. [The page is written in Vue](docs/adr/0049-the-page-is-written-in-vue.md)
-50. [A broken endpoint can't hold back a payment](docs/adr/0050-a-broken-endpoint-cant-hold-back-a-payment.md)
-51. [The operator page reads its lists from one index](docs/adr/0051-the-operator-page-reads-its-lists-from-one-index.md)
-52. [Each role gets its own view of the operator page](docs/adr/0052-each-role-gets-its-own-view.md)
-53. [Operators log in on Cognito's page with a second factor](docs/adr/0053-operators-log-in-on-cognitos-page.md)
-54. [Production has its own AWS account](docs/adr/0054-production-has-its-own-aws-account.md)
-55. [Every environment shares one Stripe sandbox](docs/adr/0055-every-environment-shares-one-stripe-sandbox.md)
-56. [Questions have a queue of their own](docs/adr/0056-questions-have-a-queue-of-their-own.md)
-57. [The assistant gets every fact at once and has two tools](docs/adr/0057-the-assistant-gets-every-fact-at-once.md)
-58. [gpt-oss-120b answers the questions](docs/adr/0058-gpt-oss-120b-answers-the-questions.md)
-59. [Every answer is checked against the facts](docs/adr/0059-every-answer-is-checked-against-the-facts.md)
-60. [A person decides about every refund](docs/adr/0060-a-person-decides-about-every-refund.md)
-61. [The money for an answer is set aside first](docs/adr/0061-the-money-for-an-answer-is-set-aside-first.md)
-62. [The attack check of AWS is only a first filter](docs/adr/0062-the-attack-check-is-only-a-first-filter.md)
-63. [Pull requests ask the test questions](docs/adr/0063-pull-requests-ask-the-test-questions.md)
-64. [A release starts with a tenth of the traffic](docs/adr/0064-a-release-starts-with-a-tenth-of-the-traffic.md)
-65. [A canary visits like a customer](docs/adr/0065-a-canary-visits-like-a-customer.md)
-66. [A nightly comparison finds what the events missed](docs/adr/0066-a-nightly-comparison-finds-what-the-events-missed.md)
-67. [The objectives are counted in the logs](docs/adr/0067-the-objectives-are-counted-in-the-logs.md)
-68. [An alert means that the error budget is used too fast](docs/adr/0068-an-alert-means-that-the-error-budget-is-used-too-fast.md)
