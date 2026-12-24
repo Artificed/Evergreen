@@ -67,6 +67,8 @@ The webhook function answers 200 after the event is stored and queued, and 500 w
 
 The processor doesn't trust what is inside an event, only what Stripe says at that moment. An event counts as done in the same transaction that saves its result, and a version number refuses older results, so repeats and a wrong order don't change anything.
 
+Every log line names the event, the customer and the trace, so [one search](docs/runbooks/what-happened.md) shows everything that happened to a webhook in all functions.
+
 Every night, one more function compares each account with Stripe. It corrects what is different and sends an alert, because an event was missed or handled wrongly.
 
 ## What Evergreen promises
