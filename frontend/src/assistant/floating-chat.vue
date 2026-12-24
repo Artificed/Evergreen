@@ -31,10 +31,15 @@ watch(isChatOpen, () => {
         <ActionButton
           :class="{ invisible: isChatOpen }"
           class="fixed right-4 bottom-(--floor) mb-4 ring-4 ring-paper sm:right-6 sm:mb-6"
+          look="plain"
         >
-          Ask about your bill
-          <span v-if="unseen > 0" class="ml-2.5 rounded-button bg-paper px-1.5 text-ink">
-            {{ unseen }} new
+          <span>Ask <span class="max-sm:sr-only">about your bill</span></span>
+          {{ " " }}
+          <span
+            v-if="unseen > 0"
+            class="ml-2.5 rounded-button bg-ink px-1.5 text-paper max-sm:absolute max-sm:-top-3 max-sm:-right-2"
+          >
+            {{ unseen }} <span class="max-sm:sr-only">new</span>
           </span>
         </ActionButton>
       </DialogTrigger>

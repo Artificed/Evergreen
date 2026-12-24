@@ -59,7 +59,7 @@ describe("the chat in the corner", () => {
     const { api } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
     expect(await launcher()).toBeVisible();
     await waitFor(() => expect(askedFor(api, "GET /v1/assistant/questions")).toHaveLength(1));
-    expect(await screen.findByText("1 new")).toBeVisible();
+    expect(await button("Ask about your bill 1 new")).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(askedFor(api, PRICE)).toEqual([]);
   });

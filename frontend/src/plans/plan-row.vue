@@ -39,7 +39,9 @@ defineExpose({ focus: () => moveTo(heading.value) });
         </h3>
         <p class="mt-0.5 text-soft">{{ included }}</p>
       </div>
-      <div class="flex flex-wrap items-center gap-3 empty:hidden"><slot name="controls" /></div>
+      <div class="flex gap-3 empty:hidden max-sm:flex-col max-sm:items-start sm:items-center">
+        <slot name="controls" />
+      </div>
     </div>
     <slot />
   </li>

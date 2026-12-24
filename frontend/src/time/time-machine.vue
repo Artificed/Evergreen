@@ -60,7 +60,6 @@ const jumps = computed(() => {
         :key="skip"
         :busy="time.running === skip"
         :disabled="isBusy"
-        class="max-sm:grow"
         @click="time.start(skip)"
       >
         {{ label }}

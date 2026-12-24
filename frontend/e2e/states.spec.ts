@@ -1,4 +1,4 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { describeAccount } from "../src/account/describe-account";
 import {
   forPerson,
@@ -89,6 +89,15 @@ const STATES = {
     questions: Array.from({ length: 10 }, (_, index) => makeQuestion({ id: `question-${index}` })),
   },
 };
+
+async function expectNoButtonUnderChat(page: Page) {
+  const chat = await chatButton(page).evaluate((button) => button.getBoundingClientRect().left);
+  const others = page.getByRole("main").getByRole("button");
+  const edges = await others.evaluateAll((buttons) =>
+    buttons.map((button) => button.getBoundingClientRect().right),
+  );
+  expect(Math.max(...edges)).toBeLessThan(chat);
+}
 
 for (const [name, state] of Object.entries(STATES)) {
   test(`${name} fits the screen and is accessible`, async ({ api, page }) => {
@@ -215,6 +224,24 @@ for (const { address, name, state, title, ...visitor } of OPERATOR_PAGES) {
       await expectNoSidewaysScroll(page);
       await expectAccessible(page);
     });
+  });
+}
+
+for (const width of [360, 430]) {
+  test(`the chat covers no other button on a phone of ${width} pixels`, async ({ api, page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    for (const name of ["a new account", "a paid plan", "a late payment"] as const) {
+      Object.assign(api, STATES[name]);
+      await page.goto("/account");
+      await expect(page.locator("[aria-busy]")).toHaveCount(0);
+      await expectNoButtonUnderChat(page);
+    }
+    Object.assign(api, STATES["a paid plan"]);
+    api.give("POST /v1/subscription/preview", PREVIEW);
+    await page.goto("/account/plan");
+    await page.getByRole("button", { name: "Change to Team" }).click();
+    await expect(page.getByRole("button", { name: "Go back" })).toBeVisible();
+    await expectNoButtonUnderChat(page);
   });
 }
 
