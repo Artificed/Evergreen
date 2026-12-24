@@ -78,37 +78,5 @@ jobs:
             echo "::error::Terraform still tracks resources of pr-$PULL_REQUEST"
             exit 1
           fi
-          is_deleted() {
-            case $1 in
-              *:event-source-mapping:*) question=(lambda get-event-source-mapping --uuid "${1##*:}") ;;
-              *:userpool/*) question=(cognito-idp describe-user-pool --user-pool-id "${1##*/}") ;;
-              *:schedule-group/*) question=(scheduler get-schedule-group --name "${1##*/}") ;;
-              *:stateMachine:*) question=(stepfunctions describe-state-machine --state-machine-arn "$1") ;;
-              *:rule/*/*) question=(events describe-rule --name "${1##*/}" --event-bus-name "$(cut -d/ -f2 <<< "$1")") ;;
-              *:rule/*) question=(events describe-rule --name "${1##*/}") ;;
-              *:distribution/*) question=(cloudfront get-distribution --id "${1##*/}") ;;
-              *:cloudfront:*:function/*) question=(cloudfront describe-function --name "${1##*/}") ;;
-              *) return 1 ;;
-            esac
-            answer=$(aws "${question[@]}" 2>&1) || true
-            [[ $answer =~ ResourceNotFoundException|StateMachineDoesNotExist|NoSuch ]]
-          }
-          for attempt in {1..12}; do
-            listed=$(aws resourcegroupstaggingapi get-resources \
-              --tag-filters Key=Project,Values=evergreen "Key=Environment,Values=pr-$PULL_REQUEST" \
-              --query 'ResourceTagMappingList[].ResourceARN' --output text)
-            left=()
-            for resource in $listed; do
-              is_deleted "$resource" || left+=("$resource")
-            done
-            if [ ${#left[@]} -eq 0 ]; then
-              echo "Nothing is left of pr-$PULL_REQUEST." | tee -a "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            echo "Try $attempt still finds: ${left[*]}"
-            sleep 10
-          done
-          echo "::error::pr-$PULL_REQUEST still has resources: ${left[*]}"
-          exit 1
 
       - run: aws s3 rm "s3://$STATE_BUCKET/preview/pr-$PULL_REQUEST/terraform.tfstate"

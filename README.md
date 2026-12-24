@@ -246,13 +246,13 @@ Docker is the only thing to install.
 | `docker compose run --rm evals` | Asks the assistant all test questions with the real model at Bedrock, which costs about 5 cents, and shows what it got wrong |
 | `docker compose run --rm histories` | Sends the events of 10,000 random subscriptions in a random order with repeats and compares the access, and does the same with 10,000 late payments and their emails |
 | `docker compose run --rm build` | Builds the Lambda packages and the page into `dist/` |
-| `docker compose run --rm create-catalog` | Creates the plans and the customer portal in a Stripe sandbox |
-| `docker compose run --rm save-stripe-key` | Saves a Stripe key for the processor, the API or the refunder of an environment |
-| `docker compose run --rm connect-stripe` | Connects a Stripe sandbox to an environment, and disconnects it with `--remove` |
-| `docker compose run --rm create-operator` | Makes a login for the operator page of an environment |
-| `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
-| `docker compose run --rm try-again` | Tries emails, refunds and steps of late payments again that failed |
-| `docker compose run --rm copy-back` | Copies rows back that an environment has lost, from a restored table |
+| `docker compose run --rm script create_catalog` | Creates the plans and the customer portal in a Stripe sandbox |
+| `docker compose run --rm script save_stripe_key` | Saves a Stripe key for the processor, the API or the refunder of an environment |
+| `docker compose run --rm script connect_stripe` | Connects a Stripe sandbox to an environment, and disconnects it with `--remove` |
+| `docker compose run --rm script create_operator` | Makes a login for the operator page of an environment |
+| `docker compose run --rm script republish_messages` | Sends messages again that couldn't be published |
+| `docker compose run --rm script retry_failures` | Tries emails, refunds and steps of late payments again that failed |
+| `docker compose run --rm script restore_rows` | Copies rows back that an environment has lost, from a restored table |
 
 [Setup](docs/setup.md) explains the commands for Stripe, for operators and for the test questions, and [the page about alerts](docs/alerts.md) explains the last three.
 

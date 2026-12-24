@@ -10,7 +10,7 @@ from botocore.exceptions import ClientError
 from botocore.stub import Stubber
 from moto import mock_aws
 
-import try_again
+import retry_failures
 
 ACCOUNT = "us-east-1:123456789012"
 MESSAGE = {"source": "evergreen.billing", "detail": {"id": "evt_1", "customer_id": "customer-1"}}
@@ -64,7 +64,7 @@ def aws(monkeypatch: pytest.MonkeyPatch) -> Iterator[Aws]:
         }
         queue = clients["sqs"].create_queue(QueueName="evergreen-test-failures")["QueueUrl"]
         monkeypatch.setattr(boto3, "client", clients.__getitem__)
-        monkeypatch.setattr(sys, "argv", ["try_again.py", "test"])
+        monkeypatch.setattr(sys, "argv", ["retry_failures.py", "test"])
         with Stubber(clients["lambda"]) as functions, Stubber(clients["stepfunctions"]) as flows:
             yield Aws(functions, flows, clients["sqs"], queue)
             functions.assert_no_pending_responses()
@@ -98,7 +98,7 @@ def test_everything_that_failed_is_tried_again(
         "redrive_execution", {"redriveDate": 1_798_000_000}, {"executionArn": EXECUTION}
     )
 
-    try_again.main()
+    retry_failures.main()
 
     assert capsys.readouterr().out.splitlines() == [
         "evergreen-test-notifier gets evt_1 again.",
@@ -116,7 +116,7 @@ def test_a_workflow_that_already_runs_again_is_left_alone(
     aws.fail(ENDED)
     aws.workflows.add_client_error("redrive_execution", "ExecutionNotRedrivable")
 
-    try_again.main()
+    retry_failures.main()
 
     assert "The workflow of in_1 already runs again or is too old." in capsys.readouterr().out
     assert aws.left() == 0
@@ -127,13 +127,13 @@ def test_a_failure_stays_in_the_queue_when_it_can_not_be_tried_again(aws: Aws) -
     aws.functions.add_client_error("invoke", "AccessDeniedException")
 
     with pytest.raises(ClientError):
-        try_again.main()
+        retry_failures.main()
 
     assert aws.left() == 1
 
 
 @pytest.mark.usefixtures("aws")
 def test_an_empty_queue_needs_nothing(capsys: pytest.CaptureFixture[str]) -> None:
-    try_again.main()
+    retry_failures.main()
 
     assert "0 failures were in the queue." in capsys.readouterr().out

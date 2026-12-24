@@ -10,7 +10,7 @@ from saved_customers import DAY, NOW, make_customer, make_subscription, save, se
 from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table
 
-import copy_back
+import restore_rows
 from evergreen.adapters.table_rows import to_row
 from evergreen.domain.invoices import InvoiceStatus
 
@@ -25,7 +25,7 @@ def rows_of(table: str) -> Rows:
 
 
 def lose(rows: Rows, *kinds: str) -> Rows:
-    lost = {name: row for name, row in rows.items() if copy_back.kind(row) in kinds}
+    lost = {name: row for name, row in rows.items() if restore_rows.kind(row) in kinds}
     for row in lost.values():
         key: Any = {"pk": row["pk"], "sk": row["sk"]}
         boto3.client("dynamodb").delete_item(TableName=TABLE, Key=key)
@@ -33,8 +33,8 @@ def lose(rows: Rows, *kinds: str) -> Rows:
 
 
 def run(monkeypatch: pytest.MonkeyPatch, *more: str) -> None:
-    monkeypatch.setattr(sys, "argv", ["copy_back.py", "test", COPY, *more])
-    copy_back.main()
+    monkeypatch.setattr(sys, "argv", ["restore_rows.py", "test", COPY, *more])
+    restore_rows.main()
 
 
 @pytest.fixture
@@ -99,14 +99,14 @@ def test_a_row_that_was_saved_again_in_the_meantime_stays(
 ) -> None:
     [name] = lose(before, "INBOX")
     newer = before[name] | to_row({"subject": "Newer"})
-    find = copy_back.missing_rows
+    find = restore_rows.missing_rows
 
     def find_and_save(*known: Any) -> Any:  # noqa: ANN401
         found = find(*known)
         boto3.client("dynamodb").put_item(TableName=TABLE, Item=newer)
         return found
 
-    monkeypatch.setattr(copy_back, "missing_rows", find_and_save)
+    monkeypatch.setattr(restore_rows, "missing_rows", find_and_save)
 
     run(monkeypatch, "--write")
 

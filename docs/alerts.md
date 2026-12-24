@@ -22,7 +22,7 @@ Visitors most likely can't use the site. A small function tries it every 15 minu
 | `The session of a new demo account is already over` | Visitors get logged out |
 | `POST /webhooks/stripe answered with` | Stripe's events aren't accepted |
 | `An event wasn't applied within 60 seconds` | Events wait in the queue, or they fail |
-| `Stripe's event about the skipped day wasn't applied` | Stripe's events don't arrive. The page of the endpoint in Stripe's Dashboard shows the answers it got, and `connect-stripe` in [Setup](setup.md#3-stripe) makes a new endpoint |
+| `Stripe's event about the skipped day wasn't applied` | Stripe's events don't arrive. The page of the endpoint in Stripe's Dashboard shows the answers it got, and `connect_stripe` in [Setup](setup.md#3-stripe) makes a new endpoint |
 | `A free account can use something that only paid plans have` | The rules for the access are wrong, so [go back to the release before](#rollout) first |
 
 When there is no error, the function didn't run. This has to say `ENABLED`:
@@ -91,7 +91,7 @@ After a fix, this tries everything in the queue again, and nothing happens twice
 
 ```sh
 eval "$(aws configure export-credentials --format env)"
-docker compose run --rm try-again staging
+docker compose run --rm script retry_failures staging
 ```
 
 When Stripe answered with a 500, a refund has to wait for the next full hour, because Stripe repeats its last answer until then.
@@ -104,7 +104,7 @@ After a fix, this sends the messages again. A message that arrives twice changes
 
 ```sh
 eval "$(aws configure export-credentials --format env)"
-docker compose run --rm publish-again staging
+docker compose run --rm script republish_messages staging
 ```
 
 ## reconciler
@@ -233,9 +233,9 @@ A secret that was in a commit, a log or a chat has leaked, also when it was dele
 
 | Secret | How to replace it |
 | --- | --- |
-| A Stripe key | **Rotate key** on [the page with the keys](https://dashboard.stripe.com/test/apikeys), with **Now** as the end of the old one. Then `save-stripe-key` in [Setup](setup.md#3-stripe), for every environment that uses the key |
-| The signing secret of the webhooks | `connect-stripe` in [Setup](setup.md#3-stripe) makes a new one |
-| The login of an operator | `create-operator` in [Setup](setup.md#4-an-operator) with `--replace` |
+| A Stripe key | **Rotate key** on [the page with the keys](https://dashboard.stripe.com/test/apikeys), with **Now** as the end of the old one. Then `save_stripe_key` in [Setup](setup.md#3-stripe), for every environment that uses the key |
+| The signing secret of the webhooks | `connect_stripe` in [Setup](setup.md#3-stripe) makes a new one |
+| The login of an operator | `create_operator` in [Setup](setup.md#4-an-operator) with `--replace` |
 | The secret between CloudFront and the API | Raise `origin_secret_version` for the module in `infrastructure/environments/staging/main.tf`, or add it with a 2, and release it. The Terraform state has the next one too, so do it twice when somebody has read the state |
 | The secret for the visitors' addresses | Raise `value_wo_version` of `visitor_secret` in `infrastructure/bootstrap/secrets.tf` and apply it |
 
@@ -259,7 +259,7 @@ aws dynamodb restore-table-to-point-in-time --source-table-name evergreen-stagin
 aws dynamodb wait table-exists --table-name evergreen-staging-app-restored
 
 eval "$(aws configure export-credentials --format env)"
-docker compose run --rm copy-back staging evergreen-staging-app-restored
+docker compose run --rm script restore_rows staging evergreen-staging-app-restored
 ```
 
 The last command counts the rows that only the copy has, and with `--write` at the end it brings them back. It never changes a row that is still there. Start `reconciler` once more after that, because the copy is older than what Stripe has now, and delete the copy:
