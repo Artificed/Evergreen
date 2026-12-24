@@ -70,8 +70,9 @@ An event is missing on that page when it stopped the whole function every time. 
 The function that applies Stripe's events has stopped before it was done, three times within 15 minutes. It ran out of time or memory, or it couldn't start. The events that it was working on come back every 3 minutes and stop it again, so fix the cause soon. This shows the last thing that each of these runs did, in the log group `/aws/lambda/evergreen-staging-processor`:
 
 ```text
-filter message = "Ran out of time" or type = "platform.report" and record.status != "success"
-| display @timestamp, event_id, event_type, record.status, record.errorType, record.metrics.maxMemoryUsedMB
+filter message = "Ran out of time" or ispresent(errorType)
+    or (type = "platform.report" and record.status != "success")
+| display @timestamp, event_id, errorType, errorMessage, record.status, record.errorType, record.metrics.maxMemoryUsedMB
 ```
 
 ## failures
@@ -277,9 +278,12 @@ source=$(aws lambda list-event-source-mappings --function-name evergreen-staging
 aws lambda update-event-source-mapping --uuid "$source" --no-enabled
 
 backup=$(aws dynamodb list-backups --table-name evergreen-staging-app --backup-type SYSTEM \
-  --query 'BackupSummaries[-1].BackupArn' --output text)
+  --query 'sort_by(BackupSummaries, &BackupCreationDateTime)[-1].BackupArn' --output text)
 aws dynamodb restore-table-from-backup --target-table-name evergreen-staging-app --backup-arn "$backup"
 aws dynamodb wait table-exists --table-name evergreen-staging-app
+aws dynamodb update-table --table-name evergreen-staging-app --deletion-protection-enabled
 ```
 
-Then run the job in GitHub again that deployed the newest release. It turns on what a restored table doesn't have, like its stream, its backups and the protection against deleting it, and it starts the processor again. Start `reconciler` by hand after that, and send back [the events that have failed](#events-dead-letters).
+Then run the job in GitHub again that deployed the newest release. It turns on what a restored table doesn't have, like its stream and its backups, and it starts the processor again. Start `reconciler` by hand after that, and send back [the events that have failed](#events-dead-letters). One that fails again with `MissingEventError` came in during the last seconds before the table was deleted. The backup doesn't have it, and `reconciler` has already corrected its customer, so delete its message.
+
+It also works without a backup. Turn the processor off, run the job and start `reconciler`. The job makes an empty table, and `reconciler` fills it with every customer who has a subscription at Stripe. The timeline, the emails, the questions and the refunds are gone then, and so are the accounts without a subscription.
