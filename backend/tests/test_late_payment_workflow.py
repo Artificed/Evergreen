@@ -22,7 +22,7 @@ from workflows import (
     patterns,
 )
 
-from evergreen.adapters.eventbridge import EventBus
+from evergreen.adapters.eventbridge import EventBus, Message
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.domain import late_payments
 from evergreen.domain.customers import Customer
@@ -104,7 +104,7 @@ class World:
 
     def publish(self) -> bool:
         messages = self.table.outbox[self.published :]
-        self.bus.publish(messages)
+        self.bus.publish([Message(message) for message in messages])
         self.published += len(messages)
         for name, queue in self.queues.items():
             for event in heard(queue):

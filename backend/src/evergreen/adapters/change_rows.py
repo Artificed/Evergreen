@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -48,6 +49,11 @@ def outbox_key(moment: datetime, event_id: str) -> Row:
     return key(f"OUTBOX#{moment.astimezone(UTC).date()}", f"{sortable(moment)}#{event_id}")
 
 
+def trace_now() -> Record:
+    header = os.environ.get("_X_AMZN_TRACE_ID")
+    return {"trace": header} if header else {}
+
+
 def customer_row(
     customer: Customer, sort: str, record: Record, only_if: str = "", values: Record | None = None
 ) -> NewRow:
@@ -68,7 +74,8 @@ def change_rows(change: AnyChange) -> Iterator[NewRow]:
     yield customer_row(customer, "NOW#ACCESS", saved | access_record(after.access))
     yield customer_row(customer, f"TIMELINE#{moment}#{event_id}", record)
     kept_until = customer.expires_at or change.saved_at + KEEP_MESSAGES
-    yield NewRow(outbox_key(change.saved_at, event_id), {"message": record, **expiry(kept_until)})
+    message = {"message": record, **trace_now(), **expiry(kept_until)}
+    yield NewRow(outbox_key(change.saved_at, event_id), message)
 
 
 def invoice_rows(change: Change[StoredEvent] | Change[Correction]) -> Iterator[NewRow]:

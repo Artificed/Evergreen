@@ -6,7 +6,7 @@ from aws_lambda_powertools.utilities.data_classes import DynamoDBStreamEvent
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
-from evergreen.adapters.eventbridge import EventBus
+from evergreen.adapters.eventbridge import EventBus, Message
 from evergreen.entry import entry
 from evergreen.log import logger
 
@@ -16,11 +16,12 @@ bus = EventBus(boto3.client("events", config=FAIL_FAST), os.environ["EVENT_BUS_N
 @entry()
 def handler(event: dict[str, Any], _context: LambdaContext) -> dict[str, Any]:
     changes = [record.dynamodb for record in DynamoDBStreamEvent(event).records if record.dynamodb]
-    messages = [change.new_image["message"] for change in changes]
-    errors = bus.publish(messages)
+    rows = [change.new_image for change in changes]
+    errors = bus.publish([Message(row["message"], row.get("trace")) for row in rows])
 
     failures = []
-    for change, message, error in zip(changes, messages, errors, strict=True):
+    for change, row, error in zip(changes, rows, errors, strict=True):
+        message = row["message"]
         facts = {
             "event_id": message["id"],
             "customer_id": message["customer_id"],
