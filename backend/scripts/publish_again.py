@@ -36,7 +36,8 @@ def saved_between(
 def publish_again(dynamodb: DynamoDBClient, table: str, start: datetime, end: datetime) -> int:
     rows = list(saved_between(dynamodb, table, start, end))
     for row in rows:
-        new_key = outbox_key(datetime.now(UTC), row["message"]["M"]["id"]["S"])
+        event_id = row["sk"]["S"].split("#", 1)[1]
+        new_key = outbox_key(datetime.now(UTC), event_id)
         dynamodb.transact_write_items(
             TransactItems=[
                 {
