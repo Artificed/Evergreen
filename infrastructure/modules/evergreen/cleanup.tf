@@ -77,7 +77,7 @@ resource "aws_cloudwatch_metric_alarm" "cleanup" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = local.cleanup
-  alarm_description   = "The daily cleanup failed and so did both of its retries. Runbook: ${local.runbooks}/cleanup.md"
+  alarm_description   = "The daily cleanup failed and so did both of its retries. Runbook: ${local.alerts}#cleanup"
   namespace           = "AWS/Lambda"
   metric_name         = "Errors"
   statistic           = "Sum"

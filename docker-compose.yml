@@ -148,6 +148,17 @@ services:
       AWS_SESSION_TOKEN:
       AWS_DEFAULT_REGION: us-east-1
 
+  copy-back:
+    <<: *backend
+    profiles: [tools]
+    entrypoint: python scripts/copy_back.py
+    environment:
+      PYTHONPATH: src
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:
+      AWS_DEFAULT_REGION: us-east-1
+
   try-again:
     <<: *backend
     profiles: [tools]

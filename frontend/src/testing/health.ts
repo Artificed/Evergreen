@@ -36,7 +36,7 @@ export const makeAlarm = (name: string, changes: Partial<Alarm> = {}): Alarm => 
   state: "ok",
   since: minutesAgo(3_000),
   text: "Something is wrong.",
-  runbook: `https://github.com/Artificed/Evergreen/blob/main/docs/runbooks/${name}.md`,
+  runbook: `https://github.com/Artificed/Evergreen/blob/main/docs/alerts.md#${name}`,
   ...changes,
 });
 

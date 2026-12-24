@@ -14,7 +14,7 @@ locals {
 
     "Errors" = <<-QUERY
       filter level = "ERROR"
-      | fields @timestamp, function_name, release, message, exception_name, event_id, customer_id
+      | fields @timestamp, function_name, release, message, exception_name, errorMessage, event_id, customer_id
       | sort @timestamp desc
     QUERY
   }

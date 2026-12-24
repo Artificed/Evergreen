@@ -20,9 +20,9 @@ MODULE = Path(__file__).parents[2] / "infrastructure/modules/evergreen"
 LISTED_VALUES = json.loads((MODULE / "listed-values.json").read_text())
 
 
-def create_table() -> None:
+def create_table(name: str = TABLE) -> None:
     boto3.client("dynamodb").create_table(
-        TableName=TABLE,
+        TableName=name,
         BillingMode="PAY_PER_REQUEST",
         KeySchema=[
             {"AttributeName": "pk", "KeyType": "HASH"},

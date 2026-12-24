@@ -67,7 +67,7 @@ The webhook function answers 200 after the event is stored and queued, and 500 w
 
 The processor doesn't trust what is inside an event, only what Stripe says at that moment. An event counts as done in the same transaction that saves its result, and a version number refuses older results, so repeats and a wrong order don't change anything.
 
-Every log line names the event, the customer and the trace, so [one search](docs/runbooks/what-happened.md) shows everything that happened to a webhook in all functions.
+Every log line names the event, the customer and the trace, so [one search](docs/alerts.md) shows everything that happened to a webhook in all functions.
 
 Every night, one more function compares each account with Stripe. It corrects what is different and sends an alert, because an event was missed or handled wrongly.
 
@@ -83,7 +83,7 @@ Every night, one more function compares each account with Stripe. It corrects wh
 - An alert goes off when errors use up what 30 days allow too fast, and not for every single error.
 - [A page](https://d2icg8a9q5w7h4.cloudfront.net/operator/health) shows how well they were kept in the last 30 days, which alarms are on and what the nightly comparison found. A function saves these numbers every 15 minutes.
 - A dashboard for each environment shows them next to the queues, the functions, the alarms and the money that the assistant has used.
-- Every alert has a link to [its runbook](docs/runbooks).
+- Every alert email links to [what to do about it](docs/alerts.md).
 
 ## What happens when a payment fails
 
@@ -203,8 +203,9 @@ Docker is the only thing to install.
 | `docker compose run --rm create-operator` | Makes a login for the operator page of an environment |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
 | `docker compose run --rm try-again` | Tries emails, refunds and steps of late payments again that failed |
+| `docker compose run --rm copy-back` | Copies rows back that an environment has lost, from a restored table |
 
-[Setup](docs/setup.md) explains the commands for Stripe, for operators and for the test questions, and the last two are in the runbooks about [messages](docs/runbooks/unpublished-messages.md) and [failures](docs/runbooks/failures.md).
+[Setup](docs/setup.md) explains the commands for Stripe, for operators and for the test questions, and [the page about alerts](docs/alerts.md) explains the last three.
 
 ## Folders
 
@@ -216,10 +217,9 @@ Docker is the only thing to install.
 | `infrastructure/modules` | The Terraform modules that every environment shares |
 | `infrastructure/environments` | Preview, staging and production |
 | `tests/smoke` | Tests that run against a deployed environment |
-| `docs/data-model.md` | What the app asks the table, and the keys that answer it |
 | `docs/errors.md` | What each error of the API means |
 | `docs/evals.md` | How good the answers of the assistant are, and which ones were wrong |
-| `docs/runbooks` | What to do when an alert goes off, a release went back or a secret has leaked |
+| `docs/alerts.md` | What to do about each alert, and when Stripe is down, a secret has leaked or rows are missing |
 
 [Setup](docs/setup.md) explains how to run it on another GitHub repository and AWS account.
 
@@ -234,7 +234,7 @@ Docker is the only thing to install.
 | 100 duplicate webhooks | not measured yet |
 | Random orders tested by the property tests, and how many failed | 10,000 subscriptions and 10,000 late payments tested and 0 failed, on 22 December 2026 with `docker compose run --rm histories` |
 | Recovery time and data loss, for both drills | not measured yet |
-| Time to roll back a broken deploy | not measured yet |
+| Time to roll back a broken deploy | 24 seconds, with a typo that was released to staging on purpose on 24 December 2026. 1 of 27 requests in that time failed |
 | AI eval score, and attacks blocked | 561 of 570 normal questions right and 144 of 144 attacks blocked, on 24 December 2026, with every wrong answer in [the report](docs/evals.md) |
 | Average cost and time of one AI answer | $0.0005 and 1.2 seconds, from 86 answers on AWS on 24 December 2026 |
 | Monthly AWS cost while idle, from the real bill | not measured yet |
