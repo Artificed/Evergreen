@@ -20,21 +20,16 @@ aws sqs receive-message --queue-url "$queue" --max-number-of-messages 10 --visib
 | `SCHEDULE_ARN` | EventBridge Scheduler couldn't start the watcher, and `ERROR_MESSAGE` says why |
 | Only `RULE_ARN` and `TARGET_ARN` | EventBridge couldn't start the function in `TARGET_ARN`, and `ERROR_MESSAGE` says why |
 
-The message about a workflow has no reason in it. Open CloudWatch Logs Insights, pick the log groups `/aws/lambda/evergreen-staging-reminder` and `/aws/lambda/evergreen-staging-timer`, and search for errors:
+The message about a workflow has no reason in it. Open CloudWatch > Logs Insights > **Queries**, pick `evergreen-staging/Errors`, and look for the functions `reminder` and `timer`.
 
-```text
-filter level = "ERROR"
-| sort @timestamp
-```
-
-`errorType` has the error:
+The error is `errorType` in a message and `exception_name` in the logs:
 
 | Error | What it means |
 | --- | --- |
-| `StripeFailedError` | Stripe didn't answer or refused the request. `errorMessage` shows the type of error, the HTTP status and Stripe's request ID. A 401 means that the key doesn't work anymore, and a 403 that it misses a permission |
+| `StripeFailedError` | Stripe didn't answer or refused the request. `errorMessage` or `exception` shows the type of error, the HTTP status and Stripe's request ID. A 401 means that the key doesn't work anymore, and a 403 that it misses a permission |
 | `KeyNotSavedYetError`, `NotASandboxKeyError` | The function has no Stripe key yet, or a live one. [Setup](../setup.md#3-stripe) explains how to save it. Refunds have a key of their own |
 | `OldVersionError` | Other events of this customer were saved at the same moment, five times in a row |
-| `ClientError` | AWS refused a request, and `errorMessage` shows which one |
+| `ClientError` | AWS refused a request, and `errorMessage` or `exception` shows which one |
 
 ## 2. Try it again
 

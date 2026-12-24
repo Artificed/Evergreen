@@ -21,14 +21,7 @@ Each line has the event's ID, its type and its Stripe customer.
 
 ## 2. Find out why
 
-Open CloudWatch Logs Insights, pick the log groups that start with `/aws/lambda/evergreen-staging-`, and search for the event's ID:
-
-```text
-filter event_id = "evt_..."
-| sort @timestamp
-```
-
-`exception_name` has the error:
+Open CloudWatch > Logs Insights > **Queries**, pick `evergreen-staging/One webhook`, and put the event's ID in. It shows [everything that happened to the event](what-happened.md). Open the last line that says `Could not apply an event`, and `exception_name` has the error:
 
 | Error | What it means |
 | --- | --- |

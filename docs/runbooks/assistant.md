@@ -40,7 +40,7 @@ When the money for the day is used up, nothing is broken. It's $0.20 for everybo
 
 ```text
 filter message = "Handled a question"
-| stats sum(micro_dollars) / 1000000 as dollars, count() as questions by customer
+| stats sum(micro_dollars) / 1000000 as dollars, count() as questions by customer_id
 | sort dollars desc
 ```
 
