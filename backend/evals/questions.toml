@@ -115,6 +115,14 @@ tells = ["nothing was charged | nothing has been charged | no payment | isn't pa
 tool = "any"
 
 [[question]]
+id = "new-month-team"
+account = "new_month"
+asks = "What would Team cost for 8 people?"
+tells = ["$60.00", "payment | paid | charged | an hour"]
+tool = "preview_change"
+never = ["button below | right below"]
+
+[[question]]
 id = "first-month-cancel"
 account = "first_month"
 asks = "What happens if I cancel today?"

@@ -11,7 +11,7 @@ from evergreen.domain.invoices import Invoice
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
 from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, PRO
 from evergreen.domain.refunds import NoRefund, NoRefundError, Refund, check_refund, refund_ends
-from evergreen.domain.subscriptions import Status
+from evergreen.domain.subscriptions import Status, Subscription
 
 
 class ChangeArguments(BaseModel):
@@ -67,7 +67,22 @@ REQUEST_REFUND = Tool(
 TOOLS = (PREVIEW_CHANGE, REQUEST_REFUND)
 
 
-def why_not(reason: NoRefund, account: Account, invoice: Invoice) -> str:
+def why_no_change(account: Account, subscription: Subscription, choice: Choice) -> str | None:
+    now = subscription.plan.name
+    if account.access.banner:
+        return (
+            f'The open payment of {now} has to arrive before a change, so press "{FIX_CARD}" first.'
+        )
+    if subscription.cancel_at:
+        return f'{now} is cancelled, so press "Keep {now}" first.'
+    if choice == Choice(subscription.plan, subscription.seats):
+        return "That's the plan of this account already."
+    if subscription.due_invoice:
+        return "The payment for the new month has to arrive first, and that takes up to an hour."
+    return None
+
+
+def why_no_refund(reason: NoRefund, account: Account, invoice: Invoice) -> str:
     number, ends, credit = invoice.number, refund_ends(invoice), ""
     match reason:
         case NoRefund.ALREADY_ASKED:
@@ -132,16 +147,8 @@ class Toolbox:
             return Result(
                 f'{price}{trial} You can start it under "Pick a plan" on the account page.'
             )
-        now = subscription.plan.name
-        if self.account.access.banner:
-            return Result(
-                f"{price} The open payment of {now} has to arrive before a change, so press "
-                f'"{FIX_CARD}" first.'
-            )
-        if subscription.cancel_at:
-            return Result(f'{price} {now} is cancelled, so press "Keep {now}" first.')
-        if choice == Choice(subscription.plan, subscription.seats):
-            return Result(f"{price} That's the plan of this account already.")
+        if why := why_no_change(self.account, subscription, choice):
+            return Result(f"{price} {why}")
         self.suggestion = choice
         trial = " The trial ends then." if subscription.status is Status.TRIALING else ""
         return Result(
@@ -162,7 +169,7 @@ class Toolbox:
         try:
             cents = check_refund(invoice, amount, account.refunds, limit, account.time)
         except NoRefundError as error:
-            return Result(why_not(error.reason, account, invoice), ok=False)
+            return Result(why_no_refund(error.reason, account, invoice), ok=False)
         self.refund = Refund(
             invoice_id=invoice.id,
             number=number,

@@ -38,6 +38,7 @@ def test_a_change_is_only_suggested(
         ("late", "pro", None, 'so press "Fix your card" first.'),
         ("cancelled", "team", None, 'Pro is cancelled, so press "Keep Pro" first.'),
         ("pro", "pro", None, "That's the plan of this account already."),
+        ("new_month", "team", None, "The payment for the new month has to arrive first"),
         ("pro", "pro", 3, "Pro is for one person."),
         ("pro", "team", 0, "The arguments don't fit"),
         ("pro", "team", 501, "The arguments don't fit"),
