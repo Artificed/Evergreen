@@ -28,14 +28,14 @@ jobs:
         run: |
           changed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/files" --jq '.[].filename')
           assistant=no
-          if grep -E "$THAT_MATTER" <<< "$changed"; then
+          if grep -E "$PATHS" <<< "$changed"; then
             assistant=yes
           fi
           echo "assistant=$assistant" | tee -a "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
-          THAT_MATTER: ^backend/(evals|src/evergreen/(assistant|domain))/|/adapters/bedrock\.py$|/evergreen/assistant\.tf$|/workflows/evals\.yml$
+          PATHS: ^backend/(evals|src/evergreen/(assistant|domain))/|/adapters/bedrock\.py$|/evergreen/assistant\.tf$|/workflows/evals\.yml$
 
   evals:
     needs: find-changes
