@@ -8,7 +8,7 @@ from random import Random
 from typing import Any
 
 from fake_workflow import OWNER, Schedules, Waits, Workflows
-from hypothesis import event, given
+from hypothesis import event, example, given
 from hypothesis import strategies as st
 from memory_store import MemoryStore
 from moto.events.models import EventPattern
@@ -248,7 +248,7 @@ def check_emails(world: World, invoice: Invoice, ended_at: datetime | None) -> N
         due = invoice.finalized_at + COMES_AFTER[step]
         assert due <= world.stripe.time
         if world.stripe.on_a_test_clock:
-            assert late_until is None or due < late_until
+            assert late_until is None or due <= late_until
             assert world.memory.own_events[f"late_payment_{step}_{invoice.id}"].at == due
     if steps[len(sent) :] == ["paid"]:
         assert invoice.status is InvoiceStatus.PAID
@@ -263,6 +263,15 @@ def check_failing_card(world: World) -> None:
     assert (card.id if card else None) == still_used
 
 
+PAID_IN_THE_SECOND_OF_THE_EMAIL = [
+    "start a trial",
+    BUTTON,
+    "skip a month",
+    "start a trial",
+    "skip an hour",
+    "skip a week",
+    "use a card that works",
+]
 WHILE_LATE = ("skip a day", "skip a week", "use a card that works", "pay", BUTTON) * 4
 histories = st.builds(
     lambda first, before, late, after: [first, *before, *late, *after],
@@ -273,6 +282,7 @@ histories = st.builds(
 )
 
 
+@example(history=PAID_IN_THE_SECOND_OF_THE_EMAIL, clock_id=CLOCK, random=Random(0))  # noqa: S311
 @given(
     history=histories,
     clock_id=st.sampled_from([None, CLOCK]),
