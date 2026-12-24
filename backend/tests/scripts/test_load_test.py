@@ -38,7 +38,7 @@ from evergreen.time_left import TimeLeft
 
 ADDRESS = "https://fake-stripe.example.com"
 DEAD = "evergreen-test-events-dead-letters.fifo"
-EVENTS = Path(__file__).parents[2] / "tests/load/events.json"
+EVENTS = Path(__file__).parents[3] / "tests/load/events.json"
 QUEUE = "evergreen-test-events.fifo"
 RUN = int(NOW.timestamp()) // 60
 SECRET = "whsec_only_for_tests_3mBd"  # noqa: S105

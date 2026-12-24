@@ -10,7 +10,7 @@ from evergreen.api.auth import Role
 from evergreen.api.errors import DOCS, KINDS
 from evergreen.domain.refusals import Refusal
 
-ERRORS = Path(__file__).parents[2] / "docs" / "errors.md"
+ERRORS = Path(__file__).parents[3] / "docs" / "errors.md"
 
 
 def test_version_says_which_environment_and_release_answered(api: Api) -> None:
