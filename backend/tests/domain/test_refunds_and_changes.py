@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
-from evergreen.domain.invoices import Invoice, InvoiceStatus, Line
+from evergreen.domain.invoices import PLAN_CHANGE, Invoice, InvoiceStatus, Line
 from evergreen.domain.refunds import (
     Refund,
     RefundState,
@@ -15,6 +15,8 @@ from evergreen.domain.refunds import (
 
 START = datetime(2027, 1, 1, tzinfo=UTC)
 MONTH = timedelta(days=30)
+DRAFT_LASTS = timedelta(hours=1)
+SMALLEST_PAYMENT = 50
 PRICES = (1000, 3000, 6000, 30_000)
 
 
@@ -24,6 +26,7 @@ class History:
     invoices: list[Invoice] = field(default_factory=list)
     refunds: list[Refund] = field(default_factory=list)
     month_starts: datetime = START
+    charged_at: datetime | None = None
     now: datetime = START
     used: float = 0
     rounding: int = 1
@@ -37,6 +40,7 @@ class History:
     def bill(self, *amounts: int) -> None:
         total = sum(amounts)
         due = max(total - credit_left(self.invoices), 0)
+        due = due if due >= SMALLEST_PAYMENT else 0
         number = len(self.invoices) + 1
         invoice = Invoice(
             id=f"in_{number}",
@@ -45,7 +49,7 @@ class History:
             status=InvoiceStatus.PAID,
             unpaid=False,
             finalized_at=self.now,
-            reason="subscription_update",
+            reason=PLAN_CHANGE,
             currency="usd",
             total=total,
             amount_due=due,
@@ -57,17 +61,25 @@ class History:
 
     def wait(self, duration: timedelta) -> None:
         until = self.now + duration
-        while until >= self.month_starts + MONTH:
-            self.use(self.month_starts + MONTH)
-            self.month_starts = self.now
-            self.bill(self.price)
+        while (step := self.charged_at or self.month_starts + MONTH) <= until:
+            self.use(step)
+            if self.charged_at:
+                self.charged_at = None
+                self.bill(self.price)
+            else:
+                self.month_starts, self.charged_at = step, step + DRAFT_LASTS
         self.use(until)
+
+    def wait_for_the_next_month(self, more: timedelta) -> None:
+        self.wait(max(self.month_starts + MONTH + more - self.now, timedelta()))
 
     def use(self, until: datetime) -> None:
         self.used += self.price * ((until - self.now) / MONTH)
         self.now = until
 
     def change(self, price: int) -> None:
+        if self.charged_at:
+            return
         unused, rest = self.rest_of_the_month(self.price), self.rest_of_the_month(price)
         month = [each for each in self.invoices if each.finalized_at >= self.month_starts]
         self.bill(-unused, rest, already_refunded(unused, month, self.refunds))
@@ -91,6 +103,10 @@ class History:
 
 steps = st.one_of(
     st.builds(lambda hours: ("wait", timedelta(hours=hours)), st.integers(1, 24 * 40)),
+    st.builds(
+        lambda minutes: ("wait_for_the_next_month", timedelta(minutes=minutes)),
+        st.integers(-24 * 60, 90),
+    ),
     st.builds(lambda price: ("change", price), st.sampled_from(PRICES)),
     st.builds(
         lambda place, share: ("refund", place, share),
