@@ -213,8 +213,8 @@ class Api:
     def log(self) -> list[dict[str, Any]]:
         return [json.loads(line) for line in self.output.getvalue().splitlines()]
 
-    def send(self, call: Call) -> Answer:
-        answer = self.module.handler(call.event, context())
+    def send(self, call: Call, run: Any = None) -> Answer:  # noqa: ANN401
+        answer = self.module.handler(call.event, run or context())
         return Answer(
             answer["statusCode"],
             answer["headers"],

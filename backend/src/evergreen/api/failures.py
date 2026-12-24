@@ -18,6 +18,7 @@ from evergreen.api.errors import Problem, answer
 from evergreen.domain.demo import DemoLimitError
 from evergreen.domain.refusals import RefusedError
 from evergreen.log import log_failure, logger
+from evergreen.time_left import OutOfTimeError
 
 
 def field_errors(error: RequestValidationError) -> list[dict[str, str]]:
@@ -38,6 +39,7 @@ KNOWN: dict[type[Exception], tuple[str, str | None]] = {
         "Stripe is still busy with this customer. Try again in a few seconds.",
     ),
     StripeDownError: ("billing-unavailable", None),
+    OutOfTimeError: ("billing-unavailable", None),
 }
 
 
