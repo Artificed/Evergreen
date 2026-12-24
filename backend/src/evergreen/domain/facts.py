@@ -273,6 +273,15 @@ def about_payment(account: Account, invoice: Invoice) -> str:
     return f"{dollars(invoice.amount_paid)} paid{when}{rest}"
 
 
+def look_the_same(paid: Iterable[Invoice]) -> bool:
+    kept = [
+        (day(invoice.finalized_at), invoice.amount_paid, invoice.lines)
+        for invoice in paid
+        if still_paid(invoice)
+    ]
+    return len(set(kept)) < len(kept)
+
+
 def about_payments(account: Account) -> Iterator[str]:
     paid = [invoice for invoice in account.invoices if invoice.amount_paid]
     if not paid:
@@ -285,7 +294,9 @@ def about_payments(account: Account) -> Iterator[str]:
     total = dollars(sum(invoice.amount_paid for invoice in paid))
     back = f", and {dollars(returned)} of it was given back" if returned else ""
     yield f"All payments so far are {total} in total{back}."
-    if len(paid) > 1:
+    if look_the_same(paid):
+        yield "Two payments look the same, so a person should check them."
+    elif len(paid) > 1:
         yield "Every payment has its own invoice for its own reason, so nothing was paid twice."
 
 

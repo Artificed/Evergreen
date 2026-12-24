@@ -212,6 +212,21 @@ def test_a_month_that_started_is_charged_after_a_cancellation_too() -> None:
     ) in told
 
 
+def test_two_payments_that_look_the_same_are_for_a_person() -> None:
+    account = ACCOUNTS["pro"]
+    newest = account.invoices[0]
+    again = replace(newest, id="in_again", number="OAKTR9P2-0005")
+    twice = facts(replace(account, invoices=(again, *account.invoices)))
+    assert "Two payments look the same, so a person should check them." in twice
+    assert "nothing was paid twice" not in twice
+
+    given_back = replace(again, refunded=again.amount_paid)
+    with_credit = replace(again, amount_due=500, amount_paid=500)
+    for other in (given_back, with_credit):
+        told = facts(replace(account, invoices=(other, *account.invoices)))
+        assert "nothing was paid twice" in told
+
+
 def test_a_credit_that_pays_for_more_than_a_year() -> None:
     account = ACCOUNTS["credit"]
     change, payment = account.invoices
