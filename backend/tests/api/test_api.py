@@ -80,6 +80,22 @@ def test_every_operation_has_a_tag_and_a_summary_of_its_own() -> None:
             assert operation["summary"] != operation["operationId"].replace("_", " ").title()
 
 
+def test_an_error_looks_like_the_problem_in_the_openapi_file(api: Api) -> None:
+    document = app.openapi()
+    problem = document["components"]["schemas"]["Problem"]
+    described = {
+        operation["responses"]["default"]["content"]["application/problem+json"]["schema"]["$ref"]
+        for operations in document["paths"].values()
+        for operation in operations.values()
+    }
+
+    answer = api.call("GET", "/v1/me")
+
+    assert described == {"#/components/schemas/Problem"}
+    assert answer.body.keys() == set(problem["required"])
+    assert answer.body["type"] in problem["properties"]["type"]["enum"]
+
+
 def test_every_post_that_must_not_happen_twice_accepts_an_idempotency_key() -> None:
     safe_to_repeat = {
         "ask_a_person",

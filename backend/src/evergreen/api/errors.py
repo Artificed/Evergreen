@@ -7,34 +7,6 @@ from fastapi.responses import JSONResponse
 
 DOCS = "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md"
 
-TEXT = {"type": "string"}
-OPENAPI: dict[str, Any] = {
-    "description": "What went wrong, in the format of RFC 9457",
-    "content": {
-        "application/problem+json": {
-            "schema": {
-                "type": "object",
-                "required": ["type", "title", "status", "detail", "request_id"],
-                "properties": {
-                    "type": {"type": "string", "format": "uri"},
-                    "title": TEXT,
-                    "status": {"type": "integer"},
-                    "detail": TEXT,
-                    "request_id": TEXT,
-                    "errors": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "required": ["field", "message"],
-                            "properties": {"field": TEXT, "message": TEXT},
-                        },
-                    },
-                },
-            }
-        }
-    },
-}
-
 
 @dataclass(frozen=True, slots=True)
 class Kind:
@@ -214,6 +186,33 @@ KINDS = {
         "The API doesn't answer at this address",
         "Send the request to the same path at the address of the page.",
     ),
+}
+
+
+TEXT = {"type": "string"}
+PROBLEM_SCHEMA: dict[str, Any] = {
+    "title": "Problem",
+    "type": "object",
+    "required": ["type", "title", "status", "detail", "request_id"],
+    "properties": {
+        "type": {"type": "string", "enum": [f"{DOCS}#{name}" for name in KINDS]},
+        "title": TEXT,
+        "status": {"type": "integer"},
+        "detail": TEXT,
+        "request_id": TEXT,
+        "errors": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["field", "message"],
+                "properties": {"field": TEXT, "message": TEXT},
+            },
+        },
+    },
+}
+PROBLEM_RESPONSE: dict[str, Any] = {
+    "description": "What went wrong, in the format of RFC 9457",
+    "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
 }
 
 
