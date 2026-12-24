@@ -152,7 +152,7 @@ describe("the account", () => {
     const step = within(reminder.closest("article") as HTMLElement);
     expect(step.getByText("late_payment.reminder")).toBeVisible();
     expect(step.getByText(/^The account becomes read only 7 days after/)).toBeVisible();
-    expect(step.queryByText("Changed")).not.toBeInTheDocument();
+    expect(step.queryByText("Changes")).not.toBeInTheDocument();
     const subject = await screen.findByText("Your payment is still open");
     const email = within(subject.closest("li") as HTMLElement).getByText(
       /^We still couldn't charge/,
@@ -171,7 +171,7 @@ describe("the account", () => {
     expect(step.getByText("Evergreen ran")).toBeVisible();
     expect(step.getByText("reconciliation.corrected")).toBeVisible();
     expect(step.queryByText("Stripe sent")).not.toBeInTheDocument();
-    expect(step.queryByText("Changed")).not.toBeInTheDocument();
+    expect(step.queryByText("Changes")).not.toBeInTheDocument();
   });
 
   it.each([

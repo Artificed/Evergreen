@@ -14,7 +14,7 @@ const isOwn = computed(() => entry.event.source !== "stripe");
 const anchor = computed(() => (summary.hasEmail && hasInbox ? emailAnchor(entry.id) : null));
 
 const changes = computed(() =>
-  summary.changes.length > 0 || isOwn.value ? summary.changes : ["Nothing"],
+  summary.changes.length > 0 || isOwn.value ? summary.changes : ["No change"],
 );
 
 function unfold(id: string) {
@@ -50,7 +50,7 @@ function unfold(id: string) {
         </dd>
       </div>
       <div v-if="changes.length > 0">
-        <dt class="text-soft lg:sr-only">Changed</dt>
+        <dt class="text-soft lg:sr-only">Changes</dt>
         <dd v-for="change in changes" :key="change">{{ change }}</dd>
       </div>
     </dl>
