@@ -157,7 +157,7 @@ test("asks for a refund, approves it and gets the money back", async ({ api, pag
   await page.getByRole("button", { name: "Give $10.00 back" }).click();
   await expect(page.getByText(/^You approved the refund\./)).toBeInViewport();
   await page.getByRole("link", { name: "Your account" }).click();
-  await expect(page.getByText(/Stripe is sending the money back\.$/)).toBeVisible();
+  await expect(page.getByText(/^Approved on .* on its way back\.$/)).toBeVisible();
 
   Object.assign(api, {
     me: onPro({ version: 9 }),
@@ -165,7 +165,7 @@ test("asks for a refund, approves it and gets the money back", async ({ api, pag
     invoices: refundedInvoices,
     questions: [wantsRefund({ ...decided, state: "refunded" })],
   });
-  await expect(page.getByText(/, and the money went back to your card\.$/)).toBeVisible();
+  await expect(page.getByText(/^Approved on .* went back to your card\.$/)).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("cell", { name: "Refunded", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "$10.00 went back to the card" })).toBeVisible();

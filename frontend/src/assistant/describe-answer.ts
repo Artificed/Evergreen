@@ -19,9 +19,9 @@ export function describeAnswer({ answer, state }: Question): string {
     return "I can only help with questions about your plan, invoices and payments.";
   }
   if (state === "no_budget") {
-    return "The assistant has used up its budget for today and is back tomorrow. A person can still answer this.";
+    return "The assistant has used up its budget for today and is back tomorrow.";
   }
-  return answer ?? "The assistant couldn't answer this. Try it again in a moment, or ask a person.";
+  return answer ?? "The assistant couldn't answer this. Try it again in a moment.";
 }
 
 export function whyNoAnswer({ state }: Question): string {
@@ -44,12 +44,12 @@ export function describeRefund({ decided_at, state }: Refund): string {
   const day = decided_at ? ` on ${formatDay(decided_at)}` : "";
   switch (state) {
     case "waiting":
-      return "A person has to approve it first.";
+      return "Waiting for approval.";
     case "approved":
-      return `A person approved it${day}. Stripe is sending the money back.`;
+      return `Approved${day}. The money is on its way back.`;
     case "refunded":
-      return `A person approved it${day}, and the money went back to your card.`;
+      return `Approved${day}. The money went back to your card.`;
     case "rejected":
-      return `A person rejected it${day}.`;
+      return `Rejected${day}.`;
   }
 }

@@ -316,8 +316,8 @@ describe("an answer about a refund", () => {
       invoices: paidInvoices,
       questions: [wantsRefund({ ...decided, state: "approved" })],
     });
-    expect(await screen.findByText(/Stripe is sending the money back\.$/)).toBeVisible();
-    expect(screen.getByText("They wrote: “Sorry about that.”")).toBeVisible();
+    expect(await screen.findByText(/^Approved on .* on its way back\.$/)).toBeVisible();
+    expect(screen.getByText("Note: Sorry about that.")).toBeVisible();
     expect(
       screen.queryByRole("link", { name: "Decide on the operator page" }),
     ).not.toBeInTheDocument();
@@ -327,7 +327,7 @@ describe("an answer about a refund", () => {
       invoices: refundedInvoices,
       questions: [wantsRefund({ ...decided, state: "refunded" })],
     });
-    expect(await screen.findByText(/, and the money went back to your card\.$/)).toBeVisible();
+    expect(await screen.findByText(/^Approved on .* went back to your card\.$/)).toBeVisible();
     expect(await screen.findByRole("cell", { name: "Refunded" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "$10.00 went back to the card" })).toBeVisible();
   });
