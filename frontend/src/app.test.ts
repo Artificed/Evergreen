@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Experiment, ExperimentKind, TimelineEntry } from "@/api/queries";
@@ -414,6 +415,13 @@ describe("trying to break it", () => {
     expect(await button("Send again")).toHaveAccessibleDescription(
       "The last event arrives 10 more times.",
     );
+  });
+
+  it("leads to the code that handles the events", async () => {
+    openPage("/account", { me: onTrial(), entries: trialEntries });
+    const { href } = await screen.findByRole<HTMLAnchorElement>("link", { name: "See the code" });
+    const [, file] = href.split("/blob/main/");
+    expect(readFileSync(`../${file}`, "utf8")).toContain("def process(");
   });
 
   it("shows how far it is, and does one thing at a time", async () => {
