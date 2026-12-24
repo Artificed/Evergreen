@@ -47,8 +47,8 @@ const isVisitor = computed(() => stuck.value.queue === null);
           <section v-if="countStuck(stuck) === 0">
             <h2 class="text-section">Stuck events</h2>
             <p class="mt-3 max-w-[38em]">
-              An event from Stripe that fails three times stops here until an operator sends it
-              back. None of yours is stuck.
+              An event from Stripe that keeps failing stops here until an operator sends it back.
+              None of yours is stuck.
             </p>
           </section>
           <section>

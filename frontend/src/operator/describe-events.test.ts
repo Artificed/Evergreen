@@ -22,7 +22,7 @@ describe("the sentence about stuck events", () => {
     expect(describeStuck({ events: [], more: false, queue: EMPTY })).toEqual({
       tone: "good",
       title: "Nothing is stuck",
-      text: "An event from Stripe that fails three times stops here until an operator sends it back.",
+      text: "An event from Stripe that keeps failing stops here until an operator sends it back.",
     });
   });
 
@@ -58,7 +58,7 @@ it.each([
 });
 
 it("explains the errors it knows, and points at the logs for others", () => {
-  expect(reasonOf(event)).toBe("Stripe didn't answer or refused the request.");
+  expect(reasonOf(event)).toBe("Stripe refused the request.");
   expect(reasonOf(makeFailedEvent({ failed_with: "KeyError" }))).toContain("The logs have more");
 });
 
