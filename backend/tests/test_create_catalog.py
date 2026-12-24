@@ -8,7 +8,7 @@ from stripe import HTTPClient, StripeClient
 
 import create_catalog
 from evergreen.adapters import stripe_client
-from evergreen.adapters.stripe_catalog import PLAN_OF_PRODUCT
+from evergreen.adapters.stripe_billing import PLAN_OF_PRODUCT
 from evergreen.domain.plans import PAID_PLANS, PRO, TEAM, Feature
 
 

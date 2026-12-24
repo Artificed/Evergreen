@@ -3,9 +3,9 @@ from datetime import datetime
 
 from stripe import StripeClient
 
+from evergreen.adapters.stripe_billing import moment
 from evergreen.adapters.stripe_client import without_details
 from evergreen.adapters.stripe_customers import clock_name, clocks_of
-from evergreen.adapters.stripe_objects import moment
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import DEMO_LASTS
 
