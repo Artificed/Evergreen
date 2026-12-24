@@ -9,7 +9,7 @@ variable "environment" {
 }
 
 variable "environment_type" {
-  description = "Whether it's a preview, staging or production. All previews share the key, the signing secret and the permissions boundary of their type."
+  description = "Type of the environment: preview, staging or production."
   type        = string
 
   validation {
@@ -34,7 +34,7 @@ variable "log_retention_days" {
 }
 
 variable "origin_secret_version" {
-  description = "Goes up by one to replace the secret that proves to the API that a request came through the site."
+  description = "Raise it by one to replace the secret between CloudFront and the API."
   type        = number
   default     = 1
 }

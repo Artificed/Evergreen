@@ -14,7 +14,7 @@ output "bucket" {
 }
 
 output "origin_secret_hashes" {
-  description = "Hashes of the secret that CloudFront sends to the API and of the next one. They only change after CloudFront uses the new secret everywhere."
+  description = "Hashes of the current and the next secret between CloudFront and the API."
   value       = [for secret in random_password.origin : nonsensitive(sha256(secret.result))]
   depends_on  = [aws_cloudfront_distribution.this]
 }

@@ -4,16 +4,16 @@ output "name" {
 }
 
 output "arn" {
-  description = "ARN of the table, already known before the table exists."
+  description = "ARN of the table."
   value       = "arn:aws:dynamodb:us-east-1:${var.account_id}:table/${var.name}"
 }
 
 output "lists_arn" {
-  description = "ARN of the index with the lists, already known before the table exists."
+  description = "ARN of the index for the lists."
   value       = "arn:aws:dynamodb:us-east-1:${var.account_id}:table/${var.name}/index/lists"
 }
 
 output "stream_arn" {
-  description = "ARN of the stream with every change, if there is one. It ends with the moment the stream was made."
+  description = "ARN of the stream, if there is one."
   value       = aws_dynamodb_table.this.stream_arn
 }

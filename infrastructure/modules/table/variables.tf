@@ -14,22 +14,22 @@ variable "key_arn" {
 }
 
 variable "protected" {
-  description = "Keeps the table from being deleted, and lets it be restored to any second of the last 35 days."
+  description = "Whether the table has deletion protection and point-in-time recovery."
   type        = bool
 }
 
 variable "sort_key" {
-  description = "Whether a row is found by pk and sk together, or by pk alone."
+  description = "Whether the table has a sort key."
   type        = bool
 }
 
 variable "listed_values" {
-  description = "What the index with the lists copies from a row. Only rows with listed_in and listed_by are in it, and a table without these values has no index."
+  description = "Attributes that the index for the lists copies from a row."
   type        = list(string)
   default     = []
 }
 
 variable "stream" {
-  description = "Whether every saved row also goes to a stream."
+  description = "Whether the table has a stream."
   type        = bool
 }

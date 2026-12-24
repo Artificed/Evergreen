@@ -1,10 +1,10 @@
 variable "name" {
-  description = "Name of the objective. The names of its alarms start with it."
+  description = "Name of the objective and prefix of its alarms."
   type        = string
 }
 
 variable "promise" {
-  description = "What the objective promises, as the start of a sentence without its full stop."
+  description = "The objective in words, like \"99.9% of the valid webhooks get a 200\"."
   type        = string
 }
 
@@ -14,7 +14,7 @@ variable "goal" {
 
   validation {
     condition     = var.goal > 0 && var.goal < 1
-    error_message = "The goal is a share between 0 and 1. Nothing can promise 100%, because then there'd be no budget for errors."
+    error_message = "The goal has to be above 0 and below 1."
   }
 }
 
@@ -24,7 +24,7 @@ variable "namespace" {
 }
 
 variable "metric" {
-  description = "Name of the metric. A good event counts as 1 and a bad one as 0, so its average is the share of good events."
+  description = "Name of the metric, which is 1 for a good event and 0 for a bad one."
   type        = string
 }
 
@@ -34,17 +34,17 @@ variable "log_group_name" {
 }
 
 variable "good" {
-  description = "Pattern of the lines that keep the promise."
+  description = "Filter pattern of the good events."
   type        = string
 }
 
 variable "bad" {
-  description = "Pattern of the lines that break it."
+  description = "Filter pattern of the bad events."
   type        = string
 }
 
 variable "alarms" {
-  description = "Whether somebody is told when the error budget is used up too fast."
+  description = "Whether to create the burn rate alarms."
   type        = bool
 }
 
@@ -54,6 +54,6 @@ variable "alarm_topic_arns" {
 }
 
 variable "runbook_url" {
-  description = "Address of the page that explains what to do when an alarm goes off."
+  description = "Link to the runbook of the alarms."
   type        = string
 }

@@ -14,7 +14,7 @@ output "page_bucket" {
 }
 
 output "rollout" {
-  description = "What the pipeline needs to shift the traffic to this release: the CodeDeploy application, the alarm that stops it, and the new version of every function."
+  description = "What the pipeline needs to shift the traffic to this release."
   value = {
     application = module.rollout.application
     alarm       = module.rollout.alarm

@@ -9,7 +9,7 @@ variable "name" {
 }
 
 variable "boundary" {
-  description = "Name of the policy that caps what the function's role can ever do."
+  description = "Name of the permissions boundary of the function's role."
   type        = string
 }
 
@@ -25,7 +25,7 @@ variable "package" {
 }
 
 variable "release" {
-  description = "Commit that the package was built from. The function adds it to every line of its logs."
+  description = "Commit that the package was built from."
   type        = string
 }
 
@@ -40,7 +40,7 @@ variable "layers" {
 }
 
 variable "memory_mb" {
-  description = "Memory in MB. The CPU grows with it."
+  description = "Memory in MB."
   type        = number
 }
 
@@ -50,7 +50,7 @@ variable "timeout_seconds" {
 }
 
 variable "environment_variables" {
-  description = "Settings the function reads."
+  description = "Environment variables of the function."
   type        = map(string)
 }
 

@@ -4,17 +4,17 @@ output "name" {
 }
 
 output "alias" {
-  description = "Name that leads to the version with the traffic. Everything that starts the function has to use it."
+  description = "Alias of the version that gets the traffic."
   value       = aws_lambda_alias.live.name
 }
 
 output "arn" {
-  description = "ARN with the alias, already known before the function exists."
+  description = "ARN of the function with its alias."
   value       = "arn:aws:lambda:us-east-1:${var.account_id}:function:${var.name}:${aws_lambda_alias.live.name}"
 }
 
 output "invoke_arn" {
-  description = "ARN with the alias that API Gateway calls the function with."
+  description = "ARN that API Gateway calls the function with."
   value       = aws_lambda_alias.live.invoke_arn
 }
 

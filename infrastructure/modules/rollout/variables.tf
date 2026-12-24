@@ -9,22 +9,22 @@ variable "name" {
 }
 
 variable "boundary" {
-  description = "Name of the policy that caps what the role can ever do."
+  description = "Name of the permissions boundary of the role."
   type        = string
 }
 
 variable "functions" {
-  description = "Names of the functions that get a new version with every release, by the name of their deployment group."
+  description = "Names of the functions by deployment group."
   type        = map(string)
 }
 
 variable "release" {
-  description = "Commit that the new versions were built from. The alarm only counts the errors of this release."
+  description = "Commit that the new versions were built from."
   type        = string
 }
 
 variable "step_by_step" {
-  description = "Whether a release gets 10% of the traffic for 5 minutes and goes back when it logs an error. Without it, a release gets all the traffic at once."
+  description = "Whether a release gets 10% of the traffic for 5 minutes before it gets the rest."
   type        = bool
 }
 
@@ -34,6 +34,6 @@ variable "namespace" {
 }
 
 variable "runbook_url" {
-  description = "Address of the page that explains what to do after a release went back."
+  description = "Link to the runbook of the alarm."
   type        = string
 }

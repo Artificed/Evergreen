@@ -4,7 +4,7 @@ variable "name" {
 }
 
 variable "functions" {
-  description = "Functions behind the API and the routes each one answers, like \"GET /v1/hello\". A route accepts the access tokens of its roles, and one without a role needs no token. Each route accepts this many requests per second, and this many at the same moment."
+  description = "Functions behind the API and their routes, like \"GET /v1/hello\", with the roles and the limits of each one."
   type = map(object({
     name       = string
     alias      = string
@@ -18,7 +18,7 @@ variable "functions" {
 }
 
 variable "login" {
-  description = "Who makes the access tokens, the client that each role signs in with, and the scope that only the access tokens of this role have."
+  description = "Issuer of the access tokens, and the client ID and the scope of each role."
   type = object({
     issuer     = string
     client_ids = map(string)
