@@ -38,7 +38,7 @@ variables {
   budget_email      = "owner@example.com"
 }
 
-run "an_environment_can_only_reach_its_own_site" {
+run "every_environment_only_reaches_its_own_site" {
   command = apply
 
   assert {
@@ -66,7 +66,7 @@ run "an_environment_can_only_reach_its_own_site" {
         for statement in policy.statement : contains(statement.actions, "cloudfront:UpdateOriginAccessControl")
       ]
     ]))
-    error_message = "An access control has no tag, so changing one could take down the site of another environment."
+    error_message = "No deploy role can change an origin access control, because it has no tag that says whose it is."
   }
 
   assert {
@@ -81,7 +81,7 @@ run "an_environment_can_only_reach_its_own_site" {
       staging    = ["StringLikeIfExists aws:ResourceTag/Environment staging"]
       production = ["StringLikeIfExists aws:ResourceTag/Environment production"]
     }
-    error_message = "A distribution shows the origin secret to everybody who can read it."
+    error_message = "Reading a distribution has to check its tag, because its settings have the origin secret."
   }
 }
 
@@ -100,11 +100,11 @@ run "only_previews_can_delete_a_site" {
       staging    = ""
       production = ""
     }
-    error_message = "A deleted site never gets the same address again."
+    error_message = "The deploy roles of staging and production can't delete a site."
   }
 }
 
-run "the_pipeline_cant_start_a_plan_with_a_monthly_price" {
+run "the_pipeline_cannot_start_a_paid_plan" {
   command = apply
 
   assert {
@@ -119,12 +119,12 @@ run "the_pipeline_cant_start_a_plan_with_a_monthly_price" {
         "shield:ListProtections",
       ])
     ])
-    error_message = "Only the owner can approve a paid plan or change to one."
+    error_message = "The deploy roles can't approve a paid plan or change to one."
   }
 
   assert {
     condition     = keys(aws_iam_role_policy_attachment.deploy_firewall) == ["production", "staging"]
-    error_message = "A preview has no firewall."
+    error_message = "Previews can't have the policy for the firewall."
   }
 
   assert {
@@ -135,11 +135,11 @@ run "the_pipeline_cant_start_a_plan_with_a_monthly_price" {
         ]
       ]
     ]))
-    error_message = "Everything about the firewall belongs into its own policy."
+    error_message = "Only the policy for the firewall can allow anything about WAF and pricing plans."
   }
 }
 
-run "the_page_bucket_isnt_the_state_bucket" {
+run "deploy_roles_only_reach_page_buckets" {
   command = apply
 
   assert {
@@ -148,7 +148,7 @@ run "the_page_bucket_isnt_the_state_bucket" {
       staging    = "arn:aws:s3:::evergreen-staging-*page-123456789012-us-east-1-an"
       production = "arn:aws:s3:::evergreen-production-*page-123456789012-us-east-1-an"
     }
-    error_message = "Deleting the files of a preview can't reach any other bucket."
+    error_message = "The pattern can only match the page buckets of the environment."
   }
 }
 
@@ -161,6 +161,6 @@ run "the_drift_check_can_only_read_the_sites" {
         for action in statement.actions : can(regex(":(Describe|Get|List)", action))
       ]
     ]))
-    error_message = "The nightly check can't change anything."
+    error_message = "The drift check can only read."
   }
 }
