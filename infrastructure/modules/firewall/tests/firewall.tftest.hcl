@@ -18,16 +18,16 @@ run "the_rules_fit_into_the_free_plan" {
         for limit in rule.statement[0].rate_based_statement : limit.evaluation_window_sec == 300 && length(limit.scope_down_statement) == 0
       ]
     ]))
-    error_message = "The free plan refuses limits for other times than 5 minutes and limits for a few paths."
+    error_message = "The free plan only allows rate limits over 5 minutes and without a scope-down statement."
   }
 
   assert {
     condition     = length(distinct([for rule in aws_wafv2_web_acl.this.rule : rule.priority])) == length(aws_wafv2_web_acl.this.rule)
-    error_message = "Every rule needs its own place in the order."
+    error_message = "Every rule needs its own priority."
   }
 }
 
-run "one_address_cant_use_up_the_logins_of_everybody" {
+run "rate_limits_block" {
   command = apply
 
   assert {
@@ -35,8 +35,12 @@ run "one_address_cant_use_up_the_logins_of_everybody" {
       for rule in aws_wafv2_web_acl.this.rule : rule.name
       if length(rule.statement[0].rate_based_statement) == 1 && length(flatten(rule.action[*].block)) == 1
     ]) == toset(["too-many-requests", "too-many-requests-to-one-path"])
-    error_message = "Both rate limits have to block and not only count."
+    error_message = "Both rate limits have to block."
   }
+}
+
+run "requests_are_counted_by_address_and_path" {
+  command = apply
 
   assert {
     condition = flatten([
@@ -47,11 +51,11 @@ run "one_address_cant_use_up_the_logins_of_everybody" {
         ]
       ] if rule.name == "too-many-requests-to-one-path"
     ]) == ["address", "", "URL_DECODE"]
-    error_message = "Each address and path is counted alone, and /v1/%73ession/refresh is the same path as /v1/session/refresh."
+    error_message = "The path has to be decoded, otherwise /v1/%73ession/refresh has a limit of its own."
   }
 }
 
-run "aws_decides_what_an_attack_looks_like" {
+run "managed_rule_groups_block" {
   command = apply
 
   assert {
@@ -64,7 +68,7 @@ run "aws_decides_what_an_attack_looks_like" {
       "AWSManagedRulesCommonRuleSet",
       "AWSManagedRulesKnownBadInputsRuleSet",
     ])
-    error_message = "The groups have to block and not only count."
+    error_message = "All three managed rule groups have to block."
   }
 }
 
@@ -77,6 +81,6 @@ run "tokens_stay_out_of_the_samples" {
         for field in protection.field : [protection.action, field.field_type, sort(field.field_keys)]
       ]
     ]) == ["SUBSTITUTION", "SINGLE_HEADER", "authorization", "cookie"]
-    error_message = "AWS shows samples of real requests, and those can't have a login in them."
+    error_message = "Sampled requests can't show the authorization header or the cookies."
   }
 }

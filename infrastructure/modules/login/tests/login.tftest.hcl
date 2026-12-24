@@ -27,17 +27,17 @@ variables {
   operator_page = "https://evergreen.example.com/operator"
 }
 
-run "nobody_can_sign_up_or_reset_a_password_alone" {
+run "users_cannot_sign_up_or_reset_a_password" {
   command = apply
 
   assert {
     condition     = aws_cognito_user_pool.this.admin_create_user_config[0].allow_admin_create_user_only
-    error_message = "Only the API can make users."
+    error_message = "Only the API can create users."
   }
 
   assert {
     condition     = one(aws_cognito_user_pool.this.account_recovery_setting[0].recovery_mechanism[*].name) == "admin_only"
-    error_message = "Cognito would send an email for any other way to get back in."
+    error_message = "Only an admin can reset a password."
   }
 }
 
@@ -45,8 +45,11 @@ run "only_the_api_can_sign_users_in" {
   command = apply
 
   assert {
-    condition     = aws_cognito_user_pool_client.api.explicit_auth_flows == toset(["ALLOW_ADMIN_USER_PASSWORD_AUTH"])
-    error_message = "Every other way to sign in works for anyone who knows the ID of the client."
+    condition = alltrue([
+      for client in [aws_cognito_user_pool_client.api, aws_cognito_user_pool_client.operator] :
+      client.explicit_auth_flows == toset(["ALLOW_ADMIN_USER_PASSWORD_AUTH"])
+    ])
+    error_message = "Both clients can only allow the sign-in that needs AWS credentials. Without a list, Cognito allows more."
   }
 
   assert {
@@ -55,7 +58,7 @@ run "only_the_api_can_sign_users_in" {
   }
 }
 
-run "nobody_can_make_cognito_send_an_email" {
+run "users_can_only_change_their_locale" {
   command = apply
 
   assert {
@@ -63,57 +66,52 @@ run "nobody_can_make_cognito_send_an_email" {
       for client in [aws_cognito_user_pool_client.api, aws_cognito_user_pool_client.operator] :
       client.write_attributes == toset(["locale"])
     ])
-    error_message = "Whoever can add an email address to their user can send a code to it. An empty list allows every attribute."
+    error_message = "Users can't change any other attribute, like their email address. An empty list would allow all of them."
   }
 }
 
-run "operators_log_in_on_the_page_of_cognito" {
+run "operators_log_in_with_the_code_flow" {
   command = apply
 
   assert {
     condition     = aws_cognito_user_pool_client.operator.allowed_oauth_flows == toset(["code"]) && aws_cognito_user_pool_client.operator.supported_identity_providers == toset(["COGNITO"])
-    error_message = "Every other flow puts a token into the address of the page."
+    error_message = "Operators can only use the code flow, which keeps tokens out of the URL."
   }
 
   assert {
     condition     = aws_cognito_user_pool_client.operator.callback_urls == toset(["https://evergreen.example.com/operator"])
-    error_message = "The login page can't send a code to anywhere else."
-  }
-
-  assert {
-    condition     = aws_cognito_user_pool_client.operator.explicit_auth_flows == toset(["ALLOW_ADMIN_USER_PASSWORD_AUTH"])
-    error_message = "Without a list, Cognito lets anyone who knows the ID of the client sign in without the login page."
+    error_message = "The login can only return to the page for operators."
   }
 }
 
-run "the_login_page_has_an_address_that_nobody_else_has" {
+run "the_domain_has_no_reserved_word" {
   command = apply
 
   assert {
     condition     = !can(regex("aws|amazon|cognito", aws_cognito_user_pool_domain.this.domain))
-    error_message = "Cognito refuses these words."
+    error_message = "Cognito refuses domains with the words aws, amazon and cognito."
   }
 }
 
-run "a_code_from_an_authenticator_app_can_be_the_second_factor" {
+run "operators_can_use_mfa" {
   command = apply
 
   assert {
     condition     = aws_cognito_user_pool.this.mfa_configuration == "OPTIONAL" && aws_cognito_user_pool.this.software_token_mfa_configuration[0].enabled
-    error_message = "Operators need a second factor, and guests can't have one."
+    error_message = "MFA has to be optional, because operators need it and guests can't use it."
   }
 }
 
-run "each_role_has_its_own_client_and_scope" {
+run "operators_only_get_their_own_scope" {
   command = apply
 
   assert {
     condition     = aws_cognito_user_pool_client.operator.allowed_oauth_scopes == toset(["openid", "evergreen/operate"])
-    error_message = "Cognito leaves the role out of a token without openid, and with any other scope the token could also change the user."
+    error_message = "The client can only have the scopes openid and evergreen/operate."
   }
 }
 
-run "tokens_end_soon" {
+run "refresh_tokens_work_only_once" {
   command = apply
 
   assert {
@@ -121,20 +119,20 @@ run "tokens_end_soon" {
       for client in [aws_cognito_user_pool_client.api, aws_cognito_user_pool_client.operator] :
       client.refresh_token_rotation[0].feature == "ENABLED" && client.enable_token_revocation
     ])
-    error_message = "A refresh token can only be used once."
+    error_message = "Both clients need refresh token rotation and revocation."
   }
 }
 
-run "users_are_protected" {
+run "the_user_pool_is_protected" {
   command = apply
 
   assert {
     condition     = aws_cognito_user_pool.this.deletion_protection == "ACTIVE"
-    error_message = "A protected user pool can't be deleted."
+    error_message = "The user pool needs deletion protection."
   }
 }
 
-run "a_preview_can_be_removed" {
+run "the_user_pool_of_a_preview_can_be_deleted" {
   command = apply
 
   variables {
@@ -143,6 +141,6 @@ run "a_preview_can_be_removed" {
 
   assert {
     condition     = aws_cognito_user_pool.this.deletion_protection == "INACTIVE"
-    error_message = "A preview has to be able to remove its user pool."
+    error_message = "The user pool of a preview can't have deletion protection."
   }
 }

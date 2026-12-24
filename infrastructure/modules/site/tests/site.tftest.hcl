@@ -34,7 +34,7 @@ variables {
   protected  = false
 }
 
-run "names_carry_the_environment" {
+run "names_match_the_deploy_role" {
   command = apply
 
   assert {
@@ -47,20 +47,20 @@ run "names_carry_the_environment" {
         aws_cloudfront_function.visitor_address.name,
       ] : startswith(name, "evergreen-pr-12-")
     ])
-    error_message = "Every name has to match the pattern that the deploy role is allowed to manage."
+    error_message = "Every name has to start with evergreen-pr-12-, otherwise the deploy role can't manage it."
   }
 }
 
-run "answers_of_the_api_are_never_kept" {
+run "api_responses_are_not_cached" {
   command = apply
 
   assert {
     condition     = aws_cloudfront_distribution.this.ordered_cache_behavior[0].cache_policy_id == "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
-    error_message = "A visitor could see the account of somebody else."
+    error_message = "CloudFront can't cache the responses of the API, because they belong to one user."
   }
 }
 
-run "nobody_uses_the_site_without_encryption" {
+run "every_connection_uses_https" {
   command = apply
 
   assert {
@@ -68,7 +68,7 @@ run "nobody_uses_the_site_without_encryption" {
       aws_cloudfront_distribution.this.default_cache_behavior[0].viewer_protocol_policy,
       aws_cloudfront_distribution.this.ordered_cache_behavior[0].viewer_protocol_policy,
     ] == ["redirect-to-https", "https-only"]
-    error_message = "An access token can't be sent over plain HTTP first."
+    error_message = "The page has to redirect to HTTPS, and the API can only accept HTTPS."
   }
 
   assert {
@@ -77,11 +77,11 @@ run "nobody_uses_the_site_without_encryption" {
         for settings in origin.custom_origin_config : [settings.origin_protocol_policy, settings.origin_ssl_protocols]
       ]
     ]) == ["https-only", "TLSv1.2"]
-    error_message = "CloudFront has to talk to the API in the same way."
+    error_message = "CloudFront can only call the API with TLS 1.2."
   }
 }
 
-run "only_this_site_can_read_the_files" {
+run "only_this_distribution_can_read_the_files" {
   command = apply
 
   assert {
@@ -95,7 +95,7 @@ run "only_this_site_can_read_the_files" {
         "aws:SourceArn",
         tolist(["arn:aws:cloudfront::123456789012:distribution/MOCK"]),
     ]]
-    error_message = "Another distribution can't get the files."
+    error_message = "Only this distribution can read the files."
   }
 
   assert {
@@ -105,18 +105,18 @@ run "only_this_site_can_read_the_files" {
       aws_s3_bucket_public_access_block.page.ignore_public_acls,
       aws_s3_bucket_public_access_block.page.restrict_public_buckets,
     ])
-    error_message = "The bucket itself is never public."
+    error_message = "The bucket can't be public."
   }
 }
 
-run "the_site_proves_to_the_api_who_it_is" {
+run "cloudfront_sends_the_secret_to_the_api" {
   command = apply
 
   assert {
     condition = nonsensitive([
       for header in flatten([for origin in aws_cloudfront_distribution.this.origin : tolist(origin.custom_header) if origin.origin_id == "api"]) : [header.name, header.value]
     ] == [["x-origin-secret", random_password.origin["1"].result]])
-    error_message = "The API only answers when the request has the secret."
+    error_message = "Every request to the API needs the header with the secret."
   }
 
   assert {
@@ -126,20 +126,20 @@ run "the_site_proves_to_the_api_who_it_is" {
 
   assert {
     condition     = nonsensitive(length(distinct(values(random_password.origin)[*].result)) == 2 && alltrue([for secret in random_password.origin : length(secret.result) == 64]))
-    error_message = "Nobody can guess two different secrets with 64 characters."
+    error_message = "CloudFront needs two different secrets with 64 characters."
   }
 }
 
-run "the_page_never_gets_the_secret" {
+run "the_bucket_does_not_get_the_secret" {
   command = apply
 
   assert {
     condition     = nonsensitive(alltrue([for origin in aws_cloudfront_distribution.this.origin : length(origin.custom_header) == 0 if origin.origin_id == "page"]))
-    error_message = "Only the API needs it."
+    error_message = "Requests to the bucket can't have the secret."
   }
 }
 
-run "a_new_version_replaces_the_secret_without_a_break" {
+run "the_secret_can_be_rotated" {
   command = apply
 
   variables {
@@ -149,27 +149,27 @@ run "a_new_version_replaces_the_secret_without_a_break" {
   assert {
     condition = alltrue([
       for header in flatten([for origin in aws_cloudfront_distribution.this.origin : tolist(origin.custom_header) if origin.origin_id == "api"]) :
-      contains(run.the_page_never_gets_the_secret.origin_secret_hashes, nonsensitive(sha256(header.value)))
+      contains(run.the_bucket_does_not_get_the_secret.origin_secret_hashes, nonsensitive(sha256(header.value)))
     ])
     error_message = "The API has to know the new secret before CloudFront sends it."
   }
 
   assert {
-    condition     = length(setintersection(run.the_page_never_gets_the_secret.origin_secret_hashes, output.origin_secret_hashes)) == 1
-    error_message = "The old secret can't work anymore."
+    condition     = length(setintersection(run.the_bucket_does_not_get_the_secret.origin_secret_hashes, output.origin_secret_hashes)) == 1
+    error_message = "The API can't accept the old secret anymore."
   }
 }
 
-run "only_a_preview_loses_its_files" {
+run "the_files_of_a_preview_can_be_deleted" {
   command = apply
 
   assert {
     condition     = aws_s3_bucket.page.force_destroy
-    error_message = "A preview has to disappear completely."
+    error_message = "The bucket of a preview has to be deleted together with its files."
   }
 }
 
-run "a_real_site_keeps_its_files" {
+run "the_files_of_staging_and_production_are_protected" {
   command = apply
 
   variables {
@@ -179,6 +179,6 @@ run "a_real_site_keeps_its_files" {
 
   assert {
     condition     = !aws_s3_bucket.page.force_destroy
-    error_message = "The files of staging and production can't be deleted together with the bucket."
+    error_message = "The bucket of staging and production can't be deleted together with its files."
   }
 }

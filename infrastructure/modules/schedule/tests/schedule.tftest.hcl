@@ -20,14 +20,14 @@ variables {
   expression   = "cron(17 3 * * ? *)"
 }
 
-run "the_role_can_only_start_that_function" {
+run "the_role_can_only_start_this_function" {
   command = apply
 
   assert {
     condition = [
       for statement in data.aws_iam_policy_document.permissions.statement : [statement.actions, statement.resources]
     ] == [[toset(["lambda:InvokeFunction"]), toset([var.function_arn])]]
-    error_message = "The schedule needs nothing else."
+    error_message = "The role can only start the function of the schedule."
   }
 
   assert {
@@ -36,7 +36,7 @@ run "the_role_can_only_start_that_function" {
   }
 }
 
-run "only_this_schedule_can_use_the_role" {
+run "only_this_group_can_use_the_role" {
   command = apply
 
   assert {
@@ -47,15 +47,15 @@ run "only_this_schedule_can_use_the_role" {
       "StringEquals aws:SourceAccount 123456789012",
       "ArnEquals aws:SourceArn arn:aws:scheduler:us-east-1:123456789012:schedule-group/evergreen-test-cleanup",
     ])
-    error_message = "A schedule of another group or account can't borrow the role."
+    error_message = "Only schedules of this group can use the role."
   }
 }
 
-run "permissions_are_known_before_they_are_applied" {
+run "the_policy_is_known_in_the_plan" {
   command = plan
 
   assert {
     condition     = aws_iam_role_policy.this.policy != ""
-    error_message = "A plan has to show the policy in full, so its ARNs can't come from new resources."
+    error_message = "The plan has to show the whole policy, so its ARNs can't come from new resources."
   }
 }

@@ -26,7 +26,7 @@ variables {
   log_retention_days    = 3
 }
 
-run "role_stays_inside_the_boundary" {
+run "the_role_has_the_permissions_boundary" {
   command = apply
 
   assert {
@@ -35,12 +35,12 @@ run "role_stays_inside_the_boundary" {
   }
 }
 
-run "permissions_are_known_before_they_are_applied" {
+run "the_policy_is_known_in_the_plan" {
   command = plan
 
   assert {
     condition     = aws_iam_role_policy.this.policy != ""
-    error_message = "A plan has to show the policy in full, so its ARNs can't come from new resources."
+    error_message = "The plan has to show the whole policy, so its ARNs can't come from new resources."
   }
 }
 
@@ -49,6 +49,6 @@ run "the_name_and_the_arn_match" {
 
   assert {
     condition     = output.arn == "arn:aws:lambda:us-east-1:123456789012:function:${aws_lambda_alias.live.function_name}:${aws_lambda_alias.live.name}"
-    error_message = "The ARN in the policies has to be the ARN of the alias."
+    error_message = "The output has to be the ARN of the alias."
   }
 }

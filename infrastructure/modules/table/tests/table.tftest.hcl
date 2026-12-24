@@ -14,11 +14,11 @@ run "the_table_is_protected_and_can_be_restored" {
 
   assert {
     condition     = aws_dynamodb_table.this.deletion_protection_enabled && aws_dynamodb_table.this.point_in_time_recovery[0].enabled
-    error_message = "A protected table needs deletion protection and point in time recovery."
+    error_message = "A protected table needs deletion protection and point-in-time recovery."
   }
 }
 
-run "a_preview_table_can_be_removed" {
+run "the_table_of_a_preview_can_be_deleted" {
   command = apply
 
   variables {
@@ -27,11 +27,11 @@ run "a_preview_table_can_be_removed" {
 
   assert {
     condition     = !aws_dynamodb_table.this.deletion_protection_enabled
-    error_message = "A preview has to be able to remove its table."
+    error_message = "The table of a preview can't have deletion protection."
   }
 }
 
-run "a_list_only_copies_the_values_it_shows" {
+run "the_index_only_has_the_listed_values" {
   command = apply
 
   variables {
@@ -40,20 +40,20 @@ run "a_list_only_copies_the_values_it_shows" {
 
   assert {
     condition     = one(aws_dynamodb_table.this.global_secondary_index[*].projection_type) == "INCLUDE" && toset(one(aws_dynamodb_table.this.global_secondary_index[*].non_key_attributes)) == toset(["group", "type"])
-    error_message = "Whoever may read the lists can't see anything else of a row."
+    error_message = "The index can't have any other values of a row."
   }
 
   assert {
     condition     = output.lists_arn == "${output.arn}/index/${one(aws_dynamodb_table.this.global_secondary_index[*].name)}"
-    error_message = "The ARN in the policies has to be the ARN of the index."
+    error_message = "The output has to be the ARN of the index."
   }
 }
 
-run "the_data_is_encrypted_with_our_key_and_expires" {
+run "the_table_is_encrypted" {
   command = apply
 
   assert {
     condition     = aws_dynamodb_table.this.server_side_encryption[0].kms_key_arn == var.key_arn
-    error_message = "The table has to use our own key."
+    error_message = "The table has to use the KMS key."
   }
 }

@@ -29,7 +29,7 @@ run "only_this_rule_can_start_the_function" {
       for permission in [aws_lambda_permission.this, aws_lambda_permission.live] :
       permission.principal == "events.amazonaws.com" && permission.source_arn == aws_cloudwatch_event_rule.this.arn
     ])
-    error_message = "A rule of another bus or account can't start the function."
+    error_message = "Both permissions have to name the ARN of the rule."
   }
 }
 
@@ -38,6 +38,6 @@ run "the_name_and_the_arn_match" {
 
   assert {
     condition     = output.rule_arn == "arn:aws:events:us-east-1:123456789012:rule/${aws_cloudwatch_event_rule.this.event_bus_name}/${aws_cloudwatch_event_rule.this.name}"
-    error_message = "The ARN in the policy of the queue has to be the ARN of the rule."
+    error_message = "The output has to be the ARN of the rule."
   }
 }

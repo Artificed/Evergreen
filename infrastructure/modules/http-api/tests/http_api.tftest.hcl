@@ -79,7 +79,7 @@ run "every_route_only_accepts_the_tokens_of_its_roles" {
       "POST /v1/admin/redrive"  = "JWT"
       "POST /webhooks/stripe"   = "NONE"
     }
-    error_message = "A route with a role has to check the token."
+    error_message = "Every route with a role has to check the token."
   }
 
   assert {
@@ -91,23 +91,23 @@ run "every_route_only_accepts_the_tokens_of_its_roles" {
       "GET /v1/admin/customers" = tolist(["scope-of-guests", "scope-of-operators"])
       "POST /v1/admin/redrive"  = tolist(["scope-of-operators"])
     }
-    error_message = "Without the scope, API Gateway would also accept an ID token or the token of another role."
+    error_message = "Every route has to accept the scopes of its roles and no others."
   }
 
   assert {
     condition = [
       for settings in aws_apigatewayv2_authorizer.access_token.jwt_configuration : [settings.issuer, tolist(settings.audience)]
     ] == [["https://login.example.com/pool", tolist(["client-for-guests", "client-for-operators"])]]
-    error_message = "Only tokens that our own user pool made for our own clients can be accepted."
+    error_message = "The API can only accept tokens that the user pool made for its own clients."
   }
 }
 
-run "the_api_only_calls_the_version_with_the_traffic" {
+run "the_api_can_call_the_alias" {
   command = apply
 
   assert {
     condition     = { for key, permission in aws_lambda_permission.live : key => permission.qualifier } == { api = "live", webhook = "live" }
-    error_message = "API Gateway has to be allowed to call the alias."
+    error_message = "API Gateway needs the permission to call the alias."
   }
 }
 
@@ -119,7 +119,7 @@ run "access_logs_hold_no_personal_data" {
       for field in ["sourceIp", "userAgent", "authorizer", "path"] :
       !strcontains(aws_apigatewayv2_stage.default.access_log_settings[0].format, field)
     ])
-    error_message = "The access log can't contain anything that points to a person."
+    error_message = "The access log can't have personal data."
   }
 }
 
@@ -130,6 +130,6 @@ run "the_access_log_has_the_latency_as_a_number" {
     condition = jsondecode(replace(
       aws_apigatewayv2_stage.default.access_log_settings[0].format, "$context.responseLatency", "123"
     )).latency == 123
-    error_message = "CloudWatch only compares numbers, so a text can't be measured."
+    error_message = "The latency has to be a number, because a metric filter can't compare text."
   }
 }
