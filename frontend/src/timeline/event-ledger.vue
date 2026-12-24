@@ -14,7 +14,6 @@ const days = computed(() => groupByDay(happenings));
   <div>
     <div aria-hidden="true" class="hidden pb-2 text-small text-soft lg:grid lg:ledger-columns">
       <span class="col-start-2">Stripe sent</span>
-      <span>Evergreen decided</span>
       <span>Changed</span>
     </div>
     <ol>

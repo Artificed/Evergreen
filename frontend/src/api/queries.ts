@@ -50,21 +50,21 @@ export type PagedQuery = {
 };
 
 const PAGE_SIZE = 100;
-const MOST_PAGES = 10;
-export const OFTEN = 2_000;
-export const SOMETIMES = 10_000;
-const EAGER_FOR = 120_000;
+const MAX_PAGES = 10;
+export const FAST_POLL_MS = 2_000;
+export const SLOW_POLL_MS = 10_000;
+const FAST_POLL_FOR_MS = 120_000;
 
-let eagerUntil = Date.now() + EAGER_FOR;
+let pollFastUntil = Date.now() + FAST_POLL_FOR_MS;
 
-function expectNews() {
-  eagerUntil = Date.now() + EAGER_FOR;
+function pollFast() {
+  pollFastUntil = Date.now() + FAST_POLL_FOR_MS;
 }
 
 const retry = (failures: number, error: Error) => failures < 2 && isTemporary(error);
 
-const untilItWorks = ({ state }: { state: { status: string } }) =>
-  state.status === "error" && SOMETIMES;
+const pollAfterError = ({ state }: { state: { status: string } }) =>
+  state.status === "error" && SLOW_POLL_MS;
 
 const SESSION = "session";
 
@@ -72,7 +72,7 @@ const sessionQuery = (name: string, { restore }: Session) =>
   queryOptions({
     queryKey: [SESSION, name],
     queryFn: restore,
-    refetchInterval: untilItWorks,
+    refetchInterval: pollAfterError,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -110,7 +110,7 @@ export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: () => read(api.GET("/v1/me")),
   refetchInterval: ({ state }) =>
-    (state.data && isBusy(state.data)) || Date.now() < eagerUntil ? OFTEN : SOMETIMES,
+    (state.data && isBusy(state.data)) || Date.now() < pollFastUntil ? FAST_POLL_MS : SLOW_POLL_MS,
 });
 
 type Page<Item> = { items: readonly Item[]; next_cursor: string | null };
@@ -119,7 +119,7 @@ type Position = { limit: number; cursor?: string };
 async function everyPage<Item>(load: (position: Position) => Promise<Page<Item>>): Promise<Item[]> {
   const items: Item[] = [];
   let position: Position = { limit: PAGE_SIZE };
-  for (let page = 0; page < MOST_PAGES; page += 1) {
+  for (let page = 0; page < MAX_PAGES; page += 1) {
     const { items: more, next_cursor } = await load(position);
     items.push(...more);
     if (!next_cursor) {
@@ -138,7 +138,7 @@ export const listQuery = <Item>(
   queryOptions({
     queryKey: [name, version],
     queryFn: () => everyPage(load),
-    refetchInterval: untilItWorks,
+    refetchInterval: pollAfterError,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -182,7 +182,7 @@ export function useAction<Input, Output>(
   const { data, error, isPending, isSuccess, mutate, reset, variables } = useMutation({
     mutationFn: run,
     onSuccess: (output, { onAnswer }: Request<Input> & { onAnswer?: OnAnswer<Output> }) => {
-      expectNews();
+      pollFast();
       if (isHere) {
         onAnswer?.(output);
       }

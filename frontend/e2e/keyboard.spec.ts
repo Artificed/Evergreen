@@ -15,10 +15,10 @@ import { lateEntries, paidEntries, paidInvoices } from "../src/testing/story";
 import { chatButton, chatOn, expect, mainHeading, test } from "./test";
 
 const BUTTON_HEIGHT = 44;
-const MOST_STEPS = 30;
+const MAX_STEPS = 30;
 
 async function tabTo(page: Page, target: Locator) {
-  for (let step = 0; step < MOST_STEPS; step += 1) {
+  for (let step = 0; step < MAX_STEPS; step += 1) {
     await page.keyboard.press("Tab");
     if (await target.evaluate((element) => element === document.activeElement)) {
       return;
@@ -34,7 +34,7 @@ async function openChatWithKeyboard(page: Page) {
   await expect(chatOn(page)).toBeVisible();
 }
 
-test("cancels a plan without a mouse", async ({ api, page }) => {
+test("cancels a plan", async ({ api, page }) => {
   api.me = onPro();
   api.give("POST /v1/subscription/cancel", { ends_at: RENEWS });
   await page.goto("/account");
@@ -61,11 +61,11 @@ test("cancels a plan without a mouse", async ({ api, page }) => {
   }
   await page.keyboard.press("Enter");
   await expect(mainHeading(page)).toBeFocused();
-  await expect(page.getByText("Stripe is cancelling Pro.")).toBeVisible();
+  await expect(page.getByText("Stripe is cancelling Pro…")).toBeVisible();
   expect(api.sent.map(({ request }) => request)).toContain("POST /v1/subscription/cancel");
 });
 
-test("skips time without a mouse and keeps the place", async ({ api, page }) => {
+test("skips time and keeps the focus", async ({ api, page }) => {
   api.me = onPro();
   const moving = { moving_to: RENEWS };
   api.give("POST /v1/demo/time", moving, { me: onPro(moving) });
@@ -81,7 +81,7 @@ test("skips time without a mouse and keeps the place", async ({ api, page }) => 
   await expect(day).toBeFocused();
 });
 
-test("crashes the server without a mouse and keeps the place", async ({ api, page }) => {
+test("crashes the server and keeps the focus", async ({ api, page }) => {
   const crash = (changes = {}) => onPro({ experiment: makeExperiment("crash", changes) });
   Object.assign(api, { me: onPro(), entries: paidEntries });
   api.give("POST /v1/demo/crash", crash().experiment, { me: crash() });
@@ -101,7 +101,7 @@ test("crashes the server without a mouse and keeps the place", async ({ api, pag
   await expect(button).toBeFocused();
 });
 
-test("asks the assistant and a person without a mouse", async ({ api, hasTouch, page }) => {
+test("asks the assistant and a person", async ({ api, hasTouch, page }) => {
   Object.assign(api, { me: onPro(), invoices: paidInvoices });
   const text = "What did I pay?";
   const asked = makeQuestion({ text, state: "waiting", answer: null });
@@ -129,7 +129,7 @@ test("asks the assistant and a person without a mouse", async ({ api, hasTouch, 
   await expect(page.getByRole("button", { name: "Sent to a person" })).toBeFocused();
 });
 
-test("asks an example without a mouse and keeps the place", async ({ api, page }) => {
+test("asks an example and keeps the focus", async ({ api, page }) => {
   Object.assign(api, { me: onPro(), invoices: paidInvoices });
   const { text } = wantsRefund();
   const asked = makeQuestion({ text, state: "waiting", answer: null });
@@ -148,7 +148,7 @@ test("asks an example without a mouse and keeps the place", async ({ api, page }
   await expect(example).toBeFocused();
 });
 
-test("closes the chat without a mouse and keeps the place", async ({ api, page }) => {
+test("closes the chat and gives the focus back", async ({ api, page }) => {
   api.me = onPro();
   await page.goto("/account");
   await openChatWithKeyboard(page);
@@ -162,7 +162,7 @@ test("closes the chat without a mouse and keeps the place", async ({ api, page }
   await expect(chatButton(page)).toBeFocused();
 });
 
-test("decides about a refund without a mouse", async ({ api, page }) => {
+test("decides about a refund", async ({ api, page }) => {
   Object.assign(api, { me: onPro(), requests: [makeRequest()] });
   api.give("POST /v1/demo/refunds/in_2/decision", wantsRefund().refund, { requests: [] });
   await page.goto("/operator");
@@ -170,15 +170,15 @@ test("decides about a refund without a mouse", async ({ api, page }) => {
   await expect(approve).toBeVisible();
   await tabTo(page, approve);
   await page.keyboard.press("Enter");
-  await expect(page.getByText("None of yours is waiting right now.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Requests" })).toBeFocused();
+  await expect(page.getByText("Nothing is waiting right now.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Refunds and questions" })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "You approved" })).toBeVisible();
 });
 
 test.describe("an operator", () => {
   test.use({ isOperator: true });
 
-  test("finds a customer without a mouse", async ({ api, page }) => {
+  test("finds a customer", async ({ api, page }) => {
     Object.assign(api, { me: isLate(), entries: lateEntries });
     await page.goto("/operator");
     const field = page.getByRole("textbox", { name: "Whole ID of a customer or a test clock" });
@@ -195,7 +195,7 @@ test.describe("an operator", () => {
     await expect(field).toHaveValue("cus-1");
   });
 
-  test("sends events back without a mouse and keeps the place", async ({ api, page }) => {
+  test("sends events back and keeps the focus", async ({ api, page }) => {
     Object.assign(api, { failed: [makeFailedEvent()], queue: { waiting: 1, last_move: null } });
     const started_at = new Date().toISOString();
     const moved = { waiting: 0, last_move: { status: "completed", started_at, moved: 1 } } as const;
@@ -213,7 +213,7 @@ test.describe("an operator", () => {
     await expect(mainHeading(page)).toHaveText("Nothing is stuck");
   });
 
-  test("logs out without a mouse", async ({ page }) => {
+  test("logs out", async ({ page }) => {
     await page.goto("/operator/customers/cus-1");
     const logOut = page.getByRole("button", { name: "Log out" });
     await expect(logOut).toBeVisible();
@@ -227,7 +227,7 @@ test.describe("an operator", () => {
   });
 });
 
-test("reaches seats and the price without a mouse", async ({ api, page }) => {
+test("changes the number of seats", async ({ api, page }) => {
   api.me = onPro({ plan: "team", seats: 5 });
   await page.goto("/account/plan");
   const seats = page.getByRole("spinbutton", { name: "Seats" });
@@ -262,11 +262,11 @@ test("the notice about missing updates never covers what has the focus", async (
 
   const roomOfFocused = () =>
     page.locator(":focus").evaluate(
-      (element, { edge, most }) => {
+      (element, { edge, max }) => {
         const { height, top } = element.getBoundingClientRect();
-        return edge - top - Math.min(height, most);
+        return edge - top - Math.min(height, max);
       },
-      { edge, most: BUTTON_HEIGHT },
+      { edge, max: BUTTON_HEIGHT },
     );
   const last = page.locator("summary").last();
   while (!(await last.evaluate((element) => element === document.activeElement))) {

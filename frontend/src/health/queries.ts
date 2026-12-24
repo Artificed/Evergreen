@@ -6,10 +6,10 @@ export type Objective = Schema<"ObjectiveState">;
 export type Alarm = Schema<"AlarmStatus">;
 export type Comparison = Schema<"LastComparison">;
 
-const EVERY_MINUTE = 60_000;
+const POLL_MS = 60_000;
 
 export const healthQuery = queryOptions({
   queryKey: ["health"],
   queryFn: () => read(admin.GET("/v1/admin/health")),
-  refetchInterval: EVERY_MINUTE,
+  refetchInterval: POLL_MS,
 });

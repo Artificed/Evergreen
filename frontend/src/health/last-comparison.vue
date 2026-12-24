@@ -16,10 +16,9 @@ const others = computed(() =>
 
 <template>
   <section>
-    <h2 class="text-section">Last comparison with Stripe</h2>
+    <h2 class="text-section">Nightly comparison with Stripe</h2>
     <p class="mt-3 max-w-[38em]">
-      Every night, each account is compared with Stripe, and whatever is different gets corrected.
-      {{ comparison ? describeComparison(comparison) : "No night has been compared yet." }}
+      {{ comparison ? describeComparison(comparison) : "There hasn't been one yet." }}
     </p>
     <ul v-if="accounts.length > 0" class="mt-6 border-b border-rule">
       <li

@@ -4,16 +4,13 @@ import type { Me } from "@/api/queries";
 
 type News = { text: string; late: string | null; isOver: (me: Me) => boolean };
 
-const PATIENCE = 30_000;
-const SLOW = "Stripe needs longer than usual. This page changes as soon as its message arrives.";
+const SLOW_AFTER_MS = 30_000;
 const STILL_OPEN =
   "The payment hasn't come in yet. If this card was declined too, try another one.";
 
-const soon = (text: string) => `${text}. This page changes by itself in a moment.`;
-
 const untilNextMessage = (text: string, { version }: Me): News => ({
-  text: soon(text),
-  late: SLOW,
+  text: `${text}…`,
+  late: "Stripe needs longer than usual…",
   isOver: (me) => me.version !== version,
 });
 
@@ -26,7 +23,7 @@ function newsFromStripe({ card, checkout }: LocationQuery, me: Me): News | null 
   }
   return me.banner
     ? {
-        text: soon("Stripe is charging your new card"),
+        text: "Stripe is charging your new card…",
         late: STILL_OPEN,
         isOver: ({ banner }) => banner === null,
       }
@@ -49,10 +46,10 @@ export function useNews(me: () => Me) {
     (news, _, onCleanup) => {
       isSlow.value = false;
       if (news) {
-        const patience = setTimeout(() => {
+        const timer = setTimeout(() => {
           isSlow.value = true;
-        }, PATIENCE);
-        onCleanup(() => clearTimeout(patience));
+        }, SLOW_AFTER_MS);
+        onCleanup(() => clearTimeout(timer));
       }
     },
     { immediate: true },

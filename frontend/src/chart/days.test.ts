@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Me, TimelineEntry } from "@/api/queries";
-import {
-  describeDay,
-  describeStretch,
-  layOutDays,
-  type Stretch,
-  toDate,
-  toDay,
-} from "@/chart/days";
+import { describeDay, describeStretch, layOutDays, toDate, toDay } from "@/chart/days";
 import {
   isLate,
   isReadOnly,
@@ -28,15 +21,12 @@ import { inOrder } from "@/timeline/happenings";
 
 const short = (day: number) => toDate(day).toISOString().slice(5, 10);
 
-const tell = (stretches: readonly Stretch[]) =>
-  stretches.map(({ from, late, level, note }) =>
-    [short(from), level, note, late && "late"].filter(Boolean).join(" "),
-  );
-
 const daysOf = (me: Me, entries: readonly TimelineEntry[]) => layOutDays(me, inOrder(entries));
 
 const stretchesOf = (me: Me, entries: readonly TimelineEntry[]) =>
-  tell(daysOf(me, entries).stretches);
+  daysOf(me, entries).stretches.map(({ from, late, level, note }) =>
+    [short(from), level, note, late && "late"].filter(Boolean).join(" "),
+  );
 
 const marksOf = (me: Me, entries: readonly TimelineEntry[]) =>
   daysOf(me, entries).marks.map(({ day, label, planned }) => [short(day), label, planned]);
@@ -64,7 +54,7 @@ describe("the access on each day", () => {
     ]);
   });
 
-  it("knows that the seven days ended without an event", () => {
+  it("becomes read only after seven days without an event", () => {
     const me = isReadOnly({ now: "2027-02-10T10:00:00Z" });
     expect(stretchesOf(me, lateEntries).slice(3)).toEqual([
       "01-29 pro Payment late late",
@@ -72,7 +62,7 @@ describe("the access on each day", () => {
     ]);
   });
 
-  it("goes by the day it happened when a long jump brings everything at once", () => {
+  it("uses the day it happened when everything arrives at once", () => {
     expect(stretchesOf(isReadOnly(), readOnlyEntries)).toEqual([
       "11-07 free",
       "12-22 pro Free trial",
@@ -82,7 +72,7 @@ describe("the access on each day", () => {
     ]);
   });
 
-  it("believes the newest event about a day", () => {
+  it("uses the newest event of a day", () => {
     const [trial, pro] = [
       makeState(makeSubscription({ status: "trialing" })),
       makeState(makeSubscription()),
@@ -107,7 +97,7 @@ describe("the access on each day", () => {
     expect(stretchesOf(later, entries)).toEqual(stretches);
   });
 
-  it("believes a comparison with Stripe", () => {
+  it("uses what a comparison with Stripe found", () => {
     const [free, pro] = [makeState(null), makeState(makeSubscription())];
     const me = onPro({ now: RENEWS });
     expect(stretchesOf(me, [makeCorrection(free, pro)])).toEqual([
@@ -196,7 +186,7 @@ describe("the marks", () => {
     expect(daysOf(tomorrow, [arrived, failed]).marks[0]).toMatchObject(paid);
   });
 
-  it("forgets a declined card when the change worked on the same day", () => {
+  it("hides a declined card when the change worked on the same day", () => {
     const pro = makeState(makeSubscription());
     const team = makeState(makeSubscription({ plan: "team", seats: 5 }));
     const declined = makeEntry("invoice.payment_failed", pro, pro);

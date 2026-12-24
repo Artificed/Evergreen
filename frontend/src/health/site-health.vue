@@ -8,10 +8,12 @@ import WarningList from "@/health/warning-list.vue";
 import { useNow } from "@/lib/use-now";
 import BackLink from "@/operator/back-link.vue";
 import LoadedPage from "@/ui/loaded-page.vue";
-import type { PageNames } from "@/ui/page-names";
 import PageTitle from "@/ui/page-title.vue";
 
-const { names } = defineProps<{ names: PageNames }>();
+const NAMES = {
+  loading: "Loading the health of the site",
+  trouble: "The health of the site couldn't be loaded",
+};
 
 const { state: health } = useQuery(healthQuery);
 const now = useNow();
@@ -20,7 +22,7 @@ const now = useNow();
 <template>
   <LoadedPage
     v-slot="{ data: { alarms, checked_at, comparison, objectives } }"
-    :names="names"
+    :names="NAMES"
     :query="health"
   >
     <main class="page-width pb-24">
@@ -33,11 +35,10 @@ const now = useNow();
       <div class="grid max-w-4xl gap-14 pt-4">
         <WarningList v-if="alarms.length > 0" :alarms="alarms" />
         <section v-if="checked_at && objectives.length > 0">
-          <h2 class="text-section">Promises</h2>
+          <h2 class="text-section">Service levels</h2>
           <p class="mt-3 max-w-[38em]">
-            Each promise covers the last 30 days and allows a few errors, called its error budget. A
-            day that kept the promise has a black bar, a day that didn't has a red one, and an empty
-            bar means that nothing was measured.
+            The last 30 days. A red bar is a day that missed the goal, and an empty one had nothing
+            to measure.
           </p>
           <ul class="mt-6">
             <li

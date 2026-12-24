@@ -6,8 +6,8 @@ import { monthlyPrice, type PlanName, planOf } from "@/plans/plans";
 import { isOwnStep } from "@/timeline/describe-entry";
 import type { Happening } from "@/timeline/happenings";
 
-const DAY = 86_400_000;
-const DEMO_LASTS = DAY;
+const DAY_MS = 86_400_000;
+const DEMO_MS = DAY_MS;
 const DAYS_BEFORE = 45;
 const DAYS_AFTER = 80;
 
@@ -27,11 +27,11 @@ const FREE: Access = { level: "free", note: null, late: false };
 const READ_ONLY: Access = { level: "read_only", note: "Read only", late: true };
 const TONES: readonly Tone[] = ["bad", "good", "quiet"];
 
-export const toDay = (moment: Moment) => Math.floor(+new Date(moment) / DAY);
+export const toDay = (moment: Moment) => Math.floor(+new Date(moment) / DAY_MS);
 
-export const toDate = (day: number) => new Date(day * DAY);
+export const toDate = (day: number) => new Date(day * DAY_MS);
 
-const endOf = (day: number) => (day + 1) * DAY - 1;
+const endOf = (day: number) => (day + 1) * DAY_MS - 1;
 
 const isPast = (moment: string | null, now: number) => moment !== null && now >= Date.parse(moment);
 
@@ -130,7 +130,7 @@ function placeMarks(
 
 export function layOutDays(me: Me, happenings: readonly Happening[]): Days {
   const today = toDay(me.now);
-  const created = me.expires_at ? +new Date(me.expires_at) - DEMO_LASTS : +new Date(me.now);
+  const created = me.expires_at ? +new Date(me.expires_at) - DEMO_MS : +new Date(me.now);
   const start = Math.min(today, toDay(created), toDay(happenings.at(-1)?.at ?? me.now));
   const first = start - DAYS_BEFORE;
   const last = today + DAYS_AFTER;
@@ -140,7 +140,7 @@ export function layOutDays(me: Me, happenings: readonly Happening[]): Days {
 
 export const nameOf = (level: Level) => (level === "read_only" ? "Read only" : planOf(level).name);
 
-function tell({ level, note }: Access, ...more: string[]): string {
+function describeLevel({ level, note }: Access, ...more: string[]): string {
   const extra = note && level !== "read_only" ? [note.charAt(0).toLowerCase() + note.slice(1)] : [];
   return [nameOf(level), ...extra, ...more].join(", ");
 }
@@ -150,10 +150,12 @@ const unless = (day: number, today: number) => (day > today ? ["if nothing chang
 export function describeStretch(stretch: Stretch, { first, last, today }: Days): string {
   const { from, days } = stretch;
   if (from > first) {
-    return tell(stretch, `from ${formatDay(toDate(from))}`, ...unless(from, today));
+    return describeLevel(stretch, `from ${formatDay(toDate(from))}`, ...unless(from, today));
   }
   const end = from + days;
-  return end > last ? tell(stretch) : tell(stretch, `until ${formatDay(toDate(end))}`);
+  return end > last
+    ? describeLevel(stretch)
+    : describeLevel(stretch, `until ${formatDay(toDate(end))}`);
 }
 
 export const stretchOn = (day: number, stretches: readonly Stretch[]) =>
@@ -162,5 +164,5 @@ export const stretchOn = (day: number, stretches: readonly Stretch[]) =>
 export function describeDay(day: number, { stretches, today }: Days): string {
   const stretch = stretchOn(day, stretches);
   const date = formatLongDay(toDate(day));
-  return stretch ? `${date}: ${tell(stretch, ...unless(day, today))}` : date;
+  return stretch ? `${date}: ${describeLevel(stretch, ...unless(day, today))}` : date;
 }

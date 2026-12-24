@@ -103,7 +103,11 @@ describe("what an event means", () => {
 
   it("knows a declined card that left the plan as it was", () => {
     const declined = describeEntry(makeEntry("invoice.payment_failed", pro));
-    expect(declined).toMatchObject({ tone: "bad", title: "The card was declined" });
+    expect(declined).toMatchObject({
+      tone: "bad",
+      title: "The card was declined",
+      text: "Pro stays as it was, because the change wasn't paid.",
+    });
   });
 
   it("knows features that Stripe confirms after the change of the plan", () => {
@@ -118,7 +122,6 @@ describe("what an event means", () => {
     });
     expect(describeEntry(makeEntry(type, waiting, trial))).toMatchObject({
       title: "Analytics and Export were turned on",
-      decision: "Turn on what Stripe confirmed for Pro",
     });
     expect(describeEntry(makeEntry(type, team, almost))).toMatchObject({
       tone: "quiet",

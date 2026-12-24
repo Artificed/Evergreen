@@ -13,7 +13,7 @@ const { question } = defineProps<{ question: Question; isNewest?: boolean }>();
 <template>
   <article class="grid gap-y-4 border-ink pt-4 pb-6 not-last:border-b">
     <div>
-      <h3 class="text-entry whitespace-pre-line wrap-anywhere">{{ question.text }}</h3>
+      <h3 class="text-lead whitespace-pre-line wrap-anywhere">{{ question.text }}</h3>
       <p v-if="isWaiting(question)" class="mt-1.5">Looking at your account<MovingDots /></p>
       <AnswerText v-else :text="describeAnswer(question)" class="mt-1.5" />
     </div>

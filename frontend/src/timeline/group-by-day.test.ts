@@ -5,7 +5,7 @@ import { readOnlyEntries, trialEntries } from "@/testing/story";
 import { groupByDay } from "@/timeline/group-by-day";
 import { inOrder } from "@/timeline/happenings";
 
-const tell = (entries: Parameters<typeof inOrder>[0]) =>
+const summarize = (entries: Parameters<typeof inOrder>[0]) =>
   groupByDay(inOrder(entries)).map(({ day, changes, quiet }) => ({
     day,
     titles: changes.map(({ summary }) => summary.title),
@@ -14,7 +14,7 @@ const tell = (entries: Parameters<typeof inOrder>[0]) =>
 
 describe("the list of days", () => {
   it("puts everything on the day it happened, also when it was noticed later", () => {
-    expect(tell(readOnlyEntries)).toEqual([
+    expect(summarize(readOnlyEntries)).toEqual([
       {
         day: toDay("2027-02-05"),
         titles: ["Evergreen sent the last email about the payment", "The account became read only"],
@@ -49,14 +49,14 @@ describe("the list of days", () => {
       at: "2026-12-23T13:50:20Z",
     });
     const started = makeEntry("customer.subscription.created", FREE_STATE, pro);
-    expect(tell([quiet, started])).toEqual([
+    expect(summarize([quiet, started])).toEqual([
       { day: toDay("2026-12-23"), titles: [], quiet: 1 },
       { day: toDay("2026-12-22"), titles: ["Pro started"], quiet: 0 },
     ]);
   });
 
   it("is empty before the first event", () => {
-    expect(tell([])).toEqual([]);
-    expect(tell(trialEntries)).toHaveLength(1);
+    expect(summarize([])).toEqual([]);
+    expect(summarize(trialEntries)).toHaveLength(1);
   });
 });

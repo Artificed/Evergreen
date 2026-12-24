@@ -248,7 +248,7 @@ describe("an answer about another plan", () => {
     expect(screen.queryByRole("button", { name: /again$/ })).not.toBeInTheDocument();
     expect(askedFor(api, PRICE)).toEqual([{ request: PRICE, body: TEAM }]);
     await user.click(await button("Pay $53.23 and change"));
-    expect(await screen.findByText(/^Stripe is confirming Team with 10 seats\./)).toBeVisible();
+    expect(await screen.findByText("Stripe is confirming Team with 10 seats…")).toBeVisible();
     expect(await button("Waiting for Stripe…")).toHaveAttribute("aria-disabled", "true");
     await look({ me: onPro({ ...TEAM, version: 9 }) });
     expect(await screen.findByText("That's your plan now: Team with 10 seats.")).toBeVisible();
@@ -316,8 +316,8 @@ describe("an answer about a refund", () => {
       invoices: paidInvoices,
       questions: [wantsRefund({ ...decided, state: "approved" })],
     });
-    expect(await screen.findByText(/Stripe is sending the money back\.$/)).toBeVisible();
-    expect(screen.getByText("They wrote: “Sorry about that.”")).toBeVisible();
+    expect(await screen.findByText(/^Approved on .* on its way back\.$/)).toBeVisible();
+    expect(screen.getByText("Note: Sorry about that.")).toBeVisible();
     expect(
       screen.queryByRole("link", { name: "Decide on the operator page" }),
     ).not.toBeInTheDocument();
@@ -327,7 +327,7 @@ describe("an answer about a refund", () => {
       invoices: refundedInvoices,
       questions: [wantsRefund({ ...decided, state: "refunded" })],
     });
-    expect(await screen.findByText(/, and the money went back to your card\.$/)).toBeVisible();
+    expect(await screen.findByText(/^Approved on .* went back to your card\.$/)).toBeVisible();
     expect(await screen.findByRole("cell", { name: "Refunded" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "$10.00 went back to the card" })).toBeVisible();
   });

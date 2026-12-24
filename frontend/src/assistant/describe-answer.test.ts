@@ -46,12 +46,12 @@ describe("an answer", () => {
     [
       "says what to do when it failed",
       makeQuestion({ state: "failed", answer: null }),
-      "The assistant couldn't answer this. Try it again in a moment, or ask a person.",
+      "The assistant couldn't answer this. Try it again in a moment.",
     ],
     [
       "says when the budget of the day is used up",
       makeQuestion({ state: "no_budget", answer: null }),
-      "The assistant has used up its budget for today and is back tomorrow. A person can still answer this.",
+      "The assistant has used up its budget for today and is back tomorrow.",
     ],
   ])("%s", (_, question, text) => {
     expect(describeAnswer(question)).toBe(text);
@@ -75,19 +75,11 @@ describe("a refund", () => {
   });
 
   it.each([
-    ["waiting", null, "A person has to approve it first."],
-    [
-      "approved",
-      TRIAL_ENDS,
-      "A person approved it on 29 December. Stripe is sending the money back.",
-    ],
-    [
-      "refunded",
-      TRIAL_ENDS,
-      "A person approved it on 29 December, and the money went back to your card.",
-    ],
-    ["rejected", TRIAL_ENDS, "A person rejected it on 29 December."],
-    ["rejected", null, "A person rejected it."],
+    ["waiting", null, "Waiting for approval."],
+    ["approved", TRIAL_ENDS, "Approved on 29 December. The money is on its way back."],
+    ["refunded", TRIAL_ENDS, "Approved on 29 December. The money went back to your card."],
+    ["rejected", TRIAL_ENDS, "Rejected on 29 December."],
+    ["rejected", null, "Rejected."],
   ] as const)("that is %s says so (decided at %s)", (state, decided_at, text) => {
     expect(describeRefund(makeRefund({ state, decided_at }))).toBe(text);
   });

@@ -19,7 +19,7 @@ async function copy() {
 <template>
   <div class="flex w-fit flex-wrap items-center gap-x-6 gap-y-3 rounded-panel bg-wash px-5 py-4">
     <p class="max-w-[30em]">
-      <slot /> Use the test card
+      Stripe asks for a card on its own page. Use the test card
       <strong class="numbers font-semibold whitespace-nowrap">{{ CARD }}</strong>, any later date
       and any three digits.
     </p>

@@ -13,7 +13,7 @@ const loud = computed(() => [...withState(alarms, "alarm"), ...withState(alarms,
     <h2 class="text-section">Warnings</h2>
     <ul v-if="loud.length > 0" class="mt-6">
       <li v-for="alarm in loud" :key="alarm.name" class="border-t border-ink pt-4 pb-5">
-        <h3 class="text-entry" :class="{ 'text-alarm': alarm.state === 'alarm' }">
+        <h3 class="text-lead" :class="{ 'text-alarm': alarm.state === 'alarm' }">
           {{ alarm.name }}
         </h3>
         <p class="mt-1 max-w-[38em]">{{ alarm.text }}</p>

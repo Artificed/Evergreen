@@ -23,17 +23,12 @@ function finish(text: string) {
 
 <template>
   <section>
-    <h2 ref="heading" class="scroll-mt-6 text-section" tabindex="-1">Requests</h2>
-    <p class="mt-3 max-w-[38em]">
-      Operators decide about refunds here and answer the questions that customers send them.
-    </p>
+    <h2 ref="heading" class="scroll-mt-6 text-section" tabindex="-1">Refunds and questions</h2>
     <p class="font-semibold not-empty:mt-4" role="status">
       <template v-if="news">{{ news }}</template>
     </p>
     <LoadedSection :query="found" height="mt-6 h-28">
-      <p v-if="requests.length === 0" class="mt-3">
-        {{ onlyMe ? "None of yours is waiting right now." : "Nobody is waiting right now." }}
-      </p>
+      <p v-if="requests.length === 0" class="mt-3">Nothing is waiting right now.</p>
       <ul v-else class="mt-6">
         <li
           v-for="request in requests"

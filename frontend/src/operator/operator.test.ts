@@ -41,8 +41,8 @@ describe("the operator page", () => {
     expect(document.title).toBe("Operator page - Evergreen");
     expect(screen.getByText(/You only see your own demo account\.$/)).toBeVisible();
     expect(await screen.findByRole("row", { name: "cus-1 Free 2 hours ago" })).toBeVisible();
-    expect(screen.getByText(/None of yours is stuck\.$/)).toBeVisible();
-    expect(screen.getByText(/^Operators can log in/)).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Stuck events" })).not.toBeInTheDocument();
+    expect(await button("Log in as an operator")).toBeVisible();
   });
 
   it("has nothing to search for a visitor", async () => {
@@ -65,15 +65,14 @@ describe("the operator page", () => {
 
   it("says when an ID finds nobody", async () => {
     openPage("/operator?search=cus_nobody", { isOperator: true });
-    expect(await screen.findByText(/^There's no customer with this ID\./)).toBeVisible();
+    expect(await screen.findByText("There's no customer with this ID.")).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("says when there are no customers at all", async () => {
     const { api } = openPage("/operator", { isOperator: true });
     api.give("GET /v1/admin/customers", { items: [], next_cursor: null });
-    expect(await screen.findByText(/^There are no customers right now\./)).toBeVisible();
-    expect(screen.queryByText(/^There's no customer with this ID\./)).not.toBeInTheDocument();
+    expect(await screen.findByText("There are no customers right now.")).toBeVisible();
   });
 
   it("shows more customers and says when that's all", async () => {
@@ -104,8 +103,7 @@ describe("stuck events", () => {
   it("can only be sent back by an operator", async () => {
     openPage("/operator", { failed: failed.slice(0, 1) });
     expect(await heading("1 event is stuck")).toBeVisible();
-    expect(screen.getByText(/until an operator sends it back\.$/)).toBeVisible();
-    expect(screen.queryByText(/None of yours is stuck\.$/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Stuck events" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Send everything back" })).not.toBeInTheDocument();
   });
 
@@ -177,7 +175,7 @@ describe("the page of a customer", () => {
     expect(screen.getByText(/^None is running\./)).toBeVisible();
   });
 
-  it("knows nobody else", async () => {
+  it("shows not found for an unknown customer", async () => {
     const { user } = openPage("/operator/customers/somebody-else");
     expect(await heading("There's no customer with this ID")).toBeVisible();
     await user.click(await link("Back to the operator page"));

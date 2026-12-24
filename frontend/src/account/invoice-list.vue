@@ -63,8 +63,6 @@ const hasLeftovers = computed(
         </tr>
       </tbody>
     </table>
-    <p v-if="hasLeftovers" class="mt-3">
-      Your plan has ended, so your card won't be charged for unpaid invoices anymore.
-    </p>
+    <p v-if="hasLeftovers" class="mt-3">Your card won't be charged for unpaid invoices anymore.</p>
   </LoadedSection>
 </template>

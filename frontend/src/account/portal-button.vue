@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { usePortal } from "@/api/queries";
-import { goTo } from "@/lib/leave";
-import { useLeaving } from "@/lib/use-leaving";
+import { goTo, useLeaving } from "@/lib/leave";
 import ActionButton from "@/ui/action-button.vue";
 import type { ButtonStyle } from "@/ui/button-style";
 import ErrorText from "@/ui/error-text.vue";

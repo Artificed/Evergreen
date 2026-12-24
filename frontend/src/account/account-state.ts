@@ -13,17 +13,6 @@ export type AccountState =
   | { kind: "trial"; until: string }
   | { kind: "active" };
 
-export const TONES: Readonly<Record<AccountState["kind"], Tone>> = {
-  new: "quiet",
-  first_payment_failed: "bad",
-  ended: "quiet",
-  read_only: "bad",
-  late: "bad",
-  ending: "quiet",
-  trial: "good",
-  active: "good",
-};
-
 function stateOfFree({ status }: Me): AccountState {
   if (status === null) {
     return { kind: "new" };

@@ -1,10 +1,19 @@
 <script setup lang="ts">
+import {
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogOverlay,
+  AlertDialogPortal,
+  AlertDialogRoot,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "reka-ui";
 import { computed } from "vue";
 import { type Me, useCancel } from "@/api/queries";
 import { formatLongDay } from "@/lib/format";
 import { planOf } from "@/plans/plans";
 import ActionButton from "@/ui/action-button.vue";
-import AlertDialog from "@/ui/alert-dialog.vue";
 import ErrorText from "@/ui/error-text.vue";
 
 const { me } = defineProps<{ me: Me }>();
@@ -21,19 +30,29 @@ const confirm = () =>
 </script>
 
 <template>
-  <AlertDialog
-    :text="`You keep everything in ${name} until ${ends} and move to Free after it.`"
-    :title="`Cancel ${name}?`"
-  >
-    <template #trigger>
+  <AlertDialogRoot>
+    <AlertDialogTrigger as-child>
       <ActionButton look="plain">Cancel {{ name }}</ActionButton>
-    </template>
-    <ActionButton :busy="cancel.isPending" waiting="Cancelling…" @click="confirm">
-      Cancel {{ name }}
-    </ActionButton>
-    <template #keep>
-      <ActionButton look="plain">Keep {{ name }}</ActionButton>
-    </template>
-    <template #after><ErrorText :error="cancel.error" /></template>
-  </AlertDialog>
+    </AlertDialogTrigger>
+    <AlertDialogPortal>
+      <AlertDialogOverlay class="fixed inset-0 bg-ink/55" />
+      <AlertDialogContent
+        class="fixed inset-x-4 bottom-4 mx-auto max-w-md animate-appear rounded-panel bg-paper p-6 motion-reduce:animate-none sm:top-1/4 sm:bottom-auto"
+      >
+        <AlertDialogTitle class="text-section">Cancel {{ name }}?</AlertDialogTitle>
+        <AlertDialogDescription class="mt-3">
+          You keep everything in {{ name }} until {{ ends }} and move to Free after it.
+        </AlertDialogDescription>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <ActionButton :busy="cancel.isPending" waiting="Cancelling…" @click="confirm">
+            Cancel {{ name }}
+          </ActionButton>
+          <AlertDialogCancel as-child>
+            <ActionButton look="plain">Keep {{ name }}</ActionButton>
+          </AlertDialogCancel>
+        </div>
+        <ErrorText :error="cancel.error" />
+      </AlertDialogContent>
+    </AlertDialogPortal>
+  </AlertDialogRoot>
 </template>

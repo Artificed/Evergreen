@@ -7,7 +7,7 @@ import ErrorText from "@/ui/error-text.vue";
 const { customerId, questionId } = defineProps<{ customerId: string; questionId: string }>();
 const emit = defineEmits<{ done: [text: string] }>();
 
-const MOST_CHARACTERS = 2_000;
+const MAX_LENGTH = 2_000;
 
 const id = useId();
 const text = ref("");
@@ -27,7 +27,7 @@ function send() {
     <textarea
       :id="id"
       v-model="text"
-      :maxlength="MOST_CHARACTERS"
+      :maxlength="MAX_LENGTH"
       class="field-sizing-content block min-h-20 w-full max-w-[38em] rounded-button border border-ink px-3 py-2"
       required
       rows="2"

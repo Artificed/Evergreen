@@ -4,6 +4,7 @@ import { FLAG, layOutChart, scaleFor, scaleToFit, topOf, type View } from "@/cha
 
 const MONDAY = toDay("2027-01-04");
 const FIRST = MONDAY - 40;
+const TODAY = MONDAY + 20;
 const WIDE = scaleFor(1_000);
 const ROOM = 1_400;
 const LATE_DAYS = 7;
@@ -27,11 +28,10 @@ const mark = (day: number, label: string, changes: Partial<Mark> = {}): Mark => 
 });
 
 function layOut(stretches: Stretch[], marks: Mark[], view: Partial<View> = {}) {
-  const days: Days = { first: FIRST, last: MONDAY + 79, today: MONDAY, stretches, marks };
-  const today = MONDAY + 20;
+  const days: Days = { first: FIRST, last: MONDAY + 79, today: TODAY, stretches, marks };
   return layOutChart(days, {
     ...WIDE,
-    day: today,
+    day: TODAY,
     room: ROOM,
     widthOf: (text) => text.length * 7,
     ...view,
@@ -52,10 +52,14 @@ describe("the labels", () => {
     expect(rowsOf(close)).toEqual([2, 1, 0]);
   });
 
-  it("are never crossed by the line that leads to another one", () => {
+  it.each([0, 13])("are never crossed by the line that leads to another one", (first) => {
     const { marks } = layOut(
       [FREE, PRO],
-      [mark(0, "Trial started"), mark(4, "Trial ends soon"), mark(7, "Paid late")],
+      [
+        mark(first, "Trial started"),
+        mark(first + 4, "Trial ends soon"),
+        mark(first + 7, "Paid late"),
+      ],
     );
     const crossed = marks.flatMap(({ at, label, line }) =>
       marks.filter(({ label: other }) => {
@@ -92,6 +96,33 @@ describe("the labels", () => {
     }
   });
 
+  it("turn to the left when they would cross the line for today", () => {
+    const { marks, today } = layOut([PRO], [mark(2, "Trial started"), mark(17, "Paid $10.00")]);
+    const [far, near] = marks;
+    expect(far?.label?.left).toBe((far?.at ?? 0) - 4);
+    expect(near?.label?.right).toBeLessThanOrEqual((near?.at ?? 0) + 4);
+    expect(layOut([PRO], [mark(20, "Paid $10.00")]).marks[0]?.label?.right).toBeLessThan(today);
+  });
+
+  it("move up towards today when they turn to the left", () => {
+    const marks = [mark(13, "Trial started"), mark(17, "Trial ends soon"), mark(20, "Not paid")];
+    const chart = layOut([PRO], marks);
+    expect(rowsOf(chart)).toEqual([0, 1, 2]);
+    expect(chart.marks.every(({ label }) => label && label.right < chart.today)).toBe(true);
+  });
+
+  it("stay on the right when there's no room to move up", () => {
+    const marks = [mark(17, "Changed to Team"), mark(19, "Paid $25.00"), mark(20, "Reminder")];
+    const chart = layOut([stretch(-40, 120, "team", null)], marks);
+    expect(rowsOf(chart)).toEqual([null, 1, 0]);
+    expect(chart.marks[2]?.label?.left).toBe((chart.marks[2]?.at ?? 0) - 4);
+  });
+
+  it("cross the line for today when the screen has no room on the left", () => {
+    const { marks } = layOut([PRO], [mark(17, "Trial ends soon")], { ...scaleFor(260), room: 260 });
+    expect(marks[0]?.label?.left).toBe((marks[0]?.at ?? 0) - 4);
+  });
+
   it("leave the screen together with their dot", () => {
     const both = [mark(1, "Trial started"), mark(5, "Paid")];
     const { left, marks } = layOut([PRO], both, { room: 1_000 });
@@ -101,7 +132,7 @@ describe("the labels", () => {
     expect(seen?.label?.left).toBe((seen?.at ?? 0) - 4);
   });
 
-  it("lose their words when there's no room at all, the oldest first, but not their dot", () => {
+  it("are hidden when there's no room, the oldest first, but their dots stay", () => {
     const crowd = Array.from({ length: 8 }, (_, day) => mark(day, "Changed to Team"));
     const { marks } = layOut([stretch(-40, 120, "team", null)], crowd);
     expect(marks.map(({ label }) => label !== null)).toEqual([
@@ -127,7 +158,7 @@ describe("the labels", () => {
 });
 
 describe("the notes", () => {
-  it("make way for the line of today", () => {
+  it("move to the right of the line for today", () => {
     const { notes, today } = layOut([FREE, PRO], [], { day: MONDAY + 2 });
     expect(notes).toMatchObject([{ left: today + 8, text: "$10.00 a month" }]);
     expect(layOut([FREE, PRO], []).notes).toMatchObject([{ left: 40 * 17 + 9 }]);

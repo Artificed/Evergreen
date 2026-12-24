@@ -9,8 +9,7 @@ import {
   formatTime,
 } from "@/lib/format";
 
-const TOO_OLD = 3_600_000;
-const MOST_NAMED_DAYS = 3;
+const STALE_AFTER_MS = 3_600_000;
 
 const dayAndTime = (moment: string) => `${formatDay(moment)} at ${formatTime(moment)}`;
 
@@ -28,14 +27,14 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
       text: "The live site and the test site check themselves every 15 minutes. A preview of a change is never measured.",
     };
   }
-  if (now - Date.parse(checked_at) > TOO_OLD) {
+  if (now - Date.parse(checked_at) > STALE_AFTER_MS) {
     return {
       tone: "bad",
       title: "The last check is too old",
       text: `These numbers are from ${dayAndTime(checked_at)}, but there should be new ones every 15 minutes.`,
     };
   }
-  const text = `The site checks itself every 15 minutes, and the last time was ${formatAgo(checked_at, now).toLowerCase()}.`;
+  const text = `Last checked ${formatAgo(checked_at, now).toLowerCase()}.`;
   const on = withState(alarms, "alarm").length;
   if (on > 0) {
     return {
@@ -48,7 +47,7 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
   if (broken > 0) {
     return {
       tone: "bad",
-      title: broken === 1 ? "1 promise wasn't kept" : `${broken} promises weren't kept`,
+      title: broken === 1 ? "1 service level was missed" : `${broken} service levels were missed`,
       text,
     };
   }
@@ -57,7 +56,7 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
     return {
       tone: "quiet",
       title: silent === 1 ? "1 warning has no data" : `${silent} warnings have no data`,
-      text: "Either it's new, or something that should run doesn't.",
+      text,
     };
   }
   return { tone: "good", title: "Everything works", text };
@@ -66,9 +65,9 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
 export function describeObjective(objective: Objective): Omit<Summary, "title"> {
   const { budget_used, good, total } = objective;
   if (budget_used === null) {
-    return { tone: "quiet", text: "Nothing was measured in the last 30 days." };
+    return { tone: "quiet", text: "Nothing was measured." };
   }
-  const share = `In the last 30 days it was ${formatShare(good, total)} of ${formatCount(total)}`;
+  const share = `${formatShare(good, total)} of ${formatCount(total)}`;
   if (isUsedUp(objective)) {
     return { tone: "bad", text: `${share}, so the error budget is used up.` };
   }
@@ -76,22 +75,22 @@ export function describeObjective(objective: Objective): Omit<Summary, "title"> 
   return { tone: "good", text: `${share}, and ${left} error budget is left.` };
 }
 
-export type Bar = { day: string; good: number; total: number; state: "empty" | "kept" | "missed" };
+export type Bar = { day: string; good: number; total: number; state: "empty" | "met" | "missed" };
 
-const DAY = 86_400_000;
+const DAY_MS = 86_400_000;
 const SHOWN_DAYS = 30;
 
 const stateOf = (good: number, total: number, goal: number): Bar["state"] => {
   if (total === 0) {
     return "empty";
   }
-  return good / total >= goal ? "kept" : "missed";
+  return good / total >= goal ? "met" : "missed";
 };
 
 export function layOutBars({ days, goal }: Objective, until: string): Bar[] {
   const known = new Map(days.map((day) => [day.day, day]));
   return Array.from({ length: SHOWN_DAYS }, (_, index) => {
-    const moment = Date.parse(until) - (SHOWN_DAYS - 1 - index) * DAY;
+    const moment = Date.parse(until) - (SHOWN_DAYS - 1 - index) * DAY_MS;
     const day = new Date(moment).toISOString().slice(0, 10);
     const { good, total } = known.get(day) ?? { good: 0, total: 0 };
     return { day, good, total, state: stateOf(good, total, goal) };
@@ -105,17 +104,10 @@ export function describeBar({ day, good, total }: Bar): string {
 }
 
 export function describeBars(bars: readonly Bar[]): string {
-  const count = (state: Bar["state"]) => bars.filter((bar) => bar.state === state).length;
-  return `Of the last 30 days, ${count("kept")} kept the promise, ${count("missed")} didn't and ${count("empty")} had nothing to measure`;
-}
-
-export function describeMissed(bars: readonly Bar[]): string | null {
   const missed = bars.filter(({ state }) => state === "missed").map(({ day }) => formatDay(day));
-  if (missed.length === 0) {
-    return null;
-  }
-  const when = missed.length > MOST_NAMED_DAYS ? `${missed.length} days` : formatList(missed);
-  return `The promise wasn't kept on ${when}.`;
+  return missed.length > 0
+    ? `The goal was missed on ${formatList(missed)}`
+    : "No day missed the goal";
 }
 
 export function describeAlarm({ since, state }: Alarm): string {

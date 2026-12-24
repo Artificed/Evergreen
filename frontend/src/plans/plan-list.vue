@@ -17,7 +17,7 @@ const mayCancel = computed(() => !isFree.value && me.ends_at === null && me.bann
 
 <template>
   <div>
-    <TestCard v-if="isFree" class="mb-7">Stripe asks for a card on the next page.</TestCard>
+    <TestCard v-if="isFree" class="mb-7" />
     <ul>
       <PlanRow :is-current="isFree" :plan="FREE">
         <template #controls>

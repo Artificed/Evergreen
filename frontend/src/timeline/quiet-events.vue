@@ -2,9 +2,9 @@
 import { computed } from "vue";
 import type { TimelineEntry } from "@/api/queries";
 import { formatTime } from "@/lib/format";
-import { describeArrival } from "@/timeline/describe-arrival";
 import EntryDate from "@/timeline/entry-date.vue";
 import EventName from "@/timeline/event-name.vue";
+import { describeArrival } from "@/timeline/happenings";
 
 const { day, entries } = defineProps<{
   day: number | null;
@@ -28,7 +28,7 @@ const count = computed(() => {
     class="border-t pt-4 pb-5 lg:grid lg:ledger-columns"
   >
     <EntryDate :day="day" :time="time" />
-    <details class="lg:col-span-3 lg:col-start-2">
+    <details class="lg:col-span-2 lg:col-start-2">
       <summary class="w-fit cursor-pointer text-small text-soft hover:text-ink">
         {{ count }} arrived and changed nothing
       </summary>

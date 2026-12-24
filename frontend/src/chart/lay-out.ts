@@ -11,7 +11,7 @@ const ROW = 24;
 const ABOVE_LINE = 8;
 const BESIDE = 10;
 const NOW = 0.6;
-const NOTE_ROOM = 6;
+const TEXT_ROOM = 6;
 const FADE = 28;
 const TICK_ROOM = 62;
 const TICK_TEXT = 46;
@@ -53,8 +53,7 @@ export const scaleToFit = (room: number, { first, last }: Days): Scale => ({
   share: null,
 });
 
-const clamp = (value: number, least: number, most: number) =>
-  Math.max(least, Math.min(value, most));
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
 const meets = (one: Box, other: Box) =>
   one.left < other.right + BESIDE &&
@@ -100,9 +99,9 @@ function placeNotes(stretches: readonly Stretch[], xOf: XOf, today: number, widt
     }
     const width = widthOf(note, false);
     const usual = Math.max(start, 0) + 9;
-    const isCrossed = today > usual - NOTE_ROOM && today < usual + width + NOTE_ROOM;
+    const isCrossed = today > usual - TEXT_ROOM && today < usual + width + TEXT_ROOM;
     const left = isCrossed ? today + 8 : usual;
-    if (left + width + NOTE_ROOM > xOf(from + days)) {
+    if (left + width + TEXT_ROOM > xOf(from + days)) {
       return [];
     }
     const base = topOf(level) + (isReadOnly ? -9 : 21);
@@ -110,7 +109,7 @@ function placeNotes(stretches: readonly Stretch[], xOf: XOf, today: number, widt
   });
 }
 
-type Sight = { edge: number; from: number; to: number };
+type Sight = { edge: number; from: number; to: number; today: number };
 
 function placeTicks(days: Days, dayWidth: number, xOf: XOf, flag: number, sight: Sight): Tick[] {
   const { first, last } = days;
@@ -128,19 +127,48 @@ function placeTicks(days: Days, dayWidth: number, xOf: XOf, flag: number, sight:
     });
 }
 
-function placeLabel(at: number, line: number, width: number, sight: Sight, taken: Box[][]) {
+type Spot = { mark: Mark; at: number; line: number; width: number };
+
+function findTurned(spots: readonly Spot[], { edge, from, today }: Sight): Spot[] {
+  const past = spots.filter(({ at }) => at < today);
+  const lastFree = past.findLastIndex(({ at, width }, index) => {
+    const next = past[index + 1]?.at ?? today;
+    return at - 4 + width <= next - TEXT_ROOM;
+  });
+  const turned = past.slice(lastFree + 1);
+  return turned.every(({ at, width }) => at - width >= (edge + from) / 2) ? turned : [];
+}
+
+function placeLabel(spot: Spot, isTurned: boolean, sight: Sight, taken: Box[][]) {
+  const { at, line, width } = spot;
   const ends = at - 4 + width;
   const isCut = at <= sight.to && ends > sight.to;
   const isLeaving = at < sight.from && ends > sight.from;
+  const limit = isTurned ? sight.today - TEXT_ROOM : sight.to;
   const sides =
-    isCut || isLeaving
-      ? [Math.min(at + 4, sight.to) - width, at - BESIDE - 1 - width]
+    isTurned || isCut || isLeaving
+      ? [Math.min(at + 4, limit) - width, at - BESIDE - 1 - width]
       : [at - 4, at + BESIDE + 1];
   const places = Array.from({ length: Math.floor((line - ABOVE_LINE) / ROW) }, (_, row) => {
     const bottom = line - ABOVE_LINE - row * ROW;
     return sides.map((left) => ({ left, right: left + width, top: bottom - ROW, bottom }));
   }).flat();
   return places.find((box) => taken.every((boxes) => isFree(box, boxes)));
+}
+
+function placeLabels(spots: Spot[], turned: Spot[], sight: Sight, drawn: Box[]): Map<Spot, Box> {
+  const labels = new Map<Spot, Box>();
+  const taken: Box[] = [];
+  const others = spots.filter((spot) => !turned.includes(spot));
+  for (const spot of [...others.toReversed(), ...turned]) {
+    const place = (...boxes: Box[][]) => placeLabel(spot, turned.includes(spot), sight, boxes);
+    const label = place(taken, drawn) ?? place(taken);
+    if (label) {
+      labels.set(spot, label);
+      taken.push(label, { left: spot.at, right: spot.at, top: label.bottom, bottom: spot.line });
+    }
+  }
+  return turned.every((spot) => labels.has(spot)) ? labels : placeLabels(spots, [], sight, drawn);
 }
 
 export function layOutChart(days: Days, view: View): Chart {
@@ -150,25 +178,24 @@ export function layOutChart(days: Days, view: View): Chart {
   const width = xOf(last + 1);
   const today = Math.round(xOf(day + NOW));
   const left = share === null ? 0 : today - Math.round(room * share);
-  const sight = { edge: left, from: share === null ? 0 : left + FADE, to: left + room };
+  const sight = {
+    edge: left,
+    from: share === null ? 0 : left + FADE,
+    to: left + room,
+    today: xOf(days.today + NOW),
+  };
   const flag = clamp(today, FLAG.width / 2, width - FLAG.width / 2);
   const notes = placeNotes(stretches, xOf, today, widthOf);
   const drawn = [...boxesAround(stretches, xOf), ...notes];
-  const taken: Box[] = [];
-
-  const placeMark = (mark: Mark): PlacedMark => {
-    const at = xOf(mark.day);
-    const line = topOf(stretchOn(mark.day, stretches)?.level ?? "free");
-    const width = widthOf(mark.label, mark.tone === "bad");
-    const place = (...boxes: Box[][]) => placeLabel(at, line, width, sight, boxes);
-    const label = place(taken, drawn) ?? place(taken) ?? null;
-    if (label) {
-      taken.push(label, { left: at, right: at, top: label.bottom, bottom: line });
-    }
-    return { mark, at, line, label };
-  };
-
-  const shown = marks.filter((mark) => mark.planned || mark.day <= day + NOW);
+  const spots = marks
+    .filter((mark) => mark.planned || mark.day <= day + NOW)
+    .map((mark) => ({
+      mark,
+      at: xOf(mark.day),
+      line: topOf(stretchOn(mark.day, stretches)?.level ?? "free"),
+      width: widthOf(mark.label, mark.tone === "bad"),
+    }));
+  const labels = placeLabels(spots, findTurned(spots, sight), sight, drawn);
 
   return {
     width,
@@ -178,6 +205,6 @@ export function layOutChart(days: Days, view: View): Chart {
     lines: drawLines(stretches, xOf),
     notes,
     ticks: placeTicks(days, dayWidth, xOf, flag, sight),
-    marks: shown.toReversed().map(placeMark).toReversed(),
+    marks: spots.map((spot) => ({ ...spot, label: labels.get(spot) ?? null })),
   };
 }

@@ -59,7 +59,7 @@ describe("numbers", () => {
     [5_229, 5_230, "99.98%"],
     [99_999, 100_000, "99.99%"],
     [0, 3, "0%"],
-  ])("never says that %i of %i is better than it is", (part, whole, text) => {
+  ])("rounds %i of %i down", (part, whole, text) => {
     expect(formatShare(part, whole)).toBe(text);
   });
 });

@@ -11,7 +11,7 @@ const { refund } = defineProps<{ refund: Refund }>();
   <div class="rounded-panel bg-wash px-5 pt-4 pb-5">
     <h4 class="text-lead">{{ nameRefund(refund) }}</h4>
     <p class="mt-1">{{ describeRefund(refund) }}</p>
-    <p v-if="refund.note" class="mt-1 whitespace-pre-line">They wrote: “{{ refund.note }}”</p>
+    <p v-if="refund.note" class="mt-1 whitespace-pre-line">Note: {{ refund.note }}</p>
     <RouterLink
       v-if="refund.state === 'waiting'"
       :class="buttonStyle({ look: 'plain', size: 'small' })"

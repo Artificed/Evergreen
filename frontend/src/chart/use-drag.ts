@@ -1,4 +1,4 @@
-const CLICK = 5;
+const CLICK_TOLERANCE_PX = 5;
 
 export function useDrag(scroller: Readonly<{ value: HTMLElement | null }>) {
   let pulled = 0;
@@ -14,7 +14,7 @@ export function useDrag(scroller: Readonly<{ value: HTMLElement | null }>) {
       }
     },
     end: (event: MouseEvent) => {
-      if (pulled > CLICK) {
+      if (pulled > CLICK_TOLERANCE_PX) {
         event.preventDefault();
         event.stopPropagation();
       }

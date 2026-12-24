@@ -1,10 +1,10 @@
 <script setup lang="ts">
-const MOST_SEATS = 500;
+const MAX_SEATS = 500;
 
 const { step } = defineProps<{ step: number }>();
 const seats = defineModel<number>({ required: true });
 
-const allowed = (value: number) => Math.max(step, Math.min(Math.round(value) || step, MOST_SEATS));
+const allowed = (value: number) => Math.max(step, Math.min(Math.round(value) || step, MAX_SEATS));
 
 function type({ target }: Event) {
   const { valueAsNumber } = target as HTMLInputElement;
@@ -31,7 +31,7 @@ function finish({ target }: Event) {
       −
     </button>
     <input
-      :max="MOST_SEATS"
+      :max="MAX_SEATS"
       :min="step"
       :step="step"
       :value="seats"
@@ -43,7 +43,7 @@ function finish({ target }: Event) {
     >
     <span aria-hidden="true" class="self-center pl-1.5">seats</span>
     <button
-      :aria-disabled="seats >= MOST_SEATS || undefined"
+      :aria-disabled="seats >= MAX_SEATS || undefined"
       aria-label="More seats"
       type="button"
       @click="seats = allowed((Math.floor(seats / step) + 1) * step)"

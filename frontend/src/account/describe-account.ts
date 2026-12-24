@@ -1,64 +1,124 @@
-import { type AccountState, type Summary, stateOf, TONES } from "@/account/account-state";
+import { type Summary, stateOf } from "@/account/account-state";
 import type { Me } from "@/api/queries";
 import { formatDay, formatLongDay, formatMoney } from "@/lib/format";
 import { monthlyPrice, nameWithSeats, planOf } from "@/plans/plans";
 
-type Words = Omit<Summary, "tone">;
+type Words = Pick<Summary, "text" | "title">;
+type Description = Pick<Summary, "tone"> & { customer: Words; operator: Words };
 
-export const priceOf = ({ plan, seats }: Me) => formatMoney(monthlyPrice(planOf(plan), seats));
-
-export const nextPaymentOf = ({ next_payment_at }: Me) =>
-  next_payment_at ? ` The next payment is on ${formatLongDay(next_payment_at)}.` : "";
-
-function tell(me: Me, state: AccountState): Words {
-  const { name } = planOf(me.plan);
+function describeState(me: Me): Description {
+  const state = stateOf(me);
+  const plan = planOf(me.plan);
+  const price = formatMoney(monthlyPrice(plan, me.seats));
   switch (state.kind) {
     case "new":
       return {
-        title: "You're on the Free plan",
-        text: "Pick a plan and pay with a test card to see what billing does.",
+        tone: "quiet",
+        customer: {
+          title: "You're on the Free plan",
+          text: "Start a paid plan to see what billing does.",
+        },
+        operator: {
+          title: "On the Free plan",
+          text: "This customer never had another plan.",
+        },
       };
     case "first_payment_failed":
       return {
-        title: "Your first payment didn't go through",
-        text: "You're still on Free. Pick a plan again to try another card.",
+        tone: "bad",
+        customer: {
+          title: "Your first payment didn't go through",
+          text: "You're still on Free. Choose the plan again to try another card.",
+        },
+        operator: {
+          title: "The first payment didn't go through",
+          text: "This customer is still on the Free plan.",
+        },
       };
     case "ended":
       return {
-        title: "Your plan has ended",
-        text: "You're on Free now, and you keep every project.",
+        tone: "quiet",
+        customer: {
+          title: "Your plan has ended",
+          text: "You're on Free now, and you keep every project.",
+        },
+        operator: {
+          title: "The plan has ended",
+          text: "This customer is on the Free plan now and keeps every project.",
+        },
       };
-    case "read_only":
+    case "read_only": {
+      const text = `The payment is more than 7 days late. ${plan.name} comes back as soon as it's paid.`;
       return {
-        title: "Your account is read only",
-        text: `The payment is more than 7 days late. ${name} comes back as soon as it's paid.`,
+        tone: "bad",
+        customer: { title: "Your account is read only", text },
+        operator: { title: "The account is read only", text },
       };
-    case "late":
+    }
+    case "late": {
+      const until = formatLongDay(state.until);
       return {
-        title: "Your payment failed",
-        text: `You keep everything in ${name} until ${formatLongDay(state.until)}. If your card isn't fixed by then, you can still see everything but not change it.`,
+        tone: "bad",
+        customer: {
+          title: "Your payment failed",
+          text: `You keep everything in ${plan.name} until ${until}. If your card isn't fixed by then, you can still see everything but not change it.`,
+        },
+        operator: {
+          title: "The payment failed",
+          text: `This customer keeps everything in ${plan.name} until ${until}.`,
+        },
       };
-    case "ending":
+    }
+    case "ending": {
+      const ends = `${plan.name} ${state.trial ? "trial" : "plan"} ends on ${formatDay(state.on)}`;
       return {
-        title: `Your ${name} ${state.trial ? "trial" : "plan"} ends on ${formatDay(state.on)}`,
-        text: "You keep everything until then and move to Free after it.",
+        tone: "quiet",
+        customer: {
+          title: `Your ${ends}`,
+          text: "You keep everything until then and move to Free after it.",
+        },
+        operator: {
+          title: `The ${ends}`,
+          text: "This customer keeps everything until then and moves to Free after it.",
+        },
       };
-    case "trial":
+    }
+    case "trial": {
+      const until = formatDay(state.until);
       return {
-        title: `You're trying ${name} until ${formatDay(state.until)}`,
-        text: `After that it costs ${priceOf(me)} a month, unless you cancel before.`,
+        tone: "good",
+        customer: {
+          title: `You're trying ${plan.name} until ${until}`,
+          text: `After that it costs ${price} a month, unless you cancel before.`,
+        },
+        operator: {
+          title: `Trying ${plan.name} until ${until}`,
+          text: `After that this customer pays ${price} a month.`,
+        },
       };
-    case "active":
+    }
+    case "active": {
+      const name = nameWithSeats(me.plan, me.seats);
+      const next = me.next_payment_at
+        ? ` The next payment is on ${formatLongDay(me.next_payment_at)}.`
+        : "";
       return {
-        title: `You're on ${nameWithSeats(me.plan, me.seats)}`,
-        text: `It costs ${priceOf(me)} a month.${nextPaymentOf(me)}`,
+        tone: "good",
+        customer: { title: `You're on ${name}`, text: `It costs ${price} a month.${next}` },
+        operator: { title: `On ${name}`, text: `This customer pays ${price} a month.${next}` },
       };
+    }
   }
 }
 
 export function describeAccount(me: Me): Summary {
-  const state = stateOf(me);
-  return { tone: TONES[state.kind], ...tell(me, state) };
+  const { customer, tone } = describeState(me);
+  return { tone, ...customer };
+}
+
+export function describeCustomer(me: Me): Summary {
+  const { operator, tone } = describeState(me);
+  return { tone, ...operator };
 }
 
 function whatComesFirst(me: Me, text: string): string {

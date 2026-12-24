@@ -10,7 +10,7 @@ const ANSWER = "POST /v1/admin/customers/cus-1/questions/question-1/answer";
 
 const refund = wantsRefund();
 
-const requestList = () => screen.findByRole("heading", { level: 2, name: "Requests" });
+const requestList = () => screen.findByRole("heading", { level: 2, name: "Refunds and questions" });
 
 const sentTo = (api: ReturnType<typeof openPage>["api"], wanted: string) =>
   api.sent.filter(({ request }) => request === wanted);
@@ -30,7 +30,7 @@ describe("requests on the operator page", () => {
         "You approved the refund. Stripe sends the $10.00 back in a few seconds.",
       ),
     ).toBeVisible();
-    expect(await screen.findByText("None of yours is waiting right now.")).toBeVisible();
+    expect(await screen.findByText("Nothing is waiting right now.")).toBeVisible();
     expect(await requestList()).toHaveFocus();
     expect(sentTo(api, OWN)).toEqual([{ request: OWN, body: { approved: true } }]);
   });
@@ -49,7 +49,7 @@ describe("requests on the operator page", () => {
     expect(await button("Give $10.00 back")).toHaveAttribute("aria-disabled", "true");
     answer();
     expect(await screen.findByText("You rejected the refund.")).toBeVisible();
-    expect(await screen.findByText("Nobody is waiting right now.")).toBeVisible();
+    expect(await screen.findByText("Nothing is waiting right now.")).toBeVisible();
     expect(sentTo(api, DECIDE)).toEqual([
       { request: DECIDE, body: { approved: false, note: "You used it all month." } },
     ]);
@@ -69,7 +69,7 @@ describe("requests on the operator page", () => {
     );
   });
 
-  it("say when somebody else was faster", async () => {
+  it("say when the refund is already decided", async () => {
     const { api, user } = openPage("/operator", { me: onPro(), requests: [makeRequest(refund)] });
     api.refuse(OWN, "refund-decided", 409);
     await user.click(await button("Give $10.00 back"));
@@ -137,7 +137,7 @@ describe("requests on the operator page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
     api.forget();
     await user.click(await button("Try again"));
-    expect(await screen.findByText("None of yours is waiting right now.")).toBeVisible();
+    expect(await screen.findByText("Nothing is waiting right now.")).toBeVisible();
     expect(await link("cus-1")).toBeVisible();
   });
 });
