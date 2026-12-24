@@ -5,7 +5,7 @@ from functools import wraps
 from threading import Timer
 from typing import Any, Protocol
 
-from evergreen.log import logger
+from evergreen.log import log_failure, logger
 
 START_CHECK = {"check": "start"}
 LAST_MOMENT_SECONDS = 0.5
@@ -42,8 +42,8 @@ def entry[Event, Context: Clock](
             with deadline(context):
                 try:
                     return handle(event, context)
-                except Exception:
-                    logger.exception("Stopped with an error")
+                except Exception as error:
+                    log_failure("Stopped with an error", error)
                     raise
 
         return run

@@ -541,7 +541,8 @@ def test_a_stripe_that_is_busy_asks_for_a_little_patience(
     assert refused(answer) == (503, "billing-unavailable")
     assert "few seconds" in answer.body["detail"]
     assert "Test clock advancement" not in str(shop.api.log)
-    assert "RateLimitError 429 req_fake" in str(shop.api.log)
+    [line] = [line for line in shop.api.log if "RateLimitError 429 req_fake" in str(line)]
+    assert line["level"] == "WARNING"
 
 
 def test_a_customer_without_a_clock_lives_in_real_time(shop: Shop) -> None:

@@ -13,7 +13,7 @@ from evergreen.adapters.stripe_errors import StripeBusyError, StripeFailedError
 from evergreen.api.errors import Problem, answer
 from evergreen.domain.demo import DemoLimitError
 from evergreen.domain.plan_changes import RefusedError
-from evergreen.log import logger
+from evergreen.log import log_failure, logger
 
 
 def field_errors(error: RequestValidationError) -> list[dict[str, str]]:
@@ -55,7 +55,7 @@ def respond(request: Request, error: Exception) -> JSONResponse:
     problem = to_problem(error)
     logger.append_keys(problem=problem.name)
     if problem.kind.status.is_server_error:
-        logger.error("Could not answer a request", exc_info=error)
+        log_failure("Could not answer a request", error)
     return answer(request, problem)
 
 

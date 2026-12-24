@@ -22,7 +22,7 @@ from evergreen.adapters.stripe_key import saved_key
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
 from evergreen.entry import entry
-from evergreen.log import logger
+from evergreen.log import TemporaryError, log_failure, logger
 from evergreen.processor.process import (
     Billing,
     CrashedOnPurposeError,
@@ -37,7 +37,7 @@ FIRST_RETRY_SECONDS = 10
 TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
 
 
-class OutOfTimeError(Exception):
+class OutOfTimeError(TemporaryError):
     pass
 
 
@@ -113,7 +113,8 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
             if isinstance(error, CrashedOnPurposeError):
                 logger.warning("Crashed on purpose")
             else:
-                logger.exception("Could not apply an event")
+                given_up = delivery.tries >= MOST_TRIES
+                log_failure("Could not apply an event", error, for_good=given_up)
             after_failing(record, delivery.tries, error)
             raise
         logger.info("Handled an event", extra=facts(result))

@@ -58,6 +58,19 @@ def test_an_error_is_logged_with_everything_known_about_it_and_goes_on(function:
     assert line["exception_name"] == "ValueError"
 
 
+def test_a_problem_that_passes_by_itself_is_only_a_warning(function: Function) -> None:
+    passes: type[Exception] = import_module("evergreen.log").TemporaryError
+
+    def handle(_event: object, _context: object) -> None:
+        raise passes
+
+    with pytest.raises(passes):
+        function.run(handle, {})
+
+    [line] = function.log
+    assert (line["level"], line["message"]) == ("WARNING", "Stopped with an error")
+
+
 def test_running_out_of_time_is_an_error_too(function: Function) -> None:
     def handle(_event: object, _context: object) -> None:
         function.module.logger.append_keys(customer="demo-1")
