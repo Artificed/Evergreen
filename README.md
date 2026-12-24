@@ -266,6 +266,7 @@ Docker is the only thing to install.
 | `infrastructure/modules` | The Terraform modules that every environment shares |
 | `infrastructure/environments` | Preview, staging and production |
 | `tests/smoke` | Tests that run against a deployed environment |
+| `tests/load` | The load test, which the workflow `Drill` runs against a copy of staging |
 | `docs/errors.md` | What each error of the API means |
 | `docs/evals.md` | How good the answers of the assistant are, and which ones were wrong |
 | `docs/alerts.md` | What to do about each alert, and when Stripe is down, a secret has leaked or rows are missing |
