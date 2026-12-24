@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
 import { computed } from "vue";
+import { describeCustomer } from "@/account/describe-account";
 import FeatureList from "@/account/feature-list.vue";
 import { useLastLoaded } from "@/api/use-last-loaded";
 import { layOutDays, toDay } from "@/chart/days";
 import StepChart from "@/chart/step-chart.vue";
 import { formatLongDay } from "@/lib/format";
 import BackLink from "@/operator/back-link.vue";
-import { describeCustomer, shortId } from "@/operator/describe-customer";
+import { shortId } from "@/operator/describe-customer";
 import { type CustomerDetails, customerTimelineQuery } from "@/operator/queries";
 import WorkflowList from "@/operator/workflow-list.vue";
 import EventLedger from "@/timeline/event-ledger.vue";
