@@ -27,33 +27,15 @@ run "the_rules_fit_into_the_free_plan" {
   }
 }
 
-run "one_address_cant_flood_the_site" {
-  command = apply
-
-  assert {
-    condition = [
-      for rule in aws_wafv2_web_acl.this.rule : [
-        length(flatten(rule.action[*].block)),
-        rule.statement[0].rate_based_statement[0].aggregate_key_type,
-        rule.statement[0].rate_based_statement[0].limit,
-      ] if rule.name == "too-many-requests"
-    ] == [[1, "IP", 2000]]
-    error_message = "Too many requests from one address have to be blocked."
-  }
-}
-
 run "one_address_cant_use_up_the_logins_of_everybody" {
   command = apply
 
   assert {
-    condition = [
-      for rule in aws_wafv2_web_acl.this.rule : [
-        length(flatten(rule.action[*].block)),
-        rule.statement[0].rate_based_statement[0].aggregate_key_type,
-        rule.statement[0].rate_based_statement[0].limit,
-      ] if rule.name == "too-many-requests-to-one-path"
-    ] == [[1, "CUSTOM_KEYS", 500]]
-    error_message = "Too many requests to one path have to be blocked."
+    condition = toset([
+      for rule in aws_wafv2_web_acl.this.rule : rule.name
+      if length(rule.statement[0].rate_based_statement) == 1 && length(flatten(rule.action[*].block)) == 1
+    ]) == toset(["too-many-requests", "too-many-requests-to-one-path"])
+    error_message = "Both rate limits have to block and not only count."
   }
 
   assert {

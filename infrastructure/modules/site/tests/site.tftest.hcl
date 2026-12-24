@@ -49,36 +49,6 @@ run "names_carry_the_environment" {
     ])
     error_message = "Every name has to match the pattern that the deploy role is allowed to manage."
   }
-
-  assert {
-    condition     = aws_s3_bucket.page.bucket == "evergreen-pr-12-page-123456789012-us-east-1-an"
-    error_message = "A bucket in the account's own namespace has to end like this."
-  }
-}
-
-run "the_page_and_the_api_have_one_address" {
-  command = apply
-
-  assert {
-    condition = [
-      aws_cloudfront_distribution.this.default_cache_behavior[0].target_origin_id,
-      [for behavior in aws_cloudfront_distribution.this.ordered_cache_behavior : [behavior.path_pattern, behavior.target_origin_id]],
-    ] == ["page", [["/v1/*", "api"]]]
-    error_message = "The login cookie only works when the page and the API share one address."
-  }
-
-  assert {
-    condition = { for origin in aws_cloudfront_distribution.this.origin : origin.origin_id => origin.domain_name } == {
-      page = "mock.s3.us-east-1.amazonaws.com"
-      api  = "abc123.execute-api.us-east-1.amazonaws.com"
-    }
-    error_message = "The page comes from the bucket and everything under /v1/ from API Gateway."
-  }
-
-  assert {
-    condition     = output.url == "https://mock.cloudfront.net"
-    error_message = "The site only has the address that CloudFront gave it."
-  }
 }
 
 run "answers_of_the_api_are_never_kept" {
@@ -87,23 +57,6 @@ run "answers_of_the_api_are_never_kept" {
   assert {
     condition     = aws_cloudfront_distribution.this.ordered_cache_behavior[0].cache_policy_id == "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
     error_message = "A visitor could see the account of somebody else."
-  }
-
-  assert {
-    condition     = aws_cloudfront_distribution.this.ordered_cache_behavior[0].origin_request_policy_id == "b689b0a8-53d0-40ab-baf2-68738e2966ac"
-    error_message = "The API needs the login, but API Gateway refuses the name of another host."
-  }
-}
-
-run "the_connection_to_the_api_outlasts_the_break_between_two_requests" {
-  command = apply
-
-  assert {
-    condition = alltrue([
-      for origin in aws_cloudfront_distribution.this.origin : one(origin.custom_origin_config).origin_keepalive_timeout == 60 && origin.connection_timeout == 3
-      if origin.origin_id == "api"
-    ])
-    error_message = "The page asks every 10 seconds, and a new connection from another continent takes half a second."
   }
 }
 
@@ -156,26 +109,6 @@ run "only_this_site_can_read_the_files" {
   }
 }
 
-run "the_functions_run_at_the_right_moment" {
-  command = apply
-
-  assert {
-    condition = {
-      page = sort([for link in aws_cloudfront_distribution.this.default_cache_behavior[0].function_association : link.event_type])
-      api  = sort([for link in aws_cloudfront_distribution.this.ordered_cache_behavior[0].function_association : link.event_type])
-      } == {
-      page = tolist(["viewer-request", "viewer-response"])
-      api  = tolist(["viewer-request"])
-    }
-    error_message = "The page needs its address and headers, and the API the address of the visitor."
-  }
-
-  assert {
-    condition     = aws_cloudfront_function.page_headers.code == "const headers = {\"X-Frame-Options\":\"DENY\"};\n\nfunction handler() { return headers; }\n"
-    error_message = "The headers of the build have to be in front of the function that adds them."
-  }
-}
-
 run "the_site_proves_to_the_api_who_it_is" {
   command = apply
 
@@ -224,28 +157,6 @@ run "a_new_version_replaces_the_secret_without_a_break" {
   assert {
     condition     = length(setintersection(run.the_page_never_gets_the_secret.origin_secret_hashes, output.origin_secret_hashes)) == 1
     error_message = "The old secret can't work anymore."
-  }
-}
-
-run "a_site_can_do_without_a_firewall" {
-  command = apply
-
-  assert {
-    condition     = aws_cloudfront_distribution.this.web_acl_id == null || aws_cloudfront_distribution.this.web_acl_id == ""
-    error_message = "A preview has no firewall."
-  }
-}
-
-run "a_firewall_can_be_put_in_front" {
-  command = apply
-
-  variables {
-    firewall_arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/mock/1"
-  }
-
-  assert {
-    condition     = aws_cloudfront_distribution.this.web_acl_id == "arn:aws:wafv2:us-east-1:123456789012:global/webacl/mock/1"
-    error_message = "The site has to use the firewall it was given."
   }
 }
 

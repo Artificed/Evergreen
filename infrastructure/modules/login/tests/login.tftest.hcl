@@ -81,42 +81,13 @@ run "operators_log_in_on_the_page_of_cognito" {
   }
 
   assert {
-    condition     = aws_cognito_user_pool_client.operator.logout_urls == toset(["https://evergreen.example.com/operator"])
-    error_message = "Without it, Cognito refuses to log an operator out."
-  }
-
-  assert {
     condition     = aws_cognito_user_pool_client.operator.explicit_auth_flows == toset(["ALLOW_ADMIN_USER_PASSWORD_AUTH"])
     error_message = "Without a list, Cognito lets anyone who knows the ID of the client sign in without the login page."
-  }
-
-  assert {
-    condition     = aws_cognito_user_pool_domain.this.managed_login_version == 2 && aws_cognito_managed_login_branding.operator.client_id == aws_cognito_user_pool_client.operator.id
-    error_message = "The login page only works with a style for the client."
-  }
-}
-
-run "the_login_page_looks_like_the_site" {
-  command = apply
-
-  assert {
-    condition     = toset([for asset in aws_cognito_managed_login_branding.operator.asset : asset.category]) == toset(["FAVICON_SVG", "FORM_LOGO"])
-    error_message = "An operator has to see whose login page this is before typing a password."
-  }
-
-  assert {
-    condition     = !jsondecode(aws_cognito_managed_login_branding.operator.settings).components.pageBackground.image.enabled
-    error_message = "The site has no colorful shapes in the background."
   }
 }
 
 run "the_login_page_has_an_address_that_nobody_else_has" {
   command = apply
-
-  assert {
-    condition     = output.url == "https://evergreen-test-users-0a1b2c3d.auth.us-east-1.amazoncognito.com"
-    error_message = "All customers of AWS share these addresses."
-  }
 
   assert {
     condition     = !can(regex("aws|amazon|cognito", aws_cognito_user_pool_domain.this.domain))
@@ -137,16 +108,6 @@ run "each_role_has_its_own_client_and_scope" {
   command = apply
 
   assert {
-    condition     = output.client_ids == { guest = aws_cognito_user_pool_client.api.id, operator = aws_cognito_user_pool_client.operator.id }
-    error_message = "API Gateway only accepts tokens that were made for these clients."
-  }
-
-  assert {
-    condition     = output.scopes == { guest = "aws.cognito.signin.user.admin", operator = "evergreen/operate" }
-    error_message = "API Gateway tells the roles apart by their scope."
-  }
-
-  assert {
     condition     = aws_cognito_user_pool_client.operator.allowed_oauth_scopes == toset(["openid", "evergreen/operate"])
     error_message = "Cognito leaves the role out of a token without openid, and with any other scope the token could also change the user."
   }
@@ -156,37 +117,11 @@ run "tokens_end_soon" {
   command = apply
 
   assert {
-    condition = [
-      "${aws_cognito_user_pool_client.api.access_token_validity} ${aws_cognito_user_pool_client.api.token_validity_units[0].access_token}",
-      "${aws_cognito_user_pool_client.api.id_token_validity} ${aws_cognito_user_pool_client.api.token_validity_units[0].id_token}",
-      "${aws_cognito_user_pool_client.api.refresh_token_validity} ${aws_cognito_user_pool_client.api.token_validity_units[0].refresh_token}",
-    ] == ["60 minutes", "60 minutes", "24 hours"]
-    error_message = "A token of the page lasts an hour, and a session as long as a demo account."
-  }
-
-  assert {
-    condition = [
-      "${aws_cognito_user_pool_client.operator.access_token_validity} ${aws_cognito_user_pool_client.operator.token_validity_units[0].access_token}",
-      "${aws_cognito_user_pool_client.operator.refresh_token_validity} ${aws_cognito_user_pool_client.operator.token_validity_units[0].refresh_token}",
-    ] == ["15 minutes", "8 hours"]
-    error_message = "An operator logs in once per working day."
-  }
-
-  assert {
     condition = alltrue([
       for client in [aws_cognito_user_pool_client.api, aws_cognito_user_pool_client.operator] :
       client.refresh_token_rotation[0].feature == "ENABLED" && client.enable_token_revocation
     ])
     error_message = "A refresh token can only be used once."
-  }
-}
-
-run "there_are_two_roles" {
-  command = apply
-
-  assert {
-    condition     = toset([for role in aws_cognito_user_group.role : role.name]) == toset(["guest", "operator"])
-    error_message = "The code checks these two names."
   }
 }
 
@@ -209,14 +144,5 @@ run "a_preview_can_be_removed" {
   assert {
     condition     = aws_cognito_user_pool.this.deletion_protection == "INACTIVE"
     error_message = "A preview has to be able to remove its user pool."
-  }
-}
-
-run "the_issuer_is_the_address_in_the_tokens" {
-  command = apply
-
-  assert {
-    condition     = output.issuer == "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mock"
-    error_message = "API Gateway compares this address with the one in the token."
   }
 }

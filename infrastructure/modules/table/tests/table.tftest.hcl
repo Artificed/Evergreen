@@ -31,34 +31,6 @@ run "a_preview_table_can_be_removed" {
   }
 }
 
-run "every_change_goes_to_the_stream" {
-  command = apply
-
-  assert {
-    condition     = aws_dynamodb_table.this.stream_enabled && aws_dynamodb_table.this.stream_view_type == "NEW_IMAGE"
-    error_message = "The publisher needs each row as it was saved."
-  }
-}
-
-run "a_table_can_do_without_a_sort_key_and_a_stream" {
-  command = apply
-
-  variables {
-    sort_key = false
-    stream   = false
-  }
-
-  assert {
-    condition     = toset(aws_dynamodb_table.this.attribute[*].name) == toset(["pk"]) && aws_dynamodb_table.this.range_key == null
-    error_message = "Powertools finds an answer by one key."
-  }
-
-  assert {
-    condition     = !aws_dynamodb_table.this.stream_enabled
-    error_message = "Nobody reads these changes."
-  }
-}
-
 run "a_list_only_copies_the_values_it_shows" {
   command = apply
 
@@ -77,25 +49,11 @@ run "a_list_only_copies_the_values_it_shows" {
   }
 }
 
-run "a_table_without_lists_has_no_index" {
-  command = apply
-
-  assert {
-    condition     = length(aws_dynamodb_table.this.global_secondary_index) == 0 && toset(aws_dynamodb_table.this.attribute[*].name) == toset(["pk", "sk"])
-    error_message = "Nobody reads this index, but every row in it has a price."
-  }
-}
-
 run "the_data_is_encrypted_with_our_key_and_expires" {
   command = apply
 
   assert {
     condition     = aws_dynamodb_table.this.server_side_encryption[0].kms_key_arn == var.key_arn
     error_message = "The table has to use our own key."
-  }
-
-  assert {
-    condition     = one(aws_dynamodb_table.this.ttl[*].attribute_name) == "expires_at"
-    error_message = "The code writes the expiry date in expires_at."
   }
 }

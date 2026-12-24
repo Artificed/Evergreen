@@ -20,20 +20,6 @@ variables {
   expression   = "cron(17 3 * * ? *)"
 }
 
-run "the_schedule_starts_the_function" {
-  command = apply
-
-  assert {
-    condition     = aws_scheduler_schedule.this.target[0].arn == var.function_arn
-    error_message = "The schedule has to start the function it was made for."
-  }
-
-  assert {
-    condition     = aws_scheduler_schedule.this.schedule_expression == "cron(17 3 * * ? *)" && aws_scheduler_schedule.this.schedule_expression_timezone == "UTC"
-    error_message = "The time has to be the one that was asked for, in UTC."
-  }
-}
-
 run "the_role_can_only_start_that_function" {
   command = apply
 

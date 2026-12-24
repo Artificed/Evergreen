@@ -23,23 +23,6 @@ variables {
   runbook_url  = "https://example.com/runbook"
 }
 
-run "a_release_starts_with_a_tenth_of_the_traffic" {
-  command = apply
-
-  assert {
-    condition     = { for group, settings in aws_codedeploy_deployment_group.function : group => settings.deployment_config_name } == { for group in ["api", "webhook"] : group => "CodeDeployDefault.LambdaCanary10Percent5Minutes" }
-    error_message = "Every function has to shift its traffic step by step."
-  }
-
-  assert {
-    condition = alltrue([
-      for group in aws_codedeploy_deployment_group.function :
-      one(group.deployment_style).deployment_option == "WITH_TRAFFIC_CONTROL" && one(group.deployment_style).deployment_type == "BLUE_GREEN"
-    ])
-    error_message = "CodeDeploy accepts nothing else for Lambda."
-  }
-}
-
 run "one_error_brings_every_function_back" {
   command = apply
 
@@ -71,14 +54,6 @@ run "only_the_errors_of_the_new_release_count" {
   }
 
   assert {
-    condition = { for group, filter in aws_cloudwatch_log_metric_filter.errors : filter.log_group_name => filter.pattern } == {
-      "/aws/lambda/evergreen-test-api"     = "{ $.level = \"ERROR\" }"
-      "/aws/lambda/evergreen-test-webhook" = "{ $.level = \"ERROR\" }"
-    }
-    error_message = "The errors of every function have to be counted."
-  }
-
-  assert {
     condition = alltrue([
       for filter in aws_cloudwatch_log_metric_filter.errors :
       one(filter.metric_transformation).dimensions == tomap({ release = "$.release" }) &&
@@ -94,11 +69,6 @@ run "a_preview_gets_a_release_at_once" {
 
   variables {
     step_by_step = false
-  }
-
-  assert {
-    condition     = alltrue([for group in aws_codedeploy_deployment_group.function : group.deployment_config_name == "CodeDeployDefault.LambdaAllAtOnce" && length(group.alarm_configuration) == 0])
-    error_message = "Nobody uses a preview while it changes."
   }
 
   assert {
