@@ -43,11 +43,15 @@ run "every_role_can_only_do_its_own_work" {
   assert {
     condition = {
       for role, policy in {
+        api           = data.aws_iam_policy_document.api.json
         assistant     = data.aws_iam_policy_document.assistant.json
         canary        = data.aws_iam_policy_document.canary.json
+        cleanup       = data.aws_iam_policy_document.cleanup.json
         collector     = data.aws_iam_policy_document.collector.json
         late_payments = data.aws_iam_policy_document.late_payments.json
         notifier      = data.aws_iam_policy_document.notifier.json
+        processor     = data.aws_iam_policy_document.processor.json
+        publisher     = data.aws_iam_policy_document.publisher.json
         reconciler    = data.aws_iam_policy_document.reconciler.json
         refunder      = data.aws_iam_policy_document.refunder.json
         reminder      = data.aws_iam_policy_document.save_steps.json
@@ -55,8 +59,31 @@ run "every_role_can_only_do_its_own_work" {
         timer         = data.aws_iam_policy_document.timer.json
         wake_ups      = data.aws_iam_policy_document.wake_ups.json
         watcher       = data.aws_iam_policy_document.watcher.json
+        webhook       = data.aws_iam_policy_document.webhook.json
       } : role => sort(distinct(flatten([for statement in jsondecode(policy).Statement : statement.Action])))
       } == {
+      api = tolist([
+        "cognito-idp:AdminAddUserToGroup",
+        "cognito-idp:AdminCreateUser",
+        "cognito-idp:AdminInitiateAuth",
+        "cognito-idp:AdminSetUserPassword",
+        "dynamodb:BatchGetItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem",
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "sqs:DeleteMessage",
+        "sqs:GetQueueAttributes",
+        "sqs:ListMessageMoveTasks",
+        "sqs:ReceiveMessage",
+        "sqs:SendMessage",
+        "sqs:StartMessageMoveTask",
+        "ssm:GetParameter",
+        "states:DescribeExecution",
+      ])
       assistant = tolist([
         "bedrock:InvokeGuardrailChecks",
         "bedrock:InvokeModel",
@@ -71,6 +98,7 @@ run "every_role_can_only_do_its_own_work" {
         "sqs:ReceiveMessage",
       ])
       canary    = tolist(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "kms:Decrypt", "ssm:GetParameter"])
+      cleanup   = tolist(["cognito-idp:AdminDeleteUser", "cognito-idp:ListUsers", "kms:Decrypt", "ssm:GetParameter"])
       collector = tolist(["kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage", "ssm:GetParameter"])
       late_payments = tolist([
         "kms:Decrypt",
@@ -89,7 +117,31 @@ run "every_role_can_only_do_its_own_work" {
         "xray:PutTelemetryRecords",
         "xray:PutTraceSegments",
       ])
-      notifier   = tolist(["dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage"])
+      notifier = tolist(["dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage"])
+      processor = tolist([
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem",
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "sqs:ChangeMessageVisibility",
+        "sqs:DeleteMessage",
+        "sqs:GetQueueAttributes",
+        "sqs:ReceiveMessage",
+        "sqs:SendMessage",
+        "ssm:GetParameter",
+      ])
+      publisher = tolist([
+        "dynamodb:DescribeStream",
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator",
+        "dynamodb:ListStreams",
+        "events:PutEvents",
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "sqs:SendMessage",
+      ])
       reconciler = tolist(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "kms:Decrypt", "ssm:GetParameter"])
       refunder = tolist([
         "dynamodb:GetItem",
@@ -121,38 +173,122 @@ run "every_role_can_only_do_its_own_work" {
         "states:SendTaskSuccess",
         "states:StartExecution",
       ])
+      webhook = tolist(["dynamodb:UpdateItem", "kms:Decrypt", "kms:GenerateDataKey", "sqs:SendMessage", "ssm:GetParameter"])
     }
     error_message = "A role got something that its function doesn't need, or lost something that it does."
   }
 
   assert {
-    condition = {
-      for sid, resources in merge([
-        for policy in [
-          data.aws_iam_policy_document.assistant.json,
-          data.aws_iam_policy_document.canary.json,
-          data.aws_iam_policy_document.collector.json,
-          data.aws_iam_policy_document.late_payments.json,
-          data.aws_iam_policy_document.notifier.json,
-          data.aws_iam_policy_document.reconciler.json,
-          data.aws_iam_policy_document.refunder.json,
-          data.aws_iam_policy_document.reporter.json,
-          data.aws_iam_policy_document.timer.json,
-          data.aws_iam_policy_document.wake_ups.json,
-          data.aws_iam_policy_document.watcher.json,
-          ] : {
-          for statement in jsondecode(policy).Statement : statement.Sid => join(" ", flatten([statement.Resource]))
-        }
-      ]...) : sid => resources if strcontains(resources, "*")
-      } == {
-      ContinuingAStepOnlyAcceptsAllResources = "*"
-      ReadingMetricsOnlyAcceptsAllResources  = "*"
-      ScheduleWakeUps                        = "arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-pr-12-wake-ups/*"
-      SendingLogsOnlyAcceptsAllResources     = "*"
-      TheAttackCheckOnlyAcceptsAllResources  = "*"
-      XRayOnlyAcceptsAllResources            = "*"
-    }
+    condition = toset(flatten([
+      for policy in [
+        data.aws_iam_policy_document.api.json,
+        data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.canary.json,
+        data.aws_iam_policy_document.cleanup.json,
+        data.aws_iam_policy_document.collector.json,
+        data.aws_iam_policy_document.late_payments.json,
+        data.aws_iam_policy_document.notifier.json,
+        data.aws_iam_policy_document.processor.json,
+        data.aws_iam_policy_document.publisher.json,
+        data.aws_iam_policy_document.reconciler.json,
+        data.aws_iam_policy_document.refunder.json,
+        data.aws_iam_policy_document.reporter.json,
+        data.aws_iam_policy_document.save_steps.json,
+        data.aws_iam_policy_document.timer.json,
+        data.aws_iam_policy_document.wake_ups.json,
+        data.aws_iam_policy_document.watcher.json,
+        data.aws_iam_policy_document.webhook.json,
+        ] : [
+        for statement in jsondecode(policy).Statement : [
+          for resource in flatten([statement.Resource]) : "${statement.Sid} ${resource}" if strcontains(resource, "*")
+        ]
+      ]
+      ])) == toset([
+      "ContinuingAStepOnlyAcceptsAllResources *",
+      "ListingStreamsOnlyAcceptsAllResources *",
+      "ReadTheStream arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/stream/*",
+      "ReadingMetricsOnlyAcceptsAllResources *",
+      "ScheduleWakeUps arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-pr-12-wake-ups/*",
+      "SeeWhetherWorkflowsAreRunning arn:aws:states:us-east-1:123456789012:execution:evergreen-pr-12-late-payments:*",
+      "SendingLogsOnlyAcceptsAllResources *",
+      "TheAttackCheckOnlyAcceptsAllResources *",
+      "UserPoolsHaveRandomIdsSoTheTagDecides arn:aws:cognito-idp:us-east-1:123456789012:userpool/*",
+      "XRayOnlyAcceptsAllResources *",
+    ])
     error_message = "Every other statement has to name its exact resources."
+  }
+}
+
+run "roles_only_use_the_key_through_a_service" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for policy in [
+        data.aws_iam_policy_document.api.json,
+        data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.canary.json,
+        data.aws_iam_policy_document.cleanup.json,
+        data.aws_iam_policy_document.collector.json,
+        data.aws_iam_policy_document.notifier.json,
+        data.aws_iam_policy_document.processor.json,
+        data.aws_iam_policy_document.publisher.json,
+        data.aws_iam_policy_document.reconciler.json,
+        data.aws_iam_policy_document.refunder.json,
+        data.aws_iam_policy_document.reporter.json,
+        data.aws_iam_policy_document.save_steps.json,
+        data.aws_iam_policy_document.timer.json,
+        data.aws_iam_policy_document.wake_ups.json,
+        data.aws_iam_policy_document.watcher.json,
+        data.aws_iam_policy_document.webhook.json,
+        ] : [
+        for statement in jsondecode(policy).Statement :
+        can(statement.Condition.StringEquals["kms:ViaService"]) if contains(flatten([statement.Action]), "kms:Decrypt")
+      ]
+    ]))
+    error_message = "Every permission for the key needs the condition kms:ViaService."
+  }
+}
+
+run "the_processor_only_sends_to_the_dead_letter_queue" {
+  command = plan
+
+  assert {
+    condition = flatten([
+      for statement in jsondecode(data.aws_iam_policy_document.processor.json).Statement : statement.Resource
+      if contains(flatten([statement.Action]), "sqs:SendMessage")
+    ]) == ["arn:aws:sqs:us-east-1:123456789012:evergreen-pr-12-events-dead-letters.fifo"]
+    error_message = "The processor can't put new events into the queue."
+  }
+}
+
+run "the_publisher_only_sends_billing_events" {
+  command = plan
+
+  assert {
+    condition = one([
+      for statement in jsondecode(data.aws_iam_policy_document.publisher.json).Statement : statement.Condition
+      if statement.Action == "events:PutEvents"
+      ]) == {
+      "ForAllValues:StringEquals" = { "events:detail-type" = "Billing event applied", "events:source" = "evergreen.billing" }
+      Null                        = { "events:detail-type" = "false", "events:source" = "false" }
+    }
+    error_message = "The publisher can't send events with another source or type."
+  }
+}
+
+run "roles_only_reach_users_of_their_own_environment" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for policy in [data.aws_iam_policy_document.api.json, data.aws_iam_policy_document.cleanup.json] : [
+        for statement in jsondecode(policy).Statement :
+        statement.Condition == { StringEquals = { "aws:ResourceTag/Environment" = "pr-12" } }
+        if anytrue([for action in flatten([statement.Action]) : startswith(action, "cognito-idp:")])
+      ]
+    ]))
+    error_message = "Every statement about users has to check the tag of the user pool."
   }
 }
 
@@ -197,24 +333,52 @@ run "every_role_only_reaches_its_own_rows" {
   assert {
     condition = {
       for role, policy in {
+        api        = data.aws_iam_policy_document.api.json
         assistant  = data.aws_iam_policy_document.assistant.json
         canary     = data.aws_iam_policy_document.canary.json
         notifier   = data.aws_iam_policy_document.notifier.json
+        processor  = data.aws_iam_policy_document.processor.json
         reconciler = data.aws_iam_policy_document.reconciler.json
         refunder   = data.aws_iam_policy_document.refunder.json
         reminder   = data.aws_iam_policy_document.save_steps.json
         reporter   = data.aws_iam_policy_document.reporter.json
         timer      = data.aws_iam_policy_document.timer.json
         watcher    = data.aws_iam_policy_document.watcher.json
+        webhook    = data.aws_iam_policy_document.webhook.json
         } : role => sort(flatten([
           for statement in jsondecode(policy).Statement : [
             for pair in setproduct(
               flatten([statement.Action]),
-              flatten([statement.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"]]),
+              flatten([try(statement.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"], statement.Resource)]),
             ) : join(" ", pair)
           ] if anytrue([for action in flatten([statement.Action]) : startswith(action, "dynamodb:")])
       ]))
       } == {
+      api = tolist([
+        "dynamodb:BatchGetItem CUSTOMER#*",
+        "dynamodb:DeleteItem arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency",
+        "dynamodb:GetItem CHANGE#*",
+        "dynamodb:GetItem CUSTOMER#*",
+        "dynamodb:GetItem HEALTH",
+        "dynamodb:GetItem RECONCILIATION",
+        "dynamodb:GetItem STRIPE#*",
+        "dynamodb:GetItem arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency",
+        "dynamodb:PutItem CHANGE#*",
+        "dynamodb:PutItem CUSTOMER#*",
+        "dynamodb:PutItem OUTBOX#*",
+        "dynamodb:PutItem STRIPE#*",
+        "dynamodb:PutItem arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency",
+        "dynamodb:Query CUSTOMER#*",
+        "dynamodb:Query HEALTH",
+        "dynamodb:Query RECONCILIATION",
+        "dynamodb:Query WAIT#*",
+        "dynamodb:Query arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/index/lists",
+        "dynamodb:UpdateItem CHANGE#*",
+        "dynamodb:UpdateItem CUSTOMER#*",
+        "dynamodb:UpdateItem LIMIT#ASSISTANT#*",
+        "dynamodb:UpdateItem LIMIT#DEMO#*",
+        "dynamodb:UpdateItem arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-idempotency",
+      ])
       assistant = tolist([
         "dynamodb:GetItem CUSTOMER#*",
         "dynamodb:PutItem CUSTOMER#*",
@@ -225,6 +389,15 @@ run "every_role_only_reaches_its_own_rows" {
       ])
       canary   = tolist(["dynamodb:GetItem CANARY", "dynamodb:PutItem CANARY", "dynamodb:UpdateItem CANARY"])
       notifier = tolist(["dynamodb:PutItem CUSTOMER#*", "dynamodb:PutItem OUTBOX#*", "dynamodb:Query CUSTOMER#*"])
+      processor = tolist([
+        "dynamodb:GetItem EVENT#*",
+        "dynamodb:GetItem STRIPE#*",
+        "dynamodb:PutItem CUSTOMER#*",
+        "dynamodb:PutItem OUTBOX#*",
+        "dynamodb:Query CUSTOMER#*",
+        "dynamodb:UpdateItem CUSTOMER#*",
+        "dynamodb:UpdateItem EVENT#*",
+      ])
       reconciler = tolist([
         "dynamodb:GetItem CUSTOMER#*",
         "dynamodb:GetItem STRIPE#*",
@@ -240,6 +413,7 @@ run "every_role_only_reaches_its_own_rows" {
       reporter = tolist(["dynamodb:PutItem HEALTH"])
       timer    = tolist(["dynamodb:PutItem WAIT#*", "dynamodb:Query CUSTOMER#*", "dynamodb:UpdateItem WAIT#*"])
       watcher  = tolist(["dynamodb:Query CUSTOMER#*", "dynamodb:Query WAIT#*", "dynamodb:UpdateItem WAIT#*"])
+      webhook  = tolist(["dynamodb:UpdateItem EVENT#*"])
     }
     error_message = "Every permission on the table has to name the rows it is for."
   }
@@ -247,18 +421,21 @@ run "every_role_only_reaches_its_own_rows" {
   assert {
     condition = alltrue(flatten([
       for policy in [
+        data.aws_iam_policy_document.api.json,
         data.aws_iam_policy_document.assistant.json,
         data.aws_iam_policy_document.canary.json,
+        data.aws_iam_policy_document.processor.json,
         data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
         data.aws_iam_policy_document.reporter.json,
         data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
         data.aws_iam_policy_document.watcher.json,
+        data.aws_iam_policy_document.webhook.json,
         ] : [
         for statement in jsondecode(policy).Statement :
         statement.Condition.Null == { "dynamodb:LeadingKeys" = "false" }
-        if anytrue([for action in flatten([statement.Action]) : startswith(action, "dynamodb:")])
+        if can(statement.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"])
       ]
     ]))
     error_message = "A request without a row would otherwise pass the check."
@@ -267,17 +444,30 @@ run "every_role_only_reaches_its_own_rows" {
   assert {
     condition = alltrue(flatten([
       for policy in [
+        data.aws_iam_policy_document.api.json,
         data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.processor.json,
         data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
         data.aws_iam_policy_document.save_steps.json,
         ] : [
         for statement in jsondecode(policy).Statement :
         statement.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == "TransactWriteItems"
-        if statement.Action == "dynamodb:PutItem" || endswith(statement.Sid, "OnlyInOneTransaction")
+        if length(setintersection(flatten([statement.Action]), ["dynamodb:PutItem", "dynamodb:UpdateItem"])) > 0 &&
+        contains(flatten([try(statement.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"], [])]), "CUSTOMER#*")
       ]
     ]))
-    error_message = "A step can only be saved together with its message."
+    error_message = "Rows of a customer can only be written in a transaction."
+  }
+
+  assert {
+    condition = [
+      for statement in jsondecode(data.aws_iam_policy_document.api.json).Statement : {
+        attributes = sort(statement.Condition["ForAllValues:StringEquals"]["dynamodb:Attributes"])
+        select     = statement.Condition.StringEquals["dynamodb:Select"]
+      } if try(statement.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"], "") == "WAIT#*"
+    ] == [{ attributes = tolist(["pk", "sk", "step"]), select = "SPECIFIC_ATTRIBUTES" }]
+    error_message = "The API can't read the tokens of the workflows."
   }
 }
 
