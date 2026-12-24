@@ -174,8 +174,13 @@ class FakeStripe(HTTPClient):
         return {"id": "bps_1", "object": "billing_portal.session", "url": url}
 
     def answer_subscriptions(self, method: str, path: list[str], fields: dict[str, str]) -> Row:
-        if method == "post":
+        if method == "post" and path:
             return self.update(path[0], fields)
+        if method == "post":
+            plan, seats = PRICES[fields["items[0][price]"]], int(fields["items[0][quantity]"])
+            row = self.subscribe(fields["customer"], plan, seats)
+            self.bill(row, [(plan.name, monthly(plan, seats))])
+            return row
         if clock := fields.get("test_clock"):
             on_it = {id_ for id_, row in self.customers.items() if row.get("test_clock") == clock}
             return listed(row for row in self.subscriptions.values() if row["customer"] in on_it)
