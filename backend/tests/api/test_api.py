@@ -73,6 +73,13 @@ def test_operations_are_named_after_their_function() -> None:
     assert app.openapi()["paths"]["/v1/version"]["get"]["operationId"] == "version"
 
 
+def test_every_operation_has_a_tag_and_a_summary_of_its_own() -> None:
+    for operations in app.openapi()["paths"].values():
+        for operation in operations.values():
+            assert len(operation["tags"]) == 1
+            assert operation["summary"] != operation["operationId"].replace("_", " ").title()
+
+
 def test_every_post_that_must_not_happen_twice_accepts_an_idempotency_key() -> None:
     safe_to_repeat = {
         "ask_a_person",
