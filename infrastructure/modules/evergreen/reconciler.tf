@@ -151,7 +151,7 @@ resource "aws_cloudwatch_metric_alarm" "reconciler" {
   count = local.is_preview ? 0 : 1
 
   alarm_name                = local.reconciler
-  alarm_description         = "The nightly comparison with Stripe found an account that was different or couldn't be compared, or it didn't run. Runbook: ${local.runbooks}/different-from-stripe.md"
+  alarm_description         = "The nightly comparison with Stripe found an account that was different or couldn't be compared, or it didn't run. Runbook: ${local.alerts}#reconciler"
   namespace                 = local.own_metrics
   metric_name               = "Differences"
   statistic                 = "Sum"

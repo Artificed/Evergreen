@@ -41,5 +41,5 @@ module "objective" {
   bad              = each.value.bad
   alarms           = var.environment_type == "production"
   alarm_topic_arns = local.alarm_topic_arns
-  runbook_url      = "${local.runbooks}/objectives.md"
+  runbook_url      = "${local.alerts}#webhooks-changes-and-access"
 }

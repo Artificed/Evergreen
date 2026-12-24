@@ -157,7 +157,7 @@ class Rollout:
                     f"The old release has all the traffic again, {seconds} seconds after the start."
                 )
             raise BrokenReleaseError(
-                f"{problem}\n{result} docs/runbooks/bad-release.md shows what to do."
+                f"{problem}\n{result} docs/alerts.md#rollout shows what to do."
             ) from problem
 
     def shift(self, moving: Mapping[Function, str]) -> None:
