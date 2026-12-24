@@ -201,6 +201,27 @@ describe("asking the assistant", () => {
     expect(askedFor(api, ASK)).toEqual([{ request: ASK, body: { text: EXAMPLE } }]);
   });
 
+  it("keeps what was typed while the question was on its way", async () => {
+    const { api, user } = await openChat({ me: onPro() });
+    api.give(ASK, waiting("What did I pay?"), { questions: [waiting("What did I pay?")] });
+    const answer = api.hold(ASK);
+    await user.type(await field(), "What did I pay?{Enter} And when?");
+    answer();
+    await waitFor(async () => expect(await field()).toHaveValue("And when?"));
+  });
+
+  it("keeps a text that replaced the question on its way", async () => {
+    const { api, user } = await openChat({ me: onPro() });
+    api.give(ASK, waiting("What did I pay?"), { questions: [waiting("What did I pay?")] });
+    const answer = api.hold(ASK);
+    await user.type(await field(), "What did I pay?{Enter}");
+    await user.clear(await field());
+    await user.type(await field(), "And when?");
+    answer();
+    expect(await screen.findByText("Looking at your account")).toBeVisible();
+    expect(await field()).toHaveValue("And when?");
+  });
+
   it("keeps the text when the question couldn't be sent", async () => {
     const { api, user } = await openChat({ me: onPro() });
     api.refuse(ASK, "question-waiting", 409);

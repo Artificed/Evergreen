@@ -20,12 +20,15 @@ const text = ref("");
 defineExpose({ focus: () => field.value?.focus() });
 
 function submit() {
-  const question = text.value.trim();
+  const sent = text.value;
+  const question = sent.trim();
   if (isBusy || !question) {
     return;
   }
   ask.start(question, () => {
-    text.value = "";
+    if (text.value.startsWith(sent)) {
+      text.value = text.value.slice(sent.length).trimStart();
+    }
   });
   if (matchMedia("(pointer: coarse)").matches) {
     field.value?.blur();
