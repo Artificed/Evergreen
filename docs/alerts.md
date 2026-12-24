@@ -209,7 +209,7 @@ aws sqs purge-queue --queue-url "$queue"
 | `KeyNotSavedYetError`, `NotASandboxKeyError` | The environment has no Stripe key yet, or a live one. [Setup](setup.md#3-stripe) explains how to save it |
 | `UnknownProductError` | The customer has a subscription for a product that isn't one of the plans |
 | `OldVersionError` | Other events of this customer were saved at the same moment, several times in a row |
-| `OutOfTimeError` | The events before this one took too long |
+| `OutOfTimeError` | The events before this one took too long, or Stripe was slow |
 | `MissingEventError` | The event is in the queue but not in the table |
 | `ClientError` | AWS refused a request, and the text says which one |
 
