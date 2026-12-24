@@ -19,12 +19,9 @@ type Props = {
   fit?: boolean;
 };
 
-const HOW_TO_READ =
-  "The dashed line is what comes next if nothing changes. Pull the chart sideways to see other days.";
-
 const {
   begins,
-  caption = HOW_TO_READ,
+  caption = "The dashed line is what comes next if nothing changes.",
   days,
   fit,
   label,
@@ -122,19 +119,32 @@ watch(
 .scroller {
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: none;
   cursor: grab;
   user-select: none;
 
   &:active {
     cursor: grabbing;
   }
+
+  &::-webkit-scrollbar {
+    height: 0.375rem;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 0.1875rem;
+    background: var(--color-soft);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-color: var(--color-soft) transparent;
+    scrollbar-width: thin;
+  }
 }
 
 .faded::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: 0 auto 0.5rem 0;
   z-index: 1;
   width: 1.75rem;
   background: linear-gradient(to right, var(--color-paper), transparent);
