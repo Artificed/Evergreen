@@ -1,6 +1,6 @@
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -8,6 +8,8 @@ from typing import Any
 
 import boto3
 import pytest
+from botocore.awsrequest import AWSResponse
+from botocore.compat import HTTPHeaders
 from botocore.exceptions import ClientError, EndpointConnectionError
 
 import roll_out
@@ -38,8 +40,19 @@ class Deployment:
         return self.old == ""
 
 
+class AlreadyCompletedError(ClientError):
+    def __init__(self) -> None:
+        code = "DeploymentAlreadyCompletedException"
+        super().__init__({"Error": {"Code": code, "Message": "It has ended"}}, "StopDeployment")
+
+
+class Errors:
+    DeploymentAlreadyCompletedException = AlreadyCompletedError
+
+
 @dataclass
 class Aws:
+    exceptions = Errors
     now: int = 0
     aliases: dict[str, dict[str, float]] = field(default_factory=dict)
     deployments: list[Deployment] = field(default_factory=list)
@@ -50,6 +63,7 @@ class Aws:
     refused: str = ""
     offline_once: bool = False
     failing_updates: list[str] = field(default_factory=list)
+    unstoppable: tuple[str, ...] = ()
     goes_back_by_itself: bool = True
 
     def wait(self, seconds: int) -> None:
@@ -58,11 +72,16 @@ class Aws:
             if each.way_back:
                 self.finish(each)
             elif self.alarm_on(self.now):
-                each.status, each.message = "Stopped", ALARM_MESSAGE
-                if self.goes_back_by_itself:
-                    self.deployments.append(Deployment(each.function, "", each.old, self.now))
+                each.message = ALARM_MESSAGE
+                self.stop(each)
             elif self.now - each.started >= SHIFT_SECONDS:
                 self.finish(each)
+
+    def stop(self, deployment: Deployment) -> None:
+        deployment.status = "Stopped"
+        if self.goes_back_by_itself:
+            back = Deployment(deployment.function, "", deployment.old, self.now)
+            self.deployments.append(back)
 
     def finish(self, deployment: Deployment) -> None:
         deployment.status = "Succeeded"
@@ -126,6 +145,15 @@ class Aws:
         self.aliases[function] = {old: 0.9, new: 0.1}
         self.deployments.append(Deployment(function, old, new, self.now))
         return {"deploymentId": str(len(self.deployments) - 1)}
+
+    def stop_deployment(self, **asked: Any) -> None:  # noqa: ANN401
+        assert asked["autoRollbackEnabled"] is True
+        found = self.deployments[int(asked["deploymentId"])]
+        if found.function in self.unstoppable:
+            raise ClientError({"Error": {"Code": "Denied", "Message": "Not allowed"}}, "Stop")
+        if found.status != "InProgress":
+            raise AlreadyCompletedError
+        self.stop(found)
 
     def get_deployment_group(self, **asked: str) -> dict[str, Any]:
         assert asked["applicationName"] == "evergreen-test-rollout"
@@ -234,7 +262,7 @@ def test_a_release_that_logs_an_error_goes_back(
     assert result.startswith(f"The old release has all the traffic again, {seconds} seconds after")
 
 
-def test_a_failed_visit_brings_everything_back(aws: Aws, roll: Callable[..., None]) -> None:
+def test_a_failed_visit_brings_everything_back_at_once(aws: Aws, roll: Callable[..., None]) -> None:
     aws.visit_fails = lambda now: now >= 20
     aws.alarm_on = lambda now: now >= 90
 
@@ -245,7 +273,45 @@ def test_a_failed_visit_brings_everything_back(aws: Aws, roll: Callable[..., Non
     assert aws.visits == [0, 5, 10, 15]
     [reason, result] = str(stopped.value).splitlines()
     assert reason == "The canary failed. An event wasn't applied"
-    assert result.startswith("The old release has all the traffic again, 100 seconds after")
+    assert result.startswith("The old release has all the traffic again, 30 seconds after")
+
+
+def test_the_alarm_can_be_faster_than_the_failed_visit(
+    aws: Aws, roll: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    aws.visit_fails = aws.alarm_on = lambda now: now >= 20
+
+    with pytest.raises(SystemExit, match="The canary failed"):
+        roll()
+
+    assert aws.aliases == everything_on("7")
+    assert "couldn't be stopped" not in capsys.readouterr().out
+
+
+def test_a_function_that_can_not_be_stopped_goes_back_later(
+    aws: Aws, roll: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    aws.visit_fails = lambda now: now >= 20
+    aws.unstoppable = (aws_name("api"),)
+
+    with pytest.raises(SystemExit, match="The old release has all the traffic again, 300 seconds"):
+        roll()
+
+    assert aws.aliases == everything_on("7")
+    assert capsys.readouterr().out.count("couldn't be stopped") == 1
+
+
+def test_a_preview_is_not_allowed_to_stop_anything(
+    aws: Aws, roll: Callable[..., None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    aws.visit_fails = lambda _: True
+    aws.unstoppable = tuple(aws.aliases)
+
+    with pytest.raises(SystemExit, match="The canary failed"):
+        roll(alarm=None)
+
+    assert aws.aliases == everything_on("7")
+    assert "couldn't be stopped" not in capsys.readouterr().out
 
 
 def test_a_release_that_somebody_stops_goes_back(aws: Aws, roll: Callable[..., None]) -> None:
@@ -306,7 +372,8 @@ def test_one_function_that_can_not_move_brings_the_others_back(
     with pytest.raises(SystemExit, match="Already busy"):
         roll()
 
-    assert [each.status for each in aws.deployments] == ["Succeeded"] * 3
+    assert [each.status for each in aws.deployments] == ["Stopped"] * 3 + ["Succeeded"] * 3
+    assert aws.now == roll_out.PAUSE_SECONDS
     assert aws.aliases == everything_on("7")
 
 
@@ -404,3 +471,26 @@ def test_a_preview_has_no_alarm_to_wait_for(aws: Aws, roll: Callable[..., None])
 
     assert aws.now == SHIFT_SECONDS + VISIT_SECONDS
     assert aws.aliases == everything_on("8")
+
+
+class Body(BytesIO):
+    def stream(self) -> Iterator[bytes]:
+        yield self.read()
+
+
+def aws_says(status: int, **answer: str) -> AWSResponse:
+    body = Body(json.dumps(answer).encode())
+    return AWSResponse("https://codedeploy.example.com", status, HTTPHeaders(), body)
+
+
+def test_a_busy_codedeploy_gets_the_same_request_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("botocore.endpoint.time.sleep", waits.append)
+    _, codedeploy, _ = roll_out.connect()
+    busy = [aws_says(400, __type="ThrottlingException", message="Rate exceeded") for _ in range(8)]
+    answers = iter([*busy, aws_says(200, deploymentId="d-1")])
+    events: Any = codedeploy.meta.events
+    events.register("before-send.codedeploy.CreateDeployment", lambda **_: next(answers))
+
+    assert codedeploy.create_deployment(applicationName="any")["deploymentId"] == "d-1"
+    assert len(waits) == len(busy)
