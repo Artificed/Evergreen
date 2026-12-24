@@ -18,6 +18,12 @@ x-page: &page
     - /evergreen/frontend/node_modules
     - /evergreen/frontend/api-types/node_modules
 
+x-aws: &aws
+  AWS_ACCESS_KEY_ID:
+  AWS_SECRET_ACCESS_KEY:
+  AWS_SESSION_TOKEN:
+  AWS_DEFAULT_REGION: us-east-1
+
 services:
   api:
     <<: *backend
@@ -96,85 +102,16 @@ services:
     profiles: [tools]
     entrypoint: python evals/run.py --out ../dist/evals.json
     environment:
+      <<: *aws
       PYTHONPATH: src
-      AWS_ACCESS_KEY_ID:
-      AWS_SECRET_ACCESS_KEY:
-      AWS_SESSION_TOKEN:
-      AWS_DEFAULT_REGION: us-east-1
 
-  connect-stripe:
+  script:
     <<: *backend
     profiles: [tools]
-    entrypoint: python scripts/connect_stripe.py
+    entrypoint: python -m
     environment:
-      PYTHONPATH: src
-      STRIPE_API_KEY:
-      AWS_ACCESS_KEY_ID:
-      AWS_SECRET_ACCESS_KEY:
-      AWS_SESSION_TOKEN:
-      AWS_DEFAULT_REGION: us-east-1
-
-  save-stripe-key:
-    <<: *backend
-    profiles: [tools]
-    entrypoint: python scripts/save_stripe_key.py
-    environment:
-      PYTHONPATH: src
-      STRIPE_API_KEY:
-      AWS_ACCESS_KEY_ID:
-      AWS_SECRET_ACCESS_KEY:
-      AWS_SESSION_TOKEN:
-      AWS_DEFAULT_REGION: us-east-1
-
-  create-operator:
-    <<: *backend
-    profiles: [tools]
-    entrypoint: python scripts/create_operator.py
-    environment:
-      PYTHONPATH: src
-      AWS_ACCESS_KEY_ID:
-      AWS_SECRET_ACCESS_KEY:
-      AWS_SESSION_TOKEN:
-      AWS_DEFAULT_REGION: us-east-1
-
-  republish-messages:
-    <<: *backend
-    profiles: [tools]
-    entrypoint: python scripts/republish_messages.py
-    environment:
-      PYTHONPATH: src
-      AWS_ACCESS_KEY_ID:
-      AWS_SECRET_ACCESS_KEY:
-      AWS_SESSION_TOKEN:
-      AWS_DEFAULT_REGION: us-east-1
-
-  restore-rows:
-    <<: *backend
-    profiles: [tools]
-    entrypoint: python scripts/restore_rows.py
-    environment:
-      PYTHONPATH: src
-      AWS_ACCESS_KEY_ID:
-      AWS_SECRET_ACCESS_KEY:
-      AWS_SESSION_TOKEN:
-      AWS_DEFAULT_REGION: us-east-1
-
-  retry-failures:
-    <<: *backend
-    profiles: [tools]
-    entrypoint: python scripts/retry_failures.py
-    environment:
-      AWS_ACCESS_KEY_ID:
-      AWS_SECRET_ACCESS_KEY:
-      AWS_SESSION_TOKEN:
-      AWS_DEFAULT_REGION: us-east-1
-
-  create-catalog:
-    <<: *backend
-    profiles: [tools]
-    entrypoint: python scripts/create_catalog.py
-    environment:
-      PYTHONPATH: src
+      <<: *aws
+      PYTHONPATH: src:scripts
       STRIPE_API_KEY:
 
   tools:
@@ -184,11 +121,7 @@ services:
     volumes:
       - .:/evergreen
       - tools-cache:/cache
-    environment:
-      AWS_ACCESS_KEY_ID:
-      AWS_SECRET_ACCESS_KEY:
-      AWS_SESSION_TOKEN:
-      AWS_REGION: us-east-1
+    environment: *aws
 
 volumes:
   tools-cache:
