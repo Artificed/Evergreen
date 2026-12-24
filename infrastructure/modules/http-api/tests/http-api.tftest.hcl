@@ -16,6 +16,12 @@ mock_provider "aws" {
       id = "mock"
     }
   }
+
+  mock_resource "aws_apigatewayv2_stage" {
+    defaults = {
+      tags_all = { Environment = "test" }
+    }
+  }
 }
 
 mock_provider "aws" {
@@ -108,6 +114,15 @@ run "the_api_can_call_the_alias" {
   assert {
     condition     = { for key, permission in aws_lambda_permission.live : key => permission.qualifier } == { api = "live", webhook = "live" }
     error_message = "API Gateway needs the permission to call the alias."
+  }
+}
+
+run "the_stage_has_no_tags" {
+  command = apply
+
+  assert {
+    condition     = length(aws_apigatewayv2_stage.default.tags_all) == 0
+    error_message = "The permission to create a stage with tags would also let a preview add one to staging's API."
   }
 }
 
