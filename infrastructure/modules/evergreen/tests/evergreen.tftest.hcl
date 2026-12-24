@@ -242,6 +242,7 @@ run "every_alarm_sends_alerts" {
         aws_cloudwatch_metric_alarm.crashes,
         aws_cloudwatch_metric_alarm.failures,
         aws_cloudwatch_metric_alarm.flood,
+        aws_cloudwatch_metric_alarm.notifier,
         aws_cloudwatch_metric_alarm.reconciler,
         aws_cloudwatch_metric_alarm.server_errors,
         aws_cloudwatch_metric_alarm.unpublished,
@@ -262,6 +263,7 @@ run "every_alarm_sends_alerts" {
       "evergreen-staging-events-dead-letters",
       "evergreen-staging-failures",
       "evergreen-staging-flood",
+      "evergreen-staging-notifier",
       "evergreen-staging-questions-dead-letters",
       "evergreen-staging-reconciler",
       "evergreen-staging-rollout",
@@ -288,6 +290,23 @@ run "api_alarms_count_every_request" {
       Count = tomap({ ApiId = module.http_api.id })
     }
     error_message = "The alarms have to count every request to the API, also the ones that never reach a function."
+  }
+}
+
+run "a_silent_notifier_sets_off_an_alarm" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.notifier[*].dimensions) == tomap({ FunctionName = module.notifier.name }) &&
+      one(aws_cloudwatch_metric_alarm.notifier[*].treat_missing_data) == "breaching"
+    )
+    error_message = "A function that doesn't run sends no metrics, so missing data has to set off the alarm."
   }
 }
 

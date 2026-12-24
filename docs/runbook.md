@@ -84,7 +84,7 @@ When Stripe answered with a 500, a refund has to wait for the next full hour, be
 
 ## unpublished
 
-A message couldn't be sent to EventBridge for an hour. The customer's access is right, but emails are missing and late payments aren't followed up. `Errors` has the reason. When it shows nothing, the trigger of `evergreen-staging-publisher` in the Lambda console is off.
+A message couldn't be sent to EventBridge for an hour. The customer's access is right, but emails are missing and late payments aren't followed up. `Errors` has the reason. When it shows nothing, the publisher's trigger [was off for a while](#notifier).
 
 After a fix, this sends the messages again:
 
@@ -92,6 +92,26 @@ After a fix, this sends the messages again:
 eval "$(aws configure export-credentials --format env)"
 docker compose run --rm script republish_messages staging
 ```
+
+## notifier
+
+The notifier hasn't run for an hour, although the canary changes an account every 15 minutes. The customers' access is right, but emails are missing. When the alarm `canary` or `unpublished` is on too, start with that one. Otherwise the publisher's trigger is off, or it can't read the table's stream:
+
+```sh
+source=$(aws lambda list-event-source-mappings --function-name evergreen-staging-publisher:live \
+  --query 'EventSourceMappings[0].UUID' --output text)
+aws lambda get-event-source-mapping --uuid "$source" --query '[State, LastProcessingResult]' --output text
+```
+
+With `Enabled`, the text after it says what's wrong. With `Disabled`, this turns it on again, and so does the next release:
+
+```sh
+aws lambda update-event-source-mapping --uuid "$source" --enabled
+```
+
+The stream keeps messages for 24 hours. The ones that have waited for more than an hour go to the queue of [unpublished](#unpublished) messages when the trigger works again.
+
+When nothing is wrong with the trigger, the rule `evergreen-staging-notifier` on the event bus `evergreen-staging-billing` is off.
 
 ## reconciler
 
