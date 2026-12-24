@@ -26,13 +26,23 @@ The billing side of a small SaaS app, built with Python on AWS Lambda and Stripe
 | Webhook answer time | 34 ms in the median and 63 ms in the 95th percentile, from 1,076 webhooks on the live site |
 | Time from a webhook to the changed access | 0.2 seconds in the median and 0.3 seconds in the 95th percentile, from 507 events on the live site |
 | Access check time | 27 ms in the median and 80 ms in the 95th percentile, from 466 checks on the live site |
+| 200 webhooks a second for 5 minutes | All 60,000 events applied, 99.98% of them within 60 seconds. 22 of 60,622 requests got an error at first and worked when they were sent again |
+| The same webhook 100 times at once | 100 answers with a 200, and the account changed once |
 | Events in a random order, with repeats | 10,000 subscriptions and 10,000 late payments tested and 0 wrong, with `docker compose run --rm histories` |
+| Stripe is down for 3 minutes | All 3,600 events applied, the last one 2 minutes 40 seconds after Stripe was back |
+| Stripe takes 4 seconds longer for 3 minutes | All 3,600 events applied, 80% of them within 60 seconds and the slowest one after 2 minutes 14 seconds |
+| A third of all webhook and processor runs crash for 2 minutes | All 3,600 events applied once, 94% of them within 60 seconds and the slowest one after 3 minutes. 10% of the requests got an error at first and worked when they were sent again |
 | Time to roll back a broken deploy | 24 seconds, with a typo that was released to staging on purpose. 1 of 27 requests in that time failed |
 | Time to bring back a deleted row | 99 seconds after the comparison with Stripe started, with a row that was deleted on staging on purpose |
+| Time to bring back a deleted database from its backup | 5 minutes with every row, and 9 minutes in the first try, because the guide missed a step |
+| Webhooks lost when the database gets deleted | 8 of 2,191, all from the 2 seconds while AWS deleted it |
+| Time to rebuild the database from Stripe alone | 4 minutes for the plan and access of all 22 customers with a subscription. The timeline, emails and questions were gone |
 | AI eval score, and attacks blocked | 561 of 570 normal questions right and 144 of 144 attacks blocked, with every wrong answer in [the report](docs/evals.md) |
 | Average cost and time of one AI answer | $0.0005 and 1.2 seconds, from 86 answers on AWS |
 
 The random orders were tested on 22 December 2026, and everything else was measured on 24 December 2026.
+
+The load and failure tests ran on a copy of staging with a stand-in for Stripe. It had 60 processors for the load and 20 for the failures, while staging and production have 2. The first load test failed with 2.6% errors, and [pull request 38](https://github.com/Artificed/Evergreen/pull/38) has the cause and the fix.
 
 ## From a change to production
 
