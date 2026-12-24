@@ -71,7 +71,7 @@ def read_customer(customer_id: str, rows: dict[str, Record], now: datetime) -> C
     return replace(
         customer,
         version=int(saved["version"]),
-        invoices=saved.get("invoices", {}),
+        invoice_fingerprints=saved.get("invoices", {}),
         state=replace(state, access=access),
     )
 

@@ -153,7 +153,7 @@ class MemoryStore:
             customer,
             version=change.version,
             state=change.after,
-            invoices=change.fingerprints,
+            invoice_fingerprints=change.fingerprints,
             failing_card=None if change.replaces_failing_card else customer.failing_card,
         )
         self.timeline.append(change_record(change))

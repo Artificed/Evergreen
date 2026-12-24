@@ -296,7 +296,13 @@ def test_every_row_of_a_demo_customer_expires_with_the_customer(table: Table) ->
     assert {int(row["expires_at"]) for row in written} == {int(expires.timestamp())}
     saved = table.by_stripe_id("cus_2", NOW)
     assert saved
-    assert saved == replace(demo, created_at=NOW, version=1, state=state(), invoices=saved.invoices)
+    assert saved == replace(
+        demo,
+        created_at=NOW,
+        version=1,
+        state=state(),
+        invoice_fingerprints=saved.invoice_fingerprints,
+    )
     assert table.customer("customer-2", expires - timedelta(seconds=1)) == saved
     assert table.customer("customer-2", expires) is None
 
@@ -413,7 +419,7 @@ def test_a_step_of_our_own_is_the_next_version_of_the_customer(store: AnyStore) 
 
     saved = store.customer("customer-1", NOW)
     assert saved
-    assert (saved.version, saved.invoices) == (2, late.invoices)
+    assert (saved.version, saved.invoice_fingerprints) == (2, late.invoice_fingerprints)
     assert saved.state.access.banner is Banner.READ_ONLY
     entry = store.timeline[-1]
     assert (entry["id"], entry["version"]) == ("late_payment_reminder_in_2", 2)

@@ -41,7 +41,7 @@ def differences(saved: Saved, latest: Latest, now: datetime) -> tuple[str, ...]:
     invoices = [
         f"invoice {each.id}"
         for each in latest.invoices
-        if customer.invoices.get(each.id) != fingerprint(invoice_record(each))
+        if customer.invoice_fingerprints.get(each.id) != fingerprint(invoice_record(each))
     ]
     return (*sorted(missing), *changed, *invoices)
 

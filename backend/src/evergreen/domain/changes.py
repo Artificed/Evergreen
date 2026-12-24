@@ -82,12 +82,12 @@ class Change[Event: StoredEvent | OwnEvent | Correction]:
     @property
     def fingerprints(self) -> dict[str, str]:
         if isinstance(self.event, OwnEvent):
-            return self.customer.invoices
+            return self.customer.invoice_fingerprints
         return {each.id: fingerprint(invoice_record(each)) for each in self.latest_invoices}
 
     @property
     def invoices(self) -> list[Invoice]:
-        known, latest = self.customer.invoices, self.fingerprints
+        known, latest = self.customer.invoice_fingerprints, self.fingerprints
         return [each for each in self.latest_invoices if known.get(each.id) != latest[each.id]]
 
     @property
