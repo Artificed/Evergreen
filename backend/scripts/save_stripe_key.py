@@ -8,7 +8,7 @@ import stripe
 from stripe import StripeClient
 
 from evergreen.adapters import stripe_client
-from stripe_setup import ask_for_key, encryption_key_of, save_secret
+from stripe_keys import ask_for_key, encryption_key_of, save_secret
 
 if TYPE_CHECKING:
     from mypy_boto3_ssm import SSMClient
