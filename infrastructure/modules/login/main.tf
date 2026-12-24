@@ -3,6 +3,8 @@ locals {
     guest    = "A visitor with a demo account, who only sees that one customer."
     operator = "Someone who runs Evergreen."
   }
+
+  harmless_attributes = ["locale"]
 }
 
 resource "aws_cognito_user_pool" "this" {
@@ -52,6 +54,8 @@ resource "aws_cognito_user_pool_client" "api" {
   name                          = "api"
   user_pool_id                  = aws_cognito_user_pool.this.id
   explicit_auth_flows           = ["ALLOW_ADMIN_USER_PASSWORD_AUTH"]
+  read_attributes               = local.harmless_attributes
+  write_attributes              = local.harmless_attributes
   enable_token_revocation       = true
   prevent_user_existence_errors = "ENABLED"
   access_token_validity         = 60
@@ -85,6 +89,8 @@ resource "aws_cognito_user_pool_client" "operator" {
   name                                 = "operator"
   user_pool_id                         = aws_cognito_user_pool.this.id
   explicit_auth_flows                  = ["ALLOW_ADMIN_USER_PASSWORD_AUTH"]
+  read_attributes                      = local.harmless_attributes
+  write_attributes                     = local.harmless_attributes
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = concat(["openid"], aws_cognito_resource_server.api.scope_identifiers)
