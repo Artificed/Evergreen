@@ -4,7 +4,7 @@ The billing side of a small SaaS app, built with Python on AWS Lambda, Stripe, a
 
 **[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. All payments are tests, and the card 4242 4242 4242 4242 works.
 
-![The start page of the demo with a chart of a subscription, day by day](.github/images/start.png)
+![The start page of the demo with a chart of a subscription, day by day](docs/images/start.png)
 
 ## What to try
 
@@ -17,7 +17,7 @@ The billing side of a small SaaS app, built with Python on AWS Lambda, Stripe, a
 
 | A payment failed | The assistant asks for a refund |
 | --- | --- |
-| [![The account page after a failed payment, with the date on which the account gets read only](.github/images/late.png)](.github/images/late.png) | [![The assistant's answer to a customer who wants a payment back, with a refund that waits for approval](.github/images/assistant.png)](.github/images/assistant.png) |
+| [![The account page after a failed payment, with the date on which the account gets read only](docs/images/late.png)](docs/images/late.png) | [![The assistant's answer to a customer who wants a payment back, with a refund that waits for approval](docs/images/assistant.png)](docs/images/assistant.png) |
 
 ## Webhooks
 
