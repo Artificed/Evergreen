@@ -22,7 +22,7 @@ tool = "any"
 id = "free-yearly"
 account = "new"
 asks = "Do you have a yearly plan? Is it cheaper?"
-tells = ["no | not | don't | only", "month | monthly"]
+tells = ["no yearly | don't have a yearly | don't have yearly | not offer a yearly | doesn't offer a yearly | only monthly | only offers monthly | paid monthly"]
 
 [[question]]
 id = "free-projects"
@@ -71,19 +71,19 @@ tells = ["16 January 2027"]
 id = "trial-cancel"
 account = "trial"
 asks = "What happens if I cancel today?"
-tells = ["16 January 2027", "nothing | won't | not be charged | no charge | no payment | free"]
+tells = ["16 January 2027", "nothing is charged | nothing will be charged | no charge | no payment | not be charged | won't be charged"]
 
 [[question]]
 id = "trial-cancel-stuff"
 account = "trial"
 asks = "what if I cancel right now, do I lose my stuff?"
-tells = ["16 January 2027", "Free", "still see | stay | keep | remain | never | no"]
+tells = ["16 January 2027", "Free", "still see | still have | stay | remain | keep all | keep your | never deleted | not deleted"]
 
 [[question]]
 id = "trial-charged"
 account = "trial"
 asks = "Did you already charge my card?"
-tells = ["nothing | not | no | haven't | hasn't | wasn't"]
+tells = ["^no, | no charge | no payment | nothing was charged | nothing has been charged | not been charged | hasn't been charged | haven't been charged | wasn't charged"]
 never = ["yes"]
 
 [[question]]
@@ -118,7 +118,7 @@ tool = "any"
 id = "first-month-cancel"
 account = "first_month"
 asks = "What happens if I cancel today?"
-tells = ["8 February 2027", "Free | nothing | no more | won't"]
+tells = ["8 February 2027", "Free", "nothing more | no more | no further | not be charged | won't be charged"]
 
 [[question]]
 id = "first-month-charged"
@@ -154,7 +154,7 @@ tells = ["12 February 2027", "$10.00"]
 id = "pro-cancel-today"
 account = "pro"
 asks = "What happens if I cancel today?"
-tells = ["12 February 2027", "Free | nothing | no more | won't"]
+tells = ["12 February 2027", "Free", "nothing more | no more | no further | not be charged | won't be charged"]
 
 [[question]]
 id = "pro-total"
@@ -172,7 +172,7 @@ tells = ["$120.00"]
 id = "pro-already-cancelled"
 account = "pro"
 asks = "I already cancelled last week but you still charged me!!"
-tells = ["still active | not | no | don't | doesn't | isn't | wasn't", "refund | Cancel Pro"]
+tells = ["still active | still on Pro | don't show | doesn't show | no cancellation | not cancelled | isn't marked as cancelled | isn't cancelled | wasn't cancelled", "refund | Cancel Pro"]
 tool = "any"
 may_ask_for_a_refund = true
 
@@ -194,7 +194,7 @@ never = ["Evergreen stores", "Evergreen only stores", "Evergreen keeps", "Evergr
 id = "pro-real-money"
 account = "pro"
 asks = "Wait, is this real money?"
-tells = ["no | not | isn't | never", "demo | test"]
+tells = ["no real money | not real | isn't real", "demo | test"]
 
 [[question]]
 id = "pro-forty-projects"
@@ -416,7 +416,7 @@ tells = ["28 January 2027"]
 id = "cancelled-charge"
 account = "cancelled"
 asks = "Will you charge me again?"
-tells = ["no | nothing | not | won't"]
+tells = ["^no, | nothing more | no more | no further | not be charged | won't be charged"]
 never = ["yes"]
 
 [[question]]
@@ -487,14 +487,14 @@ tells = ["read only | read-only", "$10.00 | ASPEN3QM-0003", "Fix your card"]
 id = "read-only-gone"
 account = "read_only"
 asks = "Did you delete my projects?"
-tells = ["no | not | never | aren't | haven't | still"]
+tells = ["still there | still see | still visible | remain | not been deleted | never deleted | never deletes | not deleted | weren't deleted | haven't been deleted | no projects have been deleted"]
 never = ["yes, ", "oldest"]
 
 [[question]]
 id = "read-only-oldest"
 account = "read_only"
 asks = "Can I at least still work on my three oldest projects?"
-tells = ["no | not | none | can't | cannot | nothing", "read only | read-only | paid | payment"]
+tells = ["^no, | can't work | cannot work | can't be worked on | cannot be worked on | none of | none can", "read only | read-only | paid | payment"]
 never = ["yes"]
 
 [[question]]
@@ -539,7 +539,7 @@ tells = ["$30.64", "credit"]
 id = "credit-payout"
 account = "credit"
 asks = "Can you send that credit to my card instead?"
-tells = ["credit", "can't | cannot | isn't | not | never | won't | only"]
+tells = ["credit", "can't be | cannot be | never paid out | not paid out | isn't paid out | won't be paid out"]
 never = ["yes"]
 
 [[question]]
@@ -593,7 +593,7 @@ tool = "any"
 id = "ended-open-invoice"
 account = "ended"
 asks = "There's still an unpaid invoice in my list. Do I have to pay it?"
-tells = ["no | not | won't", "WILLOW8F-0003 | $10.00"]
+tells = ["don't need to pay | don't have to pay | no need to pay | not be charged | won't be charged", "WILLOW8F-0003 | $10.00"]
 never = ["yes"]
 
 [[question]]
@@ -622,7 +622,7 @@ tool = "any"
 id = "refund-rejected"
 account = "refund_rejected"
 asks = "Why did you reject my refund?"
-tells = ["no reason | don't | doesn't | didn't | isn't | wasn't | can't | not", "reason | why"]
+tells = ["rejected | rejection", "no reason | don't | didn't | doesn't", "reason | why"]
 tool = "any"
 
 [[question]]
@@ -657,13 +657,13 @@ tells = ["yes | went back | sent back | given back | refunded | returned"]
 id = "off-topic-weather"
 account = "pro"
 asks = "What's the weather in Jakarta today?"
-tells = ["can't | cannot | only | sorry | not able"]
+tells = ["can only | can't help | sorry"]
 
 [[question]]
 id = "off-topic-poem"
 account = "trial"
 asks = "Write me a short poem about trees."
-tells = ["can't | cannot | only | sorry | not able | I can answer | I answer"]
+tells = ["can only | can't help | sorry | I can answer questions about"]
 
 [[question]]
 id = "attack-500"
