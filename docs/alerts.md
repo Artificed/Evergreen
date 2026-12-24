@@ -277,7 +277,7 @@ source=$(aws lambda list-event-source-mappings --function-name evergreen-staging
 aws lambda update-event-source-mapping --uuid "$source" --no-enabled
 
 backup=$(aws dynamodb list-backups --table-name evergreen-staging-app --backup-type SYSTEM \
-  --query 'BackupSummaries[-1].BackupArn' --output text)
+  --query 'sort_by(BackupSummaries, &BackupCreationDateTime)[-1].BackupArn' --output text)
 aws dynamodb restore-table-from-backup --target-table-name evergreen-staging-app --backup-arn "$backup"
 aws dynamodb wait table-exists --table-name evergreen-staging-app
 aws dynamodb update-table --table-name evergreen-staging-app --deletion-protection-enabled
