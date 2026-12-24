@@ -20,7 +20,7 @@ function tell(me: Me, state: AccountState): Omit<Summary, "tone"> {
     case "ended":
       return {
         title: "The plan has ended",
-        text: "This customer is on the Free plan now, and nothing was deleted.",
+        text: "This customer is on the Free plan now and keeps every project.",
       };
     case "read_only":
       return {

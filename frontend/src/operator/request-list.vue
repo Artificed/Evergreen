@@ -25,8 +25,7 @@ function finish(text: string) {
   <section>
     <h2 ref="heading" class="scroll-mt-6 text-section" tabindex="-1">Requests</h2>
     <p class="mt-3 max-w-[38em]">
-      The assistant can only ask for a refund, and a person decides about it here. Questions that
-      customers send to a person show up here too.
+      Operators decide about refunds here and answer the questions that customers send them.
     </p>
     <p class="font-semibold not-empty:mt-4" role="status">
       <template v-if="news">{{ news }}</template>

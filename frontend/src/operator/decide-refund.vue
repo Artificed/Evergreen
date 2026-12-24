@@ -33,7 +33,7 @@ function decide(approved: boolean) {
       "done",
       approved
         ? `You approved the refund. Stripe sends the ${money.value} back in a few seconds.`
-        : `You rejected the refund, so the ${money.value} stay paid.`,
+        : "You rejected the refund.",
     ),
   );
 }

@@ -20,7 +20,7 @@ const session = computed(() => (operator.data === false ? demo : operator));
     <slot v-if="mayLook" :key="operator.data ? 'operator' : 'visitor'" />
     <MessagePage
       v-else
-      text="Visitors see their own demo account on this page. The login is only for the people who run this site."
+      text="Visitors see their own demo account on this page, and operators log in to see every customer."
       title="There's no demo account here"
     >
       <TryButton>Start a new demo</TryButton>
