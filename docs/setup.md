@@ -95,6 +95,8 @@ docker compose run --rm script save_stripe_key staging refunder
 docker compose run --rm script connect_stripe staging
 ```
 
+`preview` needs the three keys too. `production` needs the keys and `connect_stripe`, in the terminal of its own account.
+
 **Actions > Release > Run workflow** on `main` starts the first deployment. In staging and in production it fails at **Shift the traffic to this release**, because Stripe isn't connected yet. Re-run the failed jobs after `connect_stripe`.
 
 - `create_catalog` creates the plans from `backend/src/evergreen/domain/plans.py` and the settings of the customer portal. It can run again after a change.
