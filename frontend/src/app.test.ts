@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Experiment, ExperimentKind, TimelineEntry } from "@/api/queries";
-import { goTo } from "@/lib/leave";
+import { goTo, reload } from "@/lib/leave";
+import type { PlanName } from "@/plans/plans";
 import { button, heading, link } from "@/testing/find";
 import {
   isLate,
@@ -26,7 +27,11 @@ import {
   trialEntries,
 } from "@/testing/story";
 
-vi.mock(import("@/lib/leave"), async (load) => ({ ...(await load()), goTo: vi.fn() }));
+vi.mock(import("@/lib/leave"), async (load) => ({
+  ...(await load()),
+  goTo: vi.fn(),
+  reload: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.mocked(goTo).mockClear();
@@ -63,6 +68,21 @@ describe("the start page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "All demo accounts for today are taken",
     );
+  });
+});
+
+describe("a bug", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows a message instead of the page, and the other pages still work", async () => {
+    const report = vi.spyOn(window, "reportError").mockImplementation(() => {});
+    const { user } = openPage("/account", { me: { ...onPro(), plan: "gold" as PlanName } });
+    expect(await heading("This page stopped working")).toHaveFocus();
+    expect(report).toHaveBeenCalledWith(new Error("There is no plan called gold"));
+    await user.click(await button("Load the page again"));
+    expect(reload).toHaveBeenCalled();
+    await user.click(await link("Evergreen"));
+    expect(await heading("A subscription you can fast forward")).toBeVisible();
   });
 });
 
