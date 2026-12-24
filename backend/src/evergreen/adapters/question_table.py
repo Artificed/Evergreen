@@ -4,11 +4,8 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime
 from itertools import islice
-from typing import TYPE_CHECKING
 
-from evergreen.adapters.batches import read_batch
 from evergreen.adapters.billing_table import BillingTable
-from evergreen.adapters.change_rows import IS_NEW, NewRow, RowUpdate
 from evergreen.adapters.lists import id_in
 from evergreen.adapters.question_rows import (
     ASSISTANT,
@@ -25,6 +22,7 @@ from evergreen.adapters.question_rows import (
     refund_row,
     sent_to_a_person,
 )
+from evergreen.adapters.table_rows import IS_NEW, NewRow, Row, RowUpdate, read_batch
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account, about_entry
@@ -38,9 +36,6 @@ from evergreen.domain.records import (
     refund_record,
 )
 from evergreen.domain.refunds import Refund, RefundState
-
-if TYPE_CHECKING:
-    from evergreen.adapters.table_rows import Row
 
 MOST_INVOICES = 100
 MOST_ENTRIES = 50

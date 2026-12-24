@@ -1,7 +1,7 @@
 import json
 from datetime import UTC, datetime
 
-from evergreen.adapters.packed import unpack
+from evergreen.adapters.table_rows import unpack
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.records import Record
 

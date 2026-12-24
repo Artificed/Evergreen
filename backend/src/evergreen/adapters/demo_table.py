@@ -1,7 +1,8 @@
 from typing import TYPE_CHECKING
 
-from evergreen.adapters.change_rows import NewRow, customer_row, put_request
+from evergreen.adapters.change_rows import customer_row
 from evergreen.adapters.experiment_rows import experiment_row
+from evergreen.adapters.table_rows import NewRow, put_request
 from evergreen.domain.customers import ClockMove, Customer, FailingCard
 from evergreen.domain.experiments import Experiment
 from evergreen.domain.plan_changes import Refusal, RefusedError

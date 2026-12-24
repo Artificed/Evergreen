@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from evergreen.adapters.change_rows import NewRow, RowUpdate, customer_row
+from evergreen.adapters.change_rows import customer_row
 from evergreen.adapters.lists import List, listed, question_key
-from evergreen.adapters.table_rows import expiry, key, sortable
+from evergreen.adapters.table_rows import NewRow, RowUpdate, expiry, key, sortable
 from evergreen.domain.customers import Customer
 from evergreen.domain.questions import MOST_QUESTIONS, Question, QuestionState
 from evergreen.domain.records import Record, question_record, refund_record

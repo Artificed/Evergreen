@@ -9,7 +9,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.eventbridge import EventBus, Message
-from evergreen.adapters.packed import unpack
+from evergreen.adapters.table_rows import unpack
 from evergreen.domain.records import Record
 from evergreen.entry import entry
 from evergreen.log import logger

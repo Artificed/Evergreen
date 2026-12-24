@@ -1,9 +1,9 @@
 from datetime import datetime, timedelta
 
-from evergreen.adapters.change_rows import IS_NEW, NewRow, customer_row
+from evergreen.adapters.change_rows import customer_row
 from evergreen.adapters.customer_rows import PROFILE
 from evergreen.adapters.lists import List, listed
-from evergreen.adapters.table_rows import expiry, key, sortable
+from evergreen.adapters.table_rows import IS_NEW, NewRow, expiry, key, sortable
 from evergreen.domain.customers import Customer
 from evergreen.domain.records import Record
 

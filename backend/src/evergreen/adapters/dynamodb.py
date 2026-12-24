@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from evergreen.adapters.packed import pack
+from evergreen.adapters.table_rows import pack
 from evergreen.domain.events import StripeEvent
 
 if TYPE_CHECKING:

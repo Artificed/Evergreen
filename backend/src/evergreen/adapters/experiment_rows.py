@@ -1,7 +1,7 @@
 from datetime import datetime
 
-from evergreen.adapters.change_rows import IS_NEW, NewRow, RowUpdate, customer_row
-from evergreen.adapters.table_rows import key
+from evergreen.adapters.change_rows import customer_row
+from evergreen.adapters.table_rows import IS_NEW, NewRow, RowUpdate, key
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.experiments import Experiment, Part

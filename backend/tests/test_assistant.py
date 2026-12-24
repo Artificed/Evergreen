@@ -17,10 +17,10 @@ from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.attack_check import AttackCheck
-from evergreen.adapters.change_rows import IS_NEW
 from evergreen.adapters.model_budget import ModelBudget
 from evergreen.adapters.question_rows import question_row
 from evergreen.adapters.question_table import QuestionTable
+from evergreen.adapters.table_rows import IS_NEW
 from evergreen.assistant.conversation import ModelError, Reply
 from evergreen.assistant.prompt import VERSION
 from evergreen.domain.customers import Customer

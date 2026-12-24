@@ -3,8 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from evergreen.adapters.pages import read_page
-from evergreen.adapters.table_rows import Row, key, to_row
+from evergreen.adapters.table_rows import Row, key, read_page, to_row
 from evergreen.domain.records import Page, Record
 
 if TYPE_CHECKING:
