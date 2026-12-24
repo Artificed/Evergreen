@@ -7,7 +7,6 @@ import { layOutDays, toDay } from "@/chart/days";
 import StepChart from "@/chart/step-chart.vue";
 import { formatLongDay } from "@/lib/format";
 import BackLink from "@/operator/back-link.vue";
-import CustomerIds from "@/operator/customer-ids.vue";
 import { describeCustomer, shortId } from "@/operator/describe-customer";
 import { type CustomerDetails, customerTimelineQuery } from "@/operator/queries";
 import WorkflowList from "@/operator/workflow-list.vue";
@@ -26,6 +25,13 @@ const timeline = useLastLoaded(
   })),
 );
 const days = computed(() => layOutDays(account.value, timeline.data ?? []));
+const ids = computed(() =>
+  [
+    { name: "Evergreen", id: account.value.id },
+    { name: "Stripe", id: customer.stripe_id },
+    { name: "Test clock", id: customer.clock_id },
+  ].filter(({ id }) => id),
+);
 </script>
 
 <template>
@@ -60,7 +66,12 @@ const days = computed(() => layOutDays(account.value, timeline.data ?? []));
         </section>
         <section>
           <h2 class="text-section">IDs</h2>
-          <CustomerIds :customer="customer" class="mt-4" />
+          <dl class="mt-4 border-b border-rule">
+            <div v-for="{ id, name } in ids" :key="name" class="border-t border-rule py-2.5">
+              <dt class="text-small text-soft">{{ name }}</dt>
+              <dd class="wrap-anywhere">{{ id }}</dd>
+            </div>
+          </dl>
         </section>
       </div>
     </div>
