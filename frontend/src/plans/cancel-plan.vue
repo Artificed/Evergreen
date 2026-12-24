@@ -41,7 +41,7 @@ const confirm = () =>
         <AlertDialogTitle class="text-section">Cancel {{ name }}?</AlertDialogTitle>
         <AlertDialogDescription class="mt-3">
           You keep everything in {{ name }} until {{ ends }} and move to Free after it.
-          <template v-if="isDue">This month is still charged.</template>
+          <template v-if="isDue">This month is still billed.</template>
         </AlertDialogDescription>
         <div class="mt-6 flex flex-wrap gap-3">
           <ActionButton :busy="cancel.isPending" waiting="Cancelling…" @click="confirm">

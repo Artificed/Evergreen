@@ -681,12 +681,12 @@ describe("another plan", () => {
   it.each([
     ["a month that isn't paid yet", TODAY, true],
     ["a month that is paid", RENEWS, false],
-  ])("says before a cancellation whether %s is still charged", async (_, next, isCharged) => {
+  ])("says before a cancellation whether %s is still billed", async (_, next, isBilled) => {
     const { user } = openPage("/account/plan", { me: onPro({ next_payment_at: next }) });
     await user.click(await button("Cancel Pro"));
     const dialog = await screen.findByRole("alertdialog", { name: "Cancel Pro?" });
     expect(dialog).toHaveTextContent("until Friday, 29 January");
-    expect(dialog.textContent.includes("This month is still charged.")).toBe(isCharged);
+    expect(dialog.textContent.includes("This month is still billed.")).toBe(isBilled);
   });
 
   describe("when Stripe's message is there before the page has looked", () => {

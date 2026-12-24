@@ -85,12 +85,12 @@ describe("the sentence about the account", () => {
     );
   });
 
-  it("says that a month that started is charged after a cancellation too", () => {
+  it("says that a month that started is billed after a cancellation too", () => {
     const me = onPro({ ends_at: RENEWS, next_payment_at: TODAY });
-    expect(describeAccount(me).text).toMatch(/ This month is still charged\.$/);
-    expect(describeCustomer(me).text).toMatch(/ This month is still charged\.$/);
+    expect(describeAccount(me).text).toMatch(/ This month is still billed\.$/);
+    expect(describeCustomer(me).text).toMatch(/ This month is still billed\.$/);
     const paid = onPro({ ends_at: RENEWS, next_payment_at: null });
-    expect(describeAccount(paid).text).not.toContain("still charged");
+    expect(describeAccount(paid).text).not.toContain("still billed");
   });
 
   it("has the price and the days for an operator too", () => {
