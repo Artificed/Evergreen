@@ -227,12 +227,12 @@ run "a_new_version_replaces_the_secret_without_a_break" {
   }
 }
 
-run "there_is_no_firewall_unless_somebody_asks_for_it" {
+run "a_site_can_do_without_a_firewall" {
   command = apply
 
   assert {
     condition     = aws_cloudfront_distribution.this.web_acl_id == null || aws_cloudfront_distribution.this.web_acl_id == ""
-    error_message = "The firewall has a monthly price."
+    error_message = "A preview has no firewall."
   }
 }
 

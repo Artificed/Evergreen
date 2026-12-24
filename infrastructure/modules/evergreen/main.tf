@@ -122,9 +122,17 @@ module "http_api" {
 
 module "firewall" {
   source = "../firewall"
-  count  = var.firewall ? 1 : 0
+  count  = local.is_preview ? 0 : 1
 
   name = "${local.name}-site"
+}
+
+resource "aws_pricingplanmanager_subscription" "site" {
+  count = local.is_preview ? 0 : 1
+
+  plan_family   = "CloudFront"
+  plan_tier     = "FREE"
+  resource_arns = [module.site.arn, module.firewall[0].arn]
 }
 
 module "site" {

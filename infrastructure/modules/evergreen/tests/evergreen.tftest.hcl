@@ -159,25 +159,31 @@ run "visitors_get_the_site_and_stripe_gets_the_api" {
   }
 }
 
-run "the_firewall_is_only_there_when_somebody_asks_for_it" {
+run "previews_have_no_firewall" {
   command = apply
 
   assert {
-    condition     = length(module.firewall) == 0
-    error_message = "The firewall has a monthly price."
+    condition     = length(module.firewall) == 0 && length(aws_pricingplanmanager_subscription.site) == 0
+    error_message = "An account can only have three sites with a free plan."
   }
 }
 
-run "the_firewall_can_be_turned_on" {
+run "the_free_plan_pays_for_the_firewall" {
   command = apply
 
   variables {
-    firewall = true
+    environment      = "staging"
+    environment_type = "staging"
   }
 
   assert {
-    condition     = length(module.firewall) == 1
-    error_message = "The security test needs the firewall."
+    condition     = one(aws_pricingplanmanager_subscription.site[*].plan_tier) == "FREE"
+    error_message = "Every other plan has a monthly price."
+  }
+
+  assert {
+    condition     = one(aws_pricingplanmanager_subscription.site[*].resource_arns) == toset([module.site.arn, one(module.firewall[*].arn)])
+    error_message = "A firewall outside of the plan has a monthly price."
   }
 }
 

@@ -3,6 +3,11 @@ output "url" {
   value       = "https://${aws_cloudfront_distribution.this.domain_name}"
 }
 
+output "arn" {
+  description = "ARN of the CloudFront distribution."
+  value       = aws_cloudfront_distribution.this.arn
+}
+
 output "bucket" {
   description = "Bucket that holds the files of the page."
   value       = aws_s3_bucket.page.bucket
