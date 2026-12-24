@@ -127,6 +127,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "preview CheckingAWorkflowOnlyAcceptsAllResources",
       "preview UseTheRolloutsThatAwsOffers",
       "preview TheseOnlyAcceptAllResources",
+      "preview CodeDeployAsksForEveryAlarm",
       "production ReadTriggerTags",
       "production FindingDeletedTriggersOnlyAcceptsAllResources",
       "production ReadUserPoolsWithRandomIds",
@@ -135,6 +136,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "production UseTheRolloutsThatAwsOffers",
       "production SavedQueriesOnlyAcceptAllResources",
       "production TheseOnlyAcceptAllResources",
+      "production CodeDeployAsksForEveryAlarm",
       "staging ReadTriggerTags",
       "staging FindingDeletedTriggersOnlyAcceptsAllResources",
       "staging ReadUserPoolsWithRandomIds",
@@ -143,6 +145,7 @@ run "an_environment_can_only_reach_its_own_resources" {
       "staging UseTheRolloutsThatAwsOffers",
       "staging SavedQueriesOnlyAcceptAllResources",
       "staging TheseOnlyAcceptAllResources",
+      "staging CodeDeployAsksForEveryAlarm",
     ]
     error_message = "Every other statement has to name the environment in its resources or in a condition."
   }
