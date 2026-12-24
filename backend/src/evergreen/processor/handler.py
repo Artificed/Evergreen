@@ -3,7 +3,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import boto3
-from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities.batch import (
     BatchProcessor,
     EventType,
@@ -22,6 +21,7 @@ from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
+from evergreen.log import logger
 from evergreen.processor.process import (
     Billing,
     CrashedOnPurposeError,
@@ -40,7 +40,6 @@ class OutOfTimeError(Exception):
     pass
 
 
-logger = Logger()
 batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"])

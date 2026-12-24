@@ -24,6 +24,11 @@ variable "package" {
   type        = string
 }
 
+variable "release" {
+  description = "Commit that the package was built from. The function adds it to every line of its logs."
+  type        = string
+}
+
 variable "handler" {
   description = "Python function that Lambda calls."
   type        = string

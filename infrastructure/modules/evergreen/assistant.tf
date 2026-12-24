@@ -106,6 +106,7 @@ module "assistant" {
   boundary           = local.boundary
   permissions        = data.aws_iam_policy_document.assistant.json
   package            = "${var.artifacts}/functions.zip"
+  release            = var.release
   handler            = "evergreen.assistant.handler.handler"
   layers             = [aws_lambda_layer_version.libraries.arn]
   memory_mb          = 1024

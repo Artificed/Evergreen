@@ -7,7 +7,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from evergreen.api.errors import Problem
 from evergreen.api.failures import respond
-from evergreen.api.log import logger
+from evergreen.log import logger
 
 SECRET_HEADER = "x-origin-secret"  # noqa: S105
 ADDRESS_HEADER = "x-visitor-address"

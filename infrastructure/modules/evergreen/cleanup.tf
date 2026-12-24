@@ -48,6 +48,7 @@ module "cleanup" {
   boundary           = local.boundary
   permissions        = data.aws_iam_policy_document.cleanup.json
   package            = "${var.artifacts}/functions.zip"
+  release            = var.release
   handler            = "evergreen.cleanup.handler.handler"
   layers             = [aws_lambda_layer_version.libraries.arn]
   memory_mb          = 512

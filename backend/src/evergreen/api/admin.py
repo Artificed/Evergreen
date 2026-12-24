@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, Path, Query
 from evergreen.api.auth import Anybody, Operator, Role
 from evergreen.api.cursors import REQUEST_POSITION, Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
-from evergreen.api.log import logger
 from evergreen.api.models import (
     AssistantQuestion,
     CustomerDetails,
@@ -27,6 +26,7 @@ from evergreen.api.views import Everybody, OnlyMe, View
 from evergreen.domain.customers import Customer
 from evergreen.domain.dead_letters import AlreadyMovingError
 from evergreen.domain.workflows import workflows_of
+from evergreen.log import logger
 
 admin = APIRouter(prefix="/v1/admin")
 

@@ -5,7 +5,6 @@ from http import HTTPStatus
 from typing import Any
 
 import boto3
-from aws_lambda_powertools import Logger
 from aws_lambda_powertools.logging import correlation_paths
 from aws_lambda_powertools.utilities.data_classes import APIGatewayProxyEventV2
 from aws_lambda_powertools.utilities.parameters import SSMProvider
@@ -17,11 +16,11 @@ from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_api import API_VERSION
 from evergreen.adapters.stripe_events import RejectedEventError, read_event
 from evergreen.domain.events import HANDLED_EVENTS
+from evergreen.log import logger
 from evergreen.webhook.receive import EventQueue, EventStore, receive
 
 SECRET_MAX_AGE_SECONDS = 300
 
-logger = Logger()
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 store: EventStore = DynamoEventStore(
     boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"]

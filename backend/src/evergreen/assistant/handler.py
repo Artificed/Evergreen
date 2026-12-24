@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import boto3
-from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.attack_check import AttackCheck
@@ -13,6 +12,7 @@ from evergreen.adapters.bedrock import MODELS, PATIENT, BedrockModel
 from evergreen.adapters.model_budget import ModelBudget
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.assistant.respond import Assistant, Result
+from evergreen.log import logger
 
 MODEL = os.environ["MODEL"]
 WORTH_LOGGING = (
@@ -26,8 +26,6 @@ WORTH_LOGGING = (
     "tools",
     "error",
 )
-
-logger = Logger()
 
 
 def now() -> datetime:

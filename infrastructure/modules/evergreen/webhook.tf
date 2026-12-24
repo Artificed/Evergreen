@@ -91,6 +91,7 @@ module "webhook" {
   boundary           = local.boundary
   permissions        = data.aws_iam_policy_document.webhook.json
   package            = "${var.artifacts}/functions.zip"
+  release            = var.release
   handler            = "evergreen.webhook.handler.handler"
   layers             = [aws_lambda_layer_version.libraries.arn]
   memory_mb          = 1024

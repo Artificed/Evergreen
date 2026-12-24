@@ -17,11 +17,12 @@ variables {
   name                  = "evergreen-test-api"
   boundary              = "evergreen-boundary-test"
   package               = "./tests/function.tftest.hcl"
+  release               = "abc123"
   handler               = "evergreen.api.handler.handler"
   layers                = []
   memory_mb             = 1024
   timeout_seconds       = 15
-  environment_variables = {}
+  environment_variables = { TABLE_NAME = "table" }
   log_retention_days    = 3
 }
 
@@ -58,6 +59,15 @@ run "logs_go_to_the_managed_log_group" {
   assert {
     condition     = aws_lambda_function.this.logging_config[0].log_group == aws_cloudwatch_log_group.this.name
     error_message = "The function has to write to the log group that has a retention."
+  }
+}
+
+run "every_function_knows_its_release" {
+  command = apply
+
+  assert {
+    condition     = one(aws_lambda_function.this.environment).variables == tomap({ RELEASE = "abc123", TABLE_NAME = "table" })
+    error_message = "The logs have to show which release wrote a line."
   }
 }
 

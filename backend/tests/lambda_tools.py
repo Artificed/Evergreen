@@ -1,21 +1,34 @@
 import importlib
 import json
+import logging
 import sys
 from collections.abc import Iterable
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import boto3
+import pytest
 from tables import TABLE
+
+from evergreen import log
 
 BUS = "evergreen-test-billing"
 EMPTY_ANSWERS = 5
+LOG = (log.__name__,)
 
 
 def load(function: str) -> ModuleType:
     name = f"evergreen.{function}.handler"
     sys.modules.pop(name, None)
-    return importlib.import_module(name)
+    with pytest.MonkeyPatch.context() as patch:
+        for shared in LOG if function != "api" else ():
+            patch.delitem(sys.modules, shared, raising=False)
+        return importlib.import_module(name)
+
+
+def log_handlers() -> list[logging.Handler]:
+    handlers: list[logging.Handler] = importlib.import_module("evergreen.log").logger.handlers
+    return handlers
 
 
 def context(seconds_left: int = 30) -> Any:  # noqa: ANN401

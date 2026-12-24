@@ -62,7 +62,7 @@ resource "aws_lambda_function" "this" {
   timeout          = var.timeout_seconds
 
   environment {
-    variables = var.environment_variables
+    variables = merge(var.environment_variables, { RELEASE = var.release })
   }
 
   logging_config {

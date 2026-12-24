@@ -16,7 +16,7 @@ from tables import TABLE
 from evergreen.api.auth import Role
 from evergreen.api.cookies import GUEST_SESSION, LOGIN, OPERATOR_SESSION
 from evergreen.api.errors import DOCS
-from evergreen.api.log import logger
+from evergreen.log import logger
 
 EMAIL, NAME, PHONE = PERSONAL
 AGENT = "Jenny's phone"

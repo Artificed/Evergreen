@@ -11,9 +11,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_errors import StripeBusyError, StripeFailedError
 from evergreen.api.errors import Problem, answer
-from evergreen.api.log import logger
 from evergreen.domain.demo import DemoLimitError
 from evergreen.domain.plan_changes import RefusedError
+from evergreen.log import logger
 
 
 def field_errors(error: RequestValidationError) -> list[dict[str, str]]:
