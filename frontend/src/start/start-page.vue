@@ -14,11 +14,15 @@ import { buttonStyle } from "@/ui/button-style";
 const CARDS = [
   {
     title: "Skip ahead",
-    text: "Jump a day, a week or a month ahead and see what gets charged.",
+    text: "Skip a day, a week or to the next payment and see what gets charged.",
   },
   {
-    title: "Make it go wrong",
-    text: "Let a payment fail and see what happens in the next seven days.",
+    title: "Make a payment fail",
+    text: "See what happens in the next seven days.",
+  },
+  {
+    title: "Try to break it",
+    text: "Send an event again, shuffle the events of the last month, or crash the server in the middle of one.",
   },
   {
     title: "Ask about your bill",
@@ -63,7 +67,7 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
     />
     <section class="pt-[clamp(2.75rem,5vw,4.25rem)]">
       <h2 class="text-section">What to do in the demo</h2>
-      <ul class="mt-6.5 grid gap-x-10 gap-y-9 lg:grid-cols-3">
+      <ul class="mt-6.5 grid gap-x-10 gap-y-9 sm:grid-cols-2 xl:grid-cols-4">
         <li v-for="{ text, title } in CARDS" :key="title" class="border-t border-ink pt-4">
           <h3 class="text-lead">{{ title }}</h3>
           <p class="mt-1.5">{{ text }}</p>
