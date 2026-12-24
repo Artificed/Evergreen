@@ -1,16 +1,12 @@
 import json
+import logging
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
 from botocore.config import Config
-from botocore.exceptions import (
-    BotoCoreError,
-    ClientError,
-    ConnectionClosedError,
-    ReadTimeoutError,
-)
+from botocore.exceptions import BotoCoreError, ClientError, ConnectionClosedError, ReadTimeoutError
 
 from evergreen.assistant.conversation import Message, ModelError, Reply, ToolCall, Usage
 from evergreen.assistant.tools import Tool
@@ -27,6 +23,11 @@ PATIENT = Config(
     read_timeout=12,
     retries={"mode": "standard", "total_max_attempts": MOST_TRIES},
 )
+ATTACK_SCORE = 0.6
+KINDS = ("JAILBREAK", "PROMPT_INJECTION", "PROMPT_LEAKAGE")
+CHECKS: Any = {"promptAttack": {"categories": [{"category": kind} for kind in KINDS]}}
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,3 +115,19 @@ class BedrockModel:
             usage=Usage(1, read, written, cost),
             complete=response["stopReason"] != "max_tokens",
         )
+
+
+class AttackCheck:
+    def __init__(self, client: BedrockRuntimeClient) -> None:
+        self._client = client
+
+    def finds_attack(self, text: str) -> bool:
+        try:
+            found = self._client.invoke_guardrail_checks(
+                messages=[{"role": "user", "content": [{"text": text}]}], checks=CHECKS
+            )
+        except BotoCoreError, ClientError:
+            logger.warning("Went on without the attack check", exc_info=True)
+            return False
+        scores = [each["severityScore"] for each in found["results"]["promptAttack"]["results"]]
+        return max(scores, default=0.0) >= ATTACK_SCORE
