@@ -26,10 +26,10 @@ from evergreen.adapters.table_rows import IS_NEW, NewRow, Row, RowUpdate, read_b
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account, about_entry
-from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import EARLIER_QUESTIONS, MAX_QUESTIONS, Question
 from evergreen.domain.records import Record, read_invoice, read_question, read_refund, refund_record
 from evergreen.domain.refunds import Refund, RefundState
+from evergreen.domain.refusals import Refusal, RefusedError
 
 MAX_INVOICES = 100
 MAX_TIMELINE_ENTRIES = 50

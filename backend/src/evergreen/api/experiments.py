@@ -11,8 +11,8 @@ from evergreen.adapters.stripe_demo import StripeDemoCustomers
 from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.experiments import Experiment, ExperimentKind, Part, PastEvent
-from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.records import Record
+from evergreen.domain.refusals import Refusal, RefusedError
 
 RESENDS = 10
 MAX_SHUFFLED_EVENTS = 50

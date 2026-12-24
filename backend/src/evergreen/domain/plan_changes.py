@@ -1,45 +1,16 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from enum import StrEnum
 
 from evergreen.domain.access import PAID_STATUSES
 from evergreen.domain.invoices import Line
 from evergreen.domain.plans import PRO, Plan
+from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.domain.subscriptions import Status, Subscription
 
 PREVIEW_LASTS = timedelta(minutes=15)
 TRIAL_DAYS = 7
 ENDED = frozenset({Status.CANCELED, Status.INCOMPLETE_EXPIRED})
-
-
-class Refusal(StrEnum):
-    ALREADY_SUBSCRIBED = "already-subscribed"
-    CHANGE_IN_PROGRESS = "change-in-progress"
-    CLOCK_MOVING = "clock-moving"
-    EXPERIMENT_LIMIT = "experiment-limit"
-    EXPERIMENT_RUNNING = "experiment-running"
-    NOT_ALLOWED = "not-allowed"
-    NO_EVENTS = "no-events"
-    NO_SUBSCRIPTION = "no-subscription"
-    PAYMENT_OVERDUE = "payment-overdue"
-    PREVIEW_GONE = "preview-gone"
-    PREVIEW_OUTDATED = "preview-outdated"
-    QUESTION_ANSWERED = "question-answered"
-    QUESTION_LIMIT = "question-limit"
-    QUESTION_NOT_FOUND = "question-not-found"
-    QUESTION_WAITING = "question-waiting"
-    REFUND_DECIDED = "refund-decided"
-    REFUND_NOT_FOUND = "refund-not-found"
-    REFUND_TOO_MUCH = "refund-too-much"
-    SAME_PLAN = "same-plan"
-    SET_TO_CANCEL = "set-to-cancel"
-
-
-class RefusedError(Exception):
-    def __init__(self, reason: Refusal) -> None:
-        super().__init__(reason.value)
-        self.reason = reason
 
 
 @dataclass(frozen=True, slots=True)

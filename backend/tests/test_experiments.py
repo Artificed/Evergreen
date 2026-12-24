@@ -11,8 +11,8 @@ from tables import Table, create_table
 
 from evergreen.domain.customers import Customer, FailingCard
 from evergreen.domain.experiments import EXPERIMENT_LASTS, Experiment, ExperimentKind, Part
-from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.plans import TEAM
+from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.processor.experiments import CrashedOnPurposeError
 from evergreen.processor.process import Delivery, Outcome, process
 

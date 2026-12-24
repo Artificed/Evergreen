@@ -16,7 +16,7 @@ from evergreen.adapters.stripe_client import (
 )
 from evergreen.api.errors import Problem, answer
 from evergreen.domain.demo import DemoLimitError
-from evergreen.domain.plan_changes import RefusedError
+from evergreen.domain.refusals import RefusedError
 from evergreen.log import log_failure, logger
 
 

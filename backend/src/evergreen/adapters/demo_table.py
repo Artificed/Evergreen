@@ -6,8 +6,8 @@ from evergreen.adapters.table_rows import NewRow, Row, expiry, key, put_request,
 from evergreen.domain.customers import ClockMove, Customer, FailingCard
 from evergreen.domain.demo import DEMOS_A_DAY, DEMOS_A_DAY_FOR_ONE_VISITOR, DemoLimitError, day_of
 from evergreen.domain.experiments import Experiment
-from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.records import failing_card_record, move_record
+from evergreen.domain.refusals import Refusal, RefusedError
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient

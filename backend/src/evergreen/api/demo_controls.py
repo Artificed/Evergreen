@@ -7,7 +7,8 @@ from evergreen.adapters.stripe_demo import StripeCards, StripeClocks
 from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
 from evergreen.clock import Clock
 from evergreen.domain.customers import ClockMove, Customer, FailingCard
-from evergreen.domain.plan_changes import Refusal, RefusedError, check_renews
+from evergreen.domain.plan_changes import check_renews
+from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.domain.time_travel import MOVE_LASTS, Skip, after
 
 

@@ -26,10 +26,10 @@ from evergreen.adapters.question_table import MAX_TIMELINE_ENTRIES, QuestionTabl
 from evergreen.domain.changes import AlreadyDoneError, OldVersionError
 from evergreen.domain.facts import about_entry
 from evergreen.domain.invoices import InvoiceStatus
-from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import MAX_QUESTIONS, Question, QuestionState
 from evergreen.domain.records import read_question
 from evergreen.domain.refunds import RefundState
+from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.own_events import SaveOutcome
 
 SECOND = timedelta(seconds=1)

@@ -8,7 +8,7 @@ from shop import Shop, refused
 from evergreen.api.app import app
 from evergreen.api.auth import Role
 from evergreen.api.errors import DOCS, KINDS
-from evergreen.domain.plan_changes import Refusal
+from evergreen.domain.refusals import Refusal
 
 ERRORS = Path(__file__).parents[2] / "docs" / "errors.md"
 

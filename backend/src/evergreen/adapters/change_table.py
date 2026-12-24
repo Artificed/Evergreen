@@ -7,8 +7,9 @@ from uuid import uuid4
 from botocore.exceptions import BotoCoreError, ClientError
 
 from evergreen.adapters.table_rows import expiry, from_row, is_expired, key, to_row
-from evergreen.domain.plan_changes import Preview, Refusal, RefusedError
+from evergreen.domain.plan_changes import Preview
 from evergreen.domain.records import preview_record, read_preview
+from evergreen.domain.refusals import Refusal, RefusedError
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient

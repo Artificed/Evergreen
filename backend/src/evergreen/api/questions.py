@@ -9,10 +9,10 @@ from evergreen.adapters.sqs import QuestionQueue
 from evergreen.clock import Clock
 from evergreen.domain.changes import OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
-from evergreen.domain.plan_changes import Refusal, RefusedError
 from evergreen.domain.questions import Question, QuestionState
 from evergreen.domain.records import Record, read_question
 from evergreen.domain.refunds import Refund, RefundState
+from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.own_events import SaveOutcome, save_own_event
 
 
