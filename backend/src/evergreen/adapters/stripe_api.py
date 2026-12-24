@@ -18,11 +18,17 @@ class KeyNotSavedYetError(NotASandboxKeyError):
     pass
 
 
-def connect(key: str, http_client: HTTPClient | None = None) -> StripeClient:
+def connect(
+    key: str, http_client: HTTPClient | None = None, address: str | None = None
+) -> StripeClient:
     if key == NOT_SAVED_YET:
         raise KeyNotSavedYetError("There is no Stripe key in this environment yet.")
     if not key.startswith(SANDBOX_KEYS):
         raise NotASandboxKeyError("Only keys that start with sk_test_ or rk_test_ are accepted.")
     return StripeClient(
-        key, stripe_version=API_VERSION, max_network_retries=1, http_client=http_client
+        key,
+        stripe_version=API_VERSION,
+        base_addresses={"api": address} if address else {},
+        max_network_retries=1,
+        http_client=http_client,
     )

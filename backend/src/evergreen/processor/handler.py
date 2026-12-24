@@ -18,7 +18,7 @@ from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.failed_events import FailedEvents
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
-from evergreen.adapters.stripe_key import saved_key
+from evergreen.adapters.stripe_key import stripe_or_stand_in
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
 from evergreen.entry import entry
@@ -43,7 +43,7 @@ class OutOfTimeError(TemporaryError):
 
 batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
-stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"])
+stripe_client = stripe_or_stand_in(os.environ, parameters)
 stripe_client()
 dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
 store: Store = BillingTable(dynamodb, os.environ["TABLE_NAME"])
