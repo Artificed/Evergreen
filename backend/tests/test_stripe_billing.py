@@ -7,17 +7,22 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
-from stripe import HTTPClient
+from stripe import APIConnectionError, HTTPClient
 from stripe_payloads import PERSONAL
 
 from evergreen.adapters import stripe_api
 from evergreen.adapters.stripe_billing import StripeBilling
-from evergreen.adapters.stripe_errors import StripeFailedError
+from evergreen.adapters.stripe_errors import (
+    StripeBusyError,
+    StripeDownError,
+    StripeFailedError,
+)
 from evergreen.adapters.stripe_objects import UnknownProductError
 from evergreen.domain.customers import Customer, Latest, State
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plans import PRO, TEAM, Feature
 from evergreen.domain.subscriptions import Status, Subscription
+from evergreen.errors import TemporaryError
 
 CUSTOMER = Customer("customer-1", stripe_id="cus_1")
 ON_A_CLOCK = Customer("customer-1", stripe_id="cus_1", clock_id="clock_1")
@@ -99,6 +104,7 @@ class FakeStripe(HTTPClient):
         super().__init__()
         self.rows = rows
         self.refused: dict[str, str] = {}
+        self.broken: tuple[str, int] | None = None
         self.asked: list[tuple[str, dict[str, str]]] = []
 
     def request(
@@ -113,6 +119,8 @@ class FakeStripe(HTTPClient):
         parts = urlsplit(url)
         path = parts.path.removeprefix("/v1/")
         self.asked.append((path, dict(parse_qsl(parts.query))))
+        if self.broken:
+            return *self.broken, {}
         if path in self.refused:
             error = {"code": self.refused[path], "message": f"{PERSONAL[0]} is not valid"}
             return json.dumps({"error": error}), 400, {}
@@ -311,8 +319,47 @@ def test_another_refusal_is_an_error(path: str) -> None:
     server = FakeStripe()
     server.refused = {path: "parameter_invalid"}
 
-    with pytest.raises(StripeFailedError, match="InvalidRequestError 400 parameter_invalid"):
+    with pytest.raises(
+        StripeFailedError, match="InvalidRequestError 400 parameter_invalid"
+    ) as error:
         latest(server, ON_A_CLOCK)
+
+    assert not isinstance(error.value, TemporaryError)
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "text"),
+    [
+        ('{"error": {"type": "api_error"}}', 500, "APIError 500"),
+        ("<html>Service Unavailable</html>", 503, "APIError 503"),
+        ("<html>We'll be right back</html>", 200, "APIError 200"),
+    ],
+)
+def test_an_outage_passes_by_itself(body: str, status: int, text: str) -> None:
+    server = FakeStripe()
+    server.broken = body, status
+
+    with pytest.raises(StripeDownError, match=text) as error:
+        latest(server)
+
+    assert isinstance(error.value, TemporaryError)
+
+
+def test_an_answer_that_does_not_arrive_passes_by_itself() -> None:
+    class Unreachable(FakeStripe):
+        def request(self, *_: object, **__: object) -> tuple[str, int, Mapping[str, str]]:
+            raise APIConnectionError("Connection reset")  # type: ignore[no-untyped-call]
+
+    with pytest.raises(StripeDownError, match="APIConnectionError"):
+        latest(Unreachable())
+
+
+def test_too_many_requests_pass_by_themselves() -> None:
+    server = FakeStripe()
+    server.broken = '{"error": {"code": "rate_limit"}}', 429
+
+    with pytest.raises(StripeBusyError, match="RateLimitError 429"):
+        latest(server)
 
 
 def test_the_message_of_an_error_stays_out_of_the_logs(caplog: pytest.LogCaptureFixture) -> None:

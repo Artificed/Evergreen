@@ -88,8 +88,14 @@ data "aws_iam_policy_document" "processor" {
   }
 
   statement {
-    sid       = "DecryptQueuedEvents"
-    actions   = ["kms:Decrypt"]
+    sid       = "PutEventsAsideThatFailForGood"
+    actions   = ["sqs:SendMessage"]
+    resources = [module.events.dead_letters_arn]
+  }
+
+  statement {
+    sid       = "OpenAndSealQueuedEvents"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 
     condition {
@@ -140,6 +146,7 @@ module "processor" {
   log_retention_days = var.log_retention_days
 
   environment_variables = merge(local.stripe_stand_in, local.faults_settings, {
+    DEAD_LETTERS_URL        = module.events.dead_letters_url
     MOST_TRIES              = module.events.most_tries
     POWERTOOLS_SERVICE_NAME = "processor"
     QUEUE_URL               = module.events.url
@@ -159,4 +166,25 @@ resource "aws_lambda_event_source_mapping" "events" {
   }
 
   depends_on = [module.events]
+}
+
+resource "aws_cloudwatch_metric_alarm" "crashes" {
+  count = local.is_preview ? 0 : 1
+
+  alarm_name          = "${local.name}-crashes"
+  alarm_description   = "The function that applies Stripe's events stopped before it was done, three times within 15 minutes. Runbook: ${local.alerts}#crashes"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  statistic           = "Sum"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 3
+  period              = 900
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_topic_arns
+  ok_actions          = local.alarm_topic_arns
+
+  dimensions = {
+    FunctionName = module.processor.name
+  }
 }

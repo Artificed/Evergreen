@@ -118,11 +118,15 @@ run "only_a_preview_can_have_a_stand_in_for_stripe" {
   command = apply
 
   assert {
-    condition = [
-      for environment, policy in data.aws_iam_policy_document.deploy : environment
-      if anytrue([for statement in policy.statement : contains(statement.actions, "lambda:CreateFunctionUrlConfig")])
-    ] == ["preview"]
-    error_message = "A function with an address of its own can't be created next to staging."
+    condition = {
+      for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
+        for statement in policy.statement : tolist(statement.resources) if contains(statement.actions, "lambda:CreateFunctionUrlConfig")
+      ])
+      } == {
+      preview = ["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-0-stripe:live"]
+      staging = []
+    }
+    error_message = "Only the stand-in of a drill can get an address of its own."
   }
 }
 

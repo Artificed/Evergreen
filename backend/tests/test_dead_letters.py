@@ -17,7 +17,10 @@ class Queues:
         self.names = create_events_queue()
         self.sqs = boto3.client("sqs")
         self.dead = DeadLetterQueue(
-            self.sqs, self.names["DEAD_LETTERS_URL"], self.names["DEAD_LETTERS_ARN"]
+            self.sqs,
+            self.names["DEAD_LETTERS_URL"],
+            self.names["DEAD_LETTERS_ARN"],
+            self.names["QUEUE_ARN"],
         )
         self.moves = MoveTasks(patch, self.names["DEAD_LETTERS_URL"], self.names["QUEUE_URL"])
 

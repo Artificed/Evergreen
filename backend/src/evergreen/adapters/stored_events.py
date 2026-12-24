@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime
 
+from evergreen.adapters.packed import unpack
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.records import Record
 
@@ -16,7 +17,8 @@ def new_card(data: Record) -> str | None:
 
 
 def read_stored_event(event_id: str, row: Record) -> StoredEvent:
-    data = json.loads(row["body"])["data"]
+    body = row["body"]
+    data = json.loads(body if isinstance(body, str) else unpack(bytes(body)))["data"]
     resource = data["object"]
     return StoredEvent(
         id=event_id,

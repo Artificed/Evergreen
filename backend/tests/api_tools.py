@@ -79,12 +79,16 @@ def create_events_queue() -> dict[str, str]:
         sqs.create_queue(QueueName=f"evergreen-test-{name}.fifo", Attributes={"FifoQueue": "true"})
         for name in ("dead", "events", "questions")
     )
-    arn = sqs.get_queue_attributes(QueueUrl=dead["QueueUrl"], AttributeNames=["QueueArn"])
+    dead_arn, queue_arn = (
+        sqs.get_queue_attributes(QueueUrl=each["QueueUrl"], AttributeNames=["QueueArn"])
+        for each in (dead, queue)
+    )
     return {
         "QUEUE_URL": queue["QueueUrl"],
+        "QUEUE_ARN": queue_arn["Attributes"]["QueueArn"],
         "QUESTIONS_URL": questions["QueueUrl"],
         "DEAD_LETTERS_URL": dead["QueueUrl"],
-        "DEAD_LETTERS_ARN": arn["Attributes"]["QueueArn"],
+        "DEAD_LETTERS_ARN": dead_arn["Attributes"]["QueueArn"],
     }
 
 

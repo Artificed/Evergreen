@@ -10,9 +10,10 @@ from botocore.exceptions import EndpointConnectionError
 from lambda_tools import BUS, context, create_bus, from_stream, heard, listen, load
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, subscribed
-from tables import Table, create_table
+from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.eventbridge import Message
+from evergreen.adapters.packed import pack
 from evergreen.domain.customers import Customer
 from evergreen.processor.process import process
 
@@ -60,6 +61,20 @@ def test_every_message_reaches_the_bus_as_it_was_saved(publisher: Publisher) -> 
     assert {event["detail-type"] for event in events} == {"Billing event applied"}
     published = sorted((event["detail"] for event in events), key=lambda sent: sent["version"])
     assert json.dumps(published) == json.dumps(publisher.table.outbox, default=int)
+
+
+def test_a_packed_message_reaches_the_bus_in_the_same_way(publisher: Publisher) -> None:
+    messages = publisher.table.outbox
+    for row in read_rows():
+        if row["pk"].startswith("OUTBOX#"):
+            packed = pack(json.dumps(row["message"], default=int))
+            boto3.resource("dynamodb").Table(TABLE).put_item(Item=row | {"message": packed})
+    queue = listen({"source": ["evergreen.billing"]})
+
+    assert publisher.publish() == {"batchItemFailures": []}
+
+    published = sorted((each["detail"] for each in heard(queue)), key=lambda sent: sent["version"])
+    assert json.dumps(published) == json.dumps(messages, default=int)
 
 
 def test_a_rule_can_listen_for_the_moment_a_payment_is_late(publisher: Publisher) -> None:

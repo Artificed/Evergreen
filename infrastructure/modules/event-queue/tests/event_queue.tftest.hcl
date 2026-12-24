@@ -19,19 +19,20 @@ variables {
   name                       = "evergreen-test-events"
   key_arn                    = "arn:aws:kms:us-east-1:123456789012:key/mock"
   visibility_timeout_seconds = 180
+  most_tries                 = 100
   alarm_topic_arns           = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-test"]
   runbook_url                = "https://example.com/runbook"
 }
 
-run "an_event_moves_to_the_dead_letter_queue_after_3_tries" {
+run "a_message_moves_to_the_dead_letter_queue_after_its_last_try" {
   command = apply
 
   assert {
     condition = jsondecode(aws_sqs_queue.this.redrive_policy) == {
       deadLetterTargetArn = aws_sqs_queue.dead_letters.arn
-      maxReceiveCount     = 3
+      maxReceiveCount     = 100
     }
-    error_message = "The third failed try has to move the event to the dead-letter queue."
+    error_message = "The last failed try has to move the message to the dead-letter queue."
   }
 
   assert {

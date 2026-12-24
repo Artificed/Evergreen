@@ -116,7 +116,10 @@ def connect_services() -> Services:
             boto3.client("stepfunctions", config=FAIL_FAST), os.environ["LATE_PAYMENTS_ARN"]
         ),
         dead_letters=DeadLetterQueue(
-            sqs, os.environ["DEAD_LETTERS_URL"], os.environ["DEAD_LETTERS_ARN"]
+            sqs,
+            os.environ["DEAD_LETTERS_URL"],
+            os.environ["DEAD_LETTERS_ARN"],
+            os.environ["QUEUE_ARN"],
         ),
         reports=HealthTable(dynamodb, table),
         users=users,

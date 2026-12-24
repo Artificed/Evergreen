@@ -10,6 +10,8 @@ from typing import Any
 import pytest
 from lambda_tools import LOG, context, log_handlers
 
+from evergreen.errors import TemporaryError
+
 SOURCE = Path(__file__).parents[1] / "src" / "evergreen"
 
 
@@ -59,12 +61,10 @@ def test_an_error_is_logged_with_everything_known_about_it_and_goes_on(function:
 
 
 def test_a_problem_that_passes_by_itself_is_only_a_warning(function: Function) -> None:
-    passes: type[Exception] = import_module("evergreen.log").TemporaryError
-
     def handle(_event: object, _context: object) -> None:
-        raise passes
+        raise TemporaryError
 
-    with pytest.raises(passes):
+    with pytest.raises(TemporaryError):
         function.run(handle, {})
 
     [line] = function.log

@@ -2,6 +2,7 @@ import importlib
 import json
 import logging
 import sys
+from base64 import b64encode
 from collections.abc import Iterable
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -73,6 +74,12 @@ def from_queue(messages: Iterable[Any]) -> dict[str, Any]:
     }
 
 
+def as_json(value: Any) -> Any:  # noqa: ANN401
+    if isinstance(value, dict):
+        return {name: as_json(each) for name, each in value.items()}
+    return b64encode(value).decode() if isinstance(value, bytes) else value
+
+
 def from_stream() -> dict[str, Any]:
     rows = boto3.client("dynamodb").scan(TableName=TABLE)["Items"]
     waiting = [row for row in rows if row["pk"]["S"].startswith("OUTBOX#")]
@@ -84,7 +91,7 @@ def from_stream() -> dict[str, Any]:
                 "eventSource": "aws:dynamodb",
                 "dynamodb": {
                     "Keys": {"pk": row["pk"], "sk": row["sk"]},
-                    "NewImage": row,
+                    "NewImage": as_json(row),
                     "SequenceNumber": f"{number}00",
                     "StreamViewType": "NEW_IMAGE",
                 },

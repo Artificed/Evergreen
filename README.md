@@ -79,8 +79,9 @@ Stripe sandbox
   -> webhook           checks the signature on the raw body, a wrong one gets a 400
        -> DynamoDB     stores the event once and counts repeats
        -> SQS FIFO     one event at a time for each customer
-            -> tries a failed event again after 10 seconds, then after 3 minutes
-            -> dead-letter queue after 3 failed tries -> alert
+            -> tries a failed event again after 10 seconds, then less and less often
+            -> keeps trying for 8 hours while Stripe or AWS is down
+            -> dead-letter queue after 5 other errors -> alert
   -> processor         asks Stripe for the latest subscription and works out the access
        -> DynamoDB     saves the subscription, access, timeline and a message together
   -> publisher         gets the message from the table's stream
@@ -201,7 +202,7 @@ POST /v1/demo/crash                        stops the processor in the middle of 
 GET    /v1/admin/customers                                    the customers, newest first, or the one with an ID
 GET    /v1/admin/customers/{id}                               what a customer has, and which workflows run for them
 GET    /v1/admin/customers/{id}/timeline                      what each event of a customer changed, newest first
-GET    /v1/admin/dead-letters                                 the events that failed three times, and why
+GET    /v1/admin/dead-letters                                 the events that failed for good, and why
 GET    /v1/admin/requests                                     the refunds and questions that wait for a person
 GET    /v1/admin/health                                       how well the promises are kept, and which alarms are on
 POST   /v1/admin/customers/{id}/refunds/{invoice}/decision    approves or rejects a refund

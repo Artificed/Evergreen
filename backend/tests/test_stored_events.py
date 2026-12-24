@@ -3,7 +3,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from boto3.dynamodb.types import Binary
 
+from evergreen.adapters.packed import pack
 from evergreen.adapters.stored_events import read_stored_event
 from evergreen.domain.changes import StoredEvent
 
@@ -26,7 +28,9 @@ def read(resource: dict[str, Any], before: dict[str, Any] | None, **more: str) -
         "body": json.dumps({"id": "evt_1", "data": data}),
         **more,
     }
-    return read_stored_event("evt_1", row)
+    event = read_stored_event("evt_1", row)
+    assert read_stored_event("evt_1", row | {"body": Binary(pack(row["body"]))}) == event
+    return event
 
 
 def test_a_stored_event_says_what_it_is_about() -> None:

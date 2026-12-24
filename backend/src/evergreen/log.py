@@ -2,11 +2,9 @@ import os
 
 from aws_lambda_powertools import Logger
 
+from evergreen.errors import TemporaryError
+
 logger = Logger(release=os.environ.get("RELEASE"))
-
-
-class TemporaryError(Exception):
-    pass
 
 
 def log_failure(message: str, error: Exception, *, for_good: bool = False, **facts: object) -> None:

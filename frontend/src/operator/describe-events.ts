@@ -8,7 +8,8 @@ const REASONS: Readonly<Record<string, string>> = {
   OldVersionError: "Other events of this customer were saved at the same moment.",
   OutOfTimeError: "The events before it took too long.",
   StripeBusyError: "Stripe got too many requests at once.",
-  StripeFailedError: "Stripe didn't answer or refused the request.",
+  StripeDownError: "Stripe didn't answer for hours.",
+  StripeFailedError: "Stripe refused the request.",
   UnknownProductError: "The customer has a product that isn't one of our plans.",
 };
 
@@ -28,7 +29,7 @@ export function describeStuck(stuck: Stuck): Summary {
       ? {
           tone: "good",
           title: "Nothing is stuck",
-          text: "An event from Stripe that fails three times stops here until an operator sends it back.",
+          text: "An event from Stripe that keeps failing stops here until an operator sends it back.",
         }
       : { tone: "good", title: "The operator page", text: VISITOR };
   }

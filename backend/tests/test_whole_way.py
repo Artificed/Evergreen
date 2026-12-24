@@ -88,6 +88,7 @@ def way(monkeypatch: pytest.MonkeyPatch) -> Iterator[Way]:
         for name, value in {"webhook-secret": SECRET, "processor-key": "rk_test_fake"}.items():
             boto3.client("ssm").put_parameter(Name=f"/{name}", Value=value, Type="SecureString")
         for name, value in {
+            "DEAD_LETTERS_URL": queue.replace("events", "events-dead-letters"),
             "EVENT_BUS_NAME": BUS,
             "LATE_PAYMENTS_ARN": "arn:aws:states:us-east-1:123456789012:stateMachine:late",
             "MOST_TRIES": "3",

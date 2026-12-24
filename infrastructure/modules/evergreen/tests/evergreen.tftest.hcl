@@ -504,13 +504,22 @@ run "the_processor_can_only_use_exact_resources" {
       "dynamodb:Query",
       "dynamodb:UpdateItem",
       "kms:Decrypt",
+      "kms:GenerateDataKey",
       "sqs:ChangeMessageVisibility",
       "sqs:DeleteMessage",
       "sqs:GetQueueAttributes",
       "sqs:ReceiveMessage",
+      "sqs:SendMessage",
       "ssm:GetParameter",
     ])
     error_message = "The processor takes events from the queue, reads one key and saves changes."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.processor.statement : tolist(statement.resources) if contains(statement.actions, "sqs:SendMessage")
+    ])) == toset([module.events.dead_letters_arn])
+    error_message = "The processor can put events aside, but it can't make new ones."
   }
 
   assert {
@@ -573,6 +582,15 @@ run "the_processor_gets_only_what_failed_back" {
   assert {
     condition     = one(aws_lambda_event_source_mapping.events.scaling_config).maximum_concurrency == 2
     error_message = "The queue has to leave room for the API."
+  }
+}
+
+run "events_wait_much_longer_than_questions" {
+  command = apply
+
+  assert {
+    condition     = module.events.most_tries == 100 && module.questions.most_tries == 3
+    error_message = "An event has to get through an outage at Stripe, and nobody waits hours for an answer."
   }
 }
 
@@ -718,6 +736,7 @@ run "staging_sends_alerts" {
         aws_cloudwatch_metric_alarm.assistant_failures,
         aws_cloudwatch_metric_alarm.canary,
         aws_cloudwatch_metric_alarm.cleanup,
+        aws_cloudwatch_metric_alarm.crashes,
         aws_cloudwatch_metric_alarm.failures,
         aws_cloudwatch_metric_alarm.flood,
         aws_cloudwatch_metric_alarm.reconciler,
@@ -744,11 +763,17 @@ run "staging_sends_alerts" {
   }
 
   assert {
+    condition     = one(aws_cloudwatch_metric_alarm.crashes[*].dimensions).FunctionName == module.processor.name
+    error_message = "An event that stops the processor every time would only reach the dead-letter queue after hours."
+  }
+
+  assert {
     condition = local.alarms == tolist([
       "evergreen-staging-assistant-budget",
       "evergreen-staging-assistant-failures",
       "evergreen-staging-canary",
       "evergreen-staging-cleanup",
+      "evergreen-staging-crashes",
       "evergreen-staging-events-dead-letters",
       "evergreen-staging-failures",
       "evergreen-staging-flood",

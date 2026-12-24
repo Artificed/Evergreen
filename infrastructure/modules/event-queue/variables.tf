@@ -18,6 +18,12 @@ variable "visibility_timeout_seconds" {
   type        = number
 }
 
+variable "most_tries" {
+  description = "How often a message is tried before it goes to the dead-letter queue."
+  type        = number
+  default     = 3
+}
+
 variable "alarm_topic_arns" {
   description = "SNS topics that hear about messages in the dead-letter queue. There's no alarm without one."
   type        = list(string)

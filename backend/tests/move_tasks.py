@@ -16,8 +16,8 @@ class MoveTasks:
         self._dead = dead
         self._queue = queue
 
-        def start(_: SQSResponse) -> ActionResult:
-            return self._start()
+        def start(request: SQSResponse) -> ActionResult:
+            return self._start(request._get_param("DestinationArn"))  # noqa: SLF001
 
         def show(_: SQSResponse) -> ActionResult:
             return ActionResult({"Results": self.tasks[:1]})
@@ -25,7 +25,8 @@ class MoveTasks:
         patch.setattr(SQSResponse, "start_message_move_task", start, raising=False)
         patch.setattr(SQSResponse, "list_message_move_tasks", show, raising=False)
 
-    def _start(self) -> ActionResult:
+    def _start(self, destination: str) -> ActionResult:
+        assert destination.rpartition(":")[2] == self._queue.rpartition("/")[2]
         if any(task["Status"] == "RUNNING" for task in self.tasks):
             raise SQSException(
                 "AWS.SimpleQueueService.UnsupportedOperation", "There is already a task running."
