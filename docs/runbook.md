@@ -29,13 +29,18 @@ Without an error, the function didn't run. Its schedule `evergreen-staging-canar
 
 The new release logged an error or failed the canary's visits while it got its first traffic, so all functions are back on the old one. The log of the failed step in GitHub has the reason. Merge a fix, or re-run the failed jobs when the problem was at Stripe or AWS.
 
-A release that breaks later has to be rolled back by hand, with the commit of an older one:
+A release that breaks later has to be rolled back by hand, with the full commit of an older one from **Actions > Release** in GitHub:
 
 ```sh
+eval "$(aws configure export-credentials --format env)"
 docker compose run --rm tools tools/roll-back.sh staging COMMIT
 ```
 
 When the release is still moving, stop its deployments in the CodeDeploy console first.
+
+Only the functions go back, with their code and settings. Everything else stays on the new release, like the page, the permissions, the routes and the workflow for late payments. Revert the commit on `main` after that, or the next release brings it back.
+
+A change of a permission, a route or the workflow reaches everybody before the new functions get their first 10% of the traffic, so it has to work with the release before it too.
 
 ## events-dead-letters
 
