@@ -1,6 +1,6 @@
 # A release went back
 
-The step "Shift the traffic to this release" failed in the pipeline. The new release logged an error, so the alarm `evergreen-<environment>-rollout` went off and every function runs the old release again. The page wasn't changed yet. Nobody has to hurry, but the environment stays on the old release until the next one works.
+The step "Shift the traffic to this release" failed in the pipeline. The canary failed or the new release logged an error, which sets off the alarm `evergreen-<environment>-rollout`, and every function runs the old release again. The page wasn't changed yet. Nobody has to hurry, but the environment stays on the old release until the next one works.
 
 ## 1. Find the error
 

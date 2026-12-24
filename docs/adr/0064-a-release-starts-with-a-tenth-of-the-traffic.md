@@ -24,10 +24,10 @@ Every release is a new version of each function, next to the old one. Everything
 
 Every line of the logs has the release that wrote it, and a metric counts the errors of each release. One alarm watches the errors of the new one, and the first error brings all functions back together, so two releases never stay mixed. The errors of the old release don't count, because otherwise a broken release would stop the one that fixes it. The alarm also sees what Lambda doesn't count as an error, like a webhook that got a 500 as its answer. A problem that passes by itself, like Stripe being busy with a customer for a moment, is only a warning and doesn't stop a release.
 
-The metric is a minute or two behind, so the pipeline looks at the alarm for two more minutes after the shift. If it goes off then, the pipeline brings the old versions back itself.
+The metric is a minute or two behind, so the pipeline looks at the alarm for two more minutes after the shift. If it goes off then, the pipeline brings the old versions back itself. When the canary fails or a function can't start to move, the pipeline doesn't wait for the alarm. It stops all functions at once, and each of them goes back to its old version.
 
 A preview gets a new release at once, because nobody uses it while it changes.
 
 ## Downside
 
-Only the code and the settings of the functions go back. The tables, queues and permissions stay as the new release needs them, so each release has to work together with the one before it. A release takes about 8 minutes longer in each environment. A function that uses too much memory is killed before it can log an error, so the alarm doesn't see that. CodeDeploy always asks for all alarms, so its role can read every alarm of the account.
+Only the code and the settings of the functions go back. The tables, queues and permissions stay as the new release needs them, so each release has to work together with the one before it. A release takes about 8 minutes longer in each environment. A function that uses too much memory is killed before it can log an error, so the alarm doesn't see that. CodeDeploy always asks for all alarms, so its role can read every alarm of the account. AWS lets a role stop either every deployment of an account or none, so the pipelines of staging and production can stop all of them. Those of previews can't, because they share an account with staging. CodeDeploy only accepts about one new deployment per second, so the last function starts to move a few seconds after the first one.
