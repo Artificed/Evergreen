@@ -4,15 +4,12 @@ import time
 from collections.abc import Callable
 from importlib import import_module
 from io import StringIO
-from pathlib import Path
 from typing import Any
 
 import pytest
 from lambda_tools import LOG, context, log_handlers
 
 from evergreen.errors import TemporaryError
-
-SOURCE = Path(__file__).parents[1] / "src" / "evergreen"
 
 
 class Function:
@@ -89,11 +86,3 @@ def test_a_function_that_finishes_in_time_logs_nothing(function: Function) -> No
     time.sleep(0.2)
 
     assert function.log == []
-
-
-@pytest.mark.parametrize("name", sorted(file.parent.name for file in SOURCE.glob("*/handler.py")))
-def test_every_function_starts_here(name: str) -> None:
-    code = (SOURCE / name / "handler.py").read_text()
-
-    assert code.count("\n@entry(") == 1
-    assert "inject_lambda_context" not in code

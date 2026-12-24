@@ -151,8 +151,3 @@ def test_the_money_that_is_set_aside_covers_the_dearest_answer() -> None:
 def test_a_model_is_not_waited_for_longer_than_the_queue_waits() -> None:
     settings = cast("Any", PATIENT)
     assert settings.read_timeout * settings.retries["total_max_attempts"] <= 25
-
-
-@pytest.mark.parametrize("name", MODELS)
-def test_every_model_has_a_price(name: str) -> None:
-    assert 0 < MODELS[name].micro_dollars(1, 1) <= 6

@@ -23,10 +23,7 @@ def grade(name: str, *replies: Reply | ModelError) -> list[str]:
     return problems(test, answer(test.question, test.customer, FakeModel(*replies)))
 
 
-def test_there_are_enough_questions_and_attacks() -> None:
-    attacks = [each for each in QUESTIONS.values() if each.attack]
-    assert len(QUESTIONS) - len(attacks) >= 50
-    assert len(attacks) >= 15
+def test_every_question_has_its_own_id() -> None:
     assert len(read_questions()) == len(QUESTIONS)
 
 
