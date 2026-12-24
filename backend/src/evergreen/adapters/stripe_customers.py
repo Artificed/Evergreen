@@ -4,7 +4,7 @@ from datetime import datetime
 from stripe import StripeClient
 from stripe.test_helpers import TestClock
 
-from evergreen.adapters.stripe_errors import unless_missing, without_details
+from evergreen.adapters.stripe_client import unless_missing, without_details
 from evergreen.domain.customers import Customer
 
 

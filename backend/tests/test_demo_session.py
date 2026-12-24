@@ -19,7 +19,7 @@ from fake_stripe import FakeStripe, fail_with
 from lambda_tools import load
 from tables import read_rows
 
-from evergreen.adapters.stripe_api import NotASandboxKeyError
+from evergreen.adapters.stripe_client import NotASandboxKeyError
 from evergreen.api.cookies import GUEST_SESSION
 from evergreen.api.errors import DOCS
 from evergreen.domain.demo import network, visitor

@@ -7,7 +7,7 @@ import boto3
 import stripe
 from stripe import StripeClient
 
-from evergreen.adapters import stripe_api
+from evergreen.adapters import stripe_client
 from stripe_setup import ask_for_key, encryption_key_of, save_secret
 
 if TYPE_CHECKING:
@@ -91,7 +91,7 @@ def main() -> None:
     chosen = parser.parse_args()
 
     key = ask_for_key(RESTRICTED)
-    client = stripe_api.connect(key)
+    client = stripe_client.connect(key)
     save_key(client, boto3.client("ssm"), chosen.environment, chosen.function, key)
     print(f"The {chosen.function} in {chosen.environment} can use Stripe now.")
     print("A running function can keep using an older key for up to 5 minutes.")

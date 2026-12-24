@@ -6,7 +6,7 @@ from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
-from evergreen.adapters.stripe_key import saved_key
+from evergreen.adapters.stripe_client import saved_key
 from evergreen.adapters.stripe_payments import Payment, StripePayments
 from evergreen.entry import entry
 from evergreen.log import logger

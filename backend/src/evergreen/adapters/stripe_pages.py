@@ -7,16 +7,13 @@ from stripe import StripeClient
 
 from evergreen.adapters.stripe_billing import subscriptions_of
 from evergreen.adapters.stripe_catalog import portal_id, price_id
-from evergreen.adapters.stripe_errors import without_details
+from evergreen.adapters.stripe_client import without_details
 from evergreen.adapters.stripe_objects import moment
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import ENDED, CheckoutPage, Choice
 
 if TYPE_CHECKING:
-    from stripe.params.checkout import (
-        SessionCreateParams,
-        SessionCreateParamsBrandingSettings,
-    )
+    from stripe.params.checkout import SessionCreateParams, SessionCreateParamsBrandingSettings
 
 CHECKOUT_LASTS = timedelta(hours=1)
 LOOK: SessionCreateParamsBrandingSettings = {

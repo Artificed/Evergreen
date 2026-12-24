@@ -22,10 +22,9 @@ from stripe import HTTPClient, WebhookSignature
 from tables import TABLE, Table, create_table
 
 from evergreen.adapters.event_store import DynamoEventStore
-from evergreen.adapters.stripe_api import API_VERSION, connect
 from evergreen.adapters.stripe_billing import StripeBilling
+from evergreen.adapters.stripe_client import API_VERSION, STAND_IN_KEY, connect, stripe_or_stand_in
 from evergreen.adapters.stripe_events import read_event
-from evergreen.adapters.stripe_key import STAND_IN_KEY, stripe_or_stand_in
 from evergreen.domain.customers import Customer, Latest, next_state
 from evergreen.domain.events import HANDLED_EVENTS, StripeEvent
 from evergreen.domain.plans import PRO, TEAM
@@ -183,7 +182,7 @@ def test_fake_stripe_refuses_other_requests(key: str, method: str, path: str, st
 def test_load_test_never_asks_the_real_stripe(monkeypatch: pytest.MonkeyPatch) -> None:
     http = FakeStripeClient()
     monkeypatch.setattr("stripe.ca_bundle_path", "only for Stripe")
-    monkeypatch.setattr("evergreen.adapters.stripe_key.RequestsClient", lambda **_: http)
+    monkeypatch.setattr("evergreen.adapters.stripe_client.RequestsClient", lambda **_: http)
     settings = {"STRIPE_KEY_PARAMETER": "a/real/key", "STRIPE_STAND_IN_URL": ADDRESS}
 
     client = stripe_or_stand_in(settings, None, TimeLeft())()  # type: ignore[arg-type]

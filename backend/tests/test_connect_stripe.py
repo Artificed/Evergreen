@@ -12,8 +12,8 @@ from stripe import HTTPClient, StripeClient
 
 import connect_stripe
 import stripe_setup
-from evergreen.adapters import stripe_api
-from evergreen.adapters.stripe_api import API_VERSION
+from evergreen.adapters import stripe_client
+from evergreen.adapters.stripe_client import API_VERSION
 from evergreen.domain.events import HANDLED_EVENTS
 
 if TYPE_CHECKING:
@@ -99,7 +99,7 @@ def server() -> FakeStripe:
 
 @pytest.fixture
 def stripe(server: FakeStripe) -> StripeClient:
-    return stripe_api.connect("sk_test_fake", http_client=server)
+    return stripe_client.connect("sk_test_fake", http_client=server)
 
 
 def gateway_with(*pages: list[str]) -> ApiGatewayV2Client:
@@ -219,7 +219,7 @@ def test_only_the_named_environment_is_disconnected(
     server.add(metadata={"evergreen": "staging", "environment": "staging"})
     server.add(metadata={"evergreen": "preview", "environment": "pr-12"})
     monkeypatch.setenv("STRIPE_API_KEY", "rk_test_fake")
-    monkeypatch.setattr(stripe_api, "connect", lambda _: stripe)
+    monkeypatch.setattr(stripe_client, "connect", lambda _: stripe)
 
     for environment, left in (("pr-1", ["we_1", "we_2"]), ("pr-12", ["we_1"])):
         monkeypatch.setattr(sys, "argv", ["connect_stripe.py", environment, "--remove"])
@@ -246,8 +246,8 @@ def test_the_secret_and_the_key_are_never_printed(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    real_connect = stripe_api.connect
-    monkeypatch.setattr(stripe_api, "connect", lambda key: real_connect(key, server))
+    real_connect = stripe_client.connect
+    monkeypatch.setattr(stripe_client, "connect", lambda key: real_connect(key, server))
     monkeypatch.setattr(stripe_setup, "getpass", lambda _: "rk_test_typed_7kWv")
     monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging"])
     monkeypatch.setattr(connect_stripe, "address_of", lambda *_: ADDRESS)

@@ -9,8 +9,7 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from evergreen.adapters.cognito_users import SessionOverError
-from evergreen.adapters.stripe_api import KeyNotSavedYetError
-from evergreen.adapters.stripe_errors import StripeBusyError, StripeFailedError
+from evergreen.adapters.stripe_client import KeyNotSavedYetError, StripeBusyError, StripeFailedError
 from evergreen.api.errors import Problem, answer
 from evergreen.domain.demo import DemoLimitError
 from evergreen.domain.plan_changes import RefusedError

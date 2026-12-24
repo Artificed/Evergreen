@@ -17,7 +17,7 @@ from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.event_store import FailedEvents
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
-from evergreen.adapters.stripe_key import stripe_or_stand_in
+from evergreen.adapters.stripe_client import stripe_or_stand_in
 from evergreen.clock import now
 from evergreen.domain.changes import OldVersionError
 from evergreen.domain.events import Failure

@@ -7,7 +7,7 @@ import pytest
 from stripe import HTTPClient, StripeClient
 
 import create_catalog
-from evergreen.adapters import stripe_api
+from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_catalog import PLAN_OF_PRODUCT
 from evergreen.domain.plans import PAID_PLANS, PRO, TEAM, Feature
 
@@ -185,7 +185,7 @@ def server() -> FakeStripe:
 
 @pytest.fixture
 def stripe(server: FakeStripe) -> StripeClient:
-    return stripe_api.connect("sk_test_fake", http_client=server)
+    return stripe_client.connect("sk_test_fake", http_client=server)
 
 
 def test_an_empty_sandbox_gets_every_plan(server: FakeStripe, stripe: StripeClient) -> None:

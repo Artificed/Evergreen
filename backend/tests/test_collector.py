@@ -10,8 +10,8 @@ from fake_stripe import FakeStripe, RefusedError
 from lambda_tools import context, load
 from moto import mock_aws
 
-from evergreen.adapters import stripe_key
-from evergreen.adapters.stripe_errors import StripeFailedError
+from evergreen.adapters import stripe_client
+from evergreen.adapters.stripe_client import StripeFailedError
 
 KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/api-key"
@@ -61,16 +61,16 @@ class Collector:
 
 @pytest.fixture
 def collector(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Collector]:
-    monkeypatch.setattr(stripe_key, "RequestsClient", lambda **_: stripe)
+    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
     monkeypatch.setenv("STRIPE_KEY_PARAMETER", KEY_NAME)
-    stripe_key.client_for.cache_clear()
+    stripe_client.client_for.cache_clear()
     with mock_aws():
         boto3.client("ssm").put_parameter(Name=KEY_NAME, Value=KEY, Type="SecureString")
         module, output = load("collector"), StringIO()
         for handler in module.logger.handlers:
             monkeypatch.setattr(handler, "stream", output)
         yield Collector(module, stripe, output)
-    stripe_key.client_for.cache_clear()
+    stripe_client.client_for.cache_clear()
 
 
 def test_a_new_card_pays_every_late_invoice_starting_with_the_oldest(collector: Collector) -> None:

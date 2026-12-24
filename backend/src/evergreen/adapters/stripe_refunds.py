@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from stripe import StripeClient
 
-from evergreen.adapters.stripe_errors import without_details
+from evergreen.adapters.stripe_client import without_details
 from evergreen.clock import Clock
 from evergreen.domain.refunds import Refund
 

@@ -3,7 +3,7 @@ from collections.abc import Callable
 from stripe import StripeClient
 
 from evergreen.adapters.stripe_billing import subscriptions_of
-from evergreen.adapters.stripe_errors import without_details
+from evergreen.adapters.stripe_client import without_details
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import ENDED
 

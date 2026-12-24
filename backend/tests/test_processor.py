@@ -20,13 +20,13 @@ from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
 from evergreen.adapters.sqs import NotSentError, SqsEventQueue
-from evergreen.adapters.stripe_api import NotASandboxKeyError
-from evergreen.adapters.stripe_errors import (
+from evergreen.adapters.stripe_client import (
+    SECONDS_TO_SAVE,
+    NotASandboxKeyError,
     StripeBusyError,
     StripeDownError,
     StripeFailedError,
 )
-from evergreen.adapters.stripe_key import SECONDS_TO_SAVE
 from evergreen.domain.changes import OldVersionError, StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.experiments import Experiment, ExperimentKind, Part, PastEvent

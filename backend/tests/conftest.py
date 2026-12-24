@@ -12,7 +12,7 @@ from moto import mock_aws
 from moto.dynamodb.responses import DynamoHandler
 from shop import Shop
 
-from evergreen.adapters import stripe_key
+from evergreen.adapters import stripe_client
 
 settings.register_profile(
     "quick", max_examples=500, deadline=None, database=None, derandomize=False, print_blob=True
@@ -65,8 +65,8 @@ def api(
     lambda_log_level: None,  # noqa: ARG001
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Api]:
-    monkeypatch.setattr(stripe_key, "RequestsClient", lambda **_: stripe)
-    stripe_key.client_for.cache_clear()
+    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
+    stripe_client.client_for.cache_clear()
     with mock_aws():
         for name, value in environment_of_the_api().items():
             monkeypatch.setenv(name, value)
@@ -74,7 +74,7 @@ def api(
         for handler in log_handlers():
             monkeypatch.setattr(handler, "stream", api.output)
         yield api
-    stripe_key.client_for.cache_clear()
+    stripe_client.client_for.cache_clear()
 
 
 @pytest.fixture

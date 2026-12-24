@@ -10,9 +10,8 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.cognito_users import OldGuests
-from evergreen.adapters.stripe_api import KeyNotSavedYetError
+from evergreen.adapters.stripe_client import KeyNotSavedYetError, saved_key
 from evergreen.adapters.stripe_customers import OldClocks
-from evergreen.adapters.stripe_key import saved_key
 from evergreen.clock import now
 from evergreen.domain.demo import DEMO_LASTS
 from evergreen.entry import entry

@@ -10,7 +10,7 @@ from moto import mock_aws
 from stripe import HTTPClient
 
 import save_stripe_key
-from evergreen.adapters import stripe_api
+from evergreen.adapters import stripe_client
 
 if TYPE_CHECKING:
     from mypy_boto3_ssm import SSMClient
@@ -86,7 +86,7 @@ def saved(ssm: SSMClient, function: str = "processor") -> str:
 def save(
     ssm: SSMClient, server: FakeStripe, function: str = "processor", environment: str = "staging"
 ) -> None:
-    client = stripe_api.connect(KEY, server)
+    client = stripe_client.connect(KEY, server)
     save_stripe_key.save_key(client, ssm, environment, function, KEY)
 
 
@@ -167,8 +167,8 @@ def test_the_key_goes_to_the_chosen_function_and_is_never_printed(
     arguments: list[str],
     function: str,
 ) -> None:
-    connect = stripe_api.connect
-    monkeypatch.setattr(stripe_api, "connect", lambda key: connect(key, FakeStripe()))
+    connect = stripe_client.connect
+    monkeypatch.setattr(stripe_client, "connect", lambda key: connect(key, FakeStripe()))
     monkeypatch.setenv("STRIPE_API_KEY", KEY)
     monkeypatch.setattr(sys, "argv", ["save_stripe_key.py", *arguments])
 

@@ -10,13 +10,9 @@ import pytest
 from stripe import APIConnectionError, HTTPClient
 from stripe_payloads import PERSONAL
 
-from evergreen.adapters import stripe_api
+from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_billing import StripeBilling
-from evergreen.adapters.stripe_errors import (
-    StripeBusyError,
-    StripeDownError,
-    StripeFailedError,
-)
+from evergreen.adapters.stripe_client import StripeBusyError, StripeDownError, StripeFailedError
 from evergreen.adapters.stripe_objects import UnknownProductError
 from evergreen.domain.customers import Customer, Latest, State
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
@@ -140,7 +136,7 @@ class FakeStripe(HTTPClient):
 
 
 def latest(server: FakeStripe, customer: Customer = CUSTOMER) -> Latest:
-    client = stripe_api.connect("rk_test_fake", http_client=server)
+    client = stripe_client.connect("rk_test_fake", http_client=server)
     return StripeBilling(lambda: client).latest(customer)
 
 
@@ -390,7 +386,7 @@ def test_an_extra_item_does_not_hide_the_plan() -> None:
 @pytest.mark.parametrize("customer", ["cus_1", None])
 def test_a_charge_leads_to_its_customer(customer: str | None) -> None:
     server = FakeStripe(charges=[{"id": "ch_1", "object": "charge", "customer": customer}])
-    client = stripe_api.connect("rk_test_fake", http_client=server)
+    client = stripe_client.connect("rk_test_fake", http_client=server)
 
     assert StripeBilling(lambda: client).customer_of_charge("ch_1") == customer
 

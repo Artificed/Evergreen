@@ -4,7 +4,7 @@ from datetime import datetime
 import stripe
 from stripe import StripeClient
 
-from evergreen.adapters.stripe_errors import unless_missing, without_details
+from evergreen.adapters.stripe_client import unless_missing, without_details
 from evergreen.adapters.stripe_objects import clock_time, moment, read_invoice, read_subscription
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.invoices import Invoice

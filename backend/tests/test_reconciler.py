@@ -16,7 +16,7 @@ from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from tables import MODULE, TABLE, Table, create_table, read_rows
 
-from evergreen.adapters import comparison_table, stripe_key
+from evergreen.adapters import comparison_table, stripe_client
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.domain.changes import OldVersionError
 from evergreen.domain.customers import ClockMove, Customer, Latest
@@ -105,15 +105,15 @@ class Night:
 
 @pytest.fixture
 def module(monkeypatch: pytest.MonkeyPatch, stripe: FakeStripe) -> Iterator[ModuleType]:
-    monkeypatch.setattr(stripe_key, "RequestsClient", lambda **_: stripe)
-    stripe_key.client_for.cache_clear()
+    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
+    stripe_client.client_for.cache_clear()
     with mock_aws():
         create_table()
         save_parameter(PROCESSOR_KEY, KEY)
         monkeypatch.setenv("STRIPE_KEY_PARAMETER", PROCESSOR_KEY)
         monkeypatch.setenv("TABLE_NAME", TABLE)
         yield load("reconciler")
-    stripe_key.client_for.cache_clear()
+    stripe_client.client_for.cache_clear()
 
 
 @pytest.fixture

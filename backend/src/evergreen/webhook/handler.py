@@ -12,7 +12,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from evergreen.adapters.aws import FAIL_FAST, PATIENT, read_secret
 from evergreen.adapters.event_store import DynamoEventStore
 from evergreen.adapters.sqs import SqsEventQueue
-from evergreen.adapters.stripe_api import API_VERSION
+from evergreen.adapters.stripe_client import API_VERSION
 from evergreen.adapters.stripe_events import RejectedEventError, read_event
 from evergreen.clock import now
 from evergreen.domain.events import HANDLED_EVENTS

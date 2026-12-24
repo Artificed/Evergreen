@@ -9,7 +9,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from evergreen.adapters.aws import FAIL_FAST, read_secret
 from evergreen.adapters.canary_table import CanaryTable
 from evergreen.adapters.site import SignedEvents, Site
-from evergreen.adapters.stripe_api import API_VERSION
+from evergreen.adapters.stripe_client import API_VERSION
 from evergreen.canary.check import Canary
 from evergreen.clock import now
 from evergreen.entry import entry

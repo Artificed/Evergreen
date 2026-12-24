@@ -4,7 +4,7 @@ from enum import StrEnum
 import stripe
 from stripe import StripeClient
 
-from evergreen.adapters.stripe_errors import without_details
+from evergreen.adapters.stripe_client import without_details
 
 PLAN_CHANGE = "subscription_update"
 

@@ -3,7 +3,7 @@ from datetime import datetime
 
 from stripe import StripeClient
 
-from evergreen.adapters.stripe_errors import without_details
+from evergreen.adapters.stripe_client import without_details
 from evergreen.adapters.stripe_objects import moment
 from evergreen.domain.time_travel import DemoClock
 
