@@ -1,8 +1,10 @@
+import json
 import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
+from evergreen.adapters.packed import pack
 from evergreen.adapters.table_rows import Row, expiry, key, sortable
 from evergreen.domain.changes import (
     AnyChange,
@@ -74,7 +76,7 @@ def change_rows(change: AnyChange) -> Iterator[NewRow]:
     yield customer_row(customer, "NOW#ACCESS", saved | access_record(after.access))
     yield customer_row(customer, f"TIMELINE#{moment}#{event_id}", record)
     kept_until = customer.expires_at or change.saved_at + KEEP_MESSAGES
-    message = {"message": record, **trace_now(), **expiry(kept_until)}
+    message = {"message": pack(json.dumps(record)), **trace_now(), **expiry(kept_until)}
     yield NewRow(outbox_key(change.saved_at, event_id), message)
 
 

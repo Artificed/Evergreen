@@ -13,7 +13,6 @@ from simulated_stripe import CLOCK, CUSTOMER, subscribed
 from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.eventbridge import Message
-from evergreen.adapters.packed import pack
 from evergreen.domain.customers import Customer
 from evergreen.processor.process import process
 
@@ -63,12 +62,11 @@ def test_every_message_reaches_the_bus_as_it_was_saved(publisher: Publisher) -> 
     assert json.dumps(published) == json.dumps(publisher.table.outbox, default=int)
 
 
-def test_a_packed_message_reaches_the_bus_in_the_same_way(publisher: Publisher) -> None:
+def test_a_message_from_an_older_release_reaches_the_bus_too(publisher: Publisher) -> None:
     messages = publisher.table.outbox
     for row in read_rows():
         if row["pk"].startswith("OUTBOX#"):
-            packed = pack(json.dumps(row["message"], default=int))
-            boto3.resource("dynamodb").Table(TABLE).put_item(Item=row | {"message": packed})
+            boto3.resource("dynamodb").Table(TABLE).put_item(Item=row)
     queue = listen({"source": ["evergreen.billing"]})
 
     assert publisher.publish() == {"batchItemFailures": []}

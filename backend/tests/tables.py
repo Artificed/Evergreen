@@ -10,6 +10,7 @@ from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.adapters.dynamodb import DynamoEventStore
 from evergreen.adapters.lists import INDEX
+from evergreen.adapters.packed import unpack
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.events import StripeEvent
@@ -45,10 +46,16 @@ def create_table(name: str = TABLE) -> None:
     )
 
 
+def read(name: str, value: Any) -> Any:  # noqa: ANN401
+    if "B" not in value:
+        return TypeDeserializer().deserialize(value)
+    text = unpack(value["B"])
+    return json.loads(text) if name == "message" else text
+
+
 def read_rows() -> list[dict[str, Any]]:
-    read = TypeDeserializer().deserialize
     rows = boto3.client("dynamodb").scan(TableName=TABLE)["Items"]
-    return [{name: read(value) for name, value in row.items()} for row in rows]
+    return [{name: read(name, value) for name, value in row.items()} for row in rows]
 
 
 class Table(BillingTable):
