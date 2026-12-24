@@ -12,7 +12,7 @@ from moto import mock_aws
 from stripe import HTTPClient, StripeClient
 
 import connect_stripe
-import stripe_setup
+import stripe_keys
 from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_client import API_VERSION
 from evergreen.domain.events import HANDLED_EVENTS
@@ -231,7 +231,7 @@ def test_only_sandbox_keys_are_accepted(key: str, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("STRIPE_API_KEY", key)
 
     with pytest.raises(SystemExit, match="isn't a sandbox key"):
-        stripe_setup.ask_for_key()
+        stripe_keys.ask_for_key()
 
 
 def test_the_secret_and_the_key_are_never_printed(
@@ -242,7 +242,7 @@ def test_the_secret_and_the_key_are_never_printed(
 ) -> None:
     real_connect = stripe_client.connect
     monkeypatch.setattr(stripe_client, "connect", lambda key: real_connect(key, server))
-    monkeypatch.setattr(stripe_setup, "getpass", lambda _: "rk_test_typed_7kWv")
+    monkeypatch.setattr(stripe_keys, "getpass", lambda _: "rk_test_typed_7kWv")
     monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging"])
     monkeypatch.setattr(connect_stripe, "address_of", lambda *_: ADDRESS)
 

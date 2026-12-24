@@ -6,7 +6,7 @@ from fake_stripe import FakeStripe
 from lambda_tools import context, load
 
 from evergreen.api.errors import DOCS
-from evergreen.api.site import SAFE_HEADERS
+from evergreen.api.origin_check import SAFE_HEADERS
 from evergreen.domain.demo import DEMOS_A_DAY_FOR_ONE_VISITOR
 
 VERSION = Call("GET", "/v1/version")

@@ -6,7 +6,7 @@ import boto3
 
 from evergreen.adapters import stripe_client
 from evergreen.domain.events import HANDLED_EVENTS
-from stripe_setup import ask_for_key, encryption_key_of, save_secret
+from stripe_keys import ask_for_key, encryption_key_of, save_secret
 
 if TYPE_CHECKING:
     from mypy_boto3_apigatewayv2 import ApiGatewayV2Client

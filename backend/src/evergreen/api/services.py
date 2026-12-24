@@ -17,7 +17,7 @@ from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
 from evergreen.api.errors import Problem
 from evergreen.api.experiments import Experiments
-from evergreen.api.once import Answers, Once
+from evergreen.api.idempotency import Answers, Once
 from evergreen.api.questions import Questions
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.clock import Clock

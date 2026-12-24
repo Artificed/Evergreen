@@ -8,6 +8,7 @@ from evergreen.api.auth import PUBLIC
 from evergreen.api.cookies import COOKIE_SHAPE, GUEST_SESSION
 from evergreen.api.cursors import Cursor, Limit, to_cursor, to_position
 from evergreen.api.errors import Problem
+from evergreen.api.idempotency import Once
 from evergreen.api.models import (
     AccessToken,
     AssistantQuestion,
@@ -36,7 +37,6 @@ from evergreen.api.models import (
     Version,
     feature_access,
 )
-from evergreen.api.once import Once
 from evergreen.api.questions import QuestionDetails
 from evergreen.api.services import Account, Repeatable, Services, ServicesDep, Visitor
 from evergreen.domain.customers import Customer, access_now

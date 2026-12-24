@@ -47,7 +47,7 @@ files = ["src", "scripts", "evals", "tests", "../tests"]
 
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-config", "--strict-markers"]
-pythonpath = ["src", "scripts", "evals", "../tests/load"]
+pythonpath = ["src", "scripts", "evals", "tests/helpers", "../tests/load"]
 testpaths = ["tests"]
 xfail_strict = true
 

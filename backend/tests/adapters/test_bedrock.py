@@ -23,7 +23,7 @@ from evergreen.domain.questions import ATTACK_CHECK_COSTS, MAX_ANSWER_COST
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime import BedrockRuntimeClient
 
-INFRASTRUCTURE = Path(__file__).parents[2] / "infrastructure"
+INFRASTRUCTURE = Path(__file__).parents[3] / "infrastructure"
 SETTINGS = ModelSettings("example.model-v1:0", 0.15, 0.60, {"temperature": 0.0}, {"effort": "low"})
 ASKED = [customer_says("When do I pay?")]
 

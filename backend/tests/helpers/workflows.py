@@ -13,7 +13,7 @@ from moto import mock_aws
 from moto.stepfunctions.parser.asl.component.state.exec.state_task import lambda_eval_utils
 from moto.stepfunctions.parser.asl.jsonata import jsonata as asl_jsonata
 
-FOLDER = Path(__file__).parents[2] / "infrastructure" / "modules" / "evergreen"
+FOLDER = Path(__file__).parents[3] / "infrastructure" / "modules" / "evergreen"
 REMINDER = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-reminder"
 TIMER = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-timer"
 ROLE = "arn:aws:iam::123456789012:role/evergreen-test-late-payments"

@@ -64,7 +64,7 @@ def respond(request: Request, error: Exception) -> JSONResponse:
     return answer(request, problem)
 
 
-def facts(scope: Scope, status: int, started: float) -> dict[str, Any]:
+def log_fields(scope: Scope, status: int, started: float) -> dict[str, Any]:
     route = scope.get("route")
     return {
         "method": scope["method"],
@@ -83,7 +83,9 @@ class RequestLogMiddleware:
 
         async def log_and_send(message: Message) -> None:
             if message["type"] == "http.response.start":
-                logger.info("Answered a request", extra=facts(scope, message["status"], started))
+                logger.info(
+                    "Answered a request", extra=log_fields(scope, message["status"], started)
+                )
             await send(message)
 
         try:

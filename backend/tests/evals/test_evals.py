@@ -10,8 +10,8 @@ from evergreen.assistant.prompt import VERSION
 from grading import problems, was_answered
 from questions import EvalCase, read_questions
 
-EXAMPLES = Path(__file__).parents[2] / "frontend/src/assistant/examples.json"
-REPORT = Path(__file__).parents[2] / "docs/evals.md"
+EXAMPLES = Path(__file__).parents[3] / "frontend/src/assistant/examples.json"
+REPORT = Path(__file__).parents[3] / "docs/evals.md"
 QUESTIONS = {each.id: each for each in read_questions()}
 NEXT_PAYMENT = "Your next payment of $10.00 is on 12 February 2027."
 REFUND = ("request_refund", {"invoice_number": "OAKTR9P2-0004"})

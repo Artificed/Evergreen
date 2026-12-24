@@ -17,7 +17,7 @@ from evergreen.domain.events import StripeEvent
 from evergreen.domain.experiments import Experiment
 
 TABLE = "evergreen-test-app"
-MODULE = Path(__file__).parents[2] / "infrastructure/modules/evergreen"
+MODULE = Path(__file__).parents[3] / "infrastructure/modules/evergreen"
 LISTED_VALUES = json.loads((MODULE / "listed-values.json").read_text())
 
 
