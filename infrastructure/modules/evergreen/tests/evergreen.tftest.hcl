@@ -291,6 +291,14 @@ run "api_alarms_count_every_request" {
     }
     error_message = "The alarms have to count every request to the API, also the ones that never reach a function."
   }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.flood[*].threshold) <=
+      one(aws_cloudwatch_metric_alarm.flood[*].period) * local.api_routes["POST /v1/demo/session"].requests_per_second
+    )
+    error_message = "A flood that keeps visitors from starting a demo has to set off the alarm."
+  }
 }
 
 run "a_silent_notifier_sets_off_an_alarm" {

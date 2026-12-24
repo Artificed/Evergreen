@@ -148,7 +148,7 @@ With `StripeDownError`, [Stripe is down](#stripe-is-down). When the errors start
 
 ## flood
 
-The API has been getting more than 8 requests a second for 15 minutes. This shows where they go, in the log group `/aws/vendedlogs/apigateway/evergreen-staging-http`:
+The API has been getting more than 5 requests a second for 15 minutes. When they go to `POST /v1/demo/session`, nobody else can start a demo account. This shows the routes, in the log group `/aws/vendedlogs/apigateway/evergreen-staging-http`:
 
 ```text
 stats count() as requests by route, status
