@@ -334,6 +334,9 @@ class FakeStripe(HTTPClient):
         if amount := fields.get("add_invoice_items[0][price_data][unit_amount]"):
             assert fields["add_invoice_items[0][price_data][product]"] == "evergreen_refunded"
             lines.append(("Already refunded", int(amount)))
+        if row["pending_update"]:
+            self.invoices[row["latest_invoice"]]["status"] = "void"
+            row["pending_update"] = None
         invoice = self.bill(row, lines, "subscription_update")
         if not self.card_works:
             row["pending_update"] = {"expires_at": int(time.time()) + 23 * 3600}
@@ -350,8 +353,11 @@ class FakeStripe(HTTPClient):
         return self.invoices.get(newest, unknown)
 
     def credit(self, customer: str) -> int:
-        rows = (row for row in self.invoices.values() if row.get("customer") == customer)
-        return sum(row["amount_due"] - row["total"] for row in rows)
+        return sum(
+            row["amount_due"] - row["total"]
+            for row in self.invoices.values()
+            if row.get("customer") == customer and row["status"] != "void"
+        )
 
     def bill(self, subscription: Row, lines: Lines, reason: str = "subscription_create") -> Row:
         customer, number = subscription["customer"], len(self.invoices) + 1

@@ -240,6 +240,20 @@ def test_two_payments_that_look_the_same_are_for_a_person() -> None:
         assert "nothing was paid twice" in told
 
 
+def test_a_change_that_is_not_paid_leaves_the_plan_and_the_credit() -> None:
+    account = ACCOUNTS["credit"]
+    declined = replace(
+        paid("OAKTR9P2-0003", "2027-01-12", CHANGED, Line("Remaining time", 5000)),
+        status=InvoiceStatus.OPEN,
+        amount_due=1936,
+        amount_paid=0,
+        paid_at=None,
+    )
+    told = facts(replace(account, invoices=(declined, *account.invoices)))
+    assert "$19.36, not paid, so the plan didn't change" in told
+    assert "A credit of $30.64 is left from an earlier change." in told
+
+
 def test_a_credit_that_pays_for_more_than_a_year() -> None:
     account = ACCOUNTS["credit"]
     change, payment = account.invoices

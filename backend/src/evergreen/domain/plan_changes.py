@@ -32,6 +32,7 @@ class Live:
     item_id: str
     fingerprint: str
     time: datetime
+    held_credit: int
 
     @property
     def choice(self) -> Choice:

@@ -307,6 +307,23 @@ def test_a_change_for_a_few_cents_is_paid_with_the_next_invoice(shop: Shop) -> N
     assert (answer["due_today"], answer["credit"]) == (3012, 0)
 
 
+def test_the_next_change_gets_the_credit_of_a_declined_one(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    assert shop.change(shop.preview("pro")).status == 200
+    shop.stripe.card_works = False
+    assert shop.change(shop.preview("team", 10)).body["status"] == "payment_needed"
+    declined = shop.stripe.invoices["in_3"]
+    assert (declined["total"], declined["amount_due"]) == (5000, 3000)
+
+    shop.stripe.card_works = True
+    answer = shop.post("/v1/subscription/preview", {"plan": "team", "seats": 10}).body
+
+    assert (answer["due_today"], answer["credit"]) == (3000, 0)
+    assert answer["lines"][-1] == {"description": "Your credit", "amount": -2000}
+    assert shop.change(answer["id"]).body["status"] == "done"
+    assert (declined["status"], shop.stripe.invoices["in_4"]["amount_paid"]) == ("void", 3000)
+
+
 def test_a_plan_that_was_refunded_is_no_credit_for_the_next_one(shop: Shop) -> None:
     shop.pay_for(TEAM, 5)
     ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)

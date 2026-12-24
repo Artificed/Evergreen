@@ -39,6 +39,10 @@ class Invoice:
     page_url: str | None = None
     pdf_url: str | None = None
 
+    @property
+    def is_declined_change(self) -> bool:
+        return self.reason == PLAN_CHANGE and self.status is InvoiceStatus.OPEN
+
 
 @dataclass(frozen=True, slots=True)
 class LateInvoice:

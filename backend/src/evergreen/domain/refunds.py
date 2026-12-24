@@ -43,8 +43,11 @@ class Refund:
 
 
 def credit_left(invoices: Iterable[Invoice]) -> int:
-    counted = (each for each in invoices if each.status is not InvoiceStatus.VOID)
-    return sum(each.amount_due - each.total for each in counted)
+    return sum(
+        each.amount_due - each.total
+        for each in invoices
+        if each.status is not InvoiceStatus.VOID and not each.is_declined_change
+    )
 
 
 def decided(refunds: Iterable[Refund]) -> list[Refund]:

@@ -258,11 +258,16 @@ def about_refund(account: Account, invoice: Invoice) -> str | None:
     return f"A refund of up to {dollars(refundable)} is possible until {day(ends)}.{credit}"
 
 
+def about_open_payment(account: Account, invoice: Invoice) -> str:
+    if invoice.is_declined_change:
+        return "not paid, so the plan didn't change"
+    ended = account.access.plan is FREE
+    return "never paid, and it won't be charged anymore" if ended else "not paid yet"
+
+
 def about_payment(account: Account, invoice: Invoice) -> str:
     if invoice.status is InvoiceStatus.OPEN:
-        ended = account.access.plan is FREE
-        rest = "never paid, and it won't be charged anymore" if ended else "not paid yet"
-        return f"{dollars(invoice.amount_due)}, {rest}"
+        return f"{dollars(invoice.amount_due)}, {about_open_payment(account, invoice)}"
     if invoice.status is InvoiceStatus.VOID:
         return f"{dollars(invoice.total)}, cancelled and never charged"
     if invoice.status is InvoiceStatus.UNCOLLECTIBLE:

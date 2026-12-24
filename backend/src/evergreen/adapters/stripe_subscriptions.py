@@ -54,6 +54,11 @@ BRANDING: SessionCreateParamsBrandingSettings = {
 }
 
 
+def held_credit(subscription: stripe.Subscription) -> int:
+    declined = newest_invoice(subscription) if subscription.pending_update else None
+    return declined.total - declined.amount_due if declined else 0
+
+
 def read_live(subscription: stripe.Subscription, time: datetime) -> Live:
     item, newest = plan_item(subscription), newest_invoice(subscription)
     facts = {
@@ -65,7 +70,13 @@ def read_live(subscription: stripe.Subscription, time: datetime) -> Live:
         "cancel_at": subscription.cancel_at,
         "latest_invoice": str(newest and newest.id),
     }
-    return Live(read_subscription(subscription), item.id, fingerprint(facts), time)
+    return Live(
+        read_subscription(subscription),
+        item.id,
+        fingerprint(facts),
+        time,
+        held_credit(subscription),
+    )
 
 
 class StripeSubscriptions:
@@ -113,12 +124,13 @@ class StripeSubscriptions:
                 {"amount": already_refunded, "currency": "usd", "description": ALREADY_REFUNDED}
             ]
         invoice = client.v1.invoices.create_preview(preview)
-        due_today = charged(invoice.amount_due)
+        owed = invoice.total + invoice.starting_balance - live.held_credit
+        due_today = charged(owed)
         return Price(
             price_id=new_price,
             currency=invoice.currency,
             due_today=due_today,
-            credit=due_today - invoice.total - invoice.starting_balance,
+            credit=due_today - owed,
             lines=read_lines(invoice),
             already_refunded=already_refunded,
         )
