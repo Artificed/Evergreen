@@ -741,6 +741,11 @@ run "everything_starts_the_version_with_the_traffic" {
     ] == [module.processor.arn, module.publisher.arn, module.assistant.arn]
     error_message = "A queue that skips the alias would start a release that nobody has tried yet."
   }
+
+  assert {
+    condition     = alltrue([for function in values(local.functions) : endswith(function.arn, ":live")])
+    error_message = "The ARN that everything uses has to have the alias."
+  }
 }
 
 run "what_started_without_the_alias_can_still_finish" {
@@ -767,6 +772,41 @@ run "what_started_without_the_alias_can_still_finish" {
       "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher",
     ])
     error_message = "A workflow that is still running keeps the ARNs that it started with."
+  }
+}
+
+run "every_function_takes_part_in_a_rollout" {
+  command = apply
+
+  assert {
+    condition = {
+      for group, function in output.rollout.functions : group => function.name
+      } == {
+      for group in [
+        "api", "assistant", "cleanup", "collector", "notifier", "processor",
+        "publisher", "refunder", "reminder", "timer", "watcher", "webhook",
+      ] : group => "evergreen-pr-12-${group}"
+    }
+    error_message = "A function that is left out would keep its first version forever."
+  }
+
+  assert {
+    condition     = output.rollout.application == "evergreen-pr-12-rollout" && output.rollout.release == "abc123" && output.rollout.alarm == null
+    error_message = "A preview gets a new release at once, without an alarm."
+  }
+}
+
+run "staging_shifts_its_traffic_step_by_step" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = output.rollout.alarm == "evergreen-staging-rollout"
+    error_message = "Staging has to try the way that production gets its releases."
   }
 }
 
