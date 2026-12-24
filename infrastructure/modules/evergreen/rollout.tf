@@ -11,6 +11,7 @@ locals {
     reconciler = module.reconciler
     refunder   = module.refunder
     reminder   = module.reminder
+    reporter   = module.reporter
     timer      = module.timer
     watcher    = module.watcher
     webhook    = module.webhook

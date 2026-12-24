@@ -125,6 +125,7 @@ run "names_carry_the_environment" {
         module.reconciler.name,
         module.refunder.name,
         module.reminder.name,
+        module.reporter.name,
         module.timer.name,
         module.watcher.name,
         module.table.name,
@@ -261,6 +262,7 @@ run "the_api_can_only_use_exact_resources" {
       FindCustomersByTheirStripeId                = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       CountDemoAccounts                           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       SetMoneyAsideForAnswers                     = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
+      SeeTheHealthOfTheSite                       = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       KeepPlanChanges                             = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       SaveCustomersOnlyInOneTransaction           = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
       ChangeQuestionsOnlyInOneTransaction         = tolist(["arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"])
@@ -332,6 +334,7 @@ run "the_api_only_reaches_the_rows_it_needs" {
       FindCustomersByTheirStripeId                = tolist(["STRIPE#*"])
       CountDemoAccounts                           = tolist(["LIMIT#DEMO#*"])
       SetMoneyAsideForAnswers                     = tolist(["LIMIT#ASSISTANT#*"])
+      SeeTheHealthOfTheSite                       = tolist(["HEALTH", "RECONCILIATION"])
       KeepPlanChanges                             = tolist(["CHANGE#*"])
       SaveCustomersOnlyInOneTransaction           = tolist(["CUSTOMER#*", "OUTBOX#*", "STRIPE#*"])
       ChangeQuestionsOnlyInOneTransaction         = tolist(["CUSTOMER#*"])
@@ -769,6 +772,29 @@ run "the_canary_of_staging_runs_by_itself" {
   }
 }
 
+run "a_preview_has_no_health_to_report" {
+  command = apply
+
+  assert {
+    condition     = length(module.reporter_schedule) == 0
+    error_message = "A preview has neither objectives nor alarms."
+  }
+}
+
+run "staging_reports_its_health_by_itself" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = one(module.reporter_schedule[*].name) == "evergreen-staging-reporter"
+    error_message = "The schedule belongs to the reporter."
+  }
+}
+
 run "nobody_compares_a_preview_with_stripe" {
   command = apply
 
@@ -1016,7 +1042,7 @@ run "every_function_takes_part_in_a_rollout" {
       } == {
       for group in [
         "api", "assistant", "canary", "cleanup", "collector", "notifier", "processor",
-        "publisher", "reconciler", "refunder", "reminder", "timer", "watcher", "webhook",
+        "publisher", "reconciler", "refunder", "reminder", "reporter", "timer", "watcher", "webhook",
       ] : group => "evergreen-pr-12-${group}"
     }
     error_message = "A function that is left out would keep its first version forever."

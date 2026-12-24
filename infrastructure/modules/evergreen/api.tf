@@ -17,6 +17,7 @@ data "aws_iam_policy_document" "api" {
       FindCustomersByTheirStripeId = { actions = ["dynamodb:GetItem"], rows = ["STRIPE#*"] }
       CountDemoAccounts            = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#DEMO#*"] }
       SetMoneyAsideForAnswers      = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#ASSISTANT#*"] }
+      SeeTheHealthOfTheSite        = { actions = ["dynamodb:GetItem", "dynamodb:Query"], rows = ["HEALTH", "RECONCILIATION"] }
       KeepPlanChanges              = { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], rows = ["CHANGE#*"] }
     }
 
