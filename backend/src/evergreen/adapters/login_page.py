@@ -1,5 +1,6 @@
 import secrets
 from base64 import urlsafe_b64encode
+from contextlib import suppress
 from dataclasses import dataclass, field
 from hashlib import sha256
 from http import HTTPStatus
@@ -12,6 +13,7 @@ from evergreen.adapters.cognito_users import Tokens
 
 CONNECT_SECONDS = 2
 READ_SECONDS = 5
+NOT_ACCEPTED = {"invalid_grant", "unsupported_token_type"}
 
 
 class LoginRefusedError(Exception):
@@ -67,7 +69,8 @@ class LoginPage:
         return self._tokens(grant_type="refresh_token", refresh_token=token)
 
     def end(self, token: str) -> None:
-        self._post("revoke", token=token)
+        with suppress(LoginRefusedError):
+            self._post("revoke", token=token)
 
     def _tokens(self, **fields: str) -> Tokens:
         answer = self._post("token", **fields).json()
@@ -81,7 +84,7 @@ class LoginPage:
             allow_redirects=False,
         )
         refused = answer.status_code == HTTPStatus.BAD_REQUEST
-        if refused and answer.json().get("error") == "invalid_grant":
+        if refused and answer.json().get("error") in NOT_ACCEPTED:
             raise LoginRefusedError
         answer.raise_for_status()
         return answer

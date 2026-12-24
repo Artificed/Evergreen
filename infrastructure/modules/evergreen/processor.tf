@@ -132,6 +132,7 @@ module "processor" {
   boundary           = local.boundary
   permissions        = data.aws_iam_policy_document.processor.json
   package            = "${var.artifacts}/functions.zip"
+  release            = var.release
   handler            = "evergreen.processor.handler.handler"
   layers             = [aws_lambda_layer_version.libraries.arn]
   memory_mb          = 1024
@@ -149,7 +150,7 @@ module "processor" {
 
 resource "aws_lambda_event_source_mapping" "events" {
   event_source_arn        = module.events.arn
-  function_name           = module.processor.name
+  function_name           = module.processor.arn
   batch_size              = 5
   function_response_types = ["ReportBatchItemFailures"]
 

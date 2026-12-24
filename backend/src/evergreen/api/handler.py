@@ -34,12 +34,12 @@ from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
 from evergreen.api.experiments import Experiments
-from evergreen.api.log import logger
 from evergreen.api.once import Answers
 from evergreen.api.questions import Questions
 from evergreen.api.services import Services
 from evergreen.api.site import OnlyThroughTheSite
 from evergreen.api.subscriptions import Subscriptions
+from evergreen.entry import entry
 
 SECRET_MAX_AGE_SECONDS = 300
 STRIPE_READ_SECONDS = 10
@@ -137,8 +137,6 @@ respond = Mangum(
 )
 
 
-@logger.inject_lambda_context(
-    correlation_id_path=correlation_paths.API_GATEWAY_HTTP, clear_state=True
-)
+@entry(correlation_paths.API_GATEWAY_HTTP)
 def handler(event: LambdaEvent, context: LambdaContext) -> dict[str, object]:
     return respond(event, context)

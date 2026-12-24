@@ -3,7 +3,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import boto3
-from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities.batch import (
     BatchProcessor,
     EventType,
@@ -22,6 +21,8 @@ from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
+from evergreen.entry import entry
+from evergreen.log import TemporaryError, log_failure, logger
 from evergreen.processor.process import (
     Billing,
     CrashedOnPurposeError,
@@ -36,11 +37,10 @@ FIRST_RETRY_SECONDS = 10
 TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
 
 
-class OutOfTimeError(Exception):
+class OutOfTimeError(TemporaryError):
     pass
 
 
-logger = Logger()
 batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"])
@@ -113,13 +113,14 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
             if isinstance(error, CrashedOnPurposeError):
                 logger.warning("Crashed on purpose")
             else:
-                logger.exception("Could not apply an event")
+                given_up = delivery.tries >= MOST_TRIES
+                log_failure("Could not apply an event", error, for_good=given_up)
             after_failing(record, delivery.tries, error)
             raise
         logger.info("Handled an event", extra=facts(result))
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, Any], context: LambdaContext) -> Any:  # noqa: ANN401
     return process_partial_response(
         event=event,

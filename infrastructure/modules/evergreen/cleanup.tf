@@ -48,6 +48,7 @@ module "cleanup" {
   boundary           = local.boundary
   permissions        = data.aws_iam_policy_document.cleanup.json
   package            = "${var.artifacts}/functions.zip"
+  release            = var.release
   handler            = "evergreen.cleanup.handler.handler"
   layers             = [aws_lambda_layer_version.libraries.arn]
   memory_mb          = 512
@@ -65,11 +66,11 @@ module "cleanup" {
 module "cleanup_schedule" {
   source = "../schedule"
 
-  account_id    = var.account_id
-  name          = local.cleanup
-  boundary      = local.boundary
-  function_name = module.cleanup.name
-  expression    = "cron(17 3 * * ? *)"
+  account_id   = var.account_id
+  name         = local.cleanup
+  boundary     = local.boundary
+  function_arn = module.cleanup.arn
+  expression   = "cron(17 3 * * ? *)"
 }
 
 resource "aws_cloudwatch_metric_alarm" "cleanup" {

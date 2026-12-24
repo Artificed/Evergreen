@@ -16,7 +16,7 @@ from tables import TABLE
 from evergreen.api.auth import Role
 from evergreen.api.cookies import GUEST_SESSION, LOGIN, OPERATOR_SESSION
 from evergreen.api.errors import DOCS
-from evergreen.api.log import logger
+from evergreen.log import logger
 
 EMAIL, NAME, PHONE = PERSONAL
 AGENT = "Jenny's phone"
@@ -228,5 +228,5 @@ def test_an_error_at_stripe_is_logged_without_its_message(guest: Guest) -> None:
 
     assert (answer.status, answer.body["type"]) == (503, f"{DOCS}#billing-unavailable")
     error, _ = guest.api.log[-2:]
-    assert error["message"] == "Could not answer a request"
+    assert (error["level"], error["message"]) == ("ERROR", "Could not answer a request")
     assert "StripeFailedError: InvalidRequestError 400 req_fake" in json.dumps(error)

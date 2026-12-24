@@ -3,12 +3,14 @@ from contextlib import contextmanager
 
 import stripe
 
+from evergreen.log import TemporaryError
+
 
 class StripeFailedError(Exception):
     pass
 
 
-class StripeBusyError(StripeFailedError):
+class StripeBusyError(StripeFailedError, TemporaryError):
     pass
 
 

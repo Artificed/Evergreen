@@ -12,7 +12,6 @@ from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
 from evergreen.api.errors import Problem
 from evergreen.api.experiments import Experiments
-from evergreen.api.log import logger
 from evergreen.api.once import Answers, Once
 from evergreen.api.questions import Questions
 from evergreen.api.subscriptions import Subscriptions
@@ -22,6 +21,7 @@ from evergreen.domain.demo import day_of, visitor
 from evergreen.domain.late_payments import Step
 from evergreen.domain.records import Page, Record
 from evergreen.domain.workflows import Run
+from evergreen.log import logger
 
 
 class Store(Customers, Protocol):

@@ -103,11 +103,13 @@ module "http_api" {
   functions = {
     api = {
       name       = module.api.name
+      alias      = module.api.alias
       invoke_arn = module.api.invoke_arn
       routes     = local.api_routes
     }
     webhook = {
       name       = module.webhook.name
+      alias      = module.webhook.alias
       invoke_arn = module.webhook.invoke_arn
       routes = {
         "POST /webhooks/stripe" = { roles = [], requests_per_second = 50, burst = 100 }

@@ -419,6 +419,7 @@ def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processo
 
     assert processor.customer.version == 0
     assert {line["exception_name"] for line in processor.log} == {"OutOfTimeError"}
+    assert [line["level"] for line in processor.log] == ["WARNING", "WARNING", "ERROR"]
 
 
 @pytest.mark.usefixtures("dead")

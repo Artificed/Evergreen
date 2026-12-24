@@ -3,7 +3,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import boto3
-from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
@@ -12,10 +11,10 @@ from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.adapters.stripe_refunds import StripeRefunds
 from evergreen.domain.refunds import RefundState
+from evergreen.entry import entry
+from evergreen.log import logger
 
 STRIPE_READ_SECONDS = 20
-
-logger = Logger()
 
 
 def now() -> datetime:
@@ -29,7 +28,7 @@ refunds = StripeRefunds(
 )
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     message = event["detail"]
     customer_id, invoice_id = message["customer_id"], message["event"]["resource_id"]

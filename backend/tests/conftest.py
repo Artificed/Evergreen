@@ -7,6 +7,7 @@ import pytest
 from api_tools import Api, environment_of_the_api
 from fake_stripe import FakeStripe
 from hypothesis import settings
+from lambda_tools import log_handlers
 from moto import mock_aws
 from moto.dynamodb.responses import DynamoHandler
 from shop import Shop
@@ -70,7 +71,7 @@ def api(
         for name, value in environment_of_the_api().items():
             monkeypatch.setenv(name, value)
         api = Api(stripe, monkeypatch)
-        for handler in api.module.logger.handlers:
+        for handler in log_handlers():
             monkeypatch.setattr(handler, "stream", api.output)
         yield api
     stripe_key.client_for.cache_clear()

@@ -216,6 +216,7 @@ module "api" {
   boundary           = local.boundary
   permissions        = data.aws_iam_policy_document.api.json
   package            = "${var.artifacts}/api.zip"
+  release            = var.release
   handler            = "evergreen.api.handler.handler"
   layers             = [aws_lambda_layer_version.libraries.arn]
   memory_mb          = 1024
@@ -236,7 +237,6 @@ module "api" {
     POWERTOOLS_SERVICE_NAME  = "api"
     QUESTIONS_URL            = module.questions.url
     QUEUE_URL                = module.events.url
-    RELEASE                  = var.release
     STRIPE_KEY_PARAMETER     = local.api_key
     TABLE_NAME               = module.table.name
     USER_POOL_CLIENT_ID      = module.login.client_ids.guest

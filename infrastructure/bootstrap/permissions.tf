@@ -14,6 +14,21 @@ locals {
     production = "production"
   }
 
+  log_group_arns = {
+    for environment, pattern in local.name_patterns : environment => [
+      "arn:aws:logs:${local.regional}:log-group:/aws/lambda/${pattern}",
+      "arn:aws:logs:${local.regional}:log-group:/aws/vendedlogs/apigateway/${pattern}",
+      "arn:aws:logs:${local.regional}:log-group:/aws/vendedlogs/states/${pattern}",
+    ]
+  }
+
+  rollout_arns = {
+    for environment, pattern in local.name_patterns : environment => [
+      "arn:aws:codedeploy:${local.regional}:application:${pattern}",
+      "arn:aws:codedeploy:${local.regional}:deploymentgroup:${pattern}",
+    ]
+  }
+
   state_deletes = {
     preview    = "preview/*"
     staging    = "staging/*.tflock"
@@ -25,11 +40,13 @@ locals {
       "cloudwatch:DescribeAlarms",
       "cloudwatch:ListTagsForResource",
     ]
+    dashboards = ["cloudwatch:GetDashboard"]
     event_buses = [
       "events:DescribeEventBus",
       "events:ListTagsForResource",
     ]
     functions = [
+      "lambda:GetAlias",
       "lambda:GetFunction",
       "lambda:GetFunctionCodeSigningConfig",
       "lambda:GetFunctionEventInvokeConfig",
@@ -37,6 +54,7 @@ locals {
       "lambda:ListTags",
       "lambda:ListVersionsByFunction",
     ]
+    metric_filters = ["logs:DescribeMetricFilters"]
     queues = [
       "sqs:GetQueueAttributes",
       "sqs:ListQueueTags",
@@ -48,11 +66,17 @@ locals {
       "iam:ListInstanceProfilesForRole",
       "iam:ListRolePolicies",
     ]
+    rollouts = [
+      "codedeploy:GetApplication",
+      "codedeploy:GetDeploymentGroup",
+      "codedeploy:ListTagsForResource",
+    ]
     rules = [
       "events:DescribeRule",
       "events:ListTagsForResource",
       "events:ListTargetsByRule",
     ]
+    saved_queries = ["logs:DescribeQueryDefinitions"]
     schedules = [
       "scheduler:GetSchedule",
       "scheduler:GetScheduleGroup",
@@ -226,7 +250,7 @@ data "aws_iam_policy_document" "deploy" {
     condition {
       test     = "StringEquals"
       variable = "iam:PassedToService"
-      values   = ["lambda.amazonaws.com", "scheduler.amazonaws.com", "states.amazonaws.com"]
+      values   = ["codedeploy.amazonaws.com", "lambda.amazonaws.com", "scheduler.amazonaws.com", "states.amazonaws.com"]
     }
   }
 
@@ -241,11 +265,7 @@ data "aws_iam_policy_document" "deploy" {
       "logs:TagResource",
       "logs:UntagResource",
     ]
-    resources = [
-      "arn:aws:logs:${local.regional}:log-group:/aws/lambda/${local.name_patterns[each.key]}",
-      "arn:aws:logs:${local.regional}:log-group:/aws/vendedlogs/apigateway/${local.name_patterns[each.key]}",
-      "arn:aws:logs:${local.regional}:log-group:/aws/vendedlogs/states/${local.name_patterns[each.key]}",
-    ]
+    resources = local.log_group_arns[each.key]
   }
 
   statement {
@@ -501,6 +521,12 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
+    sid       = "ReadRollouts"
+    actions   = local.read_actions.rollouts
+    resources = ["arn:aws:codedeploy:${local.regional}:application:evergreen-*", "arn:aws:codedeploy:${local.regional}:deploymentgroup:evergreen-*"]
+  }
+
+  statement {
     sid       = "ReadTriggerTags"
     actions   = ["lambda:ListTags"]
     resources = ["arn:aws:lambda:${local.regional}:event-source-mapping:*"]
@@ -597,6 +623,12 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
+    sid       = "ReadDashboards"
+    actions   = local.read_actions.dashboards
+    resources = ["arn:aws:cloudwatch::${var.account_id}:dashboard/evergreen-*"]
+  }
+
+  statement {
     sid       = "FindTheKeysByTheirAlias"
     actions   = ["kms:DescribeKey"]
     resources = ["arn:aws:kms:${local.regional}:key/*"]
@@ -615,14 +647,14 @@ data "aws_iam_policy_document" "drift" {
   }
 
   statement {
-    sid       = "ReadLogGroupTags"
-    actions   = ["logs:ListTagsForResource"]
+    sid       = "ReadLogGroups"
+    actions   = concat(local.read_actions.metric_filters, ["logs:ListTagsForResource"])
     resources = ["arn:aws:logs:${local.regional}:log-group:/aws/*/evergreen-*"]
   }
 
   statement {
-    sid       = "ListingLogGroupsOnlyAcceptsAllResources"
-    actions   = ["logs:DescribeLogGroups"]
+    sid       = "ListingLogGroupsAndSavedQueriesOnlyAcceptsAllResources"
+    actions   = concat(local.read_actions.saved_queries, ["logs:DescribeLogGroups"])
     resources = ["*"]
   }
 }

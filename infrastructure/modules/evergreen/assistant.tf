@@ -106,6 +106,7 @@ module "assistant" {
   boundary           = local.boundary
   permissions        = data.aws_iam_policy_document.assistant.json
   package            = "${var.artifacts}/functions.zip"
+  release            = var.release
   handler            = "evergreen.assistant.handler.handler"
   layers             = [aws_lambda_layer_version.libraries.arn]
   memory_mb          = 1024
@@ -121,7 +122,7 @@ module "assistant" {
 
 resource "aws_lambda_event_source_mapping" "questions" {
   event_source_arn = module.questions.arn
-  function_name    = module.assistant.name
+  function_name    = module.assistant.arn
   batch_size       = 1
 
   scaling_config {

@@ -717,18 +717,96 @@ run "the_workflow_starts_the_real_functions" {
     condition = {
       for name, state in jsondecode(aws_sfn_state_machine.late_payments.definition).States : name => state.Arguments.FunctionName if state.Type == "Task"
       } == {
-      "First email"    = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
-      "Wait for day 3" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer"
-      "Reminder"       = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
-      "Wait for day 7" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer"
-      "Last email"     = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder"
+      "First email"    = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live"
+      "Wait for day 3" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer:live"
+      "Reminder"       = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live"
+      "Wait for day 7" = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer:live"
+      "Last email"     = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live"
     }
     error_message = "Every step has to start the function of this environment."
   }
 
   assert {
-    condition     = module.watcher.name == "evergreen-pr-12-watcher" && local.watcher_arn == module.watcher.arn
+    condition     = local.watcher_arn == "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher:live" && local.watcher_arn == module.watcher.arn
     error_message = "A schedule has to wake up the watcher of this environment."
+  }
+}
+
+run "everything_starts_the_version_with_the_traffic" {
+  command = apply
+
+  assert {
+    condition = [
+      for trigger in [aws_lambda_event_source_mapping.events, aws_lambda_event_source_mapping.messages, aws_lambda_event_source_mapping.questions] : trigger.function_name
+    ] == [module.processor.arn, module.publisher.arn, module.assistant.arn]
+    error_message = "A queue that skips the alias would start a release that nobody has tried yet."
+  }
+
+  assert {
+    condition     = alltrue([for function in values(local.functions) : endswith(function.arn, ":live")])
+    error_message = "The ARN that everything uses has to have the alias."
+  }
+}
+
+run "what_started_without_the_alias_can_still_finish" {
+  command = apply
+
+  assert {
+    condition = {
+      for statement in concat(data.aws_iam_policy_document.late_payments.statement, data.aws_iam_policy_document.wake_ups.statement) : one(statement.sid[*]) => sort(statement.resources)
+      if contains(statement.actions, "lambda:InvokeFunction") && statement.sid != "FinishWhatStartedWithoutTheAlias"
+      } == {
+      StartTheSteps   = tolist(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live", "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer:live"])
+      StartTheWatcher = tolist(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher:live"])
+    }
+    error_message = "New workflows and schedules only use the alias."
+  }
+
+  assert {
+    condition = sort(flatten([
+      for statement in concat(data.aws_iam_policy_document.late_payments.statement, data.aws_iam_policy_document.wake_ups.statement) :
+      tolist(statement.resources) if statement.sid == "FinishWhatStartedWithoutTheAlias"
+      ])) == tolist([
+      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder",
+      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer",
+      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher",
+    ])
+    error_message = "A workflow that is still running keeps the ARNs that it started with."
+  }
+}
+
+run "every_function_takes_part_in_a_rollout" {
+  command = apply
+
+  assert {
+    condition = {
+      for group, function in output.rollout.functions : group => function.name
+      } == {
+      for group in [
+        "api", "assistant", "cleanup", "collector", "notifier", "processor",
+        "publisher", "refunder", "reminder", "timer", "watcher", "webhook",
+      ] : group => "evergreen-pr-12-${group}"
+    }
+    error_message = "A function that is left out would keep its first version forever."
+  }
+
+  assert {
+    condition     = output.rollout.application == "evergreen-pr-12-rollout" && output.rollout.release == "abc123" && output.rollout.alarm == null
+    error_message = "A preview gets a new release at once, without an alarm."
+  }
+}
+
+run "staging_shifts_its_traffic_step_by_step" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = output.rollout.alarm == "evergreen-staging-rollout"
+    error_message = "Staging has to try the way that production gets its releases."
   }
 }
 

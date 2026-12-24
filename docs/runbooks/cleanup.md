@@ -33,7 +33,7 @@ aws cognito-idp list-users --user-pool-id "$pool" --filter 'username ^= "demo-"'
 Fix the cause first, and then start the cleanup by hand:
 
 ```sh
-aws lambda invoke --function-name evergreen-staging-cleanup --cli-read-timeout 310 answer.json
+aws lambda invoke --function-name evergreen-staging-cleanup:live --cli-read-timeout 310 answer.json
 ```
 
 Every old account is gone when the output has no `FunctionError`. The alarm turns off by itself after an hour without errors.

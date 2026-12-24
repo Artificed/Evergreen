@@ -1,16 +1,15 @@
-import importlib
 import json
-import sys
 import time
 from base64 import b64encode
 from collections.abc import Iterator
 from io import StringIO
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 from typing import Any
 
 import boto3
 import pytest
 from botocore.exceptions import EndpointConnectionError
+from lambda_tools import context, load
 from moto import mock_aws
 from stripe import WebhookSignature
 from stripe_payloads import CUSTOMER, PERSONAL, as_body, stripe_event
@@ -19,12 +18,6 @@ from tables import TABLE, create_table, read_rows
 SECRET = "whsec_only_for_tests_9zQx"  # noqa: S105
 OTHER_SECRET = "whsec_of_another_endpoint"  # noqa: S105
 SECRET_NAME = "/evergreen/test/stripe-webhook-secret"  # noqa: S105
-CONTEXT: Any = SimpleNamespace(
-    function_name="evergreen-test-webhook",
-    memory_limit_in_mb=1024,
-    invoked_function_arn="arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-webhook",
-    aws_request_id="11111111-2222-3333-4444-555555555555",
-)
 
 
 def sign(body: str, secret: str = SECRET, age: int = 0) -> str:
@@ -56,7 +49,7 @@ class Webhook:
             "body": b64encode(body.encode()).decode() if encoded else body,
             "isBase64Encoded": encoded,
         }
-        response: dict[str, int] = self.module.handler(request, CONTEXT)
+        response: dict[str, int] = self.module.handler(request, context())
         return response["statusCode"]
 
     def deliver(self, event: dict[str, Any], *, encoded: bool = False) -> int:
@@ -90,9 +83,7 @@ def webhook(monkeypatch: pytest.MonkeyPatch) -> Iterator[Webhook]:
         monkeypatch.setenv("TABLE_NAME", TABLE)
         monkeypatch.setenv("QUEUE_URL", queue_url)
         monkeypatch.setenv("STRIPE_WEBHOOK_SECRET_PARAMETER", SECRET_NAME)
-        monkeypatch.delitem(sys.modules, "evergreen.webhook.handler", raising=False)
-        module = importlib.import_module("evergreen.webhook.handler")
-        output = StringIO()
+        module, output = load("webhook"), StringIO()
         for handler in module.logger.handlers:
             monkeypatch.setattr(handler, "stream", output)
         yield Webhook(module, queue_url, output)
@@ -148,7 +139,7 @@ def test_a_body_that_is_not_text_is_a_400(webhook: Webhook) -> None:
         "body": b64encode(b"\xff\xfe").decode(),
         "isBase64Encoded": True,
     }
-    assert webhook.module.handler(request, CONTEXT)["statusCode"] == 400
+    assert webhook.module.handler(request, context())["statusCode"] == 400
 
 
 def test_a_live_event_is_refused(webhook: Webhook) -> None:

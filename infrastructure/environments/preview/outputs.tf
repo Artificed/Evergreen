@@ -17,3 +17,8 @@ output "release" {
   description = "Commit that is deployed."
   value       = var.release
 }
+
+output "rollout" {
+  description = "What the pipeline needs to shift the traffic to this release."
+  value       = module.evergreen.rollout
+}

@@ -7,6 +7,7 @@ variable "functions" {
   description = "Functions behind the API and the routes each one answers, like \"GET /v1/hello\". A route accepts the access tokens of its roles, and one without a role needs no token. Each route accepts this many requests per second, and this many at the same moment."
   type = map(object({
     name       = string
+    alias      = string
     invoke_arn = string
     routes = map(object({
       roles               = list(string)

@@ -47,6 +47,7 @@ class Aws:
     def expect(self, name: str, payload: dict[str, Any]) -> None:
         call = {
             "FunctionName": f"evergreen-test-{name}",
+            "Qualifier": "live",
             "InvocationType": "Event",
             "Payload": json.dumps(payload).encode(),
         }
@@ -80,7 +81,7 @@ def test_everything_that_failed_is_tried_again(
     aws.fail(
         {
             "requestContext": {
-                "functionArn": f"{function('notifier')}:$LATEST",
+                "functionArn": f"{function('notifier')}:live",
                 "condition": "RetriesExhausted",
             },
             "requestPayload": MESSAGE,

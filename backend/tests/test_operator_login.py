@@ -217,6 +217,16 @@ def test_the_login_page_logs_out_too_and_sends_the_browser_back(api: Api) -> Non
     }
 
 
+def test_logging_out_with_a_token_that_can_not_end_is_no_error(api: Api, login: FakeLogin) -> None:
+    token = log_in(api, login).body["access_token"]
+
+    answer = api.call("DELETE", SESSION, cookies=[f"{OPERATOR_SESSION.name}={token}"])
+
+    assert answer.status == 200
+    assert "Max-Age=0" in flags(answer, OPERATOR_SESSION.name)
+    assert {line["level"] for line in api.log} == {"INFO"}
+
+
 def test_logging_out_without_a_session_changes_nothing(api: Api, login: FakeLogin) -> None:
     assert api.call("DELETE", SESSION).status == 200
     assert login.asked == []

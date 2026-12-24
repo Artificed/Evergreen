@@ -5,7 +5,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 import boto3
-from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
@@ -15,6 +14,8 @@ from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_customers import OldClocks
 from evergreen.adapters.stripe_key import saved_key
 from evergreen.domain.demo import DEMO_LASTS
+from evergreen.entry import entry
+from evergreen.log import logger
 
 SPARE_TIME = timedelta(hours=1)
 STRIPE_READ_SECONDS = 10
@@ -29,7 +30,6 @@ class CleanupError(Exception):
     pass
 
 
-logger = Logger()
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS)
 with suppress(KeyNotSavedYetError):
@@ -58,7 +58,7 @@ def clean(kind: str, leftovers: Leftovers, moment: datetime) -> int:
     return failed
 
 
-@logger.inject_lambda_context(clear_state=True)
+@entry()
 def handler(_event: object, _context: LambdaContext) -> None:
     moment = now() - DEMO_LASTS - SPARE_TIME
     failed = 0

@@ -17,11 +17,12 @@ variables {
   name                  = "evergreen-test-api"
   boundary              = "evergreen-boundary-test"
   package               = "./tests/function.tftest.hcl"
+  release               = "abc123"
   handler               = "evergreen.api.handler.handler"
   layers                = []
   memory_mb             = 1024
   timeout_seconds       = 15
-  environment_variables = {}
+  environment_variables = { TABLE_NAME = "table" }
   log_retention_days    = 3
 }
 
@@ -74,7 +75,44 @@ run "the_name_and_the_arn_match" {
   command = apply
 
   assert {
-    condition     = output.arn == "arn:aws:lambda:us-east-1:123456789012:function:${aws_lambda_function.this.function_name}"
-    error_message = "The ARN in the policies has to be the ARN of the function."
+    condition     = output.arn == "arn:aws:lambda:us-east-1:123456789012:function:${aws_lambda_alias.live.function_name}:${aws_lambda_alias.live.name}"
+    error_message = "The ARN in the policies has to be the ARN of the alias."
+  }
+}
+
+run "the_arn_is_known_before_it_exists" {
+  command = plan
+
+  assert {
+    condition     = output.arn == "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-api:live"
+    error_message = "A plan has to show every policy in full."
+  }
+}
+
+run "every_release_is_a_version_of_its_own" {
+  command = apply
+
+  assert {
+    condition     = aws_lambda_function.this.publish
+    error_message = "Without a version, there's nothing to go back to."
+  }
+
+  assert {
+    condition     = one(aws_lambda_function.this.environment).variables == tomap({ RELEASE = "abc123", TABLE_NAME = "table" })
+    error_message = "The release makes every version different, and the logs show which one wrote a line."
+  }
+
+  assert {
+    condition     = output.version == aws_lambda_function.this.version && output.invoke_arn == aws_lambda_alias.live.invoke_arn
+    error_message = "The pipeline needs the new version, and API Gateway the alias."
+  }
+}
+
+run "the_first_version_gets_the_traffic" {
+  command = apply
+
+  assert {
+    condition     = aws_lambda_alias.live.function_version == aws_lambda_function.this.version
+    error_message = "A new function has to work right away."
   }
 }
