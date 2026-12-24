@@ -670,15 +670,7 @@ run "a_preview_has_no_alarms" {
   command = apply
 
   assert {
-    condition     = length(concat(
-      aws_cloudwatch_metric_alarm.assistant_budget,
-      aws_cloudwatch_metric_alarm.assistant_failures,
-      aws_cloudwatch_metric_alarm.canary,
-      aws_cloudwatch_metric_alarm.cleanup,
-      aws_cloudwatch_metric_alarm.failures,
-      aws_cloudwatch_metric_alarm.reconciler,
-      aws_cloudwatch_metric_alarm.unpublished,
-    )) == 0
+    condition     = length(local.alarms) == 0
     error_message = "Every alarm after the tenth has a price, and nobody gets the alerts of a preview."
   }
 
@@ -725,6 +717,22 @@ run "staging_sends_alerts" {
   assert {
     condition     = one(aws_cloudwatch_metric_alarm.cleanup[*].threshold) == 3 && one(aws_cloudwatch_metric_alarm.cleanup[*].dimensions).FunctionName == module.cleanup.name
     error_message = "Lambda tries a failed run two more times, so the third failure is the last one."
+  }
+
+  assert {
+    condition = local.alarms == tolist([
+      "evergreen-staging-assistant-budget",
+      "evergreen-staging-assistant-failures",
+      "evergreen-staging-canary",
+      "evergreen-staging-cleanup",
+      "evergreen-staging-events-dead-letters",
+      "evergreen-staging-failures",
+      "evergreen-staging-questions-dead-letters",
+      "evergreen-staging-reconciler",
+      "evergreen-staging-rollout",
+      "evergreen-staging-unpublished",
+    ])
+    error_message = "The dashboard shows the alarms of this list, so none can be missing."
   }
 }
 
@@ -813,7 +821,7 @@ run "a_preview_is_not_measured" {
   command = apply
 
   assert {
-    condition     = length(module.objective) == 0 && length(aws_cloudwatch_log_metric_filter.assistant) == 0
+    condition     = length(module.objective) == 0 && length(aws_cloudwatch_log_metric_filter.assistant) == 0 && length(aws_cloudwatch_dashboard.overview) == 0
     error_message = "Every metric has a price, and nobody promises anything about a preview."
   }
 }
@@ -883,6 +891,40 @@ run "the_assistant_warns_before_its_money_is_gone" {
       one(aws_cloudwatch_metric_alarm.assistant_failures[*].threshold) == 3
     )
     error_message = "One wrong answer isn't an outage."
+  }
+}
+
+run "one_dashboard_shows_everything" {
+  command = apply
+
+  variables {
+    environment      = "production"
+    environment_type = "production"
+  }
+
+  assert {
+    condition     = one(aws_cloudwatch_dashboard.overview[*].dashboard_name) == "evergreen-production-overview"
+    error_message = "The pipeline can only change dashboards of its own environment."
+  }
+
+  assert {
+    condition     = length(flatten([for graph in local.graphs : [for metric in graph.metrics : metric[0] if can(tostring(metric[0]))]])) <= 50
+    error_message = "A dashboard is only free with up to 50 metrics."
+  }
+
+  assert {
+    condition = [
+      for widget in jsondecode(one(aws_cloudwatch_dashboard.overview[*].dashboard_body)).widgets : widget.properties.alarms if widget.type == "alarm"
+    ] == [[for alarm in local.alarms : "arn:aws:cloudwatch:us-east-1:123456789012:alarm:${alarm}"]]
+    error_message = "Every alarm has to be on the dashboard."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["access", "changes", "webhooks"] :
+      strcontains(one(aws_cloudwatch_dashboard.overview[*].dashboard_body), "IF((total_${name} - good_${name})")
+    ])
+    error_message = "The graph has to use the same calculation as the alarms."
   }
 }
 

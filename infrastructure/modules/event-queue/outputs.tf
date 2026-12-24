@@ -18,6 +18,11 @@ output "most_tries" {
   value       = local.most_tries
 }
 
+output "alarm" {
+  description = "Name of the alarm for messages in the dead-letter queue, if somebody gets its alerts."
+  value       = one(aws_cloudwatch_metric_alarm.dead_letters[*].alarm_name)
+}
+
 output "arn" {
   description = "ARN of the queue, already known before the queue exists."
   value       = "arn:aws:sqs:us-east-1:${var.account_id}:${var.name}.fifo"
