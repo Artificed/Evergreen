@@ -9,7 +9,7 @@ from evergreen.domain.access import Access, Banner, grace_ends
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.emails import day, dollars
 from evergreen.domain.invoices import Invoice, InvoiceStatus
-from evergreen.domain.plan_changes import Choice
+from evergreen.domain.plan_changes import ALREADY_REFUNDED, Choice
 from evergreen.domain.plans import FREE, PLANS, Plan
 from evergreen.domain.records import Record, to_moment
 from evergreen.domain.refunds import (
@@ -298,8 +298,9 @@ def about_reason(invoice: Invoice) -> str:
 
 
 def about_the_sum(invoice: Invoice) -> Iterator[str]:
-    price = sum(max(line.amount, 0) for line in invoice.lines)
-    before = -sum(min(line.amount, 0) for line in invoice.lines)
+    refunded = sum(line.amount for line in invoice.lines if line.description == ALREADY_REFUNDED)
+    price = sum(max(line.amount, 0) for line in invoice.lines) - refunded
+    before = price - invoice.total
     if invoice.reason == "subscription_update" and invoice.total > 0 and before:
         yield (
             f"  - So it's {dollars(price)} for the rest of the month at the new price, "

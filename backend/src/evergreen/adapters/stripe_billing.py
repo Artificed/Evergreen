@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 
 PLAN_OF_PRODUCT = {f"evergreen_{plan.id}": plan for plan in PAID_PLANS}
 REFUNDED_PRODUCT = "evergreen_refunded"
-REFUNDED_NAME = "Already refunded"
 PORTAL = {"used_by": "evergreen"}
 STILL_OWED = frozenset({"max_payment_attempts", "payment_not_received"})
 NEWEST_INVOICES = 50

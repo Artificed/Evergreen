@@ -6,7 +6,6 @@ import stripe
 from stripe import StripeClient
 
 from evergreen.adapters.stripe_billing import (
-    REFUNDED_NAME,
     REFUNDED_PRODUCT,
     clock_time,
     invoices_of,
@@ -23,6 +22,7 @@ from evergreen.domain.access import current
 from evergreen.domain.customers import Customer
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.plan_changes import (
+    ALREADY_REFUNDED,
     ENDED,
     CheckoutPage,
     Choice,
@@ -108,7 +108,7 @@ class StripeSubscriptions:
         }
         if already_refunded:
             preview["invoice_items"] = [
-                {"amount": already_refunded, "currency": "usd", "description": REFUNDED_NAME}
+                {"amount": already_refunded, "currency": "usd", "description": ALREADY_REFUNDED}
             ]
         invoice = client.v1.invoices.create_preview(preview)
         return Price(

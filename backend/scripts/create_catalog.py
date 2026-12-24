@@ -2,13 +2,13 @@ from typing import TYPE_CHECKING, Any
 
 from evergreen.adapters.stripe_billing import (
     PORTAL,
-    REFUNDED_NAME,
     REFUNDED_PRODUCT,
     find_portal,
     price_key,
     product_id,
 )
 from evergreen.adapters.stripe_client import connect
+from evergreen.domain.plan_changes import ALREADY_REFUNDED
 from evergreen.domain.plans import PAID_PLANS, Feature, Plan
 from stripe_keys import ask_for_key
 
@@ -146,7 +146,7 @@ def create_catalog(stripe: StripeClient) -> None:
         save_product(stripe, product_id(plan), plan.name)
         save_price(stripe, plan)
         link_features(stripe, plan, features)
-    save_product(stripe, REFUNDED_PRODUCT, REFUNDED_NAME)
+    save_product(stripe, REFUNDED_PRODUCT, ALREADY_REFUNDED)
     save_portal(stripe, save_cards(stripe))
     turn_off_link(stripe)
 

@@ -7,6 +7,7 @@ from accounts import ACCOUNTS, PRO_MONTH, STARTED, TRIAL, account, changed, on, 
 from evergreen.domain.customers import State
 from evergreen.domain.facts import MAX_LISTED_EVENTS, MAX_LISTED_INVOICES, Account, facts
 from evergreen.domain.invoices import InvoiceStatus, Line
+from evergreen.domain.plan_changes import ALREADY_REFUNDED
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.refunds import RefundState
 from evergreen.domain.subscriptions import Status, Subscription
@@ -165,6 +166,26 @@ def test_a_change_with_unknown_lines_is_still_a_change() -> None:
 
 def test_the_sum_of_a_change_is_only_there_when_something_was_paid() -> None:
     assert "  - So it's " not in facts(ACCOUNTS["credit"])
+
+
+@pytest.mark.parametrize(
+    ("refunded", "sentence"),
+    [
+        (
+            500,
+            "$20.32 for the rest of the month at the new price, minus $1.77 that was already paid",
+        ),
+        (677, None),
+    ],
+)
+def test_the_sum_leaves_out_what_was_refunded(refunded: int, sentence: str | None) -> None:
+    account = ACCOUNTS["upgraded"]
+    change = account.invoices[0]
+    lines = (*change.lines, Line(ALREADY_REFUNDED, refunded))
+    changed = replace(change, lines=lines, total=change.total + refunded)
+    told = facts(replace(account, invoices=(changed, *account.invoices[1:])))
+    assert f"  - Already refunded: ${refunded / 100:.2f}" in told
+    assert f"  - So it's {sentence}" in told if sentence else "  - So it's " not in told
 
 
 def test_a_credit_that_pays_for_more_than_a_year() -> None:

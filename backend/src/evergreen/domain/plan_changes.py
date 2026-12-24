@@ -10,6 +10,7 @@ from evergreen.domain.subscriptions import Status, Subscription
 
 PREVIEW_LASTS = timedelta(minutes=15)
 TRIAL_DAYS = 7
+ALREADY_REFUNDED = "Already refunded"
 ENDED = frozenset({Status.CANCELED, Status.INCOMPLETE_EXPIRED})
 
 
