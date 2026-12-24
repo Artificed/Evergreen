@@ -248,7 +248,7 @@ describe("an answer about another plan", () => {
     expect(screen.queryByRole("button", { name: /again$/ })).not.toBeInTheDocument();
     expect(askedFor(api, PRICE)).toEqual([{ request: PRICE, body: TEAM }]);
     await user.click(await button("Pay $53.23 and change"));
-    expect(await screen.findByText(/^Stripe is confirming Team with 10 seats\./)).toBeVisible();
+    expect(await screen.findByText("Stripe is confirming Team with 10 seats…")).toBeVisible();
     expect(await button("Waiting for Stripe…")).toHaveAttribute("aria-disabled", "true");
     await look({ me: onPro({ ...TEAM, version: 9 }) });
     expect(await screen.findByText("That's your plan now: Team with 10 seats.")).toBeVisible();

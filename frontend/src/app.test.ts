@@ -292,10 +292,10 @@ describe("the account", () => {
     });
     api.give("POST /v1/subscription/resume", { ends_at: null });
     await user.click(await button("Keep Pro"));
-    expect(await screen.findByText(/^Stripe is keeping Pro on\./)).toBeVisible();
+    expect(await screen.findByText("Stripe is keeping Pro on…")).toBeVisible();
     await look({ me: onPro({ version: 7 }) });
     expect(await heading("You're on Pro")).toBeVisible();
-    expect(screen.queryByText(/^Stripe is keeping Pro on\./)).not.toBeInTheDocument();
+    expect(screen.queryByText("Stripe is keeping Pro on…")).not.toBeInTheDocument();
   });
 });
 
@@ -438,9 +438,9 @@ describe("trying to break it", () => {
 describe("coming back from Stripe's card page", () => {
   it("waits until the late payment is paid", async () => {
     const { look } = openPage("/account?card=new", { me: isLate() });
-    expect(await screen.findByText(/^Stripe is charging your new card\./)).toBeVisible();
+    expect(await screen.findByText("Stripe is charging your new card…")).toBeVisible();
     await look({ me: isLate({ version: 14 }) });
-    expect(screen.getByText(/^Stripe is charging your new card\./)).toBeVisible();
+    expect(screen.getByText("Stripe is charging your new card…")).toBeVisible();
     await look({ me: onPro({ version: 15 }) });
     expect(await heading("You're on Pro")).toBeVisible();
     expect(screen.queryByText(/^Stripe is charging/)).not.toBeInTheDocument();
@@ -461,7 +461,7 @@ describe("coming back from Stripe's card page", () => {
 
     it("suggests another card", async () => {
       openPage("/account?card=new", { me: isLate() });
-      await screen.findByText(/^Stripe is charging your new card\./);
+      await screen.findByText("Stripe is charging your new card…");
       vi.advanceTimersByTime(31_000);
       expect(await screen.findByText(/try another one\.$/)).toBeVisible();
     });
@@ -549,7 +549,7 @@ describe("a new plan", () => {
 
   it("waits for Stripe after the payment", async () => {
     const { look } = openPage("/account?checkout=done");
-    expect(await screen.findByText(/^Stripe is confirming your payment\./)).toBeVisible();
+    expect(await screen.findByText("Stripe is confirming your payment…")).toBeVisible();
     await look({ me: onTrial() });
     expect(await heading("You're trying Pro until 29 December")).toBeVisible();
   });
@@ -569,9 +569,9 @@ describe("a new plan", () => {
 
     it("says so", async () => {
       openPage("/account?checkout=done");
-      await screen.findByText(/^Stripe is confirming your payment\./);
+      await screen.findByText("Stripe is confirming your payment…");
       vi.advanceTimersByTime(31_000);
-      expect(await screen.findByText(/^Stripe needs longer than usual\./)).toBeVisible();
+      expect(await screen.findByText("Stripe needs longer than usual…")).toBeVisible();
     });
   });
 });
@@ -596,7 +596,7 @@ describe("another plan", () => {
     await user.click(await button("Pay $53.23 and change"));
     expect(await button("Paying…")).toHaveAttribute("aria-disabled", "true");
     answer();
-    expect(await screen.findByText(/^Stripe is confirming Team with 10 seats\./)).toBeVisible();
+    expect(await screen.findByText("Stripe is confirming Team with 10 seats…")).toBeVisible();
     expect(api.sent).toContainEqual({
       request: "POST /v1/subscription/preview",
       body: { plan: "team", seats: 10 },
@@ -668,7 +668,7 @@ describe("another plan", () => {
     const dialog = within(await screen.findByRole("alertdialog", { name: "Cancel Pro?" }));
     expect(dialog.getByText(/until Friday, 29 January/)).toBeVisible();
     await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
-    expect(await screen.findByText(/^Stripe is cancelling Pro\./)).toBeVisible();
+    expect(await screen.findByText("Stripe is cancelling Pro…")).toBeVisible();
   });
 
   describe("when Stripe's message is there before the page has looked", () => {
@@ -681,7 +681,7 @@ describe("another plan", () => {
       await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
       expect(await heading("Your Pro plan ends on 29 January")).toBeVisible();
       expect(await screen.findByRole("link", { name: "Change plan" })).toBeVisible();
-      expect(screen.queryByText(/^Stripe is cancelling Pro\./)).not.toBeInTheDocument();
+      expect(screen.queryByText("Stripe is cancelling Pro…")).not.toBeInTheDocument();
     });
 
     it("goes back to the account after a change", async () => {

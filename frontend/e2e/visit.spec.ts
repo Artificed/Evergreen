@@ -48,7 +48,7 @@ test.describe("a first visit", () => {
     await expect(mainHeading(page)).toHaveText("You're on the Free plan");
     await page.getByRole("button", { name: "Try 7 days for free" }).click();
     await page.getByRole("link", { name: "Pay" }).click();
-    await expect(page.getByText("Stripe is confirming your payment.")).toBeVisible();
+    await expect(page.getByText("Stripe is confirming your payment…")).toBeVisible();
     await expect(page).toHaveURL(/\/account$/);
 
     Object.assign(api, {
@@ -79,7 +79,7 @@ test("changes the plan for the price that was shown", async ({ api, page }) => {
   await page.getByRole("button", { name: "More seats" }).click();
   await page.getByRole("button", { name: "Change to Team" }).click();
   await page.getByRole("button", { name: "Pay $53.23 and change" }).click();
-  await expect(page.getByText("Stripe is confirming Team with 10 seats.")).toBeInViewport();
+  await expect(page.getByText("Stripe is confirming Team with 10 seats…")).toBeInViewport();
 
   Object.assign(api, {
     me: onPro({ plan: "team", seats: 10, version: 13 }),
@@ -128,7 +128,7 @@ test("lets a payment fail and fixes the card after the 7 days", async ({ api, ba
 
   await page.getByRole("button", { name: "Fix your card" }).click();
   await page.getByRole("link", { name: "Save" }).click();
-  await expect(page.getByText("Stripe is charging your new card.")).toBeVisible();
+  await expect(page.getByText("Stripe is charging your new card…")).toBeVisible();
   await expect(page).toHaveURL(/\/account$/);
   api.me = onPro({ version: 20 });
   await expect(mainHeading(page)).toHaveText("You're on Pro");

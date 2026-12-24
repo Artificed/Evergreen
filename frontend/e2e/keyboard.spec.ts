@@ -61,7 +61,7 @@ test("cancels a plan without a mouse", async ({ api, page }) => {
   }
   await page.keyboard.press("Enter");
   await expect(mainHeading(page)).toBeFocused();
-  await expect(page.getByText("Stripe is cancelling Pro.")).toBeVisible();
+  await expect(page.getByText("Stripe is cancelling Pro…")).toBeVisible();
   expect(api.sent.map(({ request }) => request)).toContain("POST /v1/subscription/cancel");
 });
 
