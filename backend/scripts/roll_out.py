@@ -49,6 +49,10 @@ class Release:
     functions: tuple[Function, ...]
 
     @property
+    def step_by_step(self) -> bool:
+        return self.alarm is not None
+
+    @property
     def canary(self) -> Function:
         return next(each for each in self.functions if each.group == "canary")
 
@@ -70,6 +74,7 @@ class Rollout:
         self.functions = functions
         self.deployments = deployments
         self.alarms = alarms
+        self.running: dict[str, Function] = {}
 
     def run(self) -> None:
         self.check_that_it_starts()
@@ -142,6 +147,8 @@ class Rollout:
             self.shift(moving)
             self.look_once_more()
         except (BotoCoreError, BrokenReleaseError, ClientError) as problem:
+            if self.release.step_by_step:
+                self.stop_everything()
             if left := self.bring_back(moving):
                 result = f"These functions still have the new release: {', '.join(left)}."
             else:
@@ -154,11 +161,12 @@ class Rollout:
             ) from problem
 
     def shift(self, moving: Mapping[Function, str]) -> None:
-        running = {self.start(function, old) for function, old in moving.items()}
-        print(f"The traffic of {len(running)} functions is moving.")
-        while running:
+        for function, old in moving.items():
+            self.running[self.start(function, old)] = function
+        print(f"The traffic of {len(moving)} functions is moving.")
+        while self.running:
             self.visit()
-            if problems := self.look_at(running):
+            if problems := self.ended_badly():
                 raise BrokenReleaseError("\n".join(sorted(problems)))
 
     def visit(self) -> None:
@@ -193,25 +201,34 @@ class Rollout:
         )
         return started["deploymentId"]
 
-    def look_at(self, running: set[str]) -> set[str]:
+    def ended_badly(self) -> set[str]:
         problems = set()
-        for deployment in sorted(running):
+        for deployment in list(self.running):
             info = self.deployments.get_deployment(deploymentId=deployment)["deploymentInfo"]
             if info["status"] in ENDED:
-                running.remove(deployment)
+                del self.running[deployment]
                 if info["status"] != "Succeeded":
                     reason = info.get("errorInformation", {}).get("message")
                     problems.add(reason or f"{deployment} ended as {info['status']}.")
         return problems
 
     def look_once_more(self) -> None:
-        ends = monotonic() + (LAST_LOOK_SECONDS if self.release.alarm else 0)
+        ends = monotonic() + (LAST_LOOK_SECONDS if self.release.step_by_step else 0)
         while True:
             self.visit()
             if self.alarm_state() == "ALARM":
                 raise BrokenReleaseError(f"{self.release.alarm} is on.")
             if monotonic() >= ends:
                 return
+
+    def stop_everything(self) -> None:
+        for deployment, function in self.running.items():
+            try:
+                self.deployments.stop_deployment(deploymentId=deployment, autoRollbackEnabled=True)
+            except self.deployments.exceptions.DeploymentAlreadyCompletedException:
+                continue
+            except (BotoCoreError, ClientError) as problem:
+                print(f"{function.name} couldn't be stopped. {problem}")
 
     def bring_back(self, moving: Mapping[Function, str]) -> list[str]:
         left = dict(moving)
