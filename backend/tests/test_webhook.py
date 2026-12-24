@@ -103,6 +103,7 @@ def test_a_signed_event_is_stored_as_it_came_and_queued_for_its_customer(
     [row] = webhook.stored()
     assert row["body"] == as_body(event)
     assert (row["pk"], row["type"], row["group"]) == ("EVENT#evt_1", event["type"], CUSTOMER)
+    assert (row["resource_id"], row["charge_id"], row["new_card"]) == ("sub_1", None, None)
     assert row["deliveries"] == 1
     assert webhook.queued() == [(CUSTOMER, {"event_id": "evt_1", "type": event["type"]})]
 

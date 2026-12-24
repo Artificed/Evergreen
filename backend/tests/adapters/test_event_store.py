@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from boto3.dynamodb.types import Binary
 
-from evergreen.adapters.event_store import read_stored_event
+from evergreen.adapters.event_store import read_stored_event, subject
 from evergreen.adapters.table_rows import pack
 from evergreen.domain.changes import StoredEvent
 
@@ -20,16 +20,17 @@ INVOICE = {"id": "in_1", "object": "invoice", "default_payment_method": None}
 
 def read(resource: dict[str, Any], before: dict[str, Any] | None, **more: str) -> StoredEvent:
     data = {"object": resource} | ({} if before is None else {"previous_attributes": before})
+    body = json.dumps({"id": "evt_1", "data": data})
     row = {
         "type": "customer.updated",
         "group": "cus_1",
         "created": "1766380000",
         "received_at": "2026-12-22T05:06:41.123456+00:00",
-        "body": json.dumps({"id": "evt_1", "data": data}),
         **more,
     }
-    event = read_stored_event("evt_1", row)
-    assert read_stored_event("evt_1", row | {"body": Binary(pack(row["body"]))}) == event
+    event = read_stored_event("evt_1", row | subject(body))
+    for saved_before in (body, Binary(pack(body))):
+        assert read_stored_event("evt_1", row | {"body": saved_before}) == event
     return event
 
 
