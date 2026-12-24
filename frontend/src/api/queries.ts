@@ -164,7 +164,12 @@ export function makeQueryClient(): QueryClient {
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
   });
-  window.addEventListener("storage", () => closeSessions(client));
+  window.addEventListener("storage", () => {
+    closeSessions(client);
+    if (client.getQueryData(demoQuery.queryKey) === false) {
+      client.invalidateQueries({ queryKey: demoQuery.queryKey });
+    }
+  });
   return client;
 }
 

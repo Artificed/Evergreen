@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Experiment, ExperimentKind, TimelineEntry } from "@/api/queries";
+import { demoVisit } from "@/api/visit";
 import { goTo, reload } from "@/lib/leave";
 import type { PlanName } from "@/plans/plans";
 import { button, heading, link } from "@/testing/find";
@@ -16,6 +17,7 @@ import {
   onTrial,
   RENEWS,
   TODAY,
+  TOMORROW,
 } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
 import { device } from "@/testing/setup";
@@ -72,6 +74,17 @@ describe("the start page", () => {
     const { user } = openPage("/");
     await user.click(await screen.findByRole("link", { name: "Back to your demo" }));
     expect(await heading("You're on the Free plan")).toBeVisible();
+  });
+
+  it("offers the way back to a demo that another tab started", async () => {
+    const { api, user } = openPage("/account", { signedIn: false });
+    expect(await heading("There's no demo account here")).toBeVisible();
+    await user.click(await link("Evergreen"));
+    expect(await button("Try the demo")).toBeVisible();
+    api.signedIn = true;
+    demoVisit.remember(TOMORROW);
+    fireEvent(window, new StorageEvent("storage"));
+    expect(await link("Back to your demo")).toBeVisible();
   });
 
   it("says when all demo accounts are taken", async () => {
