@@ -96,7 +96,7 @@ run "every_environment_only_reaches_its_own_resources" {
           data.aws_iam_policy_document.environment_boundary[environment].statement,
         ) : statement.sid
         if anytrue([
-          for action in statement.actions : can(regex("^(cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|logs|pricingplanmanager|scheduler|sqs|ssm|states|wafv2):", action))
+          for action in statement.actions : can(regex("^(apigateway|cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|logs|pricingplanmanager|scheduler|sqs|ssm|states|wafv2):", action))
           ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
@@ -657,16 +657,16 @@ run "apis_are_separated_by_their_tag" {
       for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
         for statement in policy.statement : [
           for condition in statement.condition :
-          "${statement.effect} ${one(statement.actions)} ${condition.test} ${condition.variable} ${one(condition.values)}"
-          if condition.test == "StringNotLike"
-        ] if statement.sid == "DenyOtherEnvironments"
+          "${statement.sid} ${condition.test} ${condition.variable} ${one(condition.values)}"
+        ] if anytrue([for action in statement.actions : startswith(action, "apigateway:")])
       ])
       } == {
-      preview    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment pr-*"]
-      staging    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment staging"]
-      production = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment production"]
+      for environment, tag in { preview = "pr-*", staging = "staging", production = "production" } : environment => [
+        "CreateHttpApis StringLike aws:RequestTag/Environment ${tag}",
+        "ManageHttpApis StringLike aws:ResourceTag/Environment ${tag}",
+      ]
     }
-    error_message = "Every deploy role has to deny changes to the APIs of other environments."
+    error_message = "A deploy role can only create and change APIs with the tag of its environment."
   }
 }
 
