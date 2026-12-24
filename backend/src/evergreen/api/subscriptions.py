@@ -2,8 +2,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from evergreen.adapters.change_table import ChangeTable
-from evergreen.adapters.stripe_pages import StripePages
-from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
+from evergreen.adapters.stripe_subscriptions import StripePages, StripeSubscriptions
 from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import (

@@ -23,8 +23,7 @@ from evergreen.adapters.stripe_cards import StripeCards
 from evergreen.adapters.stripe_client import KeyNotSavedYetError, saved_key
 from evergreen.adapters.stripe_clocks import StripeClocks
 from evergreen.adapters.stripe_customers import StripeDemoCustomers
-from evergreen.adapters.stripe_pages import StripePages
-from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
+from evergreen.adapters.stripe_subscriptions import StripePages, StripeSubscriptions
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
