@@ -3,18 +3,18 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
+from evergreen.adapters.model_budget import ModelBudget
+from evergreen.adapters.question_table import QuestionTable
 from evergreen.assistant.answering import Outcome, answer
 from evergreen.assistant.conversation import Model
 from evergreen.assistant.prompt import VERSION
 from evergreen.clock import Clock
 from evergreen.domain.changes import AlreadyDoneError, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
-from evergreen.domain.facts import Account
 from evergreen.domain.questions import ATTACK_CHECK_COSTS, Question, QuestionState
 from evergreen.domain.records import Record, read_question
 from evergreen.domain.refunds import Refund
 from evergreen.own_events import Outcome as Saving
-from evergreen.own_events import Store as OwnEvents
 from evergreen.own_events import save_own_event
 
 
@@ -40,24 +40,8 @@ class Result:
     details: Record = field(default_factory=dict)
 
 
-class Store(Protocol):
-    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
-    def question(self, customer_id: str, question_id: str) -> Record | None: ...
-    def earlier_questions(self, customer_id: str) -> list[Question]: ...
-    def about(self, customer: Customer, now: datetime) -> Account: ...
-    def save_answer(self, customer: Customer, question: Question, details: Record) -> None: ...
-    def close(self, customer: Customer, question: Question) -> bool: ...
-    def with_refund(
-        self, customer: Customer, question: Question, details: Record, refund: Refund
-    ) -> OwnEvents: ...
-
-
 class Attacks(Protocol):
     def finds_attack(self, text: str) -> bool: ...
-
-
-class Budget(Protocol):
-    def settle(self, asked_at: datetime, spent: int) -> float: ...
 
 
 def details_of(outcome: Outcome) -> Record:
@@ -74,11 +58,11 @@ def details_of(outcome: Outcome) -> Record:
 
 @dataclass(frozen=True, slots=True)
 class Assistant:
-    store: Store
+    store: QuestionTable
     attacks: Attacks
     model: Model
     model_name: str
-    budget: Budget
+    budget: ModelBudget
     clock: Clock
 
     def respond(self, customer_id: str, question_id: str) -> Result:
