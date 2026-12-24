@@ -388,6 +388,45 @@ run "every_trigger_uses_the_alias" {
   }
 }
 
+run "a_failed_message_is_tried_again" {
+  command = apply
+
+  assert {
+    condition     = aws_lambda_event_source_mapping.events.function_response_types == toset(["ReportBatchItemFailures"])
+    error_message = "Without ReportBatchItemFailures, Lambda deletes the events that the processor couldn't apply."
+  }
+
+  assert {
+    condition     = aws_lambda_event_source_mapping.messages.function_response_types == toset(["ReportBatchItemFailures"])
+    error_message = "Without ReportBatchItemFailures, Lambda skips the messages that the publisher couldn't send."
+  }
+}
+
+run "the_publisher_only_gets_messages" {
+  command = apply
+
+  assert {
+    condition = jsondecode(one(one(aws_lambda_event_source_mapping.messages.filter_criteria).filter).pattern) == {
+      dynamodb = { NewImage = { pk = { S = [{ prefix = "OUTBOX#" }] } } }
+    }
+    error_message = "The publisher can't read any other row of the table."
+  }
+}
+
+run "messages_stay_hidden_while_a_function_works_on_them" {
+  command = apply
+
+  assert {
+    condition     = module.events.visibility_timeout_seconds >= 6 * local.processor_timeout_seconds
+    error_message = "AWS asks for six times the timeout of the function, so that Lambda can start it again after throttling."
+  }
+
+  assert {
+    condition     = module.questions.visibility_timeout_seconds > local.assistant_timeout_seconds
+    error_message = "A question can't come back while the assistant is still working on it."
+  }
+}
+
 run "what_started_without_the_alias_can_still_finish" {
   command = apply
 
