@@ -283,4 +283,6 @@ aws dynamodb wait table-exists --table-name evergreen-staging-app
 aws dynamodb update-table --table-name evergreen-staging-app --deletion-protection-enabled
 ```
 
-Then run the job in GitHub again that deployed the newest release. It turns on what a restored table doesn't have, like its stream and its backups, and it starts the processor again. Start `reconciler` by hand after that, and send back [the events that have failed](#events-dead-letters).
+Then run the job in GitHub again that deployed the newest release. It turns on what a restored table doesn't have, like its stream and its backups, and it starts the processor again. Start `reconciler` by hand after that, and send back [the events that have failed](#events-dead-letters). One that fails again with `MissingEventError` came in during the last seconds before the table was deleted. The backup doesn't have it, and `reconciler` has already corrected its customer, so delete its message.
+
+It also works without a backup. Turn the processor off, run the job and start `reconciler`. The job makes an empty table, and `reconciler` fills it with every customer who has a subscription at Stripe. The timeline, the emails, the questions and the refunds are gone then, and so are the accounts without a subscription.
