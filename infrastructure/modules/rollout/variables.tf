@@ -23,7 +23,7 @@ variable "release" {
   type        = string
 }
 
-variable "step_by_step" {
+variable "canary" {
   description = "Whether a release gets 10% of the traffic for 5 minutes before it gets the rest."
   type        = bool
 }

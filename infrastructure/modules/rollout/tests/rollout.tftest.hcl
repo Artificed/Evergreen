@@ -13,14 +13,14 @@ mock_provider "aws" {
 }
 
 variables {
-  account_id   = "123456789012"
-  name         = "evergreen-test-rollout"
-  boundary     = "evergreen-boundary-test"
-  functions    = { api = "evergreen-test-api", webhook = "evergreen-test-webhook" }
-  release      = "abc123"
-  step_by_step = true
-  namespace    = "Evergreen/test"
-  runbook_url  = "https://example.com/runbook"
+  account_id  = "123456789012"
+  name        = "evergreen-test-rollout"
+  boundary    = "evergreen-boundary-test"
+  functions   = { api = "evergreen-test-api", webhook = "evergreen-test-webhook" }
+  release     = "abc123"
+  canary      = true
+  namespace   = "Evergreen/test"
+  runbook_url = "https://example.com/runbook"
 }
 
 run "an_alarm_rolls_back_every_function" {
@@ -68,7 +68,7 @@ run "previews_have_no_alarm" {
   command = apply
 
   variables {
-    step_by_step = false
+    canary = false
   }
 
   assert {

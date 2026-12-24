@@ -21,12 +21,12 @@ locals {
 module "rollout" {
   source = "../rollout"
 
-  account_id   = var.account_id
-  name         = "${local.name}-rollout"
-  boundary     = local.boundary
-  functions    = { for group, function in local.functions : group => function.name }
-  release      = var.release
-  step_by_step = !local.is_preview
-  namespace    = local.own_metrics
-  runbook_url  = "${local.runbook}#rollout"
+  account_id  = var.account_id
+  name        = "${local.name}-rollout"
+  boundary    = local.boundary
+  functions   = { for group, function in local.functions : group => function.name }
+  release     = var.release
+  canary      = !local.is_preview
+  namespace   = local.own_metrics
+  runbook_url = "${local.runbook}#rollout"
 }
