@@ -17,7 +17,7 @@ const account = useAccount();
   >
     <div class="grid min-w-0 content-start gap-14">
       <section v-if="account.me.plan === 'free'">
-        <h2 class="text-section">Pick a plan</h2>
+        <h2 id="plans" class="text-section" tabindex="-1">Pick a plan</h2>
         <PlanList :me="account.me" class="mt-4" @news="account.waitFor" />
       </section>
       <section>

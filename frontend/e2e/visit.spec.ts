@@ -46,6 +46,10 @@ test.describe("a first visit", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Try the demo" }).click();
     await expect(mainHeading(page)).toHaveText("You're on the Free plan");
+    await page.getByRole("link", { name: "Pick a plan" }).click();
+    const plans = page.getByRole("heading", { name: "Pick a plan" });
+    await expect(plans).toBeFocused();
+    await expect(plans).toBeInViewport();
     await page.getByRole("button", { name: "Try 7 days for free" }).click();
     await page.getByRole("link", { name: "Pay" }).click();
     await expect(page.getByText("Stripe is confirming your payment…")).toBeVisible();

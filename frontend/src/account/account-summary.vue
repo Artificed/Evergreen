@@ -30,11 +30,8 @@ const summary = computed(() => (isPlanPage.value ? describePlanPage(me) : descri
     <RouterLink v-if="isPlanPage" :class="buttonStyle({ look: 'plain' })" to="/account">
       Back to your account
     </RouterLink>
-    <RouterLink
-      v-else-if="me.plan !== 'free' && !me.banner"
-      :class="buttonStyle({ look: 'plain' })"
-      to="/account/plan"
-    >
+    <a v-else-if="me.plan === 'free'" :class="buttonStyle()" href="#plans">Pick a plan</a>
+    <RouterLink v-else-if="!me.banner" :class="buttonStyle({ look: 'plain' })" to="/account/plan">
       Change plan
     </RouterLink>
   </PageTitle>

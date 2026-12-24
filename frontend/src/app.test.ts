@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Experiment, ExperimentKind, TimelineEntry } from "@/api/queries";
 import { goTo } from "@/lib/leave";
-import { button, heading } from "@/testing/find";
+import { button, heading, link } from "@/testing/find";
 import {
   isLate,
   isReadOnly,
@@ -109,6 +109,15 @@ describe("the account", () => {
     ).toHaveAttribute("href", "https://invoice.stripe.com/i/test");
     expect(screen.getByText("Needs Team")).toBeVisible();
     expect(screen.queryByRole("link", { name: "Change plan" })).not.toBeInTheDocument();
+  });
+
+  it("leads to the plans until there is one", async () => {
+    const { look } = openPage("/account");
+    expect(await link("Pick a plan")).toHaveAttribute("href", "#plans");
+    expect(screen.getByRole("heading", { name: "Pick a plan" })).toHaveAttribute("id", "plans");
+    await look({ me: onPro() });
+    expect(await link("Change plan")).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Pick a plan" })).not.toBeInTheDocument();
   });
 
   it("says which payments went back to the card", async () => {
