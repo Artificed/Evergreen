@@ -11,15 +11,13 @@ from mangum.types import LambdaContext, LambdaEvent
 from evergreen.adapters.aws import FAIL_FAST, read_secret
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
-from evergreen.adapters.dead_letters import DeadLetterQueue
 from evergreen.adapters.demo_table import DemoLimits, DemoTable
 from evergreen.adapters.health_table import HealthTable
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.login_page import LoginPage
 from evergreen.adapters.model_budget import ModelBudget
-from evergreen.adapters.question_queue import QuestionQueue
 from evergreen.adapters.question_table import QuestionTable
-from evergreen.adapters.sqs import SqsEventQueue
+from evergreen.adapters.sqs import DeadLetterQueue, QuestionQueue, SqsEventQueue
 from evergreen.adapters.step_functions import LatePayments
 from evergreen.adapters.stripe_api import KeyNotSavedYetError
 from evergreen.adapters.stripe_cards import StripeCards

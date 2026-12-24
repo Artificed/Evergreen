@@ -8,7 +8,7 @@ from lambda_tools import take
 from moto import mock_aws
 from move_tasks import MoveTasks
 
-from evergreen.adapters.dead_letters import DeadLetterQueue
+from evergreen.adapters.sqs import DeadLetterQueue
 from evergreen.domain.dead_letters import AlreadyMovingError, MoveStatus
 
 

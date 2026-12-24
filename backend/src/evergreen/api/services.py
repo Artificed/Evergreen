@@ -5,11 +5,11 @@ from typing import Annotated
 from fastapi import Depends, Header, Request
 
 from evergreen.adapters.cognito_users import CognitoUsers
-from evergreen.adapters.dead_letters import DeadLetterQueue
 from evergreen.adapters.health_table import HealthTable
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.login_page import LoginPage
 from evergreen.adapters.question_table import QuestionTable
+from evergreen.adapters.sqs import DeadLetterQueue
 from evergreen.adapters.step_functions import LatePayments
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.auth import Guest

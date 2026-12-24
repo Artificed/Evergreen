@@ -3,9 +3,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from evergreen.adapters.dead_letters import DeadLetterQueue
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.question_table import QuestionTable
+from evergreen.adapters.sqs import DeadLetterQueue
 from evergreen.domain.customers import Customer, ExpiredCustomerError
 from evergreen.domain.dead_letters import QueueState
 from evergreen.domain.records import Page, Record

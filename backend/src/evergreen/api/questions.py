@@ -4,8 +4,8 @@ from datetime import datetime
 from uuid import uuid7
 
 from evergreen.adapters.model_budget import ModelBudget
-from evergreen.adapters.question_queue import QuestionQueue
 from evergreen.adapters.question_table import QuestionTable
+from evergreen.adapters.sqs import QuestionQueue
 from evergreen.clock import Clock
 from evergreen.domain.changes import OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
