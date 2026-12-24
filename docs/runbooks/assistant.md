@@ -1,8 +1,12 @@
 # The assistant doesn't answer
 
-The alarm `evergreen-<environment>-questions-dead-letters` goes off when the function `assistant` has crashed 3 times with the same question. When the model at Amazon Bedrock is down, the function doesn't crash and no alarm goes off. The customer reads that the assistant couldn't answer and can send the question to a person.
+| Alarm | What it means |
+| --- | --- |
+| `evergreen-<environment>-assistant-failures` | 3 questions within an hour got no answer, for example because the model at Amazon Bedrock is down |
+| `evergreen-<environment>-assistant-budget` | The assistant has used 80% of the money for one day |
+| `evergreen-<environment>-questions-dead-letters` | The function `assistant` has crashed 3 times with the same question |
 
-The billing works without the assistant in both cases, because questions have [their own queue and function](../adr/0056-questions-have-a-queue-of-their-own.md). Questions that customers send to a person are on the operator page of the environment, at `/operator`.
+A customer without an answer reads that the assistant couldn't answer, and can send the question to a person. The billing works without the assistant, because questions have [their own queue and function](../adr/0056-questions-have-a-queue-of-their-own.md). Questions that customers send to a person are on the operator page of the environment, at `/operator`.
 
 ## 1. Find out why
 
@@ -32,7 +36,13 @@ filter message = "Handled a question"
 
 When there are no lines like this, search for errors with `filter level = "ERROR"`. A question that crashed the function has its ID in `question_id`.
 
-When customers read that the budget of the day is used up, nothing is broken. It's [$0.20 for everybody together](../adr/0061-the-money-for-an-answer-is-set-aside-first.md), and the next day starts at midnight UTC.
+When the money for the day is used up, nothing is broken. It's [$0.20 for everybody together](../adr/0061-the-money-for-an-answer-is-set-aside-first.md), and the next day starts at midnight UTC. This shows who used it:
+
+```text
+filter message = "Handled a question"
+| stats sum(micro_dollars) / 1000000 as dollars, count() as questions by customer
+| sort dollars desc
+```
 
 ## 2. When Bedrock is down
 
