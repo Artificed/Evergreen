@@ -18,13 +18,10 @@ from evergreen.clock import now
 from evergreen.domain.events import HANDLED_EVENTS
 from evergreen.entry import entry
 from evergreen.log import logger
-from evergreen.webhook.receive import EventQueue, EventStore, receive
 
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
-store: EventStore = DynamoEventStore(
-    boto3.client("dynamodb", config=PATIENT), os.environ["TABLE_NAME"]
-)
-queue: EventQueue = SqsEventQueue(boto3.client("sqs", config=PATIENT), os.environ["QUEUE_URL"])
+store = DynamoEventStore(boto3.client("dynamodb", config=PATIENT), os.environ["TABLE_NAME"])
+queue = SqsEventQueue(boto3.client("sqs", config=PATIENT), os.environ["QUEUE_URL"])
 
 
 def raw_body(request: APIGatewayProxyEventV2) -> bytes:
@@ -51,7 +48,8 @@ def handle(request: APIGatewayProxyEventV2) -> dict[str, Any]:
     if event.api_version != API_VERSION:
         logger.warning("The event has another API version", extra={"version": event.api_version})
 
-    deliveries = receive(event, store, queue, now())
+    deliveries = store.save(event, now())
+    queue.send(event)
     logger.info("Stored and queued an event", extra={"deliveries": deliveries})
     return answer(HTTPStatus.OK, "Received")
 
