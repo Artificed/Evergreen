@@ -34,7 +34,6 @@ variables {
   environment_type   = "preview"
   artifacts          = "./tests/fixtures"
   release            = "abc123"
-  page_url           = "https://evergreen.example.com"
   log_retention_days = 3
 }
 

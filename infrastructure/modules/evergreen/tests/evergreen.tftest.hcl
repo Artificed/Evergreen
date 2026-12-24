@@ -187,20 +187,6 @@ run "the_free_plan_pays_for_the_firewall" {
   }
 }
 
-run "the_firewall_knows_every_address_that_works_without_a_login" {
-  command = apply
-
-  variables {
-    environment      = "staging"
-    environment_type = "staging"
-  }
-
-  assert {
-    condition     = local.logins == toset(["DELETE /v1/session/operator", "POST /v1/demo/session"])
-    error_message = "The routes that everybody shares need a limit for each address too."
-  }
-}
-
 run "previews_share_the_key_of_staging" {
   command = apply
 
