@@ -8,10 +8,12 @@ import WarningList from "@/health/warning-list.vue";
 import { useNow } from "@/lib/use-now";
 import BackLink from "@/operator/back-link.vue";
 import LoadedPage from "@/ui/loaded-page.vue";
-import type { PageNames } from "@/ui/page-names";
 import PageTitle from "@/ui/page-title.vue";
 
-const { names } = defineProps<{ names: PageNames }>();
+const NAMES = {
+  loading: "Loading the health of the site",
+  trouble: "The health of the site couldn't be loaded",
+};
 
 const { state: health } = useQuery(healthQuery);
 const now = useNow();
@@ -20,7 +22,7 @@ const now = useNow();
 <template>
   <LoadedPage
     v-slot="{ data: { alarms, checked_at, comparison, objectives } }"
-    :names="names"
+    :names="NAMES"
     :query="health"
   >
     <main class="page-width pb-24">

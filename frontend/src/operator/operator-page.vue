@@ -4,13 +4,6 @@ import { useRoute } from "vue-router";
 import FailedLogin from "@/operator/failed-login.vue";
 import FinishLogin from "@/operator/finish-login.vue";
 import OperatorGate from "@/operator/operator-gate.vue";
-import OperatorOverview from "@/operator/operator-overview.vue";
-import type { PageNames } from "@/ui/page-names";
-
-const NAMES: PageNames = {
-  loading: "Loading the operator page",
-  trouble: "The operator page couldn't be loaded",
-};
 
 const route = useRoute();
 
@@ -31,5 +24,5 @@ const cameBack = computed(() => {
     :code="cameBack.code"
     :state="cameBack.state"
   />
-  <OperatorGate v-else :names="NAMES"><OperatorOverview :names="NAMES" /></OperatorGate>
+  <OperatorGate v-else />
 </template>

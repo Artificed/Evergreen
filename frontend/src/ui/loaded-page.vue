@@ -4,10 +4,12 @@ import type { PolledQuery } from "@/api/queries";
 import ActionButton from "@/ui/action-button.vue";
 import ConnectionNotice from "@/ui/connection-notice.vue";
 import MessagePage from "@/ui/message-page.vue";
-import type { PageNames } from "@/ui/page-names";
 import { useTrouble } from "@/ui/use-trouble";
 
-const { names, query } = defineProps<{ names: PageNames; query: PolledQuery<Data> }>();
+const { names, query } = defineProps<{
+  names: { loading: string; trouble: string; hasChart?: boolean };
+  query: PolledQuery<Data>;
+}>();
 defineSlots<{ default: (loaded: { data: Data }) => unknown }>();
 
 const trouble = useTrouble(() => query);

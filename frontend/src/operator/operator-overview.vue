@@ -10,11 +10,13 @@ import RequestList from "@/operator/request-list.vue";
 import StuckEvents from "@/operator/stuck-events.vue";
 import { buttonStyle } from "@/ui/button-style";
 import LoadedPage from "@/ui/loaded-page.vue";
-import type { PageNames } from "@/ui/page-names";
 import PageTitle from "@/ui/page-title.vue";
 import ShowMore from "@/ui/show-more.vue";
 
-const { names } = defineProps<{ names: PageNames }>();
+const NAMES = {
+  loading: "Loading the operator page",
+  trouble: "The operator page couldn't be loaded",
+};
 
 const { state: failedEvents } = useInfiniteQuery(failedEventsQuery);
 
@@ -30,7 +32,7 @@ const isVisitor = computed(() => stuck.value.queue === null);
 </script>
 
 <template>
-  <LoadedPage :names="names" :query="failedEvents">
+  <LoadedPage :names="NAMES" :query="failedEvents">
     <main class="page-width pb-24">
       <PageTitle v-bind="describeStuck(stuck)" tab="Operator page">
         <RouterLink :class="buttonStyle({ look: 'plain' })" to="/operator/health">
