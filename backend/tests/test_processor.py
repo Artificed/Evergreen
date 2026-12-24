@@ -35,7 +35,7 @@ from evergreen.time_left import OutOfTimeError
 
 KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/processor-key"
-MOST_TRIES = 8
+MAX_TRIES = 8
 
 
 def create_queue(name: str, **attributes: str) -> str:
@@ -117,14 +117,14 @@ def save_key(key: str) -> None:
 def dead(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     monkeypatch.setenv("TABLE_NAME", TABLE)
     monkeypatch.setenv("STRIPE_KEY_PARAMETER", KEY_NAME)
-    monkeypatch.setenv("MOST_TRIES", str(MOST_TRIES))
+    monkeypatch.setenv("MAX_TRIES", str(MAX_TRIES))
     with mock_aws():
         create_table()
         save_key(KEY)
         dead = create_queue("dead")
         arn = boto3.client("sqs").get_queue_attributes(QueueUrl=dead, AttributeNames=["QueueArn"])
         redrive = {
-            "maxReceiveCount": MOST_TRIES,
+            "maxReceiveCount": MAX_TRIES,
             "deadLetterTargetArn": arn["Attributes"]["QueueArn"],
         }
         queue = create_queue("events", RedrivePolicy=json.dumps(redrive))
@@ -219,18 +219,18 @@ def test_an_event_waits_until_stripe_is_back(
     [message] = take(processor.queue)
     with monkeypatch.context() as patch:
         patch.setattr(processor.module, "billing", Down())
-        for tries in range(1, MOST_TRIES):
+        for tries in range(1, MAX_TRIES):
             message["Attributes"]["ApproximateReceiveCount"] = str(tries)
             answer = processor.module.handler(from_queue([message]), context())
             assert answer == {"batchItemFailures": [{"itemIdentifier": message["MessageId"]}]}
-    message["Attributes"]["ApproximateReceiveCount"] = str(MOST_TRIES)
+    message["Attributes"]["ApproximateReceiveCount"] = str(MAX_TRIES)
 
     assert processor.module.handler(from_queue([message]), context()) == {"batchItemFailures": []}
 
     assert processor.customer.version == 1
     assert take(processor.dead) == []
     assert "listed_in" not in row_of(event)
-    assert [line["level"] for line in processor.log] == ["WARNING"] * (MOST_TRIES - 1) + ["INFO"]
+    assert [line["level"] for line in processor.log] == ["WARNING"] * (MAX_TRIES - 1) + ["INFO"]
 
 
 def test_events_that_waited_too_long_finish_after_they_are_sent_back(
@@ -373,12 +373,12 @@ def refused_by_aws(retries: int) -> ClientError:
 @pytest.mark.parametrize(
     ("error", "tries"),
     [
-        (StripeDownError(), MOST_TRIES),
-        (StripeBusyError(), MOST_TRIES),
-        (OldVersionError(), MOST_TRIES),
-        (EndpointConnectionError(endpoint_url="https://dynamodb"), MOST_TRIES),
-        (ReadTimeoutError(endpoint_url="https://dynamodb"), MOST_TRIES),
-        (refused_by_aws(retries=1), MOST_TRIES),
+        (StripeDownError(), MAX_TRIES),
+        (StripeBusyError(), MAX_TRIES),
+        (OldVersionError(), MAX_TRIES),
+        (EndpointConnectionError(endpoint_url="https://dynamodb"), MAX_TRIES),
+        (ReadTimeoutError(endpoint_url="https://dynamodb"), MAX_TRIES),
+        (refused_by_aws(retries=1), MAX_TRIES),
         (refused_by_aws(retries=0), 5),
         (StripeFailedError(), 5),
         (MissingEventError(), 5),
@@ -389,7 +389,7 @@ def refused_by_aws(retries: int) -> ClientError:
 def test_only_errors_that_pass_by_themselves_get_many_tries(
     processor: Processor, error: Exception, tries: int
 ) -> None:
-    assert processor.module.most_tries(error) == tries
+    assert processor.module.max_tries(error) == tries
 
 
 def row_of(event: StoredEvent) -> dict[str, Any]:
@@ -567,11 +567,11 @@ def test_a_crash_on_purpose_takes_one_more_try(processor: Processor) -> None:
 def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processor) -> None:
     processor.send(processor.stripe.events[0])
 
-    assert processor.run(lambda: context(seconds_left=14)) == MOST_TRIES
+    assert processor.run(lambda: context(seconds_left=14)) == MAX_TRIES
 
     assert processor.customer.version == 0
     assert {line["exception_name"] for line in processor.log} == {"OutOfTimeError"}
-    assert [line["level"] for line in processor.log] == ["WARNING"] * (MOST_TRIES - 1) + ["ERROR"]
+    assert [line["level"] for line in processor.log] == ["WARNING"] * (MAX_TRIES - 1) + ["ERROR"]
 
 
 @pytest.mark.parametrize("seconds", [0.2, 3.7, 4, 6.9])

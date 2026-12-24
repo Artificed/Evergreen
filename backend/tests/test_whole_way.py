@@ -91,7 +91,7 @@ def way(monkeypatch: pytest.MonkeyPatch) -> Iterator[Way]:
             "DEAD_LETTERS_URL": queue.replace("events", "events-dead-letters"),
             "EVENT_BUS_NAME": BUS,
             "LATE_PAYMENTS_ARN": "arn:aws:states:us-east-1:123456789012:stateMachine:late",
-            "MOST_TRIES": "3",
+            "MAX_TRIES": "3",
             "QUEUE_URL": queue,
             "STRIPE_KEY_PARAMETER": "/processor-key",
             "STRIPE_WEBHOOK_SECRET_PARAMETER": "/webhook-secret",

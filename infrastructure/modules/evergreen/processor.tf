@@ -147,7 +147,7 @@ module "processor" {
 
   environment_variables = merge(local.fake_stripe, local.faults_settings, {
     DEAD_LETTERS_URL        = module.events.dead_letters_url
-    MOST_TRIES              = module.events.most_tries
+    MAX_TRIES               = module.events.most_tries
     POWERTOOLS_SERVICE_NAME = "processor"
     QUEUE_URL               = module.events.url
     STRIPE_KEY_PARAMETER    = local.processor_key

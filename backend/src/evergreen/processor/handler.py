@@ -35,10 +35,10 @@ from evergreen.processor.process import (
 )
 from evergreen.time_left import TimeLeft
 
-MOST_TRIES = int(os.environ["MOST_TRIES"])
-MOST_FAILURES = 5
+MAX_TRIES = int(os.environ["MAX_TRIES"])
+MAX_FAILURES = 5
 FIRST_WAIT_SECONDS = 10
-LONGEST_WAIT_SECONDS = 300
+MAX_WAIT_SECONDS = 300
 SECONDS_FOR_ONE_EVENT = 15
 
 batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
@@ -71,13 +71,13 @@ def facts(result: Result, delivery: Delivery) -> dict[str, Any]:
     return {**known, "seconds": round(waited.total_seconds(), 3)}
 
 
-def most_tries(error: Exception) -> int:
+def max_tries(error: Exception) -> int:
     passes = isinstance(error, TemporaryError | OldVersionError) or aws_is_down(error)
-    return MOST_TRIES if passes else MOST_FAILURES
+    return MAX_TRIES if passes else MAX_FAILURES
 
 
 def wait_after(tries: int, record: SQSRecord) -> None:
-    seconds = min(FIRST_WAIT_SECONDS * 2 ** (tries - 1), LONGEST_WAIT_SECONDS)
+    seconds = min(FIRST_WAIT_SECONDS * 2 ** (tries - 1), MAX_WAIT_SECONDS)
     try:
         queue.hide_for(seconds, record.receipt_handle)
     except BotoCoreError, ClientError:
@@ -119,7 +119,7 @@ def handle(record: SQSRecord) -> None:
             wait_after(delivery.tries, record)
             raise
         except Exception as error:
-            given_up = delivery.tries >= most_tries(error)
+            given_up = delivery.tries >= max_tries(error)
             log_failure("Could not apply an event", error, for_good=given_up, given_up=given_up)
             if given_up:
                 give_up(record, delivery.tries, error)
