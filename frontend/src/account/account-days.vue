@@ -10,9 +10,9 @@ import { useLastLoaded } from "@/api/use-last-loaded";
 import FloatingChat from "@/assistant/floating-chat.vue";
 import { layOutDays, toDay } from "@/chart/days";
 import StepChart from "@/chart/step-chart.vue";
+import TimeMachine from "@/demo/time-machine.vue";
 import { formatLongDay } from "@/lib/format";
 import TestCard from "@/plans/test-card.vue";
-import TimeMachine from "@/time/time-machine.vue";
 import { inOrder } from "@/timeline/happenings";
 
 const { me } = defineProps<{ me: Me }>();

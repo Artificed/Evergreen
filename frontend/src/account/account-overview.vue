@@ -3,7 +3,7 @@ import { useAccount } from "@/account/account-context";
 import EmailInbox from "@/account/email-inbox.vue";
 import FeatureList from "@/account/feature-list.vue";
 import InvoiceList from "@/account/invoice-list.vue";
-import BreakIt from "@/experiments/break-it.vue";
+import BreakIt from "@/demo/break-it.vue";
 import PlanList from "@/plans/plan-list.vue";
 import EventLedger from "@/timeline/event-ledger.vue";
 import LoadedSection from "@/ui/loaded-section.vue";

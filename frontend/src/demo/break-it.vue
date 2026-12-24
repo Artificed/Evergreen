@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { type ExperimentKind, isRunning, type Me, useExperiment } from "@/api/queries";
-import { describeExperiment } from "@/experiments/describe-experiment";
+import { describeExperiment } from "@/demo/describe-experiment";
 import ActionButton from "@/ui/action-button.vue";
 import ErrorText from "@/ui/error-text.vue";
 

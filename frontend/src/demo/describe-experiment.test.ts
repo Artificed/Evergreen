@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeExperiment } from "@/experiments/describe-experiment";
+import { describeExperiment } from "@/demo/describe-experiment";
 import { makeExperiment } from "@/testing/fixtures";
 
 const at = (seconds: number) => new Date(Date.UTC(2026, 11, 23, 9, 0, seconds)).toISOString();
