@@ -6,8 +6,8 @@ import { monthlyPrice, type PlanName, planOf } from "@/plans/plans";
 import { isOwnStep } from "@/timeline/describe-entry";
 import type { Happening } from "@/timeline/happenings";
 
-const DAY = 86_400_000;
-const DEMO_LASTS = DAY;
+const DAY_MS = 86_400_000;
+const DEMO_MS = DAY_MS;
 const DAYS_BEFORE = 45;
 const DAYS_AFTER = 80;
 
@@ -27,11 +27,11 @@ const FREE: Access = { level: "free", note: null, late: false };
 const READ_ONLY: Access = { level: "read_only", note: "Read only", late: true };
 const TONES: readonly Tone[] = ["bad", "good", "quiet"];
 
-export const toDay = (moment: Moment) => Math.floor(+new Date(moment) / DAY);
+export const toDay = (moment: Moment) => Math.floor(+new Date(moment) / DAY_MS);
 
-export const toDate = (day: number) => new Date(day * DAY);
+export const toDate = (day: number) => new Date(day * DAY_MS);
 
-const endOf = (day: number) => (day + 1) * DAY - 1;
+const endOf = (day: number) => (day + 1) * DAY_MS - 1;
 
 const isPast = (moment: string | null, now: number) => moment !== null && now >= Date.parse(moment);
 
@@ -130,7 +130,7 @@ function placeMarks(
 
 export function layOutDays(me: Me, happenings: readonly Happening[]): Days {
   const today = toDay(me.now);
-  const created = me.expires_at ? +new Date(me.expires_at) - DEMO_LASTS : +new Date(me.now);
+  const created = me.expires_at ? +new Date(me.expires_at) - DEMO_MS : +new Date(me.now);
   const start = Math.min(today, toDay(created), toDay(happenings.at(-1)?.at ?? me.now));
   const first = start - DAYS_BEFORE;
   const last = today + DAYS_AFTER;

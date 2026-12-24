@@ -14,7 +14,7 @@ const { customerId, onlyMe, refund } = defineProps<{
 }>();
 const emit = defineEmits<{ done: [text: string] }>();
 
-const MOST_CHARACTERS = 300;
+const MAX_LENGTH = 300;
 
 const id = useId();
 const note = ref("");
@@ -47,7 +47,7 @@ function decide(approved: boolean) {
       <input
         :id="id"
         v-model="note"
-        :maxlength="MOST_CHARACTERS"
+        :maxlength="MAX_LENGTH"
         autocomplete="off"
         class="min-h-11 w-full rounded-button border border-ink bg-paper px-3"
         type="text"

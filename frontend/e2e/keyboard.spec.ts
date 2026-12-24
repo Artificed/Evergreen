@@ -15,10 +15,10 @@ import { lateEntries, paidEntries, paidInvoices } from "../src/testing/story";
 import { chatButton, chatOn, expect, mainHeading, test } from "./test";
 
 const BUTTON_HEIGHT = 44;
-const MOST_STEPS = 30;
+const MAX_STEPS = 30;
 
 async function tabTo(page: Page, target: Locator) {
-  for (let step = 0; step < MOST_STEPS; step += 1) {
+  for (let step = 0; step < MAX_STEPS; step += 1) {
     await page.keyboard.press("Tab");
     if (await target.evaluate((element) => element === document.activeElement)) {
       return;
@@ -262,11 +262,11 @@ test("the notice about missing updates never covers what has the focus", async (
 
   const roomOfFocused = () =>
     page.locator(":focus").evaluate(
-      (element, { edge, most }) => {
+      (element, { edge, max }) => {
         const { height, top } = element.getBoundingClientRect();
-        return edge - top - Math.min(height, most);
+        return edge - top - Math.min(height, max);
       },
-      { edge, most: BUTTON_HEIGHT },
+      { edge, max: BUTTON_HEIGHT },
     );
   const last = page.locator("summary").last();
   while (!(await last.evaluate((element) => element === document.activeElement))) {

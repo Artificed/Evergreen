@@ -4,7 +4,7 @@ import type { Me } from "@/api/queries";
 
 type News = { text: string; late: string | null; isOver: (me: Me) => boolean };
 
-const PATIENCE = 30_000;
+const SLOW_AFTER_MS = 30_000;
 const STILL_OPEN =
   "The payment hasn't come in yet. If this card was declined too, try another one.";
 
@@ -46,10 +46,10 @@ export function useNews(me: () => Me) {
     (news, _, onCleanup) => {
       isSlow.value = false;
       if (news) {
-        const patience = setTimeout(() => {
+        const timer = setTimeout(() => {
           isSlow.value = true;
-        }, PATIENCE);
-        onCleanup(() => clearTimeout(patience));
+        }, SLOW_AFTER_MS);
+        onCleanup(() => clearTimeout(timer));
       }
     },
     { immediate: true },

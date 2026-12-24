@@ -9,7 +9,7 @@ import {
   formatTime,
 } from "@/lib/format";
 
-const TOO_OLD = 3_600_000;
+const STALE_AFTER_MS = 3_600_000;
 
 const dayAndTime = (moment: string) => `${formatDay(moment)} at ${formatTime(moment)}`;
 
@@ -27,7 +27,7 @@ export function describeHealth(health: SiteHealth, now: number): Summary {
       text: "The live site and the test site check themselves every 15 minutes. A preview of a change is never measured.",
     };
   }
-  if (now - Date.parse(checked_at) > TOO_OLD) {
+  if (now - Date.parse(checked_at) > STALE_AFTER_MS) {
     return {
       tone: "bad",
       title: "The last check is too old",
@@ -77,7 +77,7 @@ export function describeObjective(objective: Objective): Omit<Summary, "title"> 
 
 export type Bar = { day: string; good: number; total: number; state: "empty" | "met" | "missed" };
 
-const DAY = 86_400_000;
+const DAY_MS = 86_400_000;
 const SHOWN_DAYS = 30;
 
 const stateOf = (good: number, total: number, goal: number): Bar["state"] => {
@@ -90,7 +90,7 @@ const stateOf = (good: number, total: number, goal: number): Bar["state"] => {
 export function layOutBars({ days, goal }: Objective, until: string): Bar[] {
   const known = new Map(days.map((day) => [day.day, day]));
   return Array.from({ length: SHOWN_DAYS }, (_, index) => {
-    const moment = Date.parse(until) - (SHOWN_DAYS - 1 - index) * DAY;
+    const moment = Date.parse(until) - (SHOWN_DAYS - 1 - index) * DAY_MS;
     const day = new Date(moment).toISOString().slice(0, 10);
     const { good, total } = known.get(day) ?? { good: 0, total: 0 };
     return { day, good, total, state: stateOf(good, total, goal) };

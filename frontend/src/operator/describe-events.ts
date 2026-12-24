@@ -1,5 +1,5 @@
 import type { Summary } from "@/account/account-state";
-import { type FailedEvent, LONGEST_WAIT, type Queue, wereJustSentBack } from "@/operator/queries";
+import { type FailedEvent, MAX_WAIT_MS, type Queue, wereJustSentBack } from "@/operator/queries";
 
 export type Stuck = { events: readonly FailedEvent[]; more: boolean; queue: Queue | null };
 
@@ -55,7 +55,7 @@ export function describeQueue(
   if (wereJustSentBack(queue, now)) {
     return "Everything went back and is tried again, which can take 3 minutes.";
   }
-  return events.some(({ failed_at }) => now - Date.parse(failed_at) < LONGEST_WAIT)
+  return events.some(({ failed_at }) => now - Date.parse(failed_at) < MAX_WAIT_MS)
     ? "It can take 3 minutes until a failed event can be sent back."
     : "The dead-letter queue is empty.";
 }

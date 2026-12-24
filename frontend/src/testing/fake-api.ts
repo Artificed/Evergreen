@@ -15,7 +15,7 @@ type Tools = "answer" | "forget" | "give" | "hold" | "refuse" | "sent" | "wait";
 type State = Partial<Omit<FakeApi, Tools>>;
 type Answer = { status: number; body: unknown; changes?: State };
 
-const MOST_QUESTIONS = 10;
+const MAX_QUESTIONS = 10;
 const DEMO = "demo-token";
 const OPERATOR = "operator-token";
 const PUBLIC = /^\/v1\/(session|demo\/session)/;
@@ -132,7 +132,7 @@ export class FakeApi {
       }
       case "GET /v1/assistant/questions": {
         const { questions: items } = this;
-        return { status: 200, body: { items, left: MOST_QUESTIONS - items.length } };
+        return { status: 200, body: { items, left: MAX_QUESTIONS - items.length } };
       }
       case "GET /v1/admin/health":
         return { status: 200, body: this.health };

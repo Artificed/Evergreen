@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/vue-query";
 import { api, read, repeatable, type Schema } from "@/api/client";
-import { SOMETIMES, useAction } from "@/api/queries";
+import { SLOW_POLL_MS, useAction } from "@/api/queries";
 
 export type Question = Schema<"AssistantQuestion">;
 export type Questions = Schema<"AssistantQuestions">;
@@ -8,19 +8,19 @@ export type Refund = Schema<"RefundRequest">;
 export type Suggestion = Schema<"SuggestedChange">;
 
 const QUESTIONS = ["questions"];
-const WHILE_IT_THINKS = 1_000;
-const WHILE_A_PERSON_THINKS = 15_000;
+const ANSWER_POLL_MS = 1_000;
+const OPERATOR_POLL_MS = 15_000;
 
 export const isWaiting = ({ state }: Question) => state === "waiting";
 
-function nextLook({ items }: Questions) {
+function pollInterval({ items }: Questions) {
   if (items.some(isWaiting)) {
-    return WHILE_IT_THINKS;
+    return ANSWER_POLL_MS;
   }
   if (items.some(({ refund }) => refund?.state === "approved")) {
-    return SOMETIMES;
+    return SLOW_POLL_MS;
   }
-  return items.some(({ person }) => person && !person.answer) && WHILE_A_PERSON_THINKS;
+  return items.some(({ person }) => person && !person.answer) && OPERATOR_POLL_MS;
 }
 
 export const questionsQuery = (version: number) =>
@@ -28,7 +28,7 @@ export const questionsQuery = (version: number) =>
     queryKey: [...QUESTIONS, version],
     queryFn: () => read(api.GET("/v1/assistant/questions")),
     refetchInterval: ({ state }) =>
-      state.data && state.status !== "error" ? nextLook(state.data) : SOMETIMES,
+      state.data && state.status !== "error" ? pollInterval(state.data) : SLOW_POLL_MS,
     staleTime: Number.POSITIVE_INFINITY,
   });
 

@@ -1,22 +1,22 @@
 import { onUnmounted, ref, watch } from "vue";
 
-const SHORTEST = 700;
-const PER_DAY = 45;
-const LONGEST = 2_600;
-const ON_THE_WAY = 12_000;
-const MOST_OF_THE_WAY = 0.7;
+const MIN_DURATION_MS = 700;
+const MS_PER_DAY = 45;
+const MAX_DURATION_MS = 2_600;
+const WAITING_DURATION_MS = 12_000;
+const WAITING_PROGRESS = 0.7;
 
 export type Way = { begins: number; today: number; movingTo: number | null };
 
 const ease = (progress: number) => 1 - (1 - progress) ** 3;
 
-const wantsNoMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function glide(from: number, to: number, lasts: number, show: (day: number) => void) {
+function glide(from: number, to: number, duration: number, show: (day: number) => void) {
   let started: number | null = null;
   let frame = requestAnimationFrame(function step(time) {
     started ??= time;
-    const progress = Math.min((time - started) / lasts, 1);
+    const progress = Math.min((time - started) / duration, 1);
     show(from + (to - from) * ease(progress));
     if (progress < 1) {
       frame = requestAnimationFrame(step);
@@ -28,10 +28,10 @@ function glide(from: number, to: number, lasts: number, show: (day: number) => v
 function planGlide(from: number, today: number, movingTo: number | null) {
   if (movingTo === null) {
     const days = Math.abs(today - from);
-    return { to: today, lasts: Math.min(LONGEST, SHORTEST + days * PER_DAY) };
+    return { to: today, duration: Math.min(MAX_DURATION_MS, MIN_DURATION_MS + days * MS_PER_DAY) };
   }
-  const nearly = today + (movingTo - today) * MOST_OF_THE_WAY;
-  return { to: Math.max(from, nearly), lasts: ON_THE_WAY };
+  const nearly = today + (movingTo - today) * WAITING_PROGRESS;
+  return { to: Math.max(from, nearly), duration: WAITING_DURATION_MS };
 }
 
 export function useShownDay(way: () => Way) {
@@ -42,11 +42,11 @@ export function useShownDay(way: () => Way) {
     [() => way().today, () => way().movingTo],
     ([today, movingTo]) => {
       stop();
-      const { to, lasts } = planGlide(shown.value, today, movingTo);
-      if (wantsNoMotion()) {
+      const { to, duration } = planGlide(shown.value, today, movingTo);
+      if (prefersReducedMotion()) {
         shown.value = today;
       } else if (to !== shown.value) {
-        stop = glide(shown.value, to, lasts, (day) => {
+        stop = glide(shown.value, to, duration, (day) => {
           shown.value = day;
         });
       }

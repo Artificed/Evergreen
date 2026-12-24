@@ -53,8 +53,7 @@ export const scaleToFit = (room: number, { first, last }: Days): Scale => ({
   share: null,
 });
 
-const clamp = (value: number, least: number, most: number) =>
-  Math.max(least, Math.min(value, most));
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
 const meets = (one: Box, other: Box) =>
   one.left < other.right + BESIDE &&

@@ -13,11 +13,11 @@ import {
 import { isMissing } from "@/api/problem";
 import {
   changeSession,
+  FAST_POLL_MS,
   isBusy,
   listQuery,
-  OFTEN,
   operatorQuery,
-  SOMETIMES,
+  SLOW_POLL_MS,
   useAction,
 } from "@/api/queries";
 import { goTo } from "@/lib/leave";
@@ -30,7 +30,7 @@ export type FailedEventPage = Schema<"FailedEventPage">;
 export type WaitingRequest = Schema<"WaitingRequest">;
 export type Queue = Schema<"DeadLetters">;
 
-export const LONGEST_WAIT = 240_000;
+export const MAX_WAIT_MS = 240_000;
 const FAILED_EVENTS = ["failed-events"];
 const REQUESTS = ["requests"];
 
@@ -51,7 +51,7 @@ export const customersQuery = (search: string) =>
 
 export function wereJustSentBack(queue: Queue | null | undefined, now: number): boolean {
   const move = queue?.last_move;
-  return move ? now - Date.parse(move.started_at) < LONGEST_WAIT : false;
+  return move ? now - Date.parse(move.started_at) < MAX_WAIT_MS : false;
 }
 
 export const failedEventsQuery = infiniteQueryOptions({
@@ -60,7 +60,7 @@ export const failedEventsQuery = infiniteQueryOptions({
   queryFn: ({ pageParam: cursor }) =>
     read(admin.GET("/v1/admin/dead-letters", { params: { query: { cursor } } })),
   refetchInterval: ({ state }) =>
-    wereJustSentBack(state.data?.pages[0]?.queue, Date.now()) ? OFTEN : SOMETIMES,
+    wereJustSentBack(state.data?.pages[0]?.queue, Date.now()) ? FAST_POLL_MS : SLOW_POLL_MS,
 });
 
 export const requestsQuery = infiniteQueryOptions({
@@ -68,7 +68,7 @@ export const requestsQuery = infiniteQueryOptions({
   queryKey: REQUESTS,
   queryFn: ({ pageParam: cursor }) =>
     read(admin.GET("/v1/admin/requests", { params: { query: { cursor } } })),
-  refetchInterval: SOMETIMES,
+  refetchInterval: SLOW_POLL_MS,
 });
 
 export const customerQuery = (id: string) =>
@@ -82,7 +82,7 @@ export const customerQuery = (id: string) =>
       if (isMissing(state.error)) {
         return false;
       }
-      return state.data && isBusy(state.data.account) ? OFTEN : SOMETIMES;
+      return state.data && isBusy(state.data.account) ? FAST_POLL_MS : SLOW_POLL_MS;
     },
   });
 

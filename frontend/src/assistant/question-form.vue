@@ -10,8 +10,8 @@ const { ask, isBusy } = defineProps<{
   left: number;
 }>();
 
-const MOST_CHARACTERS = 500;
-const FEW = 5;
+const MAX_LENGTH = 500;
+const WARN_AT = 5;
 
 const id = useId();
 const field = useTemplateRef("field");
@@ -49,7 +49,7 @@ function sendWithEnter(event: KeyboardEvent) {
           :id="id"
           ref="field"
           v-model="text"
-          :maxlength="MOST_CHARACTERS"
+          :maxlength="MAX_LENGTH"
           class="field-sizing-content block max-h-48 min-h-11 w-full resize-none rounded-button border border-ink px-3 py-2"
           enterkeyhint="send"
           required
@@ -67,7 +67,7 @@ function sendWithEnter(event: KeyboardEvent) {
         Ask
       </ActionButton>
     </form>
-    <p v-if="left <= FEW" class="mt-2 text-small text-soft">
+    <p v-if="left <= WARN_AT" class="mt-2 text-small text-soft">
       This demo account can ask {{ left }} more {{ left === 1 ? "question" : "questions" }}.
     </p>
     <ErrorText :error="ask.error" />
