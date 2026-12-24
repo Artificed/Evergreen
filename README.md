@@ -47,7 +47,7 @@ A smaller app could start with the webhook, the queue, the processor and the nig
 
 ## From a webhook to the access
 
-The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. While Stripe or AWS is down, the queue retries with backoff for up to 8 hours. After 5 other errors an event goes to a dead-letter queue, and an operator can send it back from the operator page. A nightly job compares all accounts with Stripe and corrects what's different.
+The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. While Stripe or AWS is down, the queue retries with backoff for up to 8 hours. An event that keeps failing for another reason goes to a dead-letter queue, and an operator can send it back from the operator page. A nightly job compares all accounts with Stripe and corrects what's different.
 
 | Subscription | Access |
 | --- | --- |
@@ -82,6 +82,12 @@ The first two are from the live site, where two thirds of the events come from a
 
 The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 60 seconds, and 99% of access checks under 200 ms. Alarms watch the burn rate of the error budgets, and [the health page](https://d2icg8a9q5w7h4.cloudfront.net/health) shows the last 30 days.
 
+## Limits
+
+- Stripe allows [25 requests a second](https://docs.stripe.com/rate-limits) to one endpoint, and the processor asks three of them about each event. In a big burst of renewals the queue waits for Stripe long before it waits for AWS.
+- The nightly comparison takes the customers one after the other and has 10 minutes. 38 accounts on staging took 11 seconds, so thousands of customers would need several runs side by side.
+- There are no yearly plans, discounts, taxes or other currencies, and the emails aren't sent for real.
+
 ## Releases
 
 ![From a pull request to the live site](docs/images/deploys.webp)
@@ -101,7 +107,7 @@ Staging and the live site get the same files, and a deploy checks their signatur
 | `tests` | Smoke tests for a deployed site, and the load test |
 | `tools` | Shell scripts of the pipeline |
 
-[Setup](docs/setup.md) explains how to run it on another AWS account and GitHub repository, and the [runbook](docs/runbook.md) has the steps for each alarm.
+[Setup](docs/setup.md) explains how to run it on another AWS account and GitHub repository, the [runbook](docs/runbook.md) has the steps for each alarm, and [Database](docs/database.md) lists the rows of the DynamoDB table.
 
 ## Development
 
@@ -118,5 +124,3 @@ API_URL=https://d2icg8a9q5w7h4.cloudfront.net docker compose up page
 | `docker compose run --rm page-browser` | Playwright in Chromium, WebKit and Firefox |
 | `docker compose run --rm histories` | The 10,000 random subscriptions |
 | `docker compose up api` | The API's docs on http://127.0.0.1:8000/docs |
-
-Not included: yearly plans, discounts, taxes, other currencies and sending the emails for real.
