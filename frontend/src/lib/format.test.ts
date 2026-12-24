@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   formatAgo,
+  formatCount,
   formatDay,
   formatList,
   formatLongDay,
   formatMoney,
+  formatShare,
   formatShortDay,
   formatTime,
   formatTimeLeft,
@@ -44,6 +46,21 @@ describe("dates", () => {
     ["2026-12-22T11:59:50Z", "Just now"],
   ])("says how long ago %s was", (moment, text) => {
     expect(formatAgo(moment, "2026-12-22T12:00:00Z")).toBe(text);
+  });
+});
+
+describe("numbers", () => {
+  it("has a comma for every thousand", () => {
+    expect(formatCount(1_234_567)).toBe("1,234,567");
+  });
+
+  it.each([
+    [5_230, 5_230, "100%"],
+    [5_229, 5_230, "99.98%"],
+    [99_999, 100_000, "99.99%"],
+    [0, 3, "0%"],
+  ])("never says that %i of %i is better than it is", (part, whole, text) => {
+    expect(formatShare(part, whole)).toBe(text);
   });
 });
 

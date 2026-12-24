@@ -1,5 +1,6 @@
 import type { Invoice, Me, SentEmail, TimelineEntry } from "@/api/queries";
 import type { Question } from "@/assistant/queries";
+import type { SiteHealth } from "@/health/queries";
 import type {
   CustomerSummary,
   FailedEvent,
@@ -8,6 +9,7 @@ import type {
   Workflow,
 } from "@/operator/queries";
 import { CLOCK_ID, makeMe, STRIPE_ID, summaryOf, TOMORROW } from "@/testing/fixtures";
+import { UNMEASURED } from "@/testing/health";
 
 type Tools = "answer" | "forget" | "give" | "hold" | "refuse" | "sent" | "wait";
 type State = Partial<Omit<FakeApi, Tools>>;
@@ -39,6 +41,7 @@ export class FakeApi {
   workflows: Workflow[] = [];
   questions: Question[] = [];
   requests: WaitingRequest[] = [];
+  health: SiteHealth = UNMEASURED;
   signedIn = true;
   isOperator = false;
   readonly sent: { request: string; body: unknown }[] = [];
@@ -131,6 +134,8 @@ export class FakeApi {
         const { questions: items } = this;
         return { status: 200, body: { items, left: MOST_QUESTIONS - items.length } };
       }
+      case "GET /v1/admin/health":
+        return { status: 200, body: this.health };
       case "GET /v1/admin/requests":
         return page(this.requests);
       case "GET /v1/admin/dead-letters":

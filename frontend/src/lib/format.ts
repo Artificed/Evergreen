@@ -4,6 +4,7 @@ const dayAndMonth = new Intl.DateTimeFormat("en-GB", { ...UTC, day: "numeric", m
 const shortMonth = new Intl.DateTimeFormat("en-GB", { ...UTC, month: "short" });
 const clock = new Intl.DateTimeFormat("en-GB", { ...UTC, hour: "2-digit", minute: "2-digit" });
 const list = new Intl.ListFormat("en-GB");
+const count = new Intl.NumberFormat("en-US");
 
 export type Moment = Date | number | string;
 
@@ -20,6 +21,11 @@ export const formatShortDay = (moment: Moment) =>
 export const formatTime = (moment: Moment) => clock.format(toDate(moment));
 
 export const formatList = (words: readonly string[]) => list.format(words);
+
+export const formatCount = (amount: number) => count.format(amount);
+
+export const formatShare = (part: number, whole: number) =>
+  `${Math.floor((part * 10_000) / whole) / 100}%`;
 
 export function formatMoney(cents: number, currency = "usd"): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);

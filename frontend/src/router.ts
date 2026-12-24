@@ -2,6 +2,7 @@ import { createRouter, type RouterHistory } from "vue-router";
 import AccountOverview from "@/account/account-overview.vue";
 import AccountPage from "@/account/account-page.vue";
 import PlanPage from "@/account/plan-page.vue";
+import HealthPage from "@/health/health-page.vue";
 import { watchMoves } from "@/lib/use-arrival";
 import CustomerPage from "@/operator/customer-page.vue";
 import OperatorPage from "@/operator/operator-page.vue";
@@ -23,6 +24,7 @@ export function makeRouter(history: RouterHistory) {
       },
       { path: "/operator", component: OperatorPage },
       { path: "/operator/customers/:id", component: CustomerPage, props: true },
+      { path: "/operator/health", component: HealthPage },
       { path: "/:address(.*)*", component: MissingPage },
     ],
     scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
