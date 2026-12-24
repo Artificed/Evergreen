@@ -18,7 +18,7 @@ from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.reconciler.compare import Comparison, Suspect
 
-LOOKS = 3
+MAX_ROUNDS = 3
 PAUSE_SECONDS = 90
 STRIPE_READ_SECONDS = 10
 
@@ -35,10 +35,10 @@ comparison = Comparison(
 )
 
 
-def look(suspect: Suspect) -> Suspect | Difference | None:
+def check_customer(suspect: Suspect) -> Suspect | Difference | None:
     customer = {"customer_id": suspect.customer_id}
     try:
-        found = comparison.look(suspect)
+        found = comparison.check(suspect)
     except Exception:
         logger.warning("Could not compare a customer", exc_info=True, extra=customer)
         return replace(suspect, failed=True)
@@ -48,12 +48,12 @@ def look(suspect: Suspect) -> Suspect | Difference | None:
 
 
 def compare() -> Report:
-    started_at, suspects = comparison.clock(), comparison.everybody()
+    started_at, suspects = comparison.clock(), comparison.all_customers()
     compared, differences = len(suspects), []
-    for number in range(LOOKS):
+    for number in range(MAX_ROUNDS):
         if number and suspects:
             sleep(PAUSE_SECONDS)
-        found = list(map(look, suspects))
+        found = list(map(check_customer, suspects))
         differences += [each for each in found if isinstance(each, Difference)]
         suspects = [each for each in found if isinstance(each, Suspect)]
     failed = tuple(each.customer_id for each in suspects if each.failed)

@@ -40,7 +40,7 @@ class Canary:
     def check(self) -> CheckResult:
         account, token = self._log_in()
         if self.stripe_is_connected and not account.heard_from_stripe:
-            self.site.skip_a_day(token)
+            self.site.skip_day(token)
             self._wait_for(token, "Stripe's event about the skipped day", type_is(CLOCK_ARRIVED))
             self.accounts.note_stripe(account)
         seconds = self._send_an_event(account, token)
@@ -53,7 +53,7 @@ class Canary:
         now, account = self.clock(), self.accounts.last()
         if account is None or day_of(account.started_at) < day_of(now):
             return self._start(now)
-        session = self.site.come_back(account.cookies)
+        session = self.site.refresh_session(account.cookies)
         if session:
             account = replace(account, cookies=session.cookies)
             self.accounts.save(account)

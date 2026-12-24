@@ -90,7 +90,7 @@ class QuestionTable(BillingTable):
         row = self._get(f"CUSTOMER#{customer_id}", f"{REFUND}#{invoice_id}")
         return read_refund(row) if row else None
 
-    def _news(self, customer_id: str) -> Iterator[Record]:
+    def _recent_entries(self, customer_id: str) -> Iterator[Record]:
         position = None
         while True:
             page = self.newest(customer_id, "TIMELINE", MAX_TIMELINE_ENTRIES, position)
@@ -105,7 +105,7 @@ class QuestionTable(BillingTable):
             customer=customer,
             time=customer.state.time(now),
             invoices=tuple(map(read_invoice, invoices)),
-            entries=tuple(islice(self._news(customer.id), MAX_TIMELINE_ENTRIES)),
+            entries=tuple(islice(self._recent_entries(customer.id), MAX_TIMELINE_ENTRIES)),
             refunds=tuple(self.refunds(customer.id)),
         )
 

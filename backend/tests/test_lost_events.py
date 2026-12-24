@@ -55,9 +55,9 @@ def test_a_comparison_repairs_whatever_got_lost(
         table = ComparisonTable(boto3.client("dynamodb"), TABLE)
         comparison = Comparison(run.stripe, NoUnknownSubscribers(), table, run.clock)
 
-        found = comparison.look(suspect)
+        found = comparison.check(suspect)
         if isinstance(found, Suspect):
-            found = comparison.look(found)
+            found = comparison.check(found)
             assert isinstance(found, Difference)
 
         event("something was lost" if found else "nothing was lost")
@@ -66,4 +66,4 @@ def test_a_comparison_repairs_whatever_got_lost(
         assert run.store.invoice_statuses == {
             each.id: each.status.value for each in latest.invoices
         }
-        assert comparison.look(suspect) is None
+        assert comparison.check(suspect) is None

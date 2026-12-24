@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from stripe.params.checkout import SessionCreateParams, SessionCreateParamsBrandingSettings
 
 CHECKOUT_LASTS = timedelta(hours=1)
-LOOK: SessionCreateParamsBrandingSettings = {
+BRANDING: SessionCreateParamsBrandingSettings = {
     "display_name": "Evergreen",
     "font_family": "pt_serif",
     "border_style": "rounded",
@@ -178,7 +178,7 @@ class StripePages:
             "allowed_payment_method_types": ["card"],
             "wallet_options": {"link": {"display": "never"}},
             "adaptive_pricing": {"enabled": False},
-            "branding_settings": LOOK,
+            "branding_settings": BRANDING,
             "expires_at": int((now + CHECKOUT_LASTS).timestamp()),
             "success_url": f"{self._page_url}?checkout=done",
             "cancel_url": f"{self._page_url}?checkout=stopped",

@@ -126,7 +126,7 @@ def about_next_payment(account: Account, subscription: Subscription) -> Iterator
         yield f"It's paid until {ends}."
         yield f"With the credit of {dollars(credit)}, the next payment on {ends} is {dollars(due)}."
         yield f"After that payment, {dollars(left)} of the credit is left."
-        yield from about_the_last_of_it(credit, monthly, subscription)
+        yield from about_the_end_of_the_credit(credit, monthly, subscription)
     else:
         yield f"It's paid until {ends}. The next payment of {dollars(monthly)} is on {ends}."
     yield from about_a_year(credit, 12 * monthly)
@@ -134,7 +134,9 @@ def about_next_payment(account: Account, subscription: Subscription) -> Iterator
     yield f"Everything still works until {ends} then, and after that the account is on {FREE.name}."
 
 
-def about_the_last_of_it(credit: int, monthly: int, subscription: Subscription) -> Iterator[str]:
+def about_the_end_of_the_credit(
+    credit: int, monthly: int, subscription: Subscription
+) -> Iterator[str]:
     payments = ceil(credit / monthly)
     if payments > 1:
         last = day(subscription.renewal(payments - 1))

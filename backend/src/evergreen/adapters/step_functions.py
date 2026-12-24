@@ -43,7 +43,7 @@ class WaitingSteps:
     def __init__(self, client: SFNClient) -> None:
         self._client = client
 
-    def go_on(self, token: str) -> bool:
+    def resume(self, token: str) -> bool:
         closed = (
             self._client.exceptions.TaskDoesNotExist,
             self._client.exceptions.TaskTimedOut,

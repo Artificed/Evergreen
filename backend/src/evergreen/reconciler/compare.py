@@ -34,13 +34,13 @@ class Comparison:
     table: ComparisonTable
     clock: Clock
 
-    def everybody(self) -> list[Suspect]:
+    def all_customers(self) -> list[Suspect]:
         now = self.clock()
         saved = list(self.table.customer_ids(now))
         lost = self.subscribers.unknown(set(saved), now)
         return [*map(Suspect, saved), *(Suspect(each.id, each) for each in lost)]
 
-    def look(self, suspect: Suspect) -> Suspect | Difference | None:
+    def check(self, suspect: Suspect) -> Suspect | Difference | None:
         saved = self.table.saved(suspect.customer_id, suspect.lost, self.clock())
         if saved is None:
             return None

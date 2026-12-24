@@ -9,7 +9,7 @@ from evergreen.domain.late_payments import Step, Wait, is_over, late_payment
 
 @dataclass(frozen=True, slots=True)
 class Report:
-    went_on: list[Step]
+    resumed: list[Step]
     late_invoice: str | None = None
     started: bool = False
 
@@ -24,7 +24,7 @@ class Waits(Protocol):
 
 
 class Steps(Protocol):
-    def go_on(self, token: str) -> bool: ...
+    def resume(self, token: str) -> bool: ...
 
 
 class Workflow(Protocol):
@@ -39,18 +39,18 @@ class Watcher:
     workflow: Workflow
     clock: Clock
 
-    def look(self, customer_id: str) -> Report:
+    def check(self, customer_id: str) -> Report:
         waiting = self.waits.waiting(customer_id)
         now = self.clock()
         customer = self.customers.account(customer_id, now)
         over = [wait for wait in waiting if is_over(wait, customer, now)]
         for wait in over:
-            self.steps.go_on(wait.token)
+            self.steps.resume(wait.token)
             self.waits.finish(wait)
 
-        went_on = [wait.step for wait in over]
+        resumed = [wait.step for wait in over]
         late = late_payment(customer, now)
         if late is None:
-            return Report(went_on)
+            return Report(resumed)
         started = self.workflow.start(customer_id, late.invoice.id)
-        return Report(went_on, late.invoice.id, started)
+        return Report(resumed, late.invoice.id, started)

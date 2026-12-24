@@ -236,7 +236,7 @@ def test_one_search_finds_everything_about_a_customer(world: World) -> None:
         ("reminder", "waits_for_clock", None),
         ("reminder", "saved", "late_payment_paid_in_2"),
     ]
-    assert {line["event_id"] for line in log if "went_on" in line} <= {
+    assert {line["event_id"] for line in log if "resumed" in line} <= {
         event.id for event in world.stripe.events
     }
     assert "token" not in world.output.getvalue().lower()

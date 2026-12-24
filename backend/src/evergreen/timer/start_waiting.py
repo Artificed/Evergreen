@@ -24,7 +24,7 @@ class Waits(Protocol):
 
 
 class Steps(Protocol):
-    def go_on(self, token: str) -> bool: ...
+    def resume(self, token: str) -> bool: ...
 
 
 class Schedules(Protocol):
@@ -49,7 +49,7 @@ class Timer:
 
         late = still_late(wait.invoice_id, customer, now)
         if customer is None or late is None or is_over(wait, customer, now):
-            self.steps.go_on(wait.token)
+            self.steps.resume(wait.token)
             self.waits.finish(wait)
             return Outcome.OVER
         if customer.clock_id:

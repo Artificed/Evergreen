@@ -55,7 +55,7 @@ class Experiments:
         )
         self.store.save_experiment(customer, experiment)
         try:
-            self._set_off(customer, experiment, events)
+            self._trigger(customer, experiment, events)
         except Exception:
             saved = replace(customer, experiment=experiment)
             self.store.save_experiment(saved, replace(experiment, sent=0))
@@ -71,7 +71,7 @@ class Experiments:
         SystemRandom().shuffle(events)
         return events
 
-    def _set_off(self, customer: Customer, experiment: Experiment, events: list[PastEvent]) -> None:
+    def _trigger(self, customer: Customer, experiment: Experiment, events: list[PastEvent]) -> None:
         if experiment.kind is ExperimentKind.CRASH:
             self.marks.mark(customer, experiment.id)
             return

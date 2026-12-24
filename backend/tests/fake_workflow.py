@@ -29,7 +29,7 @@ class Workflows:
         execution.phase, execution.token = "waiting", f"token-{next(self.numbers)}"
         return Wait(OWNER, execution.invoice_id, execution.step, execution.token)
 
-    def go_on(self, token: str) -> bool:
+    def resume(self, token: str) -> bool:
         for execution in self.executions.values():
             if (execution.phase, execution.token) == ("waiting", token):
                 execution.phase = "email"

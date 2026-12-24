@@ -49,13 +49,13 @@ class Site:
         answer = check(self._send("POST", "/v1/demo/session"))
         return answer.json(), read_session(answer)
 
-    def come_back(self, cookies: Mapping[str, str]) -> Session | None:
+    def refresh_session(self, cookies: Mapping[str, str]) -> Session | None:
         answer = self._send("POST", "/v1/session/refresh", cookies=cookies)
         if answer.status_code == HTTPStatus.UNAUTHORIZED:
             return None
         return read_session(check(answer))
 
-    def skip_a_day(self, token: str) -> None:
+    def skip_day(self, token: str) -> None:
         answer = self._send("POST", "/v1/demo/time", headers=login(token), body={"skip": "day"})
         if answer.status_code != HTTPStatus.CONFLICT:
             check(answer)
