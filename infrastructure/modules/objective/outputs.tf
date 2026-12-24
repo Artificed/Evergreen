@@ -1,8 +1,3 @@
-output "goal" {
-  description = "Share of all events that have to be good."
-  value       = var.goal
-}
-
 output "namespace" {
   description = "Namespace of the metric."
   value       = var.namespace
