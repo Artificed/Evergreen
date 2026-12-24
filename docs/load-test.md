@@ -30,4 +30,4 @@ The first idea was wrong. All messages of a day shared one key, and a key takes 
 - The text of an event and of an outgoing message is compressed, so an event uses 16 write units.
 - The messages of a day are spread over ten keys.
 - The webhook asks a busy table up to four times before it answers with a 500. Before, it asked twice.
-- An error that passes by itself, like a busy table, doesn't use up the tries of an event anymore.
+- An event gets up to 100 tries when the error passes by itself, like a busy table. Before, it got 3.

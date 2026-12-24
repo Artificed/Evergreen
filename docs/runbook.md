@@ -44,7 +44,7 @@ A change of a permission, a route or the workflow reaches everybody before the n
 
 ## events-dead-letters
 
-An event has failed five times, or Stripe or AWS was down for 8 hours. The access of its customer can be wrong until their next event.
+An event has failed for good. It gets up to 100 tries in about 8 hours when the error passes by itself, like an outage of Stripe or AWS or a busy table. From the fifth try on, any other error ends it. The access of its customer can be wrong until their next event or the nightly comparison.
 
 The operator page lists the failed events with their errors. Fix the cause and press **Send everything back** there. This does the same without a login, within 14 days:
 
