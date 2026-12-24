@@ -1,10 +1,20 @@
 import json
+import time
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from evergreen.adapters.lists import List, index_keys
-from evergreen.adapters.table_rows import RowUpdate, from_row, key, pack, sortable, to_row, unpack
+from evergreen.adapters.table_rows import (
+    WAITS,
+    RowUpdate,
+    from_row,
+    key,
+    pack,
+    sortable,
+    to_row,
+    unpack,
+)
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.events import Failure, StripeEvent
 from evergreen.domain.records import Record
@@ -24,6 +34,13 @@ class DynamoEventStore:
         self._table = table
 
     def save(self, event: StripeEvent, received_at: datetime) -> int:
+        for wait in WAITS:
+            with suppress(self._client.exceptions.TransactionConflictException):
+                return self._save_once(event, received_at)
+            time.sleep(wait)
+        return self._save_once(event, received_at)
+
+    def _save_once(self, event: StripeEvent, received_at: datetime) -> int:
         fields: dict[str, AttributeValueTypeDef] = {
             "type": {"S": event.type},
             "group": {"S": event.group},

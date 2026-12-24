@@ -219,11 +219,19 @@ def test_a_retry_finishes_an_event_that_was_stored_but_not_queued(webhook: Webho
     assert len(webhook.queued()) == 1
 
 
-@pytest.mark.parametrize(("refused", "status"), [(3, 200), (4, 500)])
+@pytest.mark.parametrize(
+    ("error", "refused", "status"),
+    [
+        ("ThrottlingException", 3, 200),
+        ("ThrottlingException", 4, 500),
+        ("TransactionConflictException", 4, 200),
+        ("TransactionConflictException", 5, 500),
+    ],
+)
 def test_a_table_that_is_too_busy_is_asked_again(
-    webhook: Webhook, monkeypatch: pytest.MonkeyPatch, refused: int, status: int
+    webhook: Webhook, monkeypatch: pytest.MonkeyPatch, error: str, refused: int, status: int
 ) -> None:
-    answers = [json.dumps({"__type": "ThrottlingException"}).encode()] * refused
+    answers = [json.dumps({"__type": error}).encode()] * refused
 
     def refuse(request: AWSPreparedRequest, **_: object) -> Any:  # noqa: ANN401
         if answers:
