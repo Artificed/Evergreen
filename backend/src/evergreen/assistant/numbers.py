@@ -55,7 +55,7 @@ WRITTEN_AMOUNT = re.compile(
     rf"\b(?P<words>(?:a[\s-]+)?{NUMBER_WORD}(?:[\s-]+(?:and[\s-]+)?{NUMBER_WORD})*)[\s-]+{DOLLARS}",
     re.IGNORECASE,
 )
-WISH = re.compile(
+BARE_AMOUNT = re.compile(
     r"\b(?:refund|give|send|pay|return|transfer|get|want|need)"
     r"(?:\s+(?:me|us|back|my|the|just|only|about|another))*"
     rf"\s+{AMOUNT}\b",
@@ -183,11 +183,11 @@ def read_numbers(text: str) -> Numbers:
     return Numbers(invoices, amounts, dates, counts, others)
 
 
-def wished_amounts(question: str) -> set[int]:
+def amounts_in_question(question: str) -> set[int]:
     reader = Reader(question)
     for _ in reader.take(INVOICE_NUMBER, NUMERIC_DATE, *DATES, COUNT):
         pass
-    bare = {read_amount(match["amount"]) for match in reader.take(WISH)}
+    bare = {read_amount(match["amount"]) for match in reader.take(BARE_AMOUNT)}
     return bare | read_numbers(question).amounts.keys()
 
 
