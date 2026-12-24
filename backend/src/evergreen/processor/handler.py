@@ -13,12 +13,13 @@ from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import BotoCoreError, ClientError
 
-from evergreen.adapters.aws import FAIL_FAST
+from evergreen.adapters.aws import FAIL_FAST, aws_is_down
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.failed_events import FailedEvents
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
 from evergreen.adapters.stripe_key import stripe_or_stand_in
+from evergreen.domain.changes import OldVersionError
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
 from evergreen.entry import entry
@@ -34,7 +35,9 @@ from evergreen.processor.process import (
 )
 
 MOST_TRIES = int(os.environ["MOST_TRIES"])
-FIRST_RETRY_SECONDS = 10
+MOST_FAILURES = 5
+FIRST_WAIT_SECONDS = 10
+LONGEST_WAIT_SECONDS = 300
 TIME_FOR_ONE_EVENT_MILLISECONDS = 15_000
 
 
@@ -50,7 +53,9 @@ dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
 store: Store = BillingTable(dynamodb, os.environ["TABLE_NAME"])
 failures = FailedEvents(dynamodb, os.environ["TABLE_NAME"])
 billing: Billing = StripeBilling(stripe_client)
-queue = SqsEventQueue(boto3.client("sqs", config=FAIL_FAST), os.environ["QUEUE_URL"])
+sqs = boto3.client("sqs", config=FAIL_FAST)
+queue = SqsEventQueue(sqs, os.environ["QUEUE_URL"])
+dead_letters = SqsEventQueue(sqs, os.environ["DEAD_LETTERS_URL"])
 
 
 def now() -> datetime:
@@ -78,11 +83,17 @@ def facts(result: Result, delivery: Delivery) -> dict[str, Any]:
     return {**known, "seconds": round(waited.total_seconds(), 3)}
 
 
-def hide_for(seconds: int, record: SQSRecord) -> None:
+def most_tries(error: Exception) -> int:
+    passes = isinstance(error, TemporaryError | OldVersionError) or aws_is_down(error)
+    return MOST_TRIES if passes else MOST_FAILURES
+
+
+def wait_after(tries: int, record: SQSRecord) -> None:
+    seconds = min(FIRST_WAIT_SECONDS * 2 ** (tries - 1), LONGEST_WAIT_SECONDS)
     try:
         queue.hide_for(seconds, record.receipt_handle)
     except BotoCoreError, ClientError:
-        logger.warning("Could not shorten the wait of a failed event", exc_info=True)
+        logger.warning("Could not set the wait of a failed event", exc_info=True)
 
 
 def note(failure: Failure) -> None:
@@ -92,13 +103,10 @@ def note(failure: Failure) -> None:
         logger.warning("Could not note why an event failed", exc_info=True)
 
 
-def after_failing(record: SQSRecord, tries: int, error: Exception) -> None:
-    if tries == 1:
-        hide_for(FIRST_RETRY_SECONDS, record)
-    elif tries >= MOST_TRIES:
-        event_id, group = record.json_body["event_id"], str(record.attributes.message_group_id)
-        note(Failure(event_id, group, type(error).__name__, tries, now()))
-        hide_for(0, record)
+def give_up(record: SQSRecord, tries: int, error: Exception) -> None:
+    event_id, group = record.json_body["event_id"], str(record.attributes.message_group_id)
+    note(Failure(event_id, group, type(error).__name__, tries, now()))
+    dead_letters.keep(record.body, group, record.message_id)
 
 
 def names(record: SQSRecord) -> dict[str, str]:
@@ -118,13 +126,17 @@ def handle(record: SQSRecord, lambda_context: LambdaContext) -> None:
         try:
             check_time(lambda_context)
             result = process(message["event_id"], store, billing, now, delivery)
+        except CrashedOnPurposeError:
+            logger.warning("Crashed on purpose")
+            wait_after(delivery.tries, record)
+            raise
         except Exception as error:
-            if isinstance(error, CrashedOnPurposeError):
-                logger.warning("Crashed on purpose")
-            else:
-                given_up = delivery.tries >= MOST_TRIES
-                log_failure("Could not apply an event", error, for_good=given_up, given_up=given_up)
-            after_failing(record, delivery.tries, error)
+            given_up = delivery.tries >= most_tries(error)
+            log_failure("Could not apply an event", error, for_good=given_up, given_up=given_up)
+            if given_up:
+                give_up(record, delivery.tries, error)
+                return
+            wait_after(delivery.tries, record)
             raise
         logger.info("Handled an event", extra=facts(result, delivery))
 

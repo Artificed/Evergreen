@@ -49,6 +49,14 @@ class SqsEventQueue:
             if failed := sent.get("Failed"):
                 raise NotSentError([each["Code"] for each in failed])
 
+    def keep(self, body: str, group: str, message_id: str) -> None:
+        self._client.send_message(
+            QueueUrl=self._url,
+            MessageBody=body,
+            MessageGroupId=group,
+            MessageDeduplicationId=message_id,
+        )
+
     def hide_for(self, seconds: int, receipt_handle: str) -> None:
         self._client.change_message_visibility(
             QueueUrl=self._url, ReceiptHandle=receipt_handle, VisibilityTimeout=seconds

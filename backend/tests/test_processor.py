@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import boto3
 import pytest
 import stripe
-from botocore.exceptions import EndpointConnectionError
+from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
 from lambda_tools import context, from_queue, load, remove, take
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
@@ -22,15 +22,19 @@ from tables import TABLE, Table, create_table, read_rows
 from evergreen.adapters.billing_table import MissingEventError
 from evergreen.adapters.sqs import NotSentError, SqsEventQueue
 from evergreen.adapters.stripe_api import NotASandboxKeyError
-from evergreen.adapters.stripe_errors import StripeFailedError
-from evergreen.domain.changes import StoredEvent
+from evergreen.adapters.stripe_errors import (
+    StripeBusyError,
+    StripeDownError,
+    StripeFailedError,
+)
+from evergreen.domain.changes import OldVersionError, StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.experiments import Experiment, ExperimentKind, Part, PastEvent
 from evergreen.domain.plans import FREE, PRO
 
 KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/processor-key"
-MOST_TRIES = 3
+MOST_TRIES = 8
 
 
 def create_queue(name: str, **attributes: str) -> str:
@@ -67,7 +71,7 @@ class Processor:
     def run(self, seconds_left: int = 30) -> int:
         rounds = 0
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(self.module, "FIRST_RETRY_SECONDS", 0)
+            patch.setattr(self.module, "FIRST_WAIT_SECONDS", 0)
             while messages := take(self.queue):
                 rounds += 1
                 answer = self.module.handler(from_queue(messages), context(seconds_left))
@@ -124,6 +128,7 @@ def dead(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
         }
         queue = create_queue("events", RedrivePolicy=json.dumps(redrive))
         monkeypatch.setenv("QUEUE_URL", queue)
+        monkeypatch.setenv("DEAD_LETTERS_URL", dead)
         yield dead
 
 
@@ -141,7 +146,14 @@ def processor(dead: str, monkeypatch: pytest.MonkeyPatch) -> Processor:
 
 class Down:
     def latest(self, _customer: Customer) -> Latest:
-        raise StripeFailedError("APIConnectionError")
+        raise StripeDownError("APIConnectionError")
+
+    customer_of_charge = latest
+
+
+class Refusing:
+    def latest(self, _customer: Customer) -> Latest:
+        raise StripeFailedError("PermissionError 403")
 
     customer_of_charge = latest
 
@@ -169,7 +181,29 @@ def test_a_repeat_is_skipped_and_counted(processor: Processor) -> None:
     assert len(processor.table.outbox) == 1
 
 
-def test_events_wait_while_stripe_is_down_and_finish_after_they_are_sent_back(
+def test_an_event_waits_until_stripe_is_back(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    event = processor.stripe.events[0]
+    processor.send(event)
+    [message] = take(processor.queue)
+    with monkeypatch.context() as patch:
+        patch.setattr(processor.module, "billing", Down())
+        for tries in range(1, MOST_TRIES):
+            message["Attributes"]["ApproximateReceiveCount"] = str(tries)
+            answer = processor.module.handler(from_queue([message]), context())
+            assert answer == {"batchItemFailures": [{"itemIdentifier": message["MessageId"]}]}
+    message["Attributes"]["ApproximateReceiveCount"] = str(MOST_TRIES)
+
+    assert processor.module.handler(from_queue([message]), context()) == {"batchItemFailures": []}
+
+    assert processor.customer.version == 1
+    assert take(processor.dead) == []
+    assert "listed_in" not in row_of(event)
+    assert [line["level"] for line in processor.log] == ["WARNING"] * (MOST_TRIES - 1) + ["INFO"]
+
+
+def test_events_that_waited_too_long_finish_after_they_are_sent_back(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     processor.stripe.cancel()
@@ -251,23 +285,81 @@ def test_only_the_event_that_failed_goes_back_to_the_queue(
     assert processor.customer.state.access.plan is PRO
 
 
-def test_an_event_comes_back_after_ten_seconds_and_gives_up_right_after_its_last_try(
-    processor: Processor, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("billing", "expected"),
+    [(Down(), [10, 20, 40, 80, 160, 300, 300]), (Refusing(), [10, 20, 40, 80])],
+)
+def test_the_waits_grow_until_the_event_is_given_up(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch, billing: object, expected: list[int]
 ) -> None:
     waits: list[int] = []
     processor.module.queue._client.meta.events.register(  # noqa: SLF001
         "provide-client-params.sqs.ChangeMessageVisibility",
         lambda params, **_: waits.append(params["VisibilityTimeout"]),
     )
-    monkeypatch.setattr(processor.module, "billing", Down())
+    monkeypatch.setattr(processor.module, "billing", billing)
     processor.send(processor.stripe.events[0])
     [message] = take(processor.queue)
 
-    for tries in ("1", "2", "3"):
-        message["Attributes"]["ApproximateReceiveCount"] = tries
+    for tries in range(1, len(expected) + 1):
+        message["Attributes"]["ApproximateReceiveCount"] = str(tries)
         processor.module.handler(from_queue([message]), context())
+        assert take(processor.dead) == []
+    message["Attributes"]["ApproximateReceiveCount"] = str(len(expected) + 1)
+    answer = processor.module.handler(from_queue([message]), context())
 
-    assert waits == [10, 0]
+    [given_up] = take(processor.dead)
+    assert waits == expected
+    assert answer == {"batchItemFailures": []}
+    assert given_up["Body"] == message["Body"]
+    assert given_up["Attributes"]["MessageGroupId"] == CUSTOMER
+
+
+def test_an_event_stays_in_the_queue_when_the_dead_letter_queue_does_not_answer(
+    processor: Processor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(**_: object) -> None:
+        raise EndpointConnectionError(endpoint_url="https://sqs.us-east-1.amazonaws.com")
+
+    monkeypatch.setattr(processor.module, "billing", Refusing())
+    monkeypatch.setattr(processor.module.dead_letters._client, "send_message", refuse)  # noqa: SLF001
+    processor.send(processor.stripe.events[0])
+    [message] = take(processor.queue)
+    message["Attributes"]["ApproximateReceiveCount"] = "5"
+
+    answer = processor.module.handler(from_queue([message]), context())
+
+    assert answer == {"batchItemFailures": [{"itemIdentifier": message["MessageId"]}]}
+
+
+def refused_by_aws(retries: int) -> ClientError:
+    facts: Any = {
+        "Error": {"Code": "ProvisionedThroughputExceededException", "Message": "Slow down"},
+        "ResponseMetadata": {"RetryAttempts": retries},
+    }
+    return ClientError(facts, "GetItem")
+
+
+@pytest.mark.parametrize(
+    ("error", "tries"),
+    [
+        (StripeDownError(), MOST_TRIES),
+        (StripeBusyError(), MOST_TRIES),
+        (OldVersionError(), MOST_TRIES),
+        (EndpointConnectionError(endpoint_url="https://dynamodb"), MOST_TRIES),
+        (ReadTimeoutError(endpoint_url="https://dynamodb"), MOST_TRIES),
+        (refused_by_aws(retries=1), MOST_TRIES),
+        (refused_by_aws(retries=0), 5),
+        (StripeFailedError(), 5),
+        (MissingEventError(), 5),
+        (KeyError("status"), 5),
+    ],
+    ids=lambda each: type(each).__name__,
+)
+def test_only_errors_that_pass_by_themselves_get_many_tries(
+    processor: Processor, error: Exception, tries: int
+) -> None:
+    assert processor.module.most_tries(error) == tries
 
 
 def row_of(event: StoredEvent) -> dict[str, Any]:
@@ -275,18 +367,18 @@ def row_of(event: StoredEvent) -> dict[str, Any]:
     return row
 
 
-def test_an_event_that_failed_three_times_is_listed_until_it_works(
+def test_an_event_that_is_given_up_is_listed_until_it_works(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     event, *_ = processor.stripe.events
     with monkeypatch.context() as patch:
-        patch.setattr(processor.module, "billing", Down())
+        patch.setattr(processor.module, "billing", Refusing())
         processor.send(event)
         processor.run()
 
     row, now = row_of(event), processor.stripe.clock().isoformat(timespec="microseconds")
     assert (row["listed_in"], row["listed_by"]) == ("FAILED_EVENTS", f"customer-1#{now}#{event.id}")
-    assert (row["failed_with"], row["tries"]) == ("StripeFailedError", 3)
+    assert (row["failed_with"], row["tries"]) == ("StripeFailedError", 5)
 
     processor.send_back()
     processor.run()
@@ -299,18 +391,17 @@ def test_an_event_that_failed_three_times_is_listed_until_it_works(
 def test_the_log_says_when_an_event_is_given_up(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(processor.module, "billing", Down())
+    monkeypatch.setattr(processor.module, "billing", Refusing())
     processor.send(processor.stripe.events[0])
-    [message] = take(processor.queue)
 
-    for tries in range(1, MOST_TRIES + 1):
-        message["Attributes"]["ApproximateReceiveCount"] = str(tries)
-        processor.module.handler(from_queue([message]), context())
+    processor.run()
 
     assert [(line["tries"], line["given_up"]) for line in processor.log] == [
         (1, False),
         (2, False),
-        (3, True),
+        (3, False),
+        (4, False),
+        (5, True),
     ]
 
 
@@ -363,7 +454,7 @@ def test_an_event_reaches_the_dead_letter_queue_even_when_the_note_is_not_saved(
     def refuse(**_: object) -> None:
         raise EndpointConnectionError(endpoint_url="https://dynamodb.us-east-1.amazonaws.com")
 
-    monkeypatch.setattr(processor.module, "billing", Down())
+    monkeypatch.setattr(processor.module, "billing", Refusing())
     monkeypatch.setattr(processor.module.failures._client, "update_item", refuse)  # noqa: SLF001
     processor.send(processor.stripe.events[0])
 
@@ -380,7 +471,7 @@ def test_a_failed_event_comes_back_even_when_its_wait_stays_long(
         raise EndpointConnectionError(endpoint_url="https://sqs.us-east-1.amazonaws.com")
 
     monkeypatch.setattr(processor.module.queue._client, "change_message_visibility", refuse)  # noqa: SLF001
-    monkeypatch.setattr(processor.module, "billing", Down())
+    monkeypatch.setattr(processor.module, "billing", Refusing())
     processor.send(processor.stripe.events[0])
 
     [message] = take(processor.queue)
@@ -446,11 +537,11 @@ def test_a_crash_on_purpose_takes_one_more_try(processor: Processor) -> None:
 def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processor) -> None:
     processor.send(processor.stripe.events[0])
 
-    assert processor.run(seconds_left=14) == 3
+    assert processor.run(seconds_left=14) == MOST_TRIES
 
     assert processor.customer.version == 0
     assert {line["exception_name"] for line in processor.log} == {"OutOfTimeError"}
-    assert [line["level"] for line in processor.log] == ["WARNING", "WARNING", "ERROR"]
+    assert [line["level"] for line in processor.log] == ["WARNING"] * (MOST_TRIES - 1) + ["ERROR"]
 
 
 @pytest.mark.usefixtures("dead")
