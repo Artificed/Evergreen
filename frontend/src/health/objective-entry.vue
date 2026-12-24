@@ -23,7 +23,7 @@ const bars = computed(() => layOutBars(objective, until));
 </script>
 
 <template>
-  <h3 class="text-entry">{{ objective.promise }}</h3>
+  <h3 class="text-lead">{{ objective.promise }}</h3>
   <p class="mt-1" :class="{ 'text-alarm': result.tone === 'bad' }">{{ result.text }}</p>
   <figure v-if="objective.total > 0" class="mt-4">
     <div :aria-label="describeBars(bars)" class="flex h-9 items-end gap-0.75" role="img">

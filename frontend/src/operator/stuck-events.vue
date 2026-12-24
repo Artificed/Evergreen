@@ -22,7 +22,7 @@ const unexplained = computed(() => (stuck.more ? 0 : countStuck(stuck) - stuck.e
         :key="customerId ?? 'unknown'"
         class="grid gap-x-8 gap-y-2.5 border-t border-ink pt-4 pb-5 md:grid-cols-[7rem_1fr]"
       >
-        <h3 class="text-entry font-normal">
+        <h3 class="text-lead font-normal">
           <RouterLink v-if="customerId" :to="`/operator/customers/${customerId}`">
             {{ shortId(customerId) }}
           </RouterLink>

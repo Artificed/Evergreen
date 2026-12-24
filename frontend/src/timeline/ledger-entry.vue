@@ -29,7 +29,7 @@ function unfold(id: string) {
   >
     <EntryDate :day="day" :time="formatTime(summary.at)" />
     <div class="flex flex-wrap items-baseline gap-x-5 lg:col-span-2">
-      <h4 :class="{ 'text-alarm': summary.tone === 'bad' }" class="text-entry">
+      <h4 :class="{ 'text-alarm': summary.tone === 'bad' }" class="text-lead">
         {{ summary.title }}
       </h4>
       <a v-if="anchor" :href="`#${anchor}`" class="text-small" @click="unfold(anchor)">

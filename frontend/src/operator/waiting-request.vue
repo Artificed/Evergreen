@@ -20,7 +20,7 @@ const refund = computed(() => question.value.refund);
 <template>
   <article class="grid gap-x-8 gap-y-2.5 md:grid-cols-[7rem_minmax(0,1fr)]">
     <div>
-      <RouterLink :to="`/operator/customers/${request.customer_id}`" class="text-entry">
+      <RouterLink :to="`/operator/customers/${request.customer_id}`" class="text-lead">
         {{ shortId(request.customer_id) }}
       </RouterLink>
       <p class="text-small text-soft">
@@ -28,7 +28,7 @@ const refund = computed(() => question.value.refund);
       </p>
     </div>
     <div class="wrap-anywhere">
-      <h3 class="text-entry whitespace-pre-line">{{ question.text }}</h3>
+      <h3 class="text-lead whitespace-pre-line">{{ question.text }}</h3>
       <p class="mt-1.5 max-w-[38em] whitespace-pre-line">
         <template v-if="question.answer">
           <span class="text-soft">The assistant answered:</span>

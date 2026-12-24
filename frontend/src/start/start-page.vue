@@ -35,7 +35,7 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
   <main class="page-width pb-24">
     <div class="pt-[clamp(2.75rem,6vw,4.75rem)] pb-[clamp(2rem,4vw,3rem)]">
       <h1 ref="heading" class="text-hero" tabindex="-1">A subscription you can fast forward</h1>
-      <p class="mt-5 max-w-[36em] text-intro">
+      <p class="mt-5 max-w-[36em] text-lead">
         Evergreen does the billing for a small app with monthly plans. Pick a plan, skip ahead, and
         see what happens to the payments and to your account.
       </p>
