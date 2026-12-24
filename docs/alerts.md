@@ -122,7 +122,7 @@ stats count() as requests by route, status
 | sort requests desc
 ```
 
-The firewall blocks an address that sends more than 2,000 requests within 5 minutes, or more than 100 to the routes for a login. It only sees what comes through the site. Requests to the API's own address get a 403, but they still count. When they don't stop, this turns the API off, also for the site and for Stripe:
+The firewall blocks an address that sends more than 2,000 requests within 5 minutes, or more than 500 to the same path. It only sees what comes through the site. Requests to the API's own address get a 403, but they still count. When they don't stop, this turns the API off, also for the site and for Stripe:
 
 ```sh
 api=$(aws apigatewayv2 get-apis --query "Items[?Name=='evergreen-staging-http'].ApiId" --output text)

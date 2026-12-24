@@ -1,8 +1,7 @@
 mock_provider "aws" {}
 
 variables {
-  name        = "evergreen-test"
-  login_paths = ["/v1/demo/session", "/v1/session/refresh"]
+  name = "evergreen-test"
 }
 
 run "the_rules_fit_into_the_free_plan" {
@@ -11,6 +10,15 @@ run "the_rules_fit_into_the_free_plan" {
   assert {
     condition     = length(aws_wafv2_web_acl.this.rule) <= 5
     error_message = "CloudFront's free plan includes 5 rules."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for rule in aws_wafv2_web_acl.this.rule : [
+        for limit in rule.statement[0].rate_based_statement : limit.evaluation_window_sec == 300 && length(limit.scope_down_statement) == 0
+      ]
+    ]))
+    error_message = "The free plan refuses limits for other times than 5 minutes and limits for a few paths."
   }
 
   assert {
@@ -43,29 +51,21 @@ run "one_address_cant_use_up_the_logins_of_everybody" {
         length(flatten(rule.action[*].block)),
         rule.statement[0].rate_based_statement[0].aggregate_key_type,
         rule.statement[0].rate_based_statement[0].limit,
-      ] if rule.name == "too-many-logins"
-    ] == [[1, "IP", 100]]
-    error_message = "Too many logins from one address have to be blocked."
+      ] if rule.name == "too-many-requests-to-one-path"
+    ] == [[1, "CUSTOM_KEYS", 500]]
+    error_message = "Too many requests to one path have to be blocked."
   }
 
   assert {
-    condition = toset(flatten([
+    condition = flatten([
       for rule in aws_wafv2_web_acl.this.rule : [
-        for statement in rule.statement[0].rate_based_statement[0].scope_down_statement[0].or_statement[0].statement :
-        statement.byte_match_statement[0].search_string if statement.byte_match_statement[0].positional_constraint == "EXACTLY"
-      ] if rule.name == "too-many-logins"
-    ])) == toset(var.login_paths)
-    error_message = "Only the login addresses count for this rule."
-  }
-
-  assert {
-    condition = alltrue(flatten([
-      for rule in aws_wafv2_web_acl.this.rule : [
-        for statement in rule.statement[0].rate_based_statement[0].scope_down_statement[0].or_statement[0].statement :
-        [for change in statement.byte_match_statement[0].text_transformation : change.type] == ["URL_DECODE"]
-      ] if rule.name == "too-many-logins"
-    ]))
-    error_message = "/v1/%73ession/refresh is the same address as /v1/session/refresh."
+        for key in rule.statement[0].rate_based_statement[0].custom_key : [
+          length(key.ip) == 1 ? "address" : "",
+          [for path in key.uri_path : [for change in path.text_transformation : change.type]],
+        ]
+      ] if rule.name == "too-many-requests-to-one-path"
+    ]) == ["address", "", "URL_DECODE"]
+    error_message = "Each address and path is counted alone, and /v1/%73ession/refresh is the same path as /v1/session/refresh."
   }
 }
 

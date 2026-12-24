@@ -126,8 +126,7 @@ module "firewall" {
   source = "../firewall"
   count  = local.is_preview ? 0 : 1
 
-  name        = "${local.name}-site"
-  login_paths = distinct([for route in local.logins : split(" ", route)[1]])
+  name = "${local.name}-site"
 }
 
 resource "aws_pricingplanmanager_subscription" "site" {

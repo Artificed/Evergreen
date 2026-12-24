@@ -40,7 +40,7 @@ resource "aws_wafv2_web_acl" "this" {
   }
 
   rule {
-    name     = "too-many-logins"
+    name     = "too-many-requests-to-one-path"
     priority = 1
 
     action {
@@ -49,30 +49,19 @@ resource "aws_wafv2_web_acl" "this" {
 
     statement {
       rate_based_statement {
-        aggregate_key_type    = "IP"
+        aggregate_key_type    = "CUSTOM_KEYS"
         evaluation_window_sec = 300
-        limit                 = var.logins_per_address
+        limit                 = var.requests_to_one_path
 
-        scope_down_statement {
-          or_statement {
-            dynamic "statement" {
-              for_each = var.login_paths
+        custom_key {
+          ip {}
+        }
 
-              content {
-                byte_match_statement {
-                  positional_constraint = "EXACTLY"
-                  search_string         = statement.value
-
-                  field_to_match {
-                    uri_path {}
-                  }
-
-                  text_transformation {
-                    priority = 0
-                    type     = "URL_DECODE"
-                  }
-                }
-              }
+        custom_key {
+          uri_path {
+            text_transformation {
+              priority = 0
+              type     = "URL_DECODE"
             }
           }
         }
@@ -81,7 +70,7 @@ resource "aws_wafv2_web_acl" "this" {
 
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name                = "too-many-logins"
+      metric_name                = "too-many-requests-to-one-path"
       sampled_requests_enabled   = true
     }
   }
