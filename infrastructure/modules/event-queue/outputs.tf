@@ -15,7 +15,7 @@ output "dead_letters_arn" {
 
 output "most_tries" {
   description = "How often a message is tried before it goes to the dead-letter queue."
-  value       = var.most_tries
+  value       = var.max_receive_count
 }
 
 output "alarm" {

@@ -18,7 +18,7 @@ variable "visibility_timeout_seconds" {
   type        = number
 }
 
-variable "most_tries" {
+variable "max_receive_count" {
   description = "How often a message is tried before it goes to the dead-letter queue."
   type        = number
   default     = 3

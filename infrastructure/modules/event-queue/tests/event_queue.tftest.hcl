@@ -5,7 +5,7 @@ variables {
   name                       = "evergreen-test-events"
   key_arn                    = "arn:aws:kms:us-east-1:123456789012:key/mock"
   visibility_timeout_seconds = 180
-  most_tries                 = 100
+  max_receive_count          = 100
   alarm_topic_arns           = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-test"]
   runbook_url                = "https://example.com/runbook"
 }

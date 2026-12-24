@@ -14,7 +14,7 @@ resource "aws_sqs_queue" "this" {
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dead_letters.arn
-    maxReceiveCount     = var.most_tries
+    maxReceiveCount     = var.max_receive_count
   })
 }
 

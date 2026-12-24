@@ -93,7 +93,7 @@ module "events" {
   name                       = "${local.name}-events"
   key_arn                    = data.aws_kms_key.data.arn
   visibility_timeout_seconds = 6 * local.processor_timeout_seconds
-  most_tries                 = 100
+  max_receive_count          = 100
   alarm_topic_arns           = local.alarm_topic_arns
   runbook_url                = "${local.runbook}#events-dead-letters"
 }
