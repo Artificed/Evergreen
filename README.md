@@ -203,8 +203,9 @@ Docker is the only thing to install.
 | `docker compose run --rm create-operator` | Makes a login for the operator page of an environment |
 | `docker compose run --rm publish-again` | Sends messages again that couldn't be published |
 | `docker compose run --rm try-again` | Tries emails, refunds and steps of late payments again that failed |
+| `docker compose run --rm copy-back` | Copies rows back that an environment has lost, from a restored table |
 
-[Setup](docs/setup.md) explains the commands for Stripe, for operators and for the test questions, and [the page about alerts](docs/alerts.md) explains the last two.
+[Setup](docs/setup.md) explains the commands for Stripe, for operators and for the test questions, and [the page about alerts](docs/alerts.md) explains the last three.
 
 ## Folders
 
