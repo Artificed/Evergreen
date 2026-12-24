@@ -67,6 +67,8 @@ The webhook function answers 200 after the event is stored and queued, and 500 w
 
 The processor doesn't trust what is inside an event, only what Stripe says at that moment. An event counts as done in the same transaction that saves its result, and a version number refuses older results, so repeats and a wrong order don't change anything.
 
+Every night, one more function [compares each account with Stripe](docs/adr/0066-a-nightly-comparison-finds-what-the-events-missed.md). It corrects what is different and sends an alert, because an event was missed or handled wrongly.
+
 ## What happens when a payment fails
 
 ```text
@@ -288,3 +290,4 @@ Docker is the only thing to install.
 63. [Pull requests ask the test questions](docs/adr/0063-pull-requests-ask-the-test-questions.md)
 64. [A release starts with a tenth of the traffic](docs/adr/0064-a-release-starts-with-a-tenth-of-the-traffic.md)
 65. [A canary visits like a customer](docs/adr/0065-a-canary-visits-like-a-customer.md)
+66. [A nightly comparison finds what the events missed](docs/adr/0066-a-nightly-comparison-finds-what-the-events-missed.md)
