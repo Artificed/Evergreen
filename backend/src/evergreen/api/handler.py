@@ -27,7 +27,7 @@ from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
 from evergreen.api.experiments import Experiments
-from evergreen.api.idempotency import Answers
+from evergreen.api.idempotency import SavedAnswers
 from evergreen.api.origin_check import OriginCheckMiddleware
 from evergreen.api.questions import Questions
 from evergreen.api.refunds import Refunds
@@ -118,7 +118,7 @@ def connect_services() -> Services:
             os.environ["OPERATOR_CLIENT_ID"],
             os.environ["OPERATOR_PAGE_URL"],
         ),
-        answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
+        saved_answers=SavedAnswers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
         visitor_secret=lambda: read_secret(parameters, os.environ["VISITOR_SECRET_PARAMETER"]),
         clock=now,
     )

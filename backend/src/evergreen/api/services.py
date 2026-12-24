@@ -17,7 +17,7 @@ from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
 from evergreen.api.errors import Problem
 from evergreen.api.experiments import Experiments
-from evergreen.api.idempotency import Answers, Once
+from evergreen.api.idempotency import Once, SavedAnswers
 from evergreen.api.questions import Questions
 from evergreen.api.refunds import Refunds
 from evergreen.api.subscriptions import Subscriptions
@@ -43,7 +43,7 @@ class Services:
     reports: HealthTable
     users: CognitoUsers
     login_page: LoginPage
-    answers: Answers
+    saved_answers: SavedAnswers
     visitor_secret: Callable[[], str]
     clock: Clock
 
@@ -89,7 +89,7 @@ def once(
         ),
     ] = None,
 ) -> Once:
-    return Once(services.answers, key, request.scope.get("aws.context"))
+    return Once(services.saved_answers, key, request.scope.get("aws.context"))
 
 
 Repeatable = Annotated[Once, Depends(once)]

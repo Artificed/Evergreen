@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from time import monotonic, sleep
 from uuid import uuid4
 
-from evergreen.adapters.canary_table import Account, CanaryTable
+from evergreen.adapters.canary_table import CanaryAccount, CanaryTable
 from evergreen.adapters.site import SignedEvents, Site
 from evergreen.clock import Clock
 from evergreen.domain.demo import day_of
@@ -49,7 +49,7 @@ class Canary:
             raise CanaryError("A free account can use something that only paid plans have.")
         return CheckResult(account.customer_id, seconds)
 
-    def _log_in(self) -> tuple[Account, str]:
+    def _log_in(self) -> tuple[CanaryAccount, str]:
         now, account = self.clock(), self.accounts.last()
         if account is None or day_of(account.started_at) < day_of(now):
             return self._start(now)
@@ -62,14 +62,14 @@ class Canary:
             raise CanaryError("The session of a new demo account is already over.")
         return self._start(now)
 
-    def _start(self, now: datetime) -> tuple[Account, str]:
+    def _start(self, now: datetime) -> tuple[CanaryAccount, str]:
         demo, session = self.site.start()
         ends = datetime.fromisoformat(demo["expires_at"])
-        account = Account(demo["customer_id"], now, ends, session.cookies)
+        account = CanaryAccount(demo["customer_id"], now, ends, session.cookies)
         self.accounts.save(account)
         return account, session.token
 
-    def _send_an_event(self, account: Account, token: str) -> float:
+    def _send_an_event(self, account: CanaryAccount, token: str) -> float:
         customer = self.site.ask("GET", f"/v1/admin/customers/{account.customer_id}", token)
         event = {
             "id": f"evt_canary_{uuid4().hex}",
