@@ -129,7 +129,7 @@ describe("the account", () => {
       invoices: lateInvoices,
     });
     expect(
-      await screen.findByText(/your card won't be charged for unpaid invoices anymore\.$/),
+      await screen.findByText("Your card won't be charged for unpaid invoices anymore."),
     ).toBeVisible();
     expect(screen.getByRole("cell", { name: "Not paid" })).not.toHaveClass("text-alarm");
   });
