@@ -34,6 +34,23 @@ def dynamodb_handles_one_request_at_a_time() -> Iterator[None]:
         yield
 
 
+@pytest.fixture(autouse=True, scope="session")
+def dynamodb_only_answers_consistent_reads() -> Iterator[None]:
+    handle = DynamoHandler.call_action
+
+    def handle_consistent(handler: DynamoHandler) -> Any:  # noqa: ANN401
+        action = handler.get_endpoint_name(handler.headers)
+        asked = getattr(handler, "params", {})
+        tables = asked["RequestItems"].values() if action == "BatchGetItem" else [asked]
+        if action in {"BatchGetItem", "GetItem", "Query"} and "IndexName" not in asked:
+            assert all(table.get("ConsistentRead") for table in tables), f"{action} {asked}"
+        return handle(handler)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(DynamoHandler, "call_action", handle_consistent)
+        yield
+
+
 @pytest.fixture(autouse=True)
 def environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENVIRONMENT", "test")

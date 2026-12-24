@@ -103,6 +103,7 @@ def test_a_signed_event_is_stored_as_it_came_and_queued_for_its_customer(
     [row] = webhook.stored()
     assert row["body"] == as_body(event)
     assert (row["pk"], row["type"], row["group"]) == ("EVENT#evt_1", event["type"], CUSTOMER)
+    assert (row["resource_id"], row["charge_id"], row["new_card"]) == ("sub_1", None, None)
     assert row["deliveries"] == 1
     assert webhook.queued() == [(CUSTOMER, {"event_id": "evt_1", "type": event["type"]})]
 
@@ -149,6 +150,36 @@ def test_a_live_event_is_refused(webhook: Webhook) -> None:
     assert webhook.deliver(stripe_event(livemode=True)) == 400
     assert webhook.stored() == []
     assert webhook.queued() == []
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "charge.dispute.created",
+        "charge.refunded",
+        "checkout.session.completed",
+        "customer.subscription.created",
+        "customer.subscription.deleted",
+        "customer.subscription.paused",
+        "customer.subscription.resumed",
+        "customer.subscription.trial_will_end",
+        "customer.subscription.updated",
+        "customer.updated",
+        "entitlements.active_entitlement_summary.updated",
+        "invoice.finalization_failed",
+        "invoice.marked_uncollectible",
+        "invoice.paid",
+        "invoice.payment_action_required",
+        "invoice.payment_failed",
+        "invoice.voided",
+        "test_helpers.test_clock.ready",
+    ],
+)
+def test_an_event_that_can_change_an_account_is_stored_and_queued(
+    webhook: Webhook, kind: str
+) -> None:
+    assert webhook.deliver(stripe_event(kind)) == 200
+    assert len(webhook.stored()) == len(webhook.queued()) == 1
 
 
 @pytest.mark.parametrize(

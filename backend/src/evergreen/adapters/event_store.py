@@ -32,6 +32,7 @@ class DynamoEventStore:
             "received_at": {"S": received_at.isoformat()},
             "expires_at": {"N": str(int((received_at + KEEP_EVENTS).timestamp()))},
             "body": {"B": pack(event.body)},
+            **to_row(subject(event.body)),
         }
         keep_first = ", ".join(f"#{name} = if_not_exists(#{name}, :{name})" for name in fields)
         saved = self._client.update_item(
@@ -56,19 +57,34 @@ def new_card(data: Record) -> str | None:
     return resource[CARD] if CARD in before else None
 
 
-def read_stored_event(event_id: str, row: Record) -> StoredEvent:
-    body = row["body"]
-    data = json.loads(body if isinstance(body, str) else unpack(bytes(body)))["data"]
+def subject(body: str) -> Record:
+    data = json.loads(body)["data"]
     resource = data["object"]
+    return {
+        "resource_id": resource.get("id"),
+        "charge_id": resource["charge"] if resource["object"] == "dispute" else None,
+        "new_card": new_card(data),
+    }
+
+
+def saved_subject(row: Record) -> Record:
+    if "resource_id" in row:
+        return row
+    body = row["body"]
+    return subject(body if isinstance(body, str) else unpack(bytes(body)))
+
+
+def read_stored_event(event_id: str, row: Record) -> StoredEvent:
+    about = saved_subject(row)
     return StoredEvent(
         id=event_id,
         type=row["type"],
         group=row["group"],
         received_at=datetime.fromisoformat(row["received_at"]),
         created=datetime.fromtimestamp(int(row["created"]), UTC),
-        resource_id=resource.get("id"),
-        charge_id=resource["charge"] if resource["object"] == "dispute" else None,
-        new_card=new_card(data),
+        resource_id=about["resource_id"],
+        charge_id=about["charge_id"],
+        new_card=about["new_card"],
         done="done_at" in row,
     )
 
@@ -107,5 +123,7 @@ class FailedEvents:
             )
 
     def _customer_of(self, group: str) -> str | None:
-        found = self._client.get_item(TableName=self._table, Key=key(f"STRIPE#{group}", "STRIPE"))
+        found = self._client.get_item(
+            TableName=self._table, Key=key(f"STRIPE#{group}", "STRIPE"), ConsistentRead=True
+        )
         return from_row(found["Item"])["customer_id"] if "Item" in found else None

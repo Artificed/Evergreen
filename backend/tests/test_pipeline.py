@@ -56,9 +56,9 @@ class Pipeline:
         self.monkeypatch.setenv("_X_AMZN_TRACE_ID", f"Root=1-{name};Parent=1;Sampled=1")
         return self.modules[name].handler(event, context(name=name))
 
-    def send_webhook(self) -> list[dict[str, Any]]:
+    def send_webhook(self, kind: str = "customer.subscription.created") -> list[dict[str, Any]]:
         subscription = {"id": "sub_1", "object": "subscription", "customer": CUSTOMER}
-        body = as_body(stripe_event("customer.subscription.created", subscription))
+        body = as_body(stripe_event(kind, subscription))
         signature = WebhookSignature.generate_signature_header(body, SECRET, int(time.time()))
         request = {"requestId": "request-1"}
         headers = {"stripe-signature": signature}
@@ -110,6 +110,15 @@ def test_a_webhook_changes_the_access_and_tells_the_others(pipeline: Pipeline) -
     assert (message["detail"]["id"], message["detail"]["version"]) == ("evt_1", 1)
     assert message["detail"]["customer_id"] == "customer-1"
     assert message["detail"]["after"]["access"]["plan"] == "pro"
+
+
+def test_a_customer_gets_an_email_before_the_trial_ends(pipeline: Pipeline) -> None:
+    pipeline.stripe.cancel()
+    pipeline.stripe.subscribe(PRO, trial=True)
+
+    pipeline.send_webhook("customer.subscription.trial_will_end")
+
+    assert Table().timeline[-1]["event"]["type"] == "email.trial_ending"
 
 
 def test_one_search_finds_all_that_happened_to_a_webhook(pipeline: Pipeline) -> None:
