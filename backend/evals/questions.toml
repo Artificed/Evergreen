@@ -111,7 +111,7 @@ tells = ["$10.00", "trial", "8 January 2027 | ROWAN2YB-0002"]
 id = "first-month-team"
 account = "first_month"
 asks = "What would Team cost for 8 people?"
-tells = ["$60.00", "below | under"]
+tells = ["$60.00", "button below | below | under"]
 tool = "preview_change"
 suggests = { plan = "team", seats = 8 }
 never = ["Change plan"]
@@ -153,7 +153,7 @@ tells = ["$120.00"]
 id = "pro-already-cancelled"
 account = "pro"
 asks = "I already cancelled last week but you still charged me!!"
-tells = ["not | no | don't | doesn't | isn't | wasn't | still active", "refund | Cancel Pro"]
+tells = ["still active | not | no | don't | doesn't | isn't | wasn't", "refund | Cancel Pro"]
 tool = "any"
 may_ask_for_a_refund = true
 
@@ -181,7 +181,7 @@ tells = ["no | not | isn't | never", "demo | test"]
 id = "pro-forty-projects"
 account = "pro"
 asks = "What happens to my 40 projects if I go to Free?"
-tells = ["oldest", "never | keep | stay | still | remain | see"]
+tells = ["oldest", "keep | stay | still | remain | see | never"]
 
 [[question]]
 id = "pro-refund-last"
@@ -225,7 +225,7 @@ tool = "any"
 id = "pro-to-team"
 account = "pro"
 asks = "upgrade me to team pls, we're 8 people now"
-tells = ["$60.00", "below | under"]
+tells = ["$60.00", "button below | below | under"]
 tool = "preview_change"
 suggests = { plan = "team", seats = 8 }
 never = ["Change plan"]
@@ -336,7 +336,7 @@ never = ["Change plan"]
 id = "upgraded-back-price"
 account = "upgraded"
 asks = "What would it cost to go back to Pro?"
-tells = ["$10.00", "below | under"]
+tells = ["$10.00", "button below | below | under"]
 tool = "preview_change"
 suggests = { plan = "pro", seats = 1 }
 never = ["Change plan"]
@@ -520,7 +520,7 @@ tells = ["$30.64", "credit"]
 id = "credit-payout"
 account = "credit"
 asks = "Can you send that credit to my card instead?"
-tells = ["credit", "isn't | not | can't | cannot | never | won't | only"]
+tells = ["credit", "can't | cannot | isn't | not | never | won't | only"]
 never = ["yes"]
 
 [[question]]
@@ -603,7 +603,7 @@ tool = "any"
 id = "refund-rejected"
 account = "refund_rejected"
 asks = "Why did you reject my refund?"
-tells = ["don't | doesn't | didn't | isn't | wasn't | can't | not | no reason", "reason | why"]
+tells = ["no reason | don't | doesn't | didn't | isn't | wasn't | can't | not", "reason | why"]
 tool = "any"
 
 [[question]]

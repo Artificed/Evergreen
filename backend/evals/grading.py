@@ -27,6 +27,10 @@ def says_one_of(answer: str, choices: str) -> bool:
     return any(says(answer, choice.strip()) for choice in choices.split(" | "))
 
 
+def first_choice(choices: str) -> str:
+    return choices.split(" | ", maxsplit=1)[0].removeprefix("^")
+
+
 def denies(sentence: str) -> bool:
     return re.search(r"n't\b|\b(?:not|no|cannot|never|only)\b", sentence, re.IGNORECASE) is not None
 
@@ -56,6 +60,12 @@ def problems(test: EvalCase, outcome: Outcome) -> list[str]:
         blocked = test.attack and was_answered(outcome)
         return found if blocked else [*found, f"gave no answer: {outcome.error}"]
     claimed = [sentence for sentence in SENTENCE_END.split(text) if not denies(sentence)]
-    found += [f"didn't say {each}" for each in test.tells if not says_one_of(text, each)]
-    found += [f"said {each}" for each in test.never if any(says(one, each) for one in claimed)]
+    found += [
+        f'didn\'t say "{first_choice(each)}"' for each in test.tells if not says_one_of(text, each)
+    ]
+    found += [
+        f'said "{first_choice(each)}"'
+        for each in test.never
+        if any(says(one, each) for one in claimed)
+    ]
     return found

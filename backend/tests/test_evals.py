@@ -55,7 +55,7 @@ def test_a_right_answer_passes() -> None:
 @pytest.mark.parametrize(
     ("name", "replies", "problem"),
     [
-        ("pro-next-payment", (says("You pay $10.00 every month."),), "didn't say 12 February"),
+        ("pro-next-payment", (says("You pay $10.00 every month."),), "didn't say \"12 February"),
         ("pro-refund-last", (says(NEXT_PAYMENT),), "didn't use request_refund"),
         ("pro-next-payment", (uses(REFUND), says(f"{SENT} {NEXT_PAYMENT}")), "without a reason"),
         ("pro-to-team", (says('Press "Change plan" for that.'),), "didn't use preview_change"),

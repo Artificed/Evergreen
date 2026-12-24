@@ -85,7 +85,7 @@ def main() -> None:
     saved = {"model": asked.model, "prompt": VERSION, "results": [each.record for each in results]}
     asked.out.write_text(json.dumps(saved, indent=1, ensure_ascii=False))
     run = Run.model_validate(saved)
-    print(summary(run))
+    print(summary([run]))
     sys.exit(None if run.is_good_enough else "Too many answers are wrong.")
 
 
