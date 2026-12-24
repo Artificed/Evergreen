@@ -1,6 +1,8 @@
 # Runbook
 
-Every alarm email links to its section here. The commands are for staging, so write `production` when the alarm came from the live site.
+Every alarm email links to its section here. The commands are for staging, so write `production` when the alarm came from the live site. They need a login to the AWS account of that environment, with `us-east-1` as the region.
+
+The dashboard `evergreen-staging-overview` in CloudWatch shows all alarms, the queues and the errors of each function. An alarm that's over is gone from `/health` on the site within 15 minutes.
 
 CloudWatch > Logs Insights > **Queries** has three saved searches for each environment: `One webhook` shows what every function did with an event, `One account` shows everything about one customer, and `Errors` shows what went wrong in any function. The operator page has the IDs to search for.
 
