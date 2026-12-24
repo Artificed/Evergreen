@@ -1,6 +1,6 @@
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -8,6 +8,8 @@ from typing import Any
 
 import boto3
 import pytest
+from botocore.awsrequest import AWSResponse
+from botocore.compat import HTTPHeaders
 from botocore.exceptions import ClientError, EndpointConnectionError
 
 import roll_out
@@ -404,3 +406,26 @@ def test_a_preview_has_no_alarm_to_wait_for(aws: Aws, roll: Callable[..., None])
 
     assert aws.now == SHIFT_SECONDS + VISIT_SECONDS
     assert aws.aliases == everything_on("8")
+
+
+class Body(BytesIO):
+    def stream(self) -> Iterator[bytes]:
+        yield self.read()
+
+
+def aws_says(status: int, **answer: str) -> AWSResponse:
+    body = Body(json.dumps(answer).encode())
+    return AWSResponse("https://codedeploy.example.com", status, HTTPHeaders(), body)
+
+
+def test_a_busy_codedeploy_gets_the_same_request_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr("botocore.endpoint.time.sleep", waits.append)
+    _, codedeploy, _ = roll_out.connect()
+    busy = [aws_says(400, __type="ThrottlingException", message="Rate exceeded") for _ in range(8)]
+    answers = iter([*busy, aws_says(200, deploymentId="d-1")])
+    events: Any = codedeploy.meta.events
+    events.register("before-send.codedeploy.CreateDeployment", lambda **_: next(answers))
+
+    assert codedeploy.create_deployment(applicationName="any")["deploymentId"] == "d-1"
+    assert len(waits) == len(busy)

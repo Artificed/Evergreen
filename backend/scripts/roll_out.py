@@ -25,6 +25,7 @@ QUIET_WITHIN_SECONDS = 300
 LAST_LOOK_SECONDS = 120
 BACK_WITHIN_SECONDS = 600
 LONGEST_VISIT_SECONDS = 200
+CODEDEPLOY_ATTEMPTS = 10
 ENDED = ("Failed", "Stopped", "Succeeded")
 
 
@@ -238,16 +239,24 @@ class Rollout:
         return True
 
 
+def connect() -> tuple[LambdaClient, CodeDeployClient, CloudWatchClient]:
+    visits = Config(read_timeout=LONGEST_VISIT_SECONDS)
+    patient = Config(retries={"mode": "standard", "total_max_attempts": CODEDEPLOY_ATTEMPTS})
+    return (
+        boto3.client("lambda", config=visits),
+        boto3.client("codedeploy", config=patient),
+        boto3.client("cloudwatch"),
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Shift the traffic to the release that Terraform just put next to the old one."
     )
     parser.add_argument("rollout", type=Path, help="JSON file with Terraform's output `rollout`")
     release = read(json.loads(parser.parse_args().rollout.read_text()))
-    functions = boto3.client("lambda", config=Config(read_timeout=LONGEST_VISIT_SECONDS))
-    others = boto3.client("codedeploy"), boto3.client("cloudwatch")
     try:
-        Rollout(release, functions, *others).run()
+        Rollout(release, *connect()).run()
     except BrokenReleaseError as problem:
         raise SystemExit(str(problem)) from problem
 
