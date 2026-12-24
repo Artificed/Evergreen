@@ -8,7 +8,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.stripe_client import saved_key
-from evergreen.adapters.stripe_refunds import StripeRefunds
+from evergreen.adapters.stripe_payments import StripeRefunds
 from evergreen.clock import now
 from evergreen.domain.refunds import RefundState
 from evergreen.entry import entry

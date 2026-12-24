@@ -17,7 +17,7 @@ from tables import TABLE, create_table
 
 from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_client import StripeFailedError
-from evergreen.adapters.stripe_refunds import StripeRefunds
+from evergreen.adapters.stripe_payments import StripeRefunds
 from evergreen.domain.questions import Question
 from evergreen.domain.refunds import RefundState
 
