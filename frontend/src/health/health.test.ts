@@ -48,7 +48,7 @@ describe("the health page", () => {
     expect(screen.queryByRole("heading", { name: "failures" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Runbook for canary" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/alerts\.md#canary$/),
+      expect.stringMatching(/runbook\.md#canary$/),
     );
     expect(screen.getByText("The other one is quiet.")).toBeVisible();
   });
