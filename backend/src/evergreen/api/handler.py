@@ -8,7 +8,7 @@ from aws_lambda_powertools.utilities.parameters import SSMProvider
 from mangum import Mangum
 from mangum.types import LambdaContext, LambdaEvent
 
-from evergreen.adapters.aws import FAIL_FAST
+from evergreen.adapters.aws import FAIL_FAST, read_secret
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.dead_letters import DeadLetterQueue
@@ -42,7 +42,6 @@ from evergreen.api.subscriptions import Subscriptions
 from evergreen.clock import now
 from evergreen.entry import entry
 
-SECRET_MAX_AGE_SECONDS = 300
 STRIPE_READ_SECONDS = 10
 
 logging.getLogger().setLevel(logging.ERROR)
@@ -51,11 +50,6 @@ parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS)
 with suppress(KeyNotSavedYetError):
     stripe_client()
-
-
-def visitor_secret() -> str:
-    name = os.environ["VISITOR_SECRET_PARAMETER"]
-    return str(parameters.get(name, max_age=SECRET_MAX_AGE_SECONDS, decrypt=True))
 
 
 def connect_services() -> Services:
@@ -125,7 +119,7 @@ def connect_services() -> Services:
             os.environ["OPERATOR_PAGE_URL"],
         ),
         answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
-        visitor_secret=visitor_secret,
+        visitor_secret=lambda: read_secret(parameters, os.environ["VISITOR_SECRET_PARAMETER"]),
         clock=now,
     )
 

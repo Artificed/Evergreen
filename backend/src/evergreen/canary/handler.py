@@ -6,7 +6,7 @@ import boto3
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-from evergreen.adapters.aws import FAIL_FAST
+from evergreen.adapters.aws import FAIL_FAST, read_secret
 from evergreen.adapters.canary_table import CanaryTable
 from evergreen.adapters.signed_events import SignedEvents
 from evergreen.adapters.site import Site
@@ -16,19 +16,14 @@ from evergreen.clock import now
 from evergreen.entry import entry
 from evergreen.log import logger
 
-SECRET_MAX_AGE_SECONDS = 300
-
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
-
-
-def signing_secret() -> str:
-    name = os.environ["STRIPE_WEBHOOK_SECRET_PARAMETER"]
-    return str(parameters.get(name, max_age=SECRET_MAX_AGE_SECONDS, decrypt=True))
-
 
 canary = Canary(
     site=Site(os.environ["SITE_URL"]),
-    events=SignedEvents(os.environ["WEBHOOK_URL"], signing_secret),
+    events=SignedEvents(
+        os.environ["WEBHOOK_URL"],
+        lambda: read_secret(parameters, os.environ["STRIPE_WEBHOOK_SECRET_PARAMETER"]),
+    ),
     accounts=CanaryTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"]),
     clock=now,
     api_version=API_VERSION,

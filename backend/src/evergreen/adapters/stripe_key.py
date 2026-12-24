@@ -7,10 +7,10 @@ import stripe
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from stripe import HTTPClient, RequestsClient, StripeClient
 
+from evergreen.adapters.aws import read_secret
 from evergreen.adapters.stripe_api import connect
 from evergreen.time_left import TimeLeft
 
-KEY_MAX_AGE_SECONDS = 300
 CONNECT_SECONDS = 2
 READ_SECONDS = 5
 SECONDS_TO_SAVE = 2
@@ -52,8 +52,7 @@ def saved_key(
     time_left: TimeLeft | None = None,
 ) -> Callable[[], StripeClient]:
     def client() -> StripeClient:
-        key = parameters.get(name, max_age=KEY_MAX_AGE_SECONDS, decrypt=True)
-        return client_for(str(key), read_seconds, time_left=time_left)
+        return client_for(read_secret(parameters, name), read_seconds, time_left=time_left)
 
     return client
 
