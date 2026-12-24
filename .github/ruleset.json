@@ -92,6 +92,10 @@
           {
             "context": "deploy / smoke",
             "integration_id": 15368
+          },
+          {
+            "context": "deploy / browser",
+            "integration_id": 15368
           }
         ]
       }
