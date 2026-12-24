@@ -793,6 +793,62 @@ run "staging_is_compared_with_stripe_every_night" {
   }
 }
 
+run "a_preview_is_not_measured" {
+  command = apply
+
+  assert {
+    condition     = length(module.objective) == 0
+    error_message = "Every metric has a price, and nobody promises anything about a preview."
+  }
+}
+
+run "staging_is_measured_without_alerts" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = { for name, objective in module.objective : name => objective.goal } == { access = 0.99, changes = 0.995, webhooks = 0.999 }
+    error_message = "Every objective has to be measured."
+  }
+
+  assert {
+    condition     = alltrue([for objective in module.objective : objective.namespace == "Evergreen/staging" && length(objective.alarms) == 0])
+    error_message = "Only the customers of the live site were promised something."
+  }
+
+  assert {
+    condition     = alltrue([for objective in local.objectives : startswith(objective.promise, "${objective.goal * 100}% of the ")])
+    error_message = "An alert can't promise something else than what is measured."
+  }
+
+  assert {
+    condition = { for name, objective in local.objectives : name => objective.log } == {
+      access   = "/aws/vendedlogs/apigateway/evergreen-staging-http"
+      changes  = "/aws/lambda/evergreen-staging-processor"
+      webhooks = "/aws/vendedlogs/apigateway/evergreen-staging-http"
+    }
+    error_message = "API Gateway sees what the callers see, and only the processor knows when an event was applied."
+  }
+}
+
+run "the_live_site_watches_its_error_budgets" {
+  command = apply
+
+  variables {
+    environment      = "production"
+    environment_type = "production"
+  }
+
+  assert {
+    condition     = { for name, objective in module.objective : name => length(objective.alarms) } == { access = 2, changes = 2, webhooks = 2 }
+    error_message = "Every objective needs a fast and a slow alarm."
+  }
+}
+
 run "the_workflow_starts_the_real_functions" {
   command = apply
 
