@@ -152,7 +152,7 @@ KINDS = {
     "question-limit": Kind(
         HTTPStatus.TOO_MANY_REQUESTS,
         "This demo account has no questions left",
-        "Every demo account has 20. A new one starts with POST /v1/demo/session.",
+        "Every demo account has 10. A new one starts with POST /v1/demo/session.",
     ),
     "question-not-found": Kind(
         HTTPStatus.NOT_FOUND,

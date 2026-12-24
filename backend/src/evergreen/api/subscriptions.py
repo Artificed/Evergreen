@@ -62,22 +62,27 @@ class Subscriptions:
             days = trial_days(choice, subscriptions)
             return self.pages.open_checkout(customer, choice, days, now)
 
+    def open_portal(self, customer: Customer) -> str:
+        with self.changes.one_at_a_time(customer.id, self.clock()):
+            return self.pages.open_portal(customer)
+
     def preview(self, customer: Customer, choice: Choice) -> Preview:
         now = self.clock()
-        live = check_change(self.billing.live(customer, now), choice)
-        preview = Preview(
-            id=str(uuid4()),
-            choice=choice,
-            price=self.billing.price(customer, live, choice),
-            subscription_id=live.subscription.id,
-            item_id=live.item_id,
-            fingerprint=live.fingerprint,
-            time=live.time,
-            ends_trial=live.on_trial,
-            expires_at=(now + PREVIEW_LASTS).replace(microsecond=0),
-        )
-        self.changes.save_preview(customer.id, preview)
-        return preview
+        with self.changes.one_at_a_time(customer.id, now):
+            live = check_change(self.billing.live(customer, now), choice)
+            preview = Preview(
+                id=str(uuid4()),
+                choice=choice,
+                price=self.billing.price(customer, live, choice),
+                subscription_id=live.subscription.id,
+                item_id=live.item_id,
+                fingerprint=live.fingerprint,
+                time=live.time,
+                ends_trial=live.on_trial,
+                expires_at=(now + PREVIEW_LASTS).replace(microsecond=0),
+            )
+            self.changes.save_preview(customer.id, preview)
+            return preview
 
     def change(self, customer: Customer, preview_id: str) -> tuple[Choice, str | None]:
         now = self.clock()

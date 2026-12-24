@@ -89,7 +89,7 @@ function takeFocus() {
           :is-busy="isBusy"
           :left="questions.data.left"
         />
-        <p v-else class="font-semibold">This demo account has used all of its 20 questions.</p>
+        <p v-else class="font-semibold">This demo account has used all of its 10 questions.</p>
       </div>
     </DialogContent>
   </DialogPortal>

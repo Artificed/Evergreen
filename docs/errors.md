@@ -28,7 +28,7 @@ Status 503. Stripe didn't answer, it was still busy with the same customer, or t
 
 ## change-in-progress
 
-Status 409. A checkout, a plan change, a cancellation or one of the demo controls of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
+Status 409. A checkout, the price of a change, a plan change, a cancellation, the start of the customer portal or one of the demo controls of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
 
 ## clock-moving
 
@@ -100,7 +100,7 @@ Status 409. The question doesn't wait for a person. Somebody answered it already
 
 ## question-limit
 
-Status 429. A demo account can ask the assistant 20 questions, and this one has used them all. `POST /v1/demo/session` starts a new account.
+Status 429. A demo account can ask the assistant 10 questions, and this one has used them all. `POST /v1/demo/session` starts a new account.
 
 ## question-not-found
 
@@ -140,7 +140,7 @@ Status 500. Something went wrong on our side. The logs have the details under th
 
 ## session-over
 
-Status 401. The refresh cookie is missing or too old. `POST /v1/demo/session` starts a new demo account, and `POST /v1/session/operator/start` the next login of an operator.
+Status 401. The refresh cookie is missing or too old, or the login of the demo account was changed or deleted. `POST /v1/demo/session` with a new key starts a new demo account, and `POST /v1/session/operator/start` the next login of an operator.
 
 ## set-to-cancel
 

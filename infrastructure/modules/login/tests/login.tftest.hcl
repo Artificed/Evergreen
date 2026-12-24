@@ -55,6 +55,18 @@ run "only_the_api_can_sign_users_in" {
   }
 }
 
+run "nobody_can_make_cognito_send_an_email" {
+  command = apply
+
+  assert {
+    condition = alltrue([
+      for client in [aws_cognito_user_pool_client.api, aws_cognito_user_pool_client.operator] :
+      client.write_attributes == toset(["locale"])
+    ])
+    error_message = "Whoever can add an email address to their user can send a code to it. An empty list allows every attribute."
+  }
+}
+
 run "operators_log_in_on_the_page_of_cognito" {
   command = apply
 

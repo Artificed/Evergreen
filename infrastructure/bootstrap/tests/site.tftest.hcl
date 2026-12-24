@@ -104,8 +104,26 @@ run "only_previews_can_delete_a_site" {
   }
 }
 
-run "the_pipeline_cant_turn_on_anything_with_a_monthly_price" {
+run "the_pipeline_cant_start_a_plan_with_a_monthly_price" {
   command = apply
+
+  assert {
+    condition = alltrue([
+      for policy in data.aws_iam_policy_document.deploy_firewall : toset(flatten([
+        for statement in policy.statement : tolist(statement.actions) if contains(statement.resources, "*")
+        ])) == toset([
+        "pricingplanmanager:CancelSubscription",
+        "pricingplanmanager:CreateSubscription",
+        "pricingplanmanager:GetSubscription",
+      ])
+    ])
+    error_message = "Only the owner can approve a paid plan or change to one."
+  }
+
+  assert {
+    condition     = keys(aws_iam_role_policy_attachment.deploy_firewall) == ["production", "staging"]
+    error_message = "A preview has no firewall."
+  }
 
   assert {
     condition = !anytrue(flatten([
@@ -115,7 +133,7 @@ run "the_pipeline_cant_turn_on_anything_with_a_monthly_price" {
         ]
       ]
     ]))
-    error_message = "Only the owner can decide to pay for a firewall or a plan."
+    error_message = "Everything about the firewall belongs into its own policy."
   }
 }
 

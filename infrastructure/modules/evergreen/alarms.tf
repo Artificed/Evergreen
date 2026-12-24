@@ -5,6 +5,7 @@ locals {
     aws_cloudwatch_metric_alarm.canary[*].alarm_name,
     aws_cloudwatch_metric_alarm.cleanup[*].alarm_name,
     aws_cloudwatch_metric_alarm.failures[*].alarm_name,
+    aws_cloudwatch_metric_alarm.flood[*].alarm_name,
     aws_cloudwatch_metric_alarm.reconciler[*].alarm_name,
     aws_cloudwatch_metric_alarm.unpublished[*].alarm_name,
     flatten(values(module.objective)[*].alarms),

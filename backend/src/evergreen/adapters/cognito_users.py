@@ -44,15 +44,20 @@ class CognitoUsers:
 
     def sign_in(self, customer_id: str) -> Tokens:
         password = f"Aa1!{secrets.token_urlsafe(48)}"
-        self._client.admin_set_user_password(
-            UserPoolId=self._pool_id, Username=customer_id, Password=password, Permanent=True
-        )
+        try:
+            self._client.admin_set_user_password(
+                UserPoolId=self._pool_id, Username=customer_id, Password=password, Permanent=True
+            )
+        except self._client.exceptions.UserNotFoundException as error:
+            raise SessionOverError from error
         answer = self._client.admin_initiate_auth(
             UserPoolId=self._pool_id,
             ClientId=self._client_id,
             AuthFlow="ADMIN_USER_PASSWORD_AUTH",
             AuthParameters={"USERNAME": customer_id, "PASSWORD": password},
         )
+        if "ChallengeName" in answer:
+            raise SessionOverError
         return read_tokens(answer["AuthenticationResult"])
 
     def refresh(self, token: str) -> Tokens:

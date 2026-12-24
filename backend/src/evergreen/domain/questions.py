@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-MOST_QUESTIONS = 20
+MOST_QUESTIONS = 10
 LONGEST_QUESTION = 500
 LONGEST_NOTE = 300
 LONGEST_PERSON_ANSWER = 2_000

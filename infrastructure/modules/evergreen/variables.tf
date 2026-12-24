@@ -33,12 +33,6 @@ variable "log_retention_days" {
   type        = number
 }
 
-variable "firewall" {
-  description = "Whether AWS WAF stands in front of the site. It has a monthly price."
-  type        = bool
-  default     = false
-}
-
 variable "origin_secret_version" {
   description = "Goes up by one to replace the secret that proves to the API that a request came through the site."
   type        = number

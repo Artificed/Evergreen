@@ -62,7 +62,7 @@ const EXPLANATIONS: Record<string, string> = {
   "preview-outdated":
     "Something changed since this price was made. Check it again before you change the plan.",
   "question-answered": "Somebody else has already answered this question.",
-  "question-limit": "This demo account has used all of its 20 questions.",
+  "question-limit": "This demo account has used all of its 10 questions.",
   "question-waiting": "The assistant is still working on your last question.",
   "redrive-running": "Events are already on their way back. Try again when they've arrived.",
   "refund-decided": "Somebody else has already decided about this refund.",

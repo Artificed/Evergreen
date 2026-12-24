@@ -113,7 +113,7 @@ resource "aws_cloudfront_function" "visitor_address" {
 }
 
 resource "aws_cloudfront_distribution" "this" {
-  #checkov:skip=CKV_AWS_68:The firewall is only turned on for the security test, because it has a monthly price
+  #checkov:skip=CKV_AWS_68:Previews have no firewall, because an account can only have three for free
   #checkov:skip=CKV_AWS_86:API Gateway already logs every request to the API, and this log would hold the addresses of visitors
   #checkov:skip=CKV_AWS_174:CloudFront decides the TLS versions of its own address
   #checkov:skip=CKV_AWS_310:Everything runs in one region

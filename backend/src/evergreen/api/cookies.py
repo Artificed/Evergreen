@@ -5,6 +5,8 @@ from fastapi import Response
 
 from evergreen.domain.demo import DEMO_LASTS
 
+COOKIE_SHAPE = r"^[A-Za-z0-9_.=-]+$"
+
 
 @dataclass(frozen=True, slots=True)
 class SecretCookie:

@@ -113,6 +113,24 @@ When it couldn't compare an account, the log of `evergreen-staging-reconciler` h
 
 The nightly cleanup of old demo accounts has failed three times. Nobody can use these accounts anymore, and the next night tries again. `Errors` has the reason.
 
+## flood
+
+The API has been getting more than 8 requests a second for 15 minutes, which is far more than visitors make. This shows where they go, in the log group `/aws/vendedlogs/apigateway/evergreen-staging-http`:
+
+```text
+stats count() as requests by route, status
+| sort requests desc
+```
+
+The firewall blocks an address that sends more than 2,000 requests within 5 minutes, or more than 100 to the routes for a login. It only sees what comes through the site. Requests to the API's own address get a 403, but they still count. When they don't stop, this turns the API off, also for the site and for Stripe:
+
+```sh
+api=$(aws apigatewayv2 get-apis --query "Items[?Name=='evergreen-staging-http'].ApiId" --output text)
+aws apigatewayv2 update-api --api-id "$api" --disable-execute-api-endpoint
+```
+
+`--no-disable-execute-api-endpoint` turns it on again, and so does the next release. Start `reconciler` by hand after that, because events from Stripe can be missing.
+
 ## webhooks, changes and access
 
 Errors use up [what Evergreen promises](../README.md#what-evergreen-promises) too fast. The alarms with `fast` in their name look at the last hour, and the ones with `slow` at the last day.

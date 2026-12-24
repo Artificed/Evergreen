@@ -159,25 +159,45 @@ run "visitors_get_the_site_and_stripe_gets_the_api" {
   }
 }
 
-run "the_firewall_is_only_there_when_somebody_asks_for_it" {
+run "previews_have_no_firewall" {
   command = apply
 
   assert {
-    condition     = length(module.firewall) == 0
-    error_message = "The firewall has a monthly price."
+    condition     = length(module.firewall) == 0 && length(aws_pricingplanmanager_subscription.site) == 0
+    error_message = "An account can only have three sites with a free plan."
   }
 }
 
-run "the_firewall_can_be_turned_on" {
+run "the_free_plan_pays_for_the_firewall" {
   command = apply
 
   variables {
-    firewall = true
+    environment      = "staging"
+    environment_type = "staging"
   }
 
   assert {
-    condition     = length(module.firewall) == 1
-    error_message = "The security test needs the firewall."
+    condition     = one(aws_pricingplanmanager_subscription.site[*].plan_tier) == "FREE"
+    error_message = "Every other plan has a monthly price."
+  }
+
+  assert {
+    condition     = one(aws_pricingplanmanager_subscription.site[*].resource_arns) == toset([module.site.arn, one(module.firewall[*].arn)])
+    error_message = "A firewall outside of the plan has a monthly price."
+  }
+}
+
+run "the_firewall_knows_every_address_that_works_without_a_login" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition     = local.logins == toset(["DELETE /v1/session/operator", "POST /v1/demo/session"])
+    error_message = "The routes that everybody shares need a limit for each address too."
   }
 }
 
@@ -699,6 +719,7 @@ run "staging_sends_alerts" {
         aws_cloudwatch_metric_alarm.canary,
         aws_cloudwatch_metric_alarm.cleanup,
         aws_cloudwatch_metric_alarm.failures,
+        aws_cloudwatch_metric_alarm.flood,
         aws_cloudwatch_metric_alarm.reconciler,
         aws_cloudwatch_metric_alarm.unpublished,
       ) :
@@ -730,12 +751,31 @@ run "staging_sends_alerts" {
       "evergreen-staging-cleanup",
       "evergreen-staging-events-dead-letters",
       "evergreen-staging-failures",
+      "evergreen-staging-flood",
       "evergreen-staging-questions-dead-letters",
       "evergreen-staging-reconciler",
       "evergreen-staging-rollout",
       "evergreen-staging-unpublished",
     ])
     error_message = "The dashboard shows the alarms of this list, so none can be missing."
+  }
+}
+
+run "a_flood_costs_money_even_when_every_request_is_refused" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.flood[*].metric_name) == "Count" &&
+      one(aws_cloudwatch_metric_alarm.flood[*].dimensions) == tomap({ ApiId = module.http_api.id }) &&
+      one(aws_cloudwatch_metric_alarm.flood[*].threshold) == 2500
+    )
+    error_message = "The alarm has to count every request to the API, also the ones that don't come through the site."
   }
 }
 

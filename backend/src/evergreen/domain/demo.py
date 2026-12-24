@@ -7,7 +7,7 @@ DEMO_LASTS = timedelta(hours=24)
 DEMOS_A_DAY = 50
 DEMOS_A_DAY_FOR_ONE_VISITOR = 3
 DEMO_PREFIX = "demo-"
-IPV6_NETWORK = 64
+IPV6_NETWORK = 56
 
 
 class DemoLimitError(Exception):

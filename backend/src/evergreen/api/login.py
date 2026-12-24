@@ -5,7 +5,7 @@ from fastapi import APIRouter, Cookie, Response
 
 from evergreen.adapters.login_page import LoginRefusedError, LoginTry
 from evergreen.api.auth import PUBLIC, Role, read_caller, read_claims
-from evergreen.api.cookies import LOGIN, OPERATOR_SESSION
+from evergreen.api.cookies import COOKIE_SHAPE, LOGIN, OPERATOR_SESSION
 from evergreen.api.errors import Problem
 from evergreen.api.models import AccessToken, LoginCode, NextPage, OperatorSession
 from evergreen.api.services import Used
@@ -13,7 +13,7 @@ from evergreen.log import logger
 
 LOG_IN_AGAIN = "Log in again with POST /v1/session/operator/start."
 
-Session = Annotated[str | None, Cookie(alias=OPERATOR_SESSION.name, pattern=r"^[\w.=-]+$")]
+Session = Annotated[str | None, Cookie(alias=OPERATOR_SESSION.name, pattern=COOKIE_SHAPE)]
 StartedLogin = Annotated[
     str | None, Cookie(alias=LOGIN.name, pattern=r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 ]
