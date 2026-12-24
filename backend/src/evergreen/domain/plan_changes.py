@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from evergreen.domain.access import PAID_STATUSES
-from evergreen.domain.invoices import Line
+from evergreen.domain.invoices import Invoice, Line
 from evergreen.domain.plans import PRO, Plan
 from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.domain.subscriptions import Status, Subscription
@@ -46,6 +46,11 @@ class Price:
     due_today: int
     credit: int
     lines: tuple[Line, ...]
+    already_refunded: int = 0
+
+    @property
+    def unused(self) -> int:
+        return -sum(min(line.amount, 0) for line in self.lines)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +75,15 @@ class CheckoutPage:
     url: str
     expires_at: datetime
     trial_days: int | None
+
+
+def of_this_period(subscription: Subscription, invoices: Iterable[Invoice]) -> list[Invoice]:
+    return [
+        each
+        for each in invoices
+        if each.subscription_id == subscription.id
+        and each.finalized_at >= subscription.period_start
+    ]
 
 
 def still_running(subscriptions: Iterable[Subscription]) -> list[Subscription]:

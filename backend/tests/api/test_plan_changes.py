@@ -8,12 +8,15 @@ import boto3
 import pytest
 from api_tools import Answer, Call, claims_of, new_key, saved_answers
 from fake_stripe import DAY, Asked, RefusedError, fail_with, lose_answers
+from saved_questions import ask_for_a_refund
 from shop import CHANGE, GUEST, Shop, refused
 from tables import TABLE
 
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import PRO, TEAM
+
+APPROVE = "/v1/demo/refunds/in_1/decision"
 
 
 def test_a_first_checkout_for_pro_has_a_trial(shop: Shop) -> None:
@@ -265,6 +268,43 @@ def test_a_downgrade_costs_nothing_today_and_leaves_a_credit(shop: Shop) -> None
     assert (answer.body["due_today"], answer.body["credit"]) == (0, 2000)
     assert answer.body["monthly_price"] == 1000
     assert shop.change(answer.body["id"]).body["plan"] == "pro"
+
+
+def test_a_plan_that_was_refunded_is_no_credit_for_the_next_one(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)
+    assert shop.post(APPROVE, {"approved": True}).status == 200
+
+    preview = shop.post("/v1/subscription/preview", {"plan": "pro"}).body
+    assert (preview["due_today"], preview["credit"]) == (1000, 0)
+    assert preview["lines"] == [
+        {"description": "Unused time", "amount": -3000},
+        {"description": "Remaining time", "amount": 1000},
+        {"description": "Already refunded", "amount": 3000},
+    ]
+
+    assert shop.change(preview["id"]).body["status"] == "done"
+    [update] = shop.updates
+    line = "add_invoice_items[0][price_data]"
+    assert (update.fields[f"{line}[product]"], update.fields[f"{line}[unit_amount]"]) == (
+        "evergreen_refunded",
+        "3000",
+    )
+    assert shop.stripe.invoices["in_2"]["amount_paid"] == 1000
+
+    back = shop.post("/v1/subscription/preview", {"plan": "team"}).body
+    assert (back["due_today"], len(back["lines"])) == (2000, 2)
+
+
+def test_a_refund_after_the_preview_makes_it_outdated(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)
+    preview = shop.preview("pro")
+
+    shop.post(APPROVE, {"approved": True})
+
+    assert refused(shop.change(preview)) == (409, "preview-outdated")
+    assert shop.change(shop.preview("pro")).status == 200
 
 
 def test_an_upgrade_in_the_trial_ends_the_trial(shop: Shop) -> None:

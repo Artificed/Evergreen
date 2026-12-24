@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from evergreen.adapters.change_table import ChangeTable
+from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.stripe_subscriptions import StripePages, StripeSubscriptions
 from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
@@ -9,12 +10,16 @@ from evergreen.domain.plan_changes import (
     PREVIEW_LASTS,
     CheckoutPage,
     Choice,
+    Live,
     Preview,
+    Price,
     check_change,
     check_paid,
+    of_this_period,
     still_running,
     trial_days,
 )
+from evergreen.domain.refunds import already_refunded, decided
 from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.domain.subscriptions import Subscription
 
@@ -24,6 +29,7 @@ class Subscriptions:
     pages: StripePages
     billing: StripeSubscriptions
     changes: ChangeTable
+    store: QuestionTable
     clock: Clock
 
     def start(self, customer: Customer, choice: Choice) -> CheckoutPage:
@@ -47,7 +53,7 @@ class Subscriptions:
             preview = Preview(
                 id=str(uuid4()),
                 choice=choice,
-                price=self.billing.price(customer, live, choice),
+                price=self._price(customer, live, choice),
                 subscription_id=live.subscription.id,
                 item_id=live.item_id,
                 fingerprint=live.fingerprint,
@@ -68,9 +74,19 @@ class Subscriptions:
             if live.choice == preview.choice:
                 return preview.choice, None
             check_change(live, preview.choice)
-            if preview.is_outdated(live):
+            refunded = self._already_refunded(customer, live, preview.price)
+            if preview.is_outdated(live) or refunded != preview.price.already_refunded:
                 raise RefusedError(Refusal.PREVIEW_OUTDATED)
             return preview.choice, self.billing.change(preview)
+
+    def _price(self, customer: Customer, live: Live, choice: Choice) -> Price:
+        price = self.billing.price(customer, live, choice)
+        refunded = self._already_refunded(customer, live, price)
+        return self.billing.price(customer, live, choice, refunded) if refunded else price
+
+    def _already_refunded(self, customer: Customer, live: Live, price: Price) -> int:
+        invoices = of_this_period(live.subscription, self.billing.invoices(customer))
+        return already_refunded(price.unused, invoices, decided(self.store.refunds(customer.id)))
 
     def set_to_cancel(self, customer: Customer, *, cancel: bool) -> Subscription:
         now = self.clock()

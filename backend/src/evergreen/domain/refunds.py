@@ -2,6 +2,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from itertools import dropwhile
 
 from evergreen.domain.invoices import Invoice, InvoiceStatus
 
@@ -74,6 +75,19 @@ def refundable(invoice_id: str, newest_first: Iterable[Invoice], refunds: Sequen
             return max(min(invoice.amount_paid, worth - became_credit) - returned, 0)
         became_credit = max(became_credit - worth + returned, 0)
     return 0
+
+
+def already_refunded(
+    unused: int, newest_first: Iterable[Invoice], refunds: Sequence[Refund]
+) -> int:
+    paid = [each for each in newest_first if each.status is InvoiceStatus.PAID]
+    since = list(dropwhile(lambda each: not given_back(each, refunds), reversed(paid)))
+    if not since:
+        return 0
+    first, *later = since
+    worth = sum(max(line.amount, 0) for line in first.lines) + sum(each.total for each in later)
+    kept = worth - sum(given_back(each, refunds) for each in since)
+    return unused - min(unused, max(kept, 0))
 
 
 def refund_ends(invoice: Invoice) -> datetime | None:

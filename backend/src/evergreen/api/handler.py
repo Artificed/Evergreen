@@ -89,6 +89,7 @@ def connect_services() -> Services:
             pages=StripePages(stripe_client, os.environ["PAGE_URL"]),
             billing=billing,
             changes=changes,
+            store=store,
             clock=now,
         ),
         questions=Questions(

@@ -318,6 +318,9 @@ class FakeStripe(HTTPClient):
         assert fields["items[0][id]"] == item["id"]
         price, seats = fields["items[0][price]"], int(fields["items[0][quantity]"])
         lines = self.lines_of_a_change(row, price, seats, fields.get("trial_end"))
+        if amount := fields.get("add_invoice_items[0][price_data][unit_amount]"):
+            assert fields["add_invoice_items[0][price_data][product]"] == "evergreen_refunded"
+            lines.append(("Already refunded", int(amount)))
         invoice = self.bill(row, lines, "subscription_update")
         if not self.card_works:
             row["pending_update"] = {"expires_at": int(time.time()) + 23 * 3600}
@@ -378,6 +381,8 @@ class FakeStripe(HTTPClient):
             int(fields[f"{details}[items][0][quantity]"]),
             fields.get(f"{details}[trial_end]"),
         )
+        if amount := fields.get("invoice_items[0][amount]"):
+            lines.append((fields["invoice_items[0][description]"], int(amount)))
         total = sum(amount for _, amount in lines)
         return {
             "id": "upcoming_in_1",

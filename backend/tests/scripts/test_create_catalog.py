@@ -9,7 +9,7 @@ from stripe import HTTPClient, StripeClient
 
 import create_catalog
 from evergreen.adapters import stripe_client
-from evergreen.adapters.stripe_billing import PLAN_OF_PRODUCT
+from evergreen.adapters.stripe_billing import PLAN_OF_PRODUCT, REFUNDED_PRODUCT
 from evergreen.domain.plans import PAID_PLANS, PRO, TEAM, Feature
 
 
@@ -188,7 +188,7 @@ def stripe(server: FakeCatalog) -> StripeClient:
 def test_an_empty_sandbox_gets_every_plan(server: FakeCatalog, stripe: StripeClient) -> None:
     create_catalog.create_catalog(stripe)
 
-    assert set(server.products) == set(PLAN_OF_PRODUCT)
+    assert set(server.products) == {*PLAN_OF_PRODUCT, REFUNDED_PRODUCT}
     assert {price["lookup_key"]: price["unit_amount"] for price in server.prices.values()} == {
         "evergreen_pro_monthly": 1000,
         "evergreen_team_monthly": 3000,
@@ -220,7 +220,7 @@ def test_a_second_run_changes_nothing(
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("writes", range(15))
+@pytest.mark.parametrize("writes", range(16))
 def test_a_run_that_stopped_anywhere_is_finished_by_the_next_one(
     server: FakeCatalog, stripe: StripeClient, writes: int
 ) -> None:
@@ -231,7 +231,7 @@ def test_a_run_that_stopped_anywhere_is_finished_by_the_next_one(
 
     create_catalog.create_catalog(stripe)
 
-    assert server.writes == 15
+    assert server.writes == 16
     assert len(server.portals) == 1
     assert len(server.prices) == len(PAID_PLANS)
     assert server.features_of("evergreen_pro") == PRO.features

@@ -1,6 +1,13 @@
 from typing import TYPE_CHECKING, Any
 
-from evergreen.adapters.stripe_billing import PORTAL, find_portal, price_key, product_id
+from evergreen.adapters.stripe_billing import (
+    PORTAL,
+    REFUNDED_NAME,
+    REFUNDED_PRODUCT,
+    find_portal,
+    price_key,
+    product_id,
+)
 from evergreen.adapters.stripe_client import connect
 from evergreen.domain.plans import PAID_PLANS, Feature, Plan
 from stripe_keys import ask_for_key
@@ -38,15 +45,15 @@ def save_features(stripe: StripeClient) -> dict[str, str]:
     return ids
 
 
-def save_product(stripe: StripeClient, plan: Plan) -> None:
+def save_product(stripe: StripeClient, product: str, name: str) -> None:
     products = stripe.v1.products
-    found = products.list({"ids": [product_id(plan)]}).data
+    found = products.list({"ids": [product]}).data
     if not found:
-        products.create({"id": product_id(plan), "name": plan.name})
-        print(f"Created the product {product_id(plan)}.")
-    elif not found[0].active or found[0].name != plan.name:
-        products.update(product_id(plan), {"active": True, "name": plan.name})
-        print(f"Updated the product {product_id(plan)}.")
+        products.create({"id": product, "name": name})
+        print(f"Created the product {product}.")
+    elif not found[0].active or found[0].name != name:
+        products.update(product, {"active": True, "name": name})
+        print(f"Updated the product {product}.")
 
 
 def matches(price: Price, plan: Plan) -> bool:
@@ -136,9 +143,10 @@ def save_portal(stripe: StripeClient, cards: str) -> None:
 def create_catalog(stripe: StripeClient) -> None:
     features = save_features(stripe)
     for plan in PAID_PLANS:
-        save_product(stripe, plan)
+        save_product(stripe, product_id(plan), plan.name)
         save_price(stripe, plan)
         link_features(stripe, plan, features)
+    save_product(stripe, REFUNDED_PRODUCT, REFUNDED_NAME)
     save_portal(stripe, save_cards(stripe))
     turn_off_link(stripe)
 

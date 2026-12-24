@@ -1,0 +1,113 @@
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from evergreen.domain.invoices import Invoice, InvoiceStatus, Line
+from evergreen.domain.refunds import (
+    Refund,
+    RefundState,
+    already_refunded,
+    credit_left,
+    refundable,
+)
+
+START = datetime(2027, 1, 1, tzinfo=UTC)
+MONTH = timedelta(days=30)
+PRICES = (1000, 3000, 6000, 30_000)
+
+
+@dataclass
+class History:
+    price: int
+    invoices: list[Invoice] = field(default_factory=list)
+    refunds: list[Refund] = field(default_factory=list)
+    month_starts: datetime = START
+    now: datetime = START
+    used: float = 0
+    rounding: int = 1
+
+    def __post_init__(self) -> None:
+        self.bill(self.price)
+
+    def rest_of_the_month(self, price: int) -> int:
+        return round(price * (1 - (self.now - self.month_starts) / MONTH))
+
+    def bill(self, *amounts: int) -> None:
+        total = sum(amounts)
+        due = max(total - credit_left(self.invoices), 0)
+        number = len(self.invoices) + 1
+        invoice = Invoice(
+            id=f"in_{number}",
+            number=f"EVER-{number:04}",
+            subscription_id="sub_1",
+            status=InvoiceStatus.PAID,
+            unpaid=False,
+            finalized_at=self.now,
+            reason="subscription_update",
+            currency="usd",
+            total=total,
+            amount_due=due,
+            amount_paid=due,
+            paid_at=self.now,
+            lines=tuple(Line("", amount) for amount in amounts),
+        )
+        self.invoices.insert(0, invoice)
+
+    def wait(self, duration: timedelta) -> None:
+        until = self.now + duration
+        while until >= self.month_starts + MONTH:
+            self.use(self.month_starts + MONTH)
+            self.month_starts = self.now
+            self.bill(self.price)
+        self.use(until)
+
+    def use(self, until: datetime) -> None:
+        self.used += self.price * ((until - self.now) / MONTH)
+        self.now = until
+
+    def change(self, price: int) -> None:
+        unused, rest = self.rest_of_the_month(self.price), self.rest_of_the_month(price)
+        month = [each for each in self.invoices if each.finalized_at >= self.month_starts]
+        self.bill(-unused, rest, already_refunded(unused, month, self.refunds))
+        self.price = price
+        self.rounding += 1
+        assert self.kept >= rest - self.rounding
+
+    def refund(self, place: int, share: float) -> None:
+        invoice = self.invoices[place % len(self.invoices)]
+        limit = refundable(invoice.id, self.invoices, self.refunds)
+        if limit and all(each.invoice_id != invoice.id for each in self.refunds):
+            amount = max(round(limit * share), 1)
+            refund = Refund(invoice.id, "", amount, "usd", self.now, "", RefundState.REFUNDED)
+            self.refunds.append(refund)
+
+    @property
+    def kept(self) -> int:
+        paid = sum(each.amount_paid for each in self.invoices)
+        return paid - sum(each.amount for each in self.refunds) - credit_left(self.invoices)
+
+
+steps = st.one_of(
+    st.builds(lambda hours: ("wait", timedelta(hours=hours)), st.integers(1, 24 * 40)),
+    st.builds(lambda price: ("change", price), st.sampled_from(PRICES)),
+    st.builds(
+        lambda place, share: ("refund", place, share),
+        st.integers(0, 5),
+        st.one_of(st.just(1.0), st.floats(0, 1)),
+    ),
+)
+
+
+@given(price=st.sampled_from(PRICES), history=st.lists(steps, max_size=12))
+def test_no_order_of_refunds_and_changes_gives_money_away(
+    price: int, history: list[tuple[str, *tuple[object, ...]]]
+) -> None:
+    customer = History(price)
+    for name, *values in history:
+        getattr(customer, name)(*values)
+
+        assert customer.kept >= 0
+        most = customer.used + customer.rest_of_the_month(customer.price)
+        assert customer.kept <= most + customer.rounding

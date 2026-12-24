@@ -4,13 +4,14 @@ from typing import Any
 
 import pytest
 
-from evergreen.domain.invoices import Invoice, InvoiceStatus
+from evergreen.domain.invoices import Invoice, InvoiceStatus, Line
 from evergreen.domain.refunds import (
     REFUND_WINDOW,
     NoRefund,
     NoRefundError,
     Refund,
     RefundState,
+    already_refunded,
     check_refund,
     credit_left,
     decided,
@@ -177,3 +178,64 @@ def test_the_refundable_amount_is_never_negative() -> None:
     with pytest.raises(NoRefundError) as refused:
         check_refund(invoice(), None, [], 0, NOW)
     assert refused.value.reason is NoRefund.TOO_MUCH
+
+
+def month(cents: int) -> Invoice:
+    return invoice(id="in_1", total=cents, amount_paid=cents, lines=(Line("Month", cents),))
+
+
+def changed(number: int, unused: int, rest: int, *more: int) -> Invoice:
+    lines = (Line("Unused", -unused), Line("Rest", rest), *(Line("More", each) for each in more))
+    total = sum(line.amount for line in lines)
+    return invoice(id=f"in_{number}", total=total, amount_paid=max(total, 0), lines=lines)
+
+
+def refunded(invoice_id: str, amount: int) -> Refund:
+    return asked_before(RefundState.REFUNDED, invoice_id, amount)
+
+
+@pytest.mark.parametrize(
+    ("unused", "newest_first", "refunds", "owed"),
+    [
+        pytest.param(3000, [month(3000)], [], 0, id="nothing went back"),
+        pytest.param(3000, [month(3000)], [refunded("in_1", 3000)], 3000, id="all of it"),
+        pytest.param(1500, [month(3000)], [refunded("in_1", 3000)], 1500, id="half a month later"),
+        pytest.param(1500, [month(3000)], [refunded("in_1", 1000)], 0, id="less than was used"),
+        pytest.param(1500, [month(3000)], [refunded("in_1", 2000)], 500, id="more than was used"),
+        pytest.param(
+            1500,
+            [changed(2, unused=500, rest=1500), month(1000)],
+            [refunded("in_2", 1000)],
+            1000,
+            id="an upgrade in the middle of the month",
+        ),
+        pytest.param(
+            1000,
+            [changed(2, 3000, 1000, 3000), month(3000)],
+            [refunded("in_1", 3000)],
+            0,
+            id="counted by an earlier change",
+        ),
+        pytest.param(
+            1000,
+            [changed(2, unused=3000, rest=1000), month(3000)],
+            [refunded("in_1", 1000)],
+            1000,
+            id="a refund after a smaller plan",
+        ),
+    ],
+)
+def test_time_that_was_refunded_is_no_credit(
+    unused: int, newest_first: list[Invoice], refunds: list[Refund], owed: int
+) -> None:
+    assert already_refunded(unused, newest_first, refunds) == owed
+
+
+def test_a_refund_from_the_dashboard_counts_too() -> None:
+    assert already_refunded(3000, [replace(month(3000), refunded=3000)], []) == 3000
+
+
+def test_a_change_that_was_never_paid_does_not_count() -> None:
+    unpaid = replace(changed(2, unused=3000, rest=6000), status=InvoiceStatus.OPEN)
+    refunds = [refunded("in_1", 3000)]
+    assert already_refunded(3000, [unpaid, month(3000)], refunds) == 3000
