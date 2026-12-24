@@ -161,6 +161,7 @@ class FakeStripe(HTTPClient):
         customer = self.customers[path[0]]
         if card := fields.get("invoice_settings[default_payment_method]"):
             customer["card"] = card
+            self.card_works = self.cards.get(card, {}).get("card") != {"last4": "0341"}
         if experiment := fields.get("metadata[experiment_id]"):
             customer["experiment_id"] = experiment
         return {"id": path[0], "object": "customer"}
@@ -338,7 +339,7 @@ class FakeStripe(HTTPClient):
             self.invoices[row["latest_invoice"]]["status"] = "void"
             row["pending_update"] = None
         invoice = self.bill(row, lines, "subscription_update")
-        if not self.card_works:
+        if invoice["status"] == "open":
             row["pending_update"] = {"expires_at": int(time.time()) + 23 * 3600}
             return {**row, "latest_invoice": invoice}
         product = f"evergreen_{PRICES[price].id}"

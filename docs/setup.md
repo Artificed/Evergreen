@@ -103,11 +103,11 @@ docker compose run --rm script connect_stripe staging
 - `save_stripe_key` refuses a key that misses a permission from the table or has full access. Functions that already run can keep using an older key for up to 5 minutes.
 - `connect_stripe` creates the webhook endpoint and saves its signing secret. Run it again after the list of events or the API version has changed.
 
-The tests use a fake Stripe. One of them, a story of plan changes and refunds, can also run with the sandbox and has to come to the same amounts there. It needs the secret key of the sandbox, and it's worth a run after the API version has changed:
+The tests use a fake Stripe. A few of them, stories of plan changes and refunds, can also run with the sandbox and have to come to the same amounts there. They need the secret key of the sandbox, and they're worth a run after the API version has changed:
 
 ```sh
 read -rs STRIPE_SANDBOX_KEY && export STRIPE_SANDBOX_KEY
-docker compose run --rm -e STRIPE_SANDBOX_KEY checks pytest tests/api/test_refund_story.py
+docker compose run --rm -e STRIPE_SANDBOX_KEY checks pytest tests/api/test_billing_stories.py
 ```
 
 A preview uses the keys that were saved for `preview` and gets connected by its name, like `connect_stripe pr-12`. All previews share one signing secret, so only the one that was connected last accepts webhooks. After the pull request is closed, `connect_stripe pr-12 --remove` deletes the endpoint.

@@ -24,25 +24,41 @@ from evergreen.domain.refunds import credit_left
 
 SANDBOX_KEY = os.environ.get("STRIPE_SANDBOX_KEY")
 CARD = "pm_card_visa"
+DECLINED_CARD = "pm_card_chargeCustomerFail"
 
 
 class Story:
-    def __init__(self, api: Api, client: StripeClient, clock_id: str) -> None:
+    def __init__(self, api: Api, client: StripeClient, stripe: HTTPClient, clock_id: str) -> None:
         self.api = api
         self.client = client
-        at_stripe = client.v1.customers.create(
-            {
-                "test_clock": clock_id,
-                "payment_method": CARD,
-                "invoice_settings": {"default_payment_method": CARD},
-            }
-        )
-        client.v1.subscriptions.create(
-            {"customer": at_stripe.id, "items": [{"price": price_id(client, PRO), "quantity": 1}]}
-        )
+        self.stripe = stripe
+        self.clock_id = clock_id
+        at_stripe = client.v1.customers.create({"test_clock": clock_id})
         ends = datetime.now(UTC) + timedelta(hours=24)
         self.customer = Customer("demo-1", at_stripe.id, clock_id, expires_at=ends)
         api.table.register(self.customer, datetime.now(UTC))
+        self.use_card(CARD)
+        self.subscription = client.v1.subscriptions.create(
+            {"customer": at_stripe.id, "items": [{"price": price_id(client, PRO), "quantity": 1}]}
+        )
+
+    def use_card(self, card: str) -> None:
+        customer_id = self.customer.stripe_id
+        added = self.client.v1.payment_methods.attach(card, {"customer": customer_id})
+        self.client.v1.customers.update(
+            customer_id, {"invoice_settings": {"default_payment_method": added.id}}
+        )
+
+    def start_the_next_month(self) -> None:
+        ends = self.subscription["items"].data[0].current_period_end
+        clocks = self.client.v1.test_helpers.test_clocks
+        clocks.advance(self.clock_id, {"frozen_time": ends + 5 * 60})
+        if isinstance(self.stripe, FakeStripe):
+            self.stripe.arrive(self.clock_id)
+            row = self.stripe.subscriptions[self.subscription.id]
+            self.stripe.start_a_month(row, finalizes_at=ends + 60 * 60)
+        while clocks.retrieve(self.clock_id).status != "ready":
+            time.sleep(1)
 
     @property
     def invoices(self) -> tuple[Invoice, ...]:
@@ -57,10 +73,14 @@ class Story:
         headers = {"idempotency-key": new_key()}
         return self.api.call("POST", path, body=body, claims=GUEST, headers=headers)
 
-    def change(self, plan: str, seats: int | None = None) -> tuple[int, int]:
-        preview = self.post("/v1/subscription/preview", {"plan": plan, "seats": seats}).body
+    def preview(self, plan: str, seats: int | None = None) -> Answer:
+        return self.post("/v1/subscription/preview", {"plan": plan, "seats": seats})
+
+    def change(self, plan: str, seats: int | None = None, status: str = "done") -> tuple[int, int]:
+        preview = self.preview(plan, seats).body
         changed = self.post("/v1/subscription/change", {"preview_id": preview["id"]})
-        assert changed.body["status"] == "done", changed.body
+        assert changed.body["status"] == status, changed.body
+        assert self.invoices[0].amount_due == preview["due_today"]
         return preview["due_today"], preview["credit"]
 
     def refund(self, invoice: Invoice, amount: int) -> Answer:
@@ -86,7 +106,7 @@ def story(api: Api, stripe: HTTPClient) -> Iterator[Story]:
     client = connect(SANDBOX_KEY or api_tools.KEY, http_client=stripe)
     clocks = client.v1.test_helpers.test_clocks
     clock = clocks.create({"frozen_time": int(time.time()), "name": "evergreen/story"})
-    yield Story(api, client, clock.id)
+    yield Story(api, client, stripe, clock.id)
     clocks.delete(clock.id)
 
 
@@ -117,3 +137,31 @@ def test_a_refund_for_a_part_of_an_upgrade(story: Story) -> None:
 
     assert story.change("pro") == (0, 1500)
     assert story.paid_for_plans == 1000
+
+
+def test_a_few_cents_are_paid_with_the_next_change(story: Story) -> None:
+    assert story.change("team", 5) == (2000, 0)
+    upgrade, month = story.invoices
+    assert story.refund(upgrade, 2000).status == 200
+    assert story.refund(month, 20).status == 200
+
+    assert story.change("pro") == (0, -20)
+    assert story.change("team", 5) == (2020, 0)
+    assert story.paid_for_plans == 3000
+
+
+def test_a_declined_change_gives_its_credit_to_the_next_one(story: Story) -> None:
+    assert story.change("team", 5) == (2000, 0)
+    assert story.change("pro") == (0, 2000)
+    story.use_card(DECLINED_CARD)
+    assert story.change("team", 10, status="payment_needed") == (3000, 0)
+
+    story.use_card(CARD)
+    assert story.change("team", 5) == (0, 0)
+    assert story.paid_for_plans == 3000
+
+
+def test_a_plan_only_changes_when_its_month_is_paid(story: Story) -> None:
+    story.start_the_next_month()
+
+    assert refused(story.preview("team", 5)) == (409, "payment-due")
