@@ -134,18 +134,18 @@ module "processor" {
   package            = "${var.artifacts}/functions.zip"
   release            = var.release
   handler            = "evergreen.processor.handler.handler"
-  layers             = [aws_lambda_layer_version.libraries.arn]
+  layers             = concat([aws_lambda_layer_version.libraries.arn], local.faults_layer)
   memory_mb          = 1024
   timeout_seconds    = local.processor_timeout_seconds
   log_retention_days = var.log_retention_days
 
-  environment_variables = {
+  environment_variables = merge(local.stripe_stand_in, local.faults_settings, {
     MOST_TRIES              = module.events.most_tries
     POWERTOOLS_SERVICE_NAME = "processor"
     QUEUE_URL               = module.events.url
     STRIPE_KEY_PARAMETER    = local.processor_key
     TABLE_NAME              = module.table.name
-  }
+  })
 }
 
 resource "aws_lambda_event_source_mapping" "events" {
@@ -155,7 +155,7 @@ resource "aws_lambda_event_source_mapping" "events" {
   function_response_types = ["ReportBatchItemFailures"]
 
   scaling_config {
-    maximum_concurrency = 2
+    maximum_concurrency = try(var.drill.processors, 2)
   }
 
   depends_on = [module.events]

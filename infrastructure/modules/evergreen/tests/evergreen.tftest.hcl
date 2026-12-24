@@ -1197,3 +1197,66 @@ run "no_listener_hears_what_evergreen_did_itself" {
     error_message = "Every pattern needs its function."
   }
 }
+
+run "a_preview_works_with_the_real_stripe" {
+  command = apply
+
+  assert {
+    condition     = length(module.stripe_stand_in) + length(local.stripe_stand_in) + length(local.faults_settings) + length(local.faults_layer) == 0
+    error_message = "Only a drill can have a stand-in for Stripe."
+  }
+
+  assert {
+    condition     = one(aws_lambda_event_source_mapping.events.scaling_config).maximum_concurrency == 2
+    error_message = "Stripe's test system only answers 25 requests a second."
+  }
+}
+
+run "a_drill_never_reaches_the_real_stripe" {
+  command   = apply
+  state_key = "drill"
+
+  variables {
+    environment = "pr-0"
+    drill       = { webhooks_per_second = 200, processors = 60, faults = true }
+  }
+
+  assert {
+    condition     = keys(local.stripe_stand_in) == tolist(["STRIPE_STAND_IN_URL"])
+    error_message = "The processor has to ask the stand-in."
+  }
+
+  assert {
+    condition     = one(aws_lambda_event_source_mapping.events.scaling_config).maximum_concurrency == 60
+    error_message = "The stand-in has no limit, so the drill decides how many processors run."
+  }
+
+  assert {
+    condition     = toset(keys(aws_iam_role_policy.faults)) == toset(["processor", "stripe", "webhook"])
+    error_message = "Only these functions take part in a drill."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.faults.statement : [
+        for action in statement.actions : "${action} ${one(statement.resources)}"
+      ]
+      ])) == toset([
+      "s3:GetObject arn:aws:s3:::evergreen-faults-123456789012-us-east-1-an/evergreen-pr-0/*",
+      "s3:ListBucket arn:aws:s3:::evergreen-faults-123456789012-us-east-1-an",
+    ])
+    error_message = "A function can only read the faults of its own drill."
+  }
+}
+
+run "staging_and_production_can_not_be_used_for_a_drill" {
+  command = plan
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+    drill            = { webhooks_per_second = 200, processors = 60, faults = false }
+  }
+
+  expect_failures = [var.drill]
+}

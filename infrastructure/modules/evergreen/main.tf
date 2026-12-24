@@ -116,7 +116,11 @@ module "http_api" {
       alias      = module.webhook.alias
       invoke_arn = module.webhook.invoke_arn
       routes = {
-        "POST /webhooks/stripe" = { roles = [], requests_per_second = 50, burst = 100 }
+        "POST /webhooks/stripe" = {
+          roles               = []
+          requests_per_second = try(2 * var.drill.webhooks_per_second, 50)
+          burst               = try(4 * var.drill.webhooks_per_second, 100)
+        }
       }
     }
   }

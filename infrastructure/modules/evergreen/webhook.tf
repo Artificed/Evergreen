@@ -93,15 +93,15 @@ module "webhook" {
   package            = "${var.artifacts}/functions.zip"
   release            = var.release
   handler            = "evergreen.webhook.handler.handler"
-  layers             = [aws_lambda_layer_version.libraries.arn]
+  layers             = concat([aws_lambda_layer_version.libraries.arn], local.faults_layer)
   memory_mb          = 1024
   timeout_seconds    = 25
   log_retention_days = var.log_retention_days
 
-  environment_variables = {
+  environment_variables = merge(local.faults_settings, {
     POWERTOOLS_SERVICE_NAME         = "webhook"
     QUEUE_URL                       = module.events.url
     STRIPE_WEBHOOK_SECRET_PARAMETER = local.webhook_secret
     TABLE_NAME                      = module.table.name
-  }
+  })
 }

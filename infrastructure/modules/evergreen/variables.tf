@@ -19,7 +19,7 @@ variable "environment_type" {
 }
 
 variable "artifacts" {
-  description = "Folder with the build: api.zip, functions.zip, libraries.zip, openapi.json and the edge folder."
+  description = "Folder with the build: api.zip, functions.zip, drills.zip, libraries.zip, openapi.json and the edge folder."
   type        = string
 }
 
@@ -37,4 +37,19 @@ variable "origin_secret_version" {
   description = "Goes up by one to replace the secret that proves to the API that a request came through the site."
   type        = number
   default     = 1
+}
+
+variable "drill" {
+  description = "Turns a preview into a copy for load and failure tests: a stand-in answers instead of Stripe, and the limits fit the test."
+  type = object({
+    webhooks_per_second = number
+    processors          = number
+    faults              = bool
+  })
+  default = null
+
+  validation {
+    condition     = var.drill == null || var.environment_type == "preview"
+    error_message = "Only a preview can be used for a drill."
+  }
 }
