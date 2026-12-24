@@ -13,6 +13,7 @@ import { isWaiting, type Questions, useAsk } from "@/assistant/queries";
 import QuestionExamples from "@/assistant/question-examples.vue";
 import QuestionForm from "@/assistant/question-form.vue";
 import QuestionList from "@/assistant/question-list.vue";
+import { useNewestInView } from "@/assistant/use-newest-in-view";
 import ActionButton from "@/ui/action-button.vue";
 import LoadedSection from "@/ui/loaded-section.vue";
 
@@ -28,9 +29,12 @@ const CORNER =
 
 const title = useTemplateRef<HTMLHeadingElement>("title");
 const form = useTemplateRef("form");
+const conversation = useTemplateRef<HTMLDivElement>("conversation");
 const ask = useAsk();
 const isBusy = computed(() => ask.isPending || Boolean(questions.data?.items.some(isWaiting)));
 let staysOnPage = wasOpen && !isSmall;
+
+useNewestInView(conversation, () => questions.data?.items[0]?.id);
 
 function takeFocus() {
   if (staysOnPage) {
@@ -60,7 +64,7 @@ function takeFocus() {
           <ActionButton look="quiet" size="small">Close</ActionButton>
         </DialogClose>
       </div>
-      <div class="min-h-0 grow overflow-y-auto overscroll-contain px-5">
+      <div ref="conversation" class="relative min-h-0 grow overflow-y-auto overscroll-contain px-5">
         <DialogDescription class="border-b border-ink pt-4 pb-5">
           An AI assistant answers from your own plan, invoices and payments, and every amount and
           date is checked before you see it. It never sees another account and can't change anything

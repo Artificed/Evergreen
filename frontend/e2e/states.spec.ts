@@ -287,6 +287,42 @@ for (const width of [320, 1280]) {
   });
 }
 
+test("the chat stays at the newest question until somebody reads another one", async ({
+  api,
+  page,
+}) => {
+  const text = "What would Team cost for 10 people?";
+  const earlier = Array.from({ length: 6 }, (_, index) =>
+    makeQuestion({ id: `question-${6 - index}`, text: `Question ${6 - index}` }),
+  );
+  const asked = makeQuestion({ id: "question-7", text, state: "waiting", answer: null });
+  Object.assign(api, { ...PAID, questions: earlier });
+  api.give("POST /v1/assistant/questions", asked, { questions: [asked, ...earlier] });
+  api.give("POST /v1/subscription/preview", PREVIEW);
+  await page.goto("/account");
+  await openChat(page);
+  const title = (name: string) => page.getByRole("heading", { name });
+  await expect(title("Question 6")).toBeInViewport();
+  await expect(title("Question 1")).not.toBeInViewport();
+
+  await page.getByRole("textbox", { name: "Your question" }).fill(text);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(title(text)).toBeInViewport();
+  const suggestion = { plan: "team", seats: 10 } as const;
+  api.questions = [
+    { ...asked, state: "answered", answer: "It costs $60.00.", suggestion },
+    ...earlier,
+  ];
+  await expect(title("You pay $53.23 today")).toBeInViewport();
+  await expect(title(text)).toBeInViewport();
+
+  await title("Question 1").scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Pay $53.23 and change" }).evaluate((button) => {
+    button.closest("section")?.append("More text. ".repeat(200));
+  });
+  await expect(title("Question 1")).toBeInViewport();
+});
+
 test("an address that doesn't exist is accessible", async ({ page }) => {
   await page.goto("/nothing");
   await expect(mainHeading(page)).toHaveText("There's no page here");
