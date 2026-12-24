@@ -22,11 +22,11 @@ describe("a problem", () => {
   it.each([
     [0, "offline"],
     [401, "login-needed"],
-    [403, "not-allowed"],
+    [403, "blocked"],
     [404, "not-found"],
     [429, "too-many-requests"],
     [502, "server-error"],
-  ])("knows what a %i of API Gateway means", (status, code) => {
+  ])("knows what a %i from the firewall or API Gateway means", (status, code) => {
     expect(new Problem(status, { message: "Something" }).code).toBe(code);
     expect(new Problem(status, "<html>").code).toBe(code);
   });
@@ -51,6 +51,7 @@ describe("a problem", () => {
 
   it("explains what to do", () => {
     expect(explain(problem(409, "set-to-cancel"))).toContain("Keep it first");
+    expect(explain(new Problem(403, "<html>"))).toContain("The firewall blocked this.");
     expect(explain(problem(500, "server-error"))).toContain("Something went wrong on our side");
     expect(explain(new Error("Something else"))).toContain("Something went wrong on our side");
   });
