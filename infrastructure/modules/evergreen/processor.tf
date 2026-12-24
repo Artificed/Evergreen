@@ -88,8 +88,14 @@ data "aws_iam_policy_document" "processor" {
   }
 
   statement {
-    sid       = "DecryptQueuedEvents"
-    actions   = ["kms:Decrypt"]
+    sid       = "PutEventsAsideThatFailForGood"
+    actions   = ["sqs:SendMessage"]
+    resources = [module.events.dead_letters_arn]
+  }
+
+  statement {
+    sid       = "OpenAndSealQueuedEvents"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]
 
     condition {
@@ -140,6 +146,7 @@ module "processor" {
   log_retention_days = var.log_retention_days
 
   environment_variables = merge(local.stripe_stand_in, local.faults_settings, {
+    DEAD_LETTERS_URL        = module.events.dead_letters_url
     MOST_TRIES              = module.events.most_tries
     POWERTOOLS_SERVICE_NAME = "processor"
     QUEUE_URL               = module.events.url

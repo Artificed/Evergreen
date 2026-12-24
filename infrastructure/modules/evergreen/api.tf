@@ -237,6 +237,7 @@ module "api" {
     PAGE_URL                 = "${module.site.url}/account"
     POWERTOOLS_SERVICE_NAME  = "api"
     QUESTIONS_URL            = module.questions.url
+    QUEUE_ARN                = module.events.arn
     QUEUE_URL                = module.events.url
     STRIPE_KEY_PARAMETER     = local.api_key
     TABLE_NAME               = module.table.name

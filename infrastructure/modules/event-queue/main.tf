@@ -1,6 +1,5 @@
 locals {
   longest_retention_seconds = 14 * 24 * 60 * 60
-  most_tries                = 3
 }
 
 resource "aws_sqs_queue" "this" {
@@ -15,7 +14,7 @@ resource "aws_sqs_queue" "this" {
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.dead_letters.arn
-    maxReceiveCount     = local.most_tries
+    maxReceiveCount     = var.most_tries
   })
 }
 
@@ -41,7 +40,7 @@ resource "aws_cloudwatch_metric_alarm" "dead_letters" {
   count = length(var.alarm_topic_arns) > 0 ? 1 : 0
 
   alarm_name          = "${var.name}-dead-letters"
-  alarm_description   = "A message failed ${local.most_tries} times and waits in the dead-letter queue. Runbook: ${var.runbook_url}"
+  alarm_description   = "A message failed for good and waits in the dead-letter queue. Runbook: ${var.runbook_url}"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   statistic           = "Maximum"
