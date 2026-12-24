@@ -1,12 +1,14 @@
-from collections.abc import Callable, Container, Iterable
+from collections.abc import Container, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Protocol
 from uuid import uuid4
 
+from evergreen.adapters.comparison_table import ComparisonTable
+from evergreen.clock import Clock
 from evergreen.domain.changes import AlreadyDoneError, Change, Correction, OldVersionError
 from evergreen.domain.customers import Customer, Latest, next_state
-from evergreen.domain.reconciliation import Difference, Saved, differences
+from evergreen.domain.reconciliation import Difference, differences
 
 
 class Billing(Protocol):
@@ -15,12 +17,6 @@ class Billing(Protocol):
 
 class Subscribers(Protocol):
     def unknown(self, known: Container[str], now: datetime) -> Iterable[Customer]: ...
-
-
-class Table(Protocol):
-    def customer_ids(self, now: datetime) -> Iterable[str]: ...
-    def saved(self, customer_id: str, lost: Customer | None, now: datetime) -> Saved | None: ...
-    def correct(self, change: Change[Correction], missing: frozenset[str]) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,16 +31,16 @@ class Suspect:
 class Comparison:
     billing: Billing
     subscribers: Subscribers
-    table: Table
-    clock: Callable[[], datetime]
+    table: ComparisonTable
+    clock: Clock
 
-    def everybody(self) -> list[Suspect]:
+    def all_customers(self) -> list[Suspect]:
         now = self.clock()
         saved = list(self.table.customer_ids(now))
         lost = self.subscribers.unknown(set(saved), now)
         return [*map(Suspect, saved), *(Suspect(each.id, each) for each in lost)]
 
-    def look(self, suspect: Suspect) -> Suspect | Difference | None:
+    def check(self, suspect: Suspect) -> Suspect | Difference | None:
         saved = self.table.saved(suspect.customer_id, suspect.lost, self.clock())
         if saved is None:
             return None

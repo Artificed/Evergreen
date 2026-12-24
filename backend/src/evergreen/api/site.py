@@ -19,7 +19,7 @@ SAFE_HEADERS = {
 }
 
 
-class OnlyThroughTheSite:
+class OriginCheckMiddleware:
     def __init__(self, app: ASGIApp, secret_hashes: Collection[str]) -> None:
         self.app = app
         self.secret_hashes = secret_hashes

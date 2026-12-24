@@ -34,7 +34,7 @@ class WholeSite:
         self.applies_events = True
         save_parameter(SECRET_NAME, SECRET)
         patch.setenv("STRIPE_WEBHOOK_SECRET_PARAMETER", SECRET_NAME)
-        patch.setenv("MOST_TRIES", "3")
+        patch.setenv("MAX_TRIES", "3")
         self.webhook, self.processor = load("webhook"), load("processor")
         self.queue = os.environ["QUEUE_URL"]
         self.users = api.module.app.state.services.users

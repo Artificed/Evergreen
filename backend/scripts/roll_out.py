@@ -24,7 +24,7 @@ IDLE_WITHIN_SECONDS = 600
 QUIET_WITHIN_SECONDS = 300
 LAST_LOOK_SECONDS = 120
 BACK_WITHIN_SECONDS = 600
-LONGEST_VISIT_SECONDS = 200
+MAX_VISIT_SECONDS = 200
 CODEDEPLOY_ATTEMPTS = 10
 ENDED = ("Failed", "Stopped", "Succeeded")
 
@@ -257,7 +257,7 @@ class Rollout:
 
 
 def connect() -> tuple[LambdaClient, CodeDeployClient, CloudWatchClient]:
-    visits = Config(read_timeout=LONGEST_VISIT_SECONDS)
+    visits = Config(read_timeout=MAX_VISIT_SECONDS)
     patient = Config(retries={"mode": "standard", "total_max_attempts": CODEDEPLOY_ATTEMPTS})
     return (
         boto3.client("lambda", config=visits),

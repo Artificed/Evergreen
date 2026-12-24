@@ -4,11 +4,17 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from evergreen.adapters.billing_table import BillingTable
-from evergreen.adapters.change_rows import IS_NEW, NewRow, change_rows, invoice_rows
-from evergreen.adapters.customer_rows import ACCESS, PROFILE, SUBSCRIPTION, read_customer
+from evergreen.adapters.change_rows import change_rows, invoice_rows
+from evergreen.adapters.customer_rows import (
+    ACCESS,
+    PROFILE,
+    SUBSCRIPTION,
+    profile_record,
+    profile_rows,
+    read_customer,
+)
 from evergreen.adapters.lists import Lists
-from evergreen.adapters.profile_rows import profile_record, profile_rows
-from evergreen.adapters.table_rows import expiry, key, sortable
+from evergreen.adapters.table_rows import IS_NEW, NewRow, expiry, key, sortable
 from evergreen.domain.changes import Change, Correction
 from evergreen.domain.customers import Customer
 from evergreen.domain.reconciliation import Report, Saved, report_record
@@ -17,7 +23,7 @@ from evergreen.domain.records import Record, fingerprint, invoice_record, read_i
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
 
-CUSTOMERS_AT_ONCE = 100
+PAGE_SIZE = 100
 NEWEST_INVOICES = 100
 KEEP_REPORTS = timedelta(days=30)
 STATE_ROWS = {"subscription": SUBSCRIPTION, "access": ACCESS}
@@ -40,10 +46,10 @@ class ComparisonTable(BillingTable):
         self._lists = Lists(client, table)
 
     def customer_ids(self, now: datetime) -> Iterator[str]:
-        page = self._lists.customer_ids(now, CUSTOMERS_AT_ONCE)
+        page = self._lists.customer_ids(now, PAGE_SIZE)
         yield from page.items
         while page.next_position:
-            page = self._lists.customer_ids(now, CUSTOMERS_AT_ONCE, page.next_position)
+            page = self._lists.customer_ids(now, PAGE_SIZE, page.next_position)
             yield from page.items
 
     def saved(self, customer_id: str, lost: Customer | None, now: datetime) -> Saved | None:

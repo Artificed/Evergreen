@@ -69,8 +69,8 @@ class World:
             "stripe": self.apply,
             "notifier": self.notify,
             "collector": self.collect,
-            "watcher": lambda _: self.look(),
-            "schedule": lambda _: self.look(),
+            "watcher": lambda _: self.check(),
+            "schedule": lambda _: self.check(),
             "email": self.send,
             "timer": self.start_waiting,
         }
@@ -180,8 +180,8 @@ class World:
         self.memory.receive(self.stripe.events[self.received :])
         self.received = len(self.stripe.events)
 
-    def look(self) -> None:
-        self.watcher.look(OWNER)
+    def check(self) -> None:
+        self.watcher.check(OWNER)
 
     def send(self, invoice_id: str) -> None:
         execution = self.workflows.executions[invoice_id]

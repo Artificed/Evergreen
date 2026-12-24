@@ -1,44 +1,25 @@
-from collections.abc import Callable
-from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
 
+from evergreen.adapters.change_table import ChangeTable
+from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.stripe_demo import StripeCards, StripeClocks
+from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
+from evergreen.clock import Clock
 from evergreen.domain.customers import ClockMove, Customer, FailingCard
-from evergreen.domain.plan_changes import Live, Refusal, RefusedError, check_renews
-from evergreen.domain.time_travel import MOVE_LASTS, DemoClock, Skip, after
-
-
-class Clocks(Protocol):
-    def read(self, clock_id: str) -> DemoClock: ...
-    def move(self, clock_id: str, to: datetime) -> None: ...
-
-
-class Cards(Protocol):
-    def use_failing_card(self, customer: Customer) -> str: ...
-
-
-class Billing(Protocol):
-    def live(self, customer: Customer, now: datetime) -> Live | None: ...
-
-
-class Changes(Protocol):
-    def one_at_a_time(self, customer_id: str, now: datetime) -> AbstractContextManager[None]: ...
-
-
-class Store(Protocol):
-    def save_move(self, customer: Customer, move: ClockMove) -> None: ...
-    def save_failing_card(self, customer: Customer, card: FailingCard) -> None: ...
+from evergreen.domain.plan_changes import check_renews
+from evergreen.domain.refusals import Refusal, RefusedError
+from evergreen.domain.time_travel import MOVE_LASTS, Skip, after
 
 
 @dataclass(frozen=True, slots=True)
 class DemoControls:
-    clocks: Clocks
-    cards: Cards
-    billing: Billing
-    changes: Changes
-    store: Store
-    clock: Callable[[], datetime]
+    clocks: StripeClocks
+    cards: StripeCards
+    billing: StripeSubscriptions
+    changes: ChangeTable
+    store: DemoTable
+    clock: Clock
 
     def skip(self, customer: Customer, skip: Skip) -> datetime:
         now = self.clock()

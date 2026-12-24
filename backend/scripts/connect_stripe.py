@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, cast
 
 import boto3
 
-from evergreen.adapters import stripe_api
+from evergreen.adapters import stripe_client
 from evergreen.domain.events import HANDLED_EVENTS
 from stripe_setup import ask_for_key, encryption_key_of, save_secret
 
@@ -33,7 +33,7 @@ def connect(stripe: StripeClient, ssm: SSMClient, environment: str, address: str
     settings = {
         "url": f"{address}/webhooks/stripe",
         "enabled_events": sorted(HANDLED_EVENTS),
-        "api_version": stripe_api.API_VERSION,
+        "api_version": stripe_client.API_VERSION,
         "description": f"Evergreen {environment}",
         "metadata": {"evergreen": kind, "environment": environment},
     }
@@ -84,13 +84,13 @@ def main() -> None:
     environment = asked.environment
     kind_of(environment)
     if asked.remove:
-        removed = disconnect(stripe_api.connect(ask_for_key()), environment)
+        removed = disconnect(stripe_client.connect(ask_for_key()), environment)
         change = "no longer sends" if removed else "wasn't sending"
         print(f"Stripe {change} events to {environment}.")
         return
 
     address = address_of(boto3.client("apigatewayv2"), environment)
-    stripe = stripe_api.connect(ask_for_key())
+    stripe = stripe_client.connect(ask_for_key())
     endpoint_id = connect(stripe, boto3.client("ssm"), environment, address)
     print(f"{endpoint_id} now sends its events to {environment}.")
     print("A running function can keep using the old secret for up to 5 minutes.")

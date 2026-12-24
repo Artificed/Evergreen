@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 SOURCE = "evergreen.billing"
 DETAIL_TYPE = "Billing event applied"
-MOST_IN_ONE_REQUEST = 10
+MAX_BATCH_SIZE = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +37,7 @@ class EventBus:
 
     def publish(self, messages: Sequence[Message]) -> list[str | None]:
         errors: list[str | None] = []
-        for batch in batched(messages, MOST_IN_ONE_REQUEST, strict=False):
+        for batch in batched(messages, MAX_BATCH_SIZE, strict=False):
             answer = self._client.put_events(Entries=[self._entry(message) for message in batch])
             errors += [entry.get("ErrorCode") for entry in answer["Entries"]]
         return errors

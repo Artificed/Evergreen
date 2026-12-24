@@ -249,7 +249,7 @@ def test_every_event_again_in_any_order_changes_nothing(history: list[str], rand
 
 @settings(max_examples=20, phases=[Phase.generate])
 @given(history=histories, clock_id=clocks, random=randoms)
-def test_the_same_goes_for_the_real_table(
+def test_any_order_gives_the_same_access_with_dynamodb(
     history: list[str], clock_id: str | None, random: Random
 ) -> None:
     with mock_aws():

@@ -1,12 +1,17 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Annotated, Protocol
+from typing import Annotated
 
 from fastapi import Depends, Header, Request
 
-from evergreen.adapters.cognito_users import Tokens
-from evergreen.adapters.login_page import LoginTry
+from evergreen.adapters.cognito_users import CognitoUsers
+from evergreen.adapters.health_table import HealthTable
+from evergreen.adapters.lists import Lists
+from evergreen.adapters.login_page import LoginPage
+from evergreen.adapters.question_table import QuestionTable
+from evergreen.adapters.sqs import DeadLetterQueue
+from evergreen.adapters.step_functions import LatePayments
+from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.auth import Guest
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
@@ -15,47 +20,10 @@ from evergreen.api.experiments import Experiments
 from evergreen.api.once import Answers, Once
 from evergreen.api.questions import Questions
 from evergreen.api.subscriptions import Subscriptions
-from evergreen.api.views import Customers, DeadLetters, Lists
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import day_of, visitor
-from evergreen.domain.health import Health
-from evergreen.domain.late_payments import Step
-from evergreen.domain.reconciliation import Report
-from evergreen.domain.records import Page, Record
-from evergreen.domain.workflows import Run
 from evergreen.log import logger
-
-
-class Store(Customers, Protocol):
-    def newest(
-        self, customer_id: str, kind: str, limit: int, after: str | None = None
-    ) -> Page[Record]: ...
-
-
-class Users(Protocol):
-    def sign_in(self, customer_id: str) -> Tokens: ...
-    def refresh(self, token: str) -> Tokens: ...
-
-
-class Logins(Protocol):
-    def address(self, login: LoginTry) -> str: ...
-    def logout_address(self) -> str: ...
-    def finish(self, code: str, login: LoginTry) -> Tokens: ...
-    def refresh(self, token: str) -> Tokens: ...
-    def end(self, token: str) -> None: ...
-
-
-class Waits(Protocol):
-    def steps(self, customer_id: str) -> dict[str, Step]: ...
-
-
-class Reports(Protocol):
-    def health(self) -> Health | None: ...
-    def comparison(self) -> Report | None: ...
-
-
-class Runs(Protocol):
-    def find(self, invoice_id: str) -> Run | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,30 +33,30 @@ class Services:
     experiments: Experiments
     subscriptions: Subscriptions
     questions: Questions
-    store: Store
+    store: QuestionTable
     lists: Lists
-    waits: Waits
-    late_payments: Runs
-    dead_letters: DeadLetters
-    reports: Reports
-    users: Users
-    login_page: Logins
+    waits: WaitTable
+    late_payments: LatePayments
+    dead_letters: DeadLetterQueue
+    reports: HealthTable
+    users: CognitoUsers
+    login_page: LoginPage
     answers: Answers
     visitor_secret: Callable[[], str]
-    clock: Callable[[], datetime]
+    clock: Clock
 
 
-def services(request: Request) -> Services:
+def get_services(request: Request) -> Services:
     found: Services = request.app.state.services
     return found
 
 
-Used = Annotated[Services, Depends(services)]
+ServicesDep = Annotated[Services, Depends(get_services)]
 
 
-def account(guest: Guest, used: Used) -> Customer:
+def account(guest: Guest, services: ServicesDep) -> Customer:
     logger.append_keys(customer_id=guest.id)
-    customer = used.store.account(guest.id, used.clock())
+    customer = services.store.account(guest.id, services.clock())
     if customer is None:
         raise Problem("account-gone")
     return customer
@@ -97,9 +65,9 @@ def account(guest: Guest, used: Used) -> Customer:
 Account = Annotated[Customer, Depends(account)]
 
 
-def visitor_id(request: Request, used: Used) -> str:
+def visitor_id(request: Request, services: ServicesDep) -> str:
     address = request.client.host if request.client else "0.0.0.0"  # noqa: S104
-    return visitor(address, used.visitor_secret(), day_of(used.clock()))
+    return visitor(address, services.visitor_secret(), day_of(services.clock()))
 
 
 Visitor = Annotated[str, Depends(visitor_id)]
@@ -107,7 +75,7 @@ Visitor = Annotated[str, Depends(visitor_id)]
 
 def once(
     request: Request,
-    used: Used,
+    services: ServicesDep,
     key: Annotated[
         str | None,
         Header(
@@ -119,7 +87,7 @@ def once(
         ),
     ] = None,
 ) -> Once:
-    return Once(used.answers, key, request.scope.get("aws.context"))
+    return Once(services.answers, key, request.scope.get("aws.context"))
 
 
 Repeatable = Annotated[Once, Depends(once)]

@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, Any
 
-from evergreen.adapters.stripe_api import connect
-from evergreen.adapters.stripe_catalog import PORTAL, find_portal, price_key, product_id
+from evergreen.adapters.stripe_billing import PORTAL, find_portal, price_key, product_id
+from evergreen.adapters.stripe_client import connect
 from evergreen.domain.plans import PAID_PLANS, Feature, Plan
 from stripe_setup import ask_for_key
 

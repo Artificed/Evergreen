@@ -18,7 +18,7 @@ from evergreen.timer.start_waiting import Outcome, Timer
 from evergreen.watcher.watch import Report, Watcher
 
 
-class Meanwhile:
+class InterruptAfter:
     def __init__(self, target: object, method: str, act: Callable[[], object]) -> None:
         self._target = target
         self._method = method
@@ -64,13 +64,13 @@ class Race:
         self.stripe.pay()
         self.process()
 
-    def look(self) -> Report:
+    def check(self) -> Report:
         steps, clock = self.workflows, self.stripe.clock
-        return Watcher(self.store, self.waits, steps, steps, clock).look(OWNER)
+        return Watcher(self.store, self.waits, steps, steps, clock).check(OWNER)
 
     def pay_and_look(self) -> None:
         self.pay()
-        Watcher(self.memory, self.rows, self.workflows, self.workflows, self.stripe.clock).look(
+        Watcher(self.memory, self.rows, self.workflows, self.workflows, self.stripe.clock).check(
             OWNER
         )
 
@@ -100,7 +100,7 @@ class Race:
 @pytest.fixture
 def race() -> Race:
     race = Race()
-    assert race.look() == Report([], "in_2", started=True)
+    assert race.check() == Report([], "in_2", started=True)
     return race
 
 
@@ -114,7 +114,7 @@ def test_a_payment_before_the_workflow_starts_sends_no_email(race: Race) -> None
 def test_a_payment_while_the_reminder_is_decided_sends_no_email(race: Race) -> None:
     race.take_step()
     race.skip(3)
-    race.store = Meanwhile(race.memory, "newest", race.pay)
+    race.store = InterruptAfter(race.memory, "newest", race.pay)
 
     assert race.take_step() == "late_payment.paid"
     assert race.emails == [EmailKind.PAYMENT_FAILED]
@@ -123,7 +123,7 @@ def test_a_payment_while_the_reminder_is_decided_sends_no_email(race: Race) -> N
 def test_a_payment_right_after_the_reminder_ends_the_next_wait(race: Race) -> None:
     race.take_step()
     race.skip(3)
-    race.store = Meanwhile(race.memory, "save_own", race.pay)
+    race.store = InterruptAfter(race.memory, "save_own", race.pay)
 
     assert race.take_step() == "late_payment.reminder"
     assert race.wait() is Outcome.OVER
@@ -136,9 +136,9 @@ def test_a_payment_right_after_the_reminder_ends_the_next_wait(race: Race) -> No
 def test_a_payment_while_the_timer_starts_is_never_missed(race: Race, moment: str) -> None:
     race.take_step()
     if moment.startswith("before"):
-        race.store = Meanwhile(race.memory, "account", race.pay_and_look)
+        race.store = InterruptAfter(race.memory, "account", race.pay_and_look)
     else:
-        race.waits = Meanwhile(race.rows, "save", race.pay_and_look)
+        race.waits = InterruptAfter(race.rows, "save", race.pay_and_look)
 
     assert race.wait() is Outcome.OVER
     assert (race.phase(), race.rows.rows) == ("email", {})
@@ -156,15 +156,15 @@ def test_the_watcher_never_ends_a_wait_that_is_newer_than_what_it_read(
         race.stripe.fail_the_next_payment()
         race.process()
         race.store, race.waits = race.memory, race.rows
-        race.look()
+        race.check()
         race.take_step("in_3")
         assert race.wait("in_3") is Outcome.WAITS_FOR_CLOCK
 
     if method == "waiting":
-        race.waits = Meanwhile(race.rows, method, go_on_with_the_next_invoice)
+        race.waits = InterruptAfter(race.rows, method, go_on_with_the_next_invoice)
     else:
-        race.store = Meanwhile(race.memory, method, go_on_with_the_next_invoice)
-    race.look()
+        race.store = InterruptAfter(race.memory, method, go_on_with_the_next_invoice)
+    race.check()
 
     assert race.phase("in_3") == "waiting"
     assert race.rows.rows.keys() == {"in_3"}
@@ -175,11 +175,11 @@ def test_a_token_that_was_used_before_changes_nothing(race: Race) -> None:
     race.wait()
     race.skip(3)
     [wait] = race.rows.rows.values()
-    assert race.workflows.go_on(wait.token)
+    assert race.workflows.resume(wait.token)
     race.take_step()
     execution = replace(race.workflows.executions["in_2"])
 
-    assert race.look() == Report([Step.REMINDER], "in_2", started=True)
+    assert race.check() == Report([Step.REMINDER], "in_2", started=True)
 
     assert race.workflows.executions["in_2"] == execution
     assert race.rows.rows == {}
@@ -187,15 +187,15 @@ def test_a_token_that_was_used_before_changes_nothing(race: Race) -> None:
 
 def test_a_wake_up_while_the_timer_is_called_again_is_never_missed() -> None:
     race = Race(clock_id=None)
-    race.look()
+    race.check()
     race.take_step()
     assert race.wait() is Outcome.SCHEDULED
 
     def wake_up() -> None:
         race.skip(3)
-        race.look()
+        race.check()
 
-    race.store = Meanwhile(race.memory, "account", wake_up)
+    race.store = InterruptAfter(race.memory, "account", wake_up)
 
     assert race.wait() is Outcome.OVER
     assert (race.phase(), race.rows.rows) == ("email", {})
@@ -210,14 +210,14 @@ def test_a_timer_that_is_called_again_waits_with_the_new_token(race: Race) -> No
     race.rows.finish(old)
     race.skip(3)
 
-    assert not race.workflows.go_on(old.token)
-    assert race.look().went_on == [Step.REMINDER]
+    assert not race.workflows.resume(old.token)
+    assert race.check().resumed == [Step.REMINDER]
     assert race.phase() == "email"
 
 
 def test_a_schedule_after_the_early_stop_does_nothing() -> None:
     race = Race(clock_id=None)
-    race.look()
+    race.check()
     race.take_step()
     assert race.wait() is Outcome.SCHEDULED
     assert race.schedules.calls.keys() == {"in_2-reminder"}
@@ -227,7 +227,7 @@ def test_a_schedule_after_the_early_stop_does_nothing() -> None:
 
     race.skip(3)
 
-    assert race.look() == Report([])
+    assert race.check() == Report([])
     assert len(race.memory.timeline) == before
     assert race.emails == [EmailKind.PAYMENT_FAILED]
 
@@ -241,7 +241,7 @@ def test_two_late_invoices_have_two_workflows(race: Race) -> None:
     race.stripe.fail_the_next_payment()
     race.process()
 
-    assert race.look() == Report([Step.REMINDER], "in_4", started=True)
+    assert race.check() == Report([Step.REMINDER], "in_4", started=True)
 
     assert race.take_step("in_2") == "late_payment.ended"
     assert race.take_step("in_4") == "late_payment.first_email"

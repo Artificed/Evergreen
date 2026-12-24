@@ -8,9 +8,9 @@ from boto3.dynamodb.types import TypeDeserializer
 
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.demo_table import DemoTable
-from evergreen.adapters.dynamodb import DynamoEventStore
+from evergreen.adapters.event_store import DynamoEventStore
 from evergreen.adapters.lists import INDEX
-from evergreen.adapters.packed import unpack
+from evergreen.adapters.table_rows import unpack
 from evergreen.domain.changes import StoredEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.events import StripeEvent

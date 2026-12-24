@@ -1,10 +1,10 @@
 from datetime import datetime
 
-from evergreen.adapters.change_rows import NewRow, RowUpdate, customer_row
-from evergreen.adapters.lists import List, listed, question_key
-from evergreen.adapters.table_rows import expiry, key, sortable
+from evergreen.adapters.customer_rows import customer_row
+from evergreen.adapters.lists import List, index_keys, question_key
+from evergreen.adapters.table_rows import NewRow, RowUpdate, expiry, key, sortable
 from evergreen.domain.customers import Customer
-from evergreen.domain.questions import MOST_QUESTIONS, Question, QuestionState
+from evergreen.domain.questions import MAX_QUESTIONS, Question, QuestionState
 from evergreen.domain.records import Record, question_record, refund_record
 from evergreen.domain.refunds import Refund, RefundState
 
@@ -12,7 +12,7 @@ QUESTION = "QUESTION"
 REFUND = "REFUND"
 ASSISTANT = "NOW#ASSISTANT"
 CAN_ASK = (
-    "(attribute_not_exists(asked) OR asked < :most) AND "
+    "(attribute_not_exists(asked) OR asked < :max) AND "
     "(attribute_not_exists(waits_until) OR waits_until <= :now)"
 )
 STILL_WAITS = "question_state = :waiting AND attribute_not_exists(sent_at)"
@@ -21,7 +21,7 @@ CAN_BE_ANSWERED = "attribute_exists(sent_at) AND attribute_not_exists(person_ans
 UNLIST = "REMOVE listed_in, listed_by"
 
 
-def counted(customer: Customer, question: Question) -> RowUpdate:
+def count_question(customer: Customer, question: Question) -> RowUpdate:
     expires = expiry(customer.expires_at)
     keep = ", expires_at = :expires_at" if expires else ""
     return RowUpdate(
@@ -30,7 +30,7 @@ def counted(customer: Customer, question: Question) -> RowUpdate:
         CAN_ASK,
         {
             ":one": 1,
-            ":most": MOST_QUESTIONS,
+            ":max": MAX_QUESTIONS,
             ":now": sortable(question.asked_at),
             ":until": sortable(question.given_up_at),
             **{f":{name}": value for name, value in expires.items()},
@@ -38,7 +38,7 @@ def counted(customer: Customer, question: Question) -> RowUpdate:
     )
 
 
-def next_one_allowed(customer: Customer) -> RowUpdate:
+def allow_next_question(customer: Customer) -> RowUpdate:
     counter = key(f"CUSTOMER#{customer.id}", ASSISTANT)
     return RowUpdate(counter, "REMOVE waits_until", "attribute_exists(asked)", {})
 
@@ -51,7 +51,7 @@ def question_row(
     return customer_row(customer, f"{QUESTION}#{question.id}", record, only_if, values)
 
 
-def closed(customer: Customer, question: Question) -> RowUpdate:
+def mark_question_failed(customer: Customer, question: Question) -> RowUpdate:
     return RowUpdate(
         question_key(customer.id, question.id),
         "SET question_state = :failed",
@@ -60,12 +60,12 @@ def closed(customer: Customer, question: Question) -> RowUpdate:
     )
 
 
-def for_a_person(customer: Customer, question: Question) -> Record:
-    return listed(List.REQUESTS, sortable(question.asked_at), customer.id, question.id)
+def request_index_keys(customer: Customer, question: Question) -> Record:
+    return index_keys(List.REQUESTS, sortable(question.asked_at), customer.id, question.id)
 
 
-def sent_to_a_person(customer: Customer, question: Question, now: datetime) -> RowUpdate:
-    places = {f":{name}": value for name, value in for_a_person(customer, question).items()}
+def send_to_person(customer: Customer, question: Question, now: datetime) -> RowUpdate:
+    places = {f":{name}": value for name, value in request_index_keys(customer, question).items()}
     return RowUpdate(
         question_key(customer.id, question.id),
         "SET sent_at = :now, listed_in = :listed_in, listed_by = :listed_by",
@@ -74,9 +74,7 @@ def sent_to_a_person(customer: Customer, question: Question, now: datetime) -> R
     )
 
 
-def answered_by_a_person(
-    customer: Customer, question_id: str, text: str, now: datetime
-) -> RowUpdate:
+def save_person_answer(customer: Customer, question_id: str, text: str, now: datetime) -> RowUpdate:
     return RowUpdate(
         question_key(customer.id, question_id),
         f"SET person_answer = :text, person_answered_at = :now {UNLIST}",
@@ -85,7 +83,7 @@ def answered_by_a_person(
     )
 
 
-def off_the_list(customer: Customer, question_id: str) -> RowUpdate:
+def remove_from_list(customer: Customer, question_id: str) -> RowUpdate:
     row_key = question_key(customer.id, question_id)
     return RowUpdate(row_key, UNLIST, "attribute_exists(pk)", {})
 

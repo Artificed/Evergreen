@@ -13,7 +13,7 @@ from simulated_stripe import make_invoice
 
 from evergreen.adapters.sqs import NotSentError
 from evergreen.api import experiments
-from evergreen.api.experiments import MOST_EXPERIMENTS
+from evergreen.api.experiments import MAX_EXPERIMENTS
 from evergreen.domain.changes import Change, StoredEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.experiments import EXPERIMENT_LASTS, Experiment, ExperimentKind, Part
@@ -107,7 +107,7 @@ def test_the_events_of_the_last_month_are_sent_again_in_another_order(busy_shop:
 def test_a_shuffle_leaves_out_what_is_too_old_or_too_much(
     shop: Shop, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(experiments, "MOST_EVENTS", 4)
+    monkeypatch.setattr(experiments, "MAX_SHUFFLED_EVENTS", 4)
     table = shop.api.table
     for clock in (NOW, NOW + 33 * DAY):
         for _ in range(3):
@@ -126,7 +126,7 @@ def test_a_shuffle_leaves_out_what_is_too_old_or_too_much(
 def test_an_event_that_was_applied_again_is_sent_once_by_the_next_shuffle(
     busy_shop: Shop, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(experiments, "ENTRIES_AT_ONCE", 2)
+    monkeypatch.setattr(experiments, "PAGE_SIZE", 2)
     table = busy_shop.api.table
     busy_shop.post(SHUFFLE)
     name = experiment_of(busy_shop).id
@@ -224,7 +224,7 @@ def test_two_experiments_that_start_in_the_same_moment_are_one(busy_shop: Shop) 
 
 @pytest.mark.parametrize("path", ALL)
 def test_an_account_can_only_start_so_many_experiments(busy_shop: Shop, path: str) -> None:
-    last = Experiment("last", ExperimentKind.CRASH, NOW, sent=0, count=MOST_EXPERIMENTS)
+    last = Experiment("last", ExperimentKind.CRASH, NOW, sent=0, count=MAX_EXPERIMENTS)
     busy_shop.api.table.save_experiment(customer_of(busy_shop), last)
 
     assert refused(busy_shop.post(path)) == (429, "experiment-limit")
@@ -261,7 +261,7 @@ def test_the_same_request_starts_one_experiment(busy_shop: Shop, path: str) -> N
     assert experiment_of(busy_shop).count == 1
 
 
-def test_a_crash_that_stripe_never_heard_of_can_start_again(shop: Shop) -> None:
+def test_a_crash_can_start_again_after_an_error_at_stripe(shop: Shop) -> None:
     shop.stripe.before = fail_with(ConnectionError("no answer"))
     assert refused(shop.post(CRASH)) == (503, "billing-unavailable")
     assert shown(shop) is None

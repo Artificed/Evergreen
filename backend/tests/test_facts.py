@@ -5,7 +5,7 @@ import pytest
 
 from accounts import ACCOUNTS, PRO_MONTH, STARTED, TRIAL, account, changed, on, paid, plan, sent
 from evergreen.domain.customers import State
-from evergreen.domain.facts import MOST_EVENTS, MOST_INVOICES, Account, facts
+from evergreen.domain.facts import MAX_LISTED_EVENTS, MAX_LISTED_INVOICES, Account, facts
 from evergreen.domain.invoices import InvoiceStatus, Line
 from evergreen.domain.plans import PRO, TEAM
 from evergreen.domain.refunds import RefundState
@@ -119,7 +119,9 @@ def test_the_facts_say_what_customers_ask_about(name: str, sentence: str) -> Non
         ),
     ],
 )
-def test_other_plans(subscription: Subscription, sentence: str) -> None:
+def test_facts_about_a_canceled_or_unpaid_subscription(
+    subscription: Subscription, sentence: str
+) -> None:
     assert sentence in facts(account("2027-01-13", subscription, [], []))
 
 
@@ -135,7 +137,7 @@ def test_a_plan_without_access_is_free() -> None:
         (RefundState.APPROVED, None, "The money isn't back yet, it's on its way to the card."),
     ],
 )
-def test_other_decisions(state: RefundState, note: str | None, sentence: str) -> None:
+def test_facts_about_a_decided_refund(state: RefundState, note: str | None, sentence: str) -> None:
     waiting = ACCOUNTS["refund_waiting"]
     decided = replace(waiting.refunds[0], state=state, note=note, decided_at=on("2027-01-11"))
     assert sentence in facts(replace(waiting, refunds=(decided,)))
@@ -148,7 +150,7 @@ def test_other_decisions(state: RefundState, note: str | None, sentence: str) ->
         (InvoiceStatus.UNCOLLECTIBLE, "$10.00, never paid"),
     ],
 )
-def test_other_invoices(status: InvoiceStatus, sentence: str) -> None:
+def test_facts_about_an_invoice_that_was_never_paid(status: InvoiceStatus, sentence: str) -> None:
     whole = paid("OAKTR9P2-0001", "2027-01-12", STARTED, PRO_MONTH)
     invoice = replace(whole, status=status, amount_paid=0, paid_at=None)
     assert sentence in facts(account("2027-01-13", ACTIVE, [invoice], []))
@@ -225,7 +227,9 @@ def test_a_payment_that_used_a_credit() -> None:
         ),
     ],
 )
-def test_other_changes(before: Subscription, after: Subscription, sentence: str) -> None:
+def test_facts_about_changes_of_a_subscription(
+    before: Subscription, after: Subscription, sentence: str
+) -> None:
     told = facts(account("2027-01-13", after, [], [changed("2027-01-13", before, after)]))
     assert f"- 13 January 2027: {sentence}" in told
 
@@ -256,8 +260,8 @@ def test_a_long_history_is_cut() -> None:
     invoices = [paid(f"OAKTR9P2-{n:04}", "2027-01-12", STARTED, PRO_MONTH) for n in range(30)]
     entries = [sent("2027-01-12", "email.payment_received")] * 30
     told = facts(account("2027-01-13", ACTIVE, invoices, entries))
-    assert told.count("- Invoice OAKTR9P2-") == MOST_INVOICES
-    assert told.count("Evergreen sent a receipt") == MOST_EVENTS
+    assert told.count("- Invoice OAKTR9P2-") == MAX_LISTED_INVOICES
+    assert told.count("Evergreen sent a receipt") == MAX_LISTED_EVENTS
     assert "All payments so far are $300.00 in total." in told
 
 

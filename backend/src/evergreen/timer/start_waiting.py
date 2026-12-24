@@ -1,9 +1,9 @@
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.late_payments import Wait, is_over, still_late
 
@@ -24,7 +24,7 @@ class Waits(Protocol):
 
 
 class Steps(Protocol):
-    def go_on(self, token: str) -> bool: ...
+    def resume(self, token: str) -> bool: ...
 
 
 class Schedules(Protocol):
@@ -37,7 +37,7 @@ class Timer:
     waits: Waits
     steps: Steps
     schedules: Schedules
-    clock: Callable[[], datetime]
+    clock: Clock
 
     def start(self, wait: Wait) -> Outcome:
         now = self.clock()
@@ -49,7 +49,7 @@ class Timer:
 
         late = still_late(wait.invoice_id, customer, now)
         if customer is None or late is None or is_over(wait, customer, now):
-            self.steps.go_on(wait.token)
+            self.steps.resume(wait.token)
             self.waits.finish(wait)
             return Outcome.OVER
         if customer.clock_id:

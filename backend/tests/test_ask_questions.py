@@ -12,7 +12,7 @@ from shop import GUEST, QUESTIONS, Shop, refused
 from tables import TABLE
 
 from evergreen.domain.demo import day_of
-from evergreen.domain.questions import DAILY_BUDGET, LONGEST_QUESTION, MOST_QUESTIONS
+from evergreen.domain.questions import DAILY_BUDGET, MAX_QUESTION_LENGTH, MAX_QUESTIONS
 
 MINUTE = timedelta(minutes=1)
 
@@ -38,7 +38,7 @@ def test_a_question_goes_to_the_queue_and_waits(shop: Shop) -> None:
     assert (answer.body["text"], answer.body["state"]) == ("When do I pay?", "waiting")
     assert queued() == [{"customer_id": "demo-1", "question_id": answer.body["id"]}]
     page = shop.api.call("GET", QUESTIONS, claims=GUEST).body
-    assert page == {"items": [answer.body], "left": MOST_QUESTIONS - 1}
+    assert page == {"items": [answer.body], "left": MAX_QUESTIONS - 1}
 
 
 def test_the_same_key_asks_only_once(shop: Shop) -> None:
@@ -50,7 +50,7 @@ def test_the_same_key_asks_only_once(shop: Shop) -> None:
     assert len(queued()) == len(shop.questions) == 1
 
 
-@pytest.mark.parametrize("text", ["", "   ", "\u200b", "a" * (LONGEST_QUESTION + 1)])
+@pytest.mark.parametrize("text", ["", "   ", "\u200b", "a" * (MAX_QUESTION_LENGTH + 1)])
 def test_a_question_needs_some_text_but_not_too_much(shop: Shop, text: str) -> None:
     assert refused(ask(shop, text)) == (422, "invalid-request")
     assert shop.questions == queued() == []
@@ -63,7 +63,7 @@ def test_the_next_question_waits_for_the_answer(shop: Shop) -> None:
     assert len(queued()) == len(shop.questions) == 1
 
 
-@pytest.mark.parametrize("asked", [MOST_QUESTIONS, MOST_QUESTIONS + 5])
+@pytest.mark.parametrize("asked", [MAX_QUESTIONS, MAX_QUESTIONS + 5])
 def test_a_demo_account_has_a_few_questions(shop: Shop, asked: int) -> None:
     use_up("CUSTOMER#demo-1", "NOW#ASSISTANT", asked=asked)
 

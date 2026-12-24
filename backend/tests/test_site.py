@@ -9,7 +9,7 @@ from evergreen.api.errors import DOCS
 from evergreen.api.site import SAFE_HEADERS
 from evergreen.domain.demo import DEMOS_A_DAY_FOR_ONE_VISITOR
 
-HELLO = Call("GET", "/v1/hello")
+VERSION = Call("GET", "/v1/version")
 
 
 def around_the_site(call: Call, **headers: str) -> dict[str, Any]:
@@ -22,12 +22,12 @@ def around_the_site(call: Call, **headers: str) -> dict[str, Any]:
 
 @pytest.mark.parametrize("secret", SITE_SECRETS)
 def test_the_api_accepts_both_secrets_while_one_is_being_replaced(api: Api, secret: str) -> None:
-    assert api.call("GET", "/v1/hello", secret=secret).status == 200
+    assert api.call("GET", "/v1/version", secret=secret).status == 200
 
 
 @pytest.mark.parametrize("secret", ["", "wrong", ",".join(SITE_SECRETS)])
 def test_a_wrong_secret_is_refused(api: Api, secret: str) -> None:
-    answer = api.call("GET", "/v1/hello", secret=secret)
+    answer = api.call("GET", "/v1/version", secret=secret)
 
     assert (answer.status, answer.body["type"]) == (403, f"{DOCS}#wrong-address")
     assert answer.body["request_id"] == "request-1"
@@ -35,7 +35,7 @@ def test_a_wrong_secret_is_refused(api: Api, secret: str) -> None:
 
 def test_nobody_gets_around_the_site(api: Api, stripe: FakeStripe) -> None:
     calls = [
-        HELLO,
+        VERSION,
         Call("GET", "/v1/me", claims=claims_of("demo-1")),
         Call("POST", "/v1/demo/session"),
     ]
@@ -66,9 +66,9 @@ def test_the_visitor_is_counted_and_not_cloudfront(api: Api) -> None:
 @pytest.mark.parametrize(
     ("path", "secret", "status"),
     [
-        ("/v1/hello", SITE_SECRETS[0], 200),
+        ("/v1/version", SITE_SECRETS[0], 200),
         ("/v1/nothing", SITE_SECRETS[0], 404),
-        ("/v1/hello", "wrong", 403),
+        ("/v1/version", "wrong", 403),
     ],
 )
 def test_every_answer_has_the_safe_headers(api: Api, path: str, secret: str, status: int) -> None:
@@ -81,8 +81,8 @@ def test_every_answer_has_the_safe_headers(api: Api, path: str, secret: str, sta
 
 
 def test_the_secret_never_reaches_the_logs(api: Api) -> None:
-    api.call("GET", "/v1/hello")
-    api.call("GET", "/v1/hello", secret="a wrong secret")  # noqa: S106
+    api.call("GET", "/v1/version")
+    api.call("GET", "/v1/version", secret="a wrong secret")  # noqa: S106
 
     assert "secret" not in api.output.getvalue()
 

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 import boto3
 from load_customers import LoadCustomer, all_customers
 
-from evergreen.adapters.profile_rows import profile_rows
+from evergreen.adapters.customer_rows import profile_rows
 from evergreen.adapters.table_rows import to_row
 from evergreen.domain.customers import Customer
 

@@ -67,7 +67,7 @@ def refund_ends(invoice: Invoice) -> datetime | None:
 
 
 def check_refund(
-    invoice: Invoice, amount: int | None, asked_before: Iterable[Refund], most: int, time: datetime
+    invoice: Invoice, amount: int | None, asked_before: Iterable[Refund], limit: int, time: datetime
 ) -> int:
     if any(each.invoice_id == invoice.id for each in asked_before):
         raise NoRefundError(NoRefund.ALREADY_ASKED)
@@ -76,7 +76,7 @@ def check_refund(
         raise NoRefundError(NoRefund.NOTHING_PAID)
     if time >= ends:
         raise NoRefundError(NoRefund.TOO_LATE)
-    wanted = most if amount is None else amount
-    if not 0 < wanted <= most:
+    wanted = limit if amount is None else amount
+    if not 0 < wanted <= limit:
         raise NoRefundError(NoRefund.TOO_MUCH)
     return wanted

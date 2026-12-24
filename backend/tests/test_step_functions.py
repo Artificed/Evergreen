@@ -81,8 +81,8 @@ def test_a_token_that_is_not_needed_anymore_is_fine(client: SFNClient, closed: s
         stub.add_response("send_task_success", {}, {"taskToken": "token-1", "output": "{}"})
         stub.add_client_error("send_task_success", closed)
 
-        assert WaitingSteps(client).go_on("token-1")
-        assert not WaitingSteps(client).go_on("token-1")
+        assert WaitingSteps(client).resume("token-1")
+        assert not WaitingSteps(client).resume("token-1")
 
 
 def test_a_token_that_is_broken_is_an_error(client: SFNClient) -> None:
@@ -90,4 +90,4 @@ def test_a_token_that_is_broken_is_an_error(client: SFNClient) -> None:
         stub.add_client_error("send_task_success", "InvalidToken")
 
         with pytest.raises(ClientError, match="InvalidToken"):
-            WaitingSteps(client).go_on("not a token")
+            WaitingSteps(client).resume("not a token")

@@ -4,9 +4,12 @@ from enum import StrEnum
 import stripe
 from stripe import StripeClient
 
-from evergreen.adapters.stripe_errors import without_details
+from evergreen.adapters.stripe_client import without_details
+from evergreen.clock import Clock
+from evergreen.domain.refunds import Refund
 
 PLAN_CHANGE = "subscription_update"
+QUESTION_ID = "question_id"
 
 
 class Payment(StrEnum):
@@ -43,3 +46,26 @@ class StripePayments:
                 raise
             return Payment.NOT_OPEN
         return Payment.PAID
+
+
+class StripeRefunds:
+    def __init__(self, client: Callable[[], StripeClient], clock: Clock) -> None:
+        self._client = client
+        self._clock = clock
+
+    @without_details()
+    def pay_back(self, refund: Refund) -> None:
+        notes = self._client().v1.credit_notes
+        made = notes.list({"invoice": refund.invoice_id, "limit": 100})
+        marks = [note.metadata.to_dict() for note in made.auto_paging_iter() if note.metadata]
+        if any(mark.get(QUESTION_ID) == refund.question_id for mark in marks):
+            return
+        notes.create(
+            {
+                "invoice": refund.invoice_id,
+                "amount": refund.amount,
+                "refund_amount": refund.amount,
+                "metadata": {QUESTION_ID: refund.question_id},
+            },
+            {"idempotency_key": f"refund-{refund.invoice_id}-{self._clock():%Y-%m-%dT%H}"},
+        )

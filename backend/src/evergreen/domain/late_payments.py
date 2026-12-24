@@ -73,7 +73,7 @@ def is_over(wait: Wait, customer: Customer | None, now: datetime) -> bool:
     return customer is None or late is None or customer.state.time(now) >= late.due_at(wait.step)
 
 
-def longest_wait(late: Late, step: Step, customer: Customer, now: datetime) -> timedelta:
+def max_wait(late: Late, step: Step, customer: Customer, now: datetime) -> timedelta:
     ends = customer.expires_at or max(late.due_at(step), now)
     return ends + SPARE_TIME - now
 

@@ -112,7 +112,7 @@ def test_the_rules_for_refunds_are_not_up_to_the_model(
         ("You charged $60 and then $10. I want the $10 back.", None, True),
     ],
 )
-def test_a_big_wish_does_not_become_a_small_refund(
+def test_a_refund_above_the_possible_amount_is_refused(
     question: str, amount: float | None, *, ok: bool
 ) -> None:
     toolbox = Toolbox(ACCOUNTS["pro"], "question-1", question)

@@ -1,5 +1,4 @@
 import os
-from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -7,17 +6,14 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
+from evergreen.clock import now
 from evergreen.domain.changes import OwnEvent
 from evergreen.domain.notifications import emails_in
 from evergreen.entry import entry
 from evergreen.log import logger
-from evergreen.own_events import Decide, Store, save_own_event
+from evergreen.own_events import Decide, save_own_event
 
-store: Store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
+store = BillingTable(boto3.client("dynamodb", config=FAIL_FAST), os.environ["TABLE_NAME"])
 
 
 def always(event: OwnEvent) -> Decide:

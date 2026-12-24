@@ -4,30 +4,24 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from evergreen.assistant.numbers import amounts_in_question
 from evergreen.domain.emails import day, dollars
 from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, about_the_credit, named
 from evergreen.domain.invoices import Invoice
-from evergreen.domain.numbers import wished_amounts
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
-from evergreen.domain.plans import FREE, MOST_SEATS, PLANS, PRO
-from evergreen.domain.refunds import (
-    NoRefund,
-    NoRefundError,
-    Refund,
-    check_refund,
-    refund_ends,
-)
+from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, PRO
+from evergreen.domain.refunds import NoRefund, NoRefundError, Refund, check_refund, refund_ends
 from evergreen.domain.subscriptions import Status
 
 
-class ChangeWish(BaseModel):
+class ChangeArguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     plan: Literal["pro", "team"]
-    seats: Annotated[int, Field(ge=1, le=MOST_SEATS)] | None = None
+    seats: Annotated[int, Field(ge=1, le=MAX_SEATS)] | None = None
 
 
-class RefundWish(BaseModel):
+class RefundArguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     invoice_number: str
@@ -88,9 +82,9 @@ def why_not(reason: NoRefund, account: Account, invoice: Invoice) -> str:
     return f"No refund was requested for invoice {number}, because {why}.{credit}"
 
 
-def wanted(amount: Decimal | None, question: str, most: int) -> int | None:
-    named = min(wished_amounts(question), default=0)
-    if named > most:
+def requested_amount(amount: Decimal | None, question: str, limit: int) -> int | None:
+    named = min(amounts_in_question(question), default=0)
+    if named > limit:
         return named
     return None if amount is None else int(amount * 100)
 
@@ -119,18 +113,18 @@ class Toolbox:
         try:
             match name:
                 case PREVIEW_CHANGE.name:
-                    return self._preview_change(ChangeWish.model_validate(arguments))
+                    return self._preview_change(ChangeArguments.model_validate(arguments))
                 case REQUEST_REFUND.name:
-                    return self._request_refund(RefundWish.model_validate(arguments))
+                    return self._request_refund(RefundArguments.model_validate(arguments))
         except ValidationError:
             return Result("The arguments don't fit the description of the tool.", ok=False)
         return Result("There is no tool with that name.", ok=False)
 
-    def _preview_change(self, wish: ChangeWish) -> Result:
-        subscription, plan = self.account.subscription, PLANS[wish.plan]
-        if plan is PRO and wish.seats not in {None, 1}:
+    def _preview_change(self, arguments: ChangeArguments) -> Result:
+        subscription, plan = self.account.subscription, PLANS[arguments.plan]
+        if plan is PRO and arguments.seats not in {None, 1}:
             return Result(f"{PRO.name} is for one person. More people need Team.", ok=False)
-        choice = Choice(plan, wish.seats or plan.seats_per_price)
+        choice = Choice(plan, arguments.seats or plan.seats_per_price)
         price = f"{named(plan, choice.seats)} costs {dollars(choice.monthly_cents)} a month."
         if subscription is None or self.account.access.plan is FREE:
             first = plan is PRO and subscription is None
@@ -155,18 +149,18 @@ class Toolbox:
             'answer, with a button to change. Leave out "Change plan".'
         )
 
-    def _request_refund(self, wish: RefundWish) -> Result:
+    def _request_refund(self, arguments: RefundArguments) -> Result:
         if self.refund:
             return Result("Only one refund can be asked for in one answer.", ok=False)
-        number = wish.invoice_number.strip().upper()
+        number = arguments.invoice_number.strip().upper()
         invoice = self.account.invoice(number)
         if invoice is None:
             return Result("This account has no invoice with that number.", ok=False)
-        account, most = self.account, self.account.refundable(invoice)
+        account, limit = self.account, self.account.refundable(invoice)
         subscription = account.subscription
-        amount = wanted(wish.amount, self.question, most)
+        amount = requested_amount(arguments.amount, self.question, limit)
         try:
-            cents = check_refund(invoice, amount, account.refunds, most, account.time)
+            cents = check_refund(invoice, amount, account.refunds, limit, account.time)
         except NoRefundError as error:
             return Result(why_not(error.reason, account, invoice), ok=False)
         self.refund = Refund(
@@ -183,7 +177,7 @@ class Toolbox:
             f" If they wrote about cancelling, say that {plan.name} isn't cancelled and which "
             "button does that."
         )
-        credit = about_the_credit(account, invoice) if cents == most else ""
+        credit = about_the_credit(account, invoice) if cents == limit else ""
         return Result(
             f"Tell the customer: A refund of {dollars(cents)} for invoice {number} is requested."
             f"{credit} A person at Evergreen decides about it, and the decision shows up right "

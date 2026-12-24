@@ -1,37 +1,22 @@
-from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Protocol
 from uuid import uuid4
 
+from evergreen.adapters.billing_table import BillingTable
+from evergreen.adapters.cognito_users import CognitoUsers
+from evergreen.adapters.demo_table import DemoLimits
+from evergreen.adapters.stripe_demo import StripeDemoCustomers
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.demo import DEMO_LASTS, DEMO_PREFIX
 
 
-class Limits(Protocol):
-    def take(self, visitor: str, now: datetime) -> None: ...
-    def give_back(self, visitor: str, now: datetime) -> None: ...
-
-
-class DemoCustomers(Protocol):
-    def create(self, customer_id: str, now: datetime) -> tuple[str, str]: ...
-
-
-class Store(Protocol):
-    def register(self, customer: Customer, now: datetime) -> None: ...
-
-
-class Users(Protocol):
-    def create_guest(self, customer_id: str) -> None: ...
-
-
 @dataclass(frozen=True, slots=True)
 class DemoAccounts:
-    limits: Limits
-    stripe: DemoCustomers
-    store: Store
-    users: Users
-    clock: Callable[[], datetime]
+    limits: DemoLimits
+    stripe: StripeDemoCustomers
+    store: BillingTable
+    users: CognitoUsers
+    clock: Clock
 
     def create(self, visitor: str) -> Customer:
         now = self.clock()

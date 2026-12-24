@@ -95,7 +95,7 @@ def test_the_first_run_does_what_a_new_visitor_does(canary: Canary) -> None:
     ]
     types = [entry["event"]["type"] for entry in canary.site.api.table.timeline]
     assert types == ["test_helpers.test_clock.ready", "customer.updated"]
-    assert canary.log[-1]["message"] == "Everything works for a visitor"
+    assert canary.log[-1]["message"] == "Canary passed"
     assert canary.log[-1]["customer_id"] == checked["customer_id"] == canary.row["customer_id"]
 
 
@@ -179,7 +179,7 @@ def test_an_event_that_is_not_applied_in_a_minute_is_an_error(canary: Canary) ->
     assert canary.site.waiting == 1
 
 
-def test_silence_from_stripe_is_an_error_until_its_event_comes(canary: Canary) -> None:
+def test_a_missing_stripe_event_is_an_error_until_it_arrives(canary: Canary) -> None:
     canary.site.sends_events = False
 
     with pytest.raises(check.CanaryError, match="Stripe's event about the skipped day"):

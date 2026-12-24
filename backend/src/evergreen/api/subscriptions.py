@@ -1,56 +1,30 @@
-from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Protocol
 from uuid import uuid4
 
+from evergreen.adapters.change_table import ChangeTable
+from evergreen.adapters.stripe_subscriptions import StripePages, StripeSubscriptions
+from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import (
     PREVIEW_LASTS,
     CheckoutPage,
     Choice,
-    Live,
     Preview,
-    Price,
-    Refusal,
-    RefusedError,
     check_change,
     check_paid,
     still_running,
     trial_days,
 )
+from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.domain.subscriptions import Subscription
-
-
-class Pages(Protocol):
-    def close_checkouts(self, customer: Customer) -> None: ...
-    def open_checkout(
-        self, customer: Customer, choice: Choice, trial_days: int | None, now: datetime
-    ) -> CheckoutPage: ...
-    def open_portal(self, customer: Customer) -> str: ...
-
-
-class Billing(Protocol):
-    def every(self, customer: Customer) -> Sequence[Subscription]: ...
-    def live(self, customer: Customer, now: datetime) -> Live | None: ...
-    def price(self, customer: Customer, live: Live, choice: Choice) -> Price: ...
-    def change(self, preview: Preview) -> str | None: ...
-    def cancel_at_the_end(self, live: Live, *, cancel: bool) -> Subscription: ...
-
-
-class Changes(Protocol):
-    def one_at_a_time(self, customer_id: str, now: datetime) -> AbstractContextManager[None]: ...
-    def save_preview(self, customer_id: str, preview: Preview) -> None: ...
-    def preview(self, customer_id: str, preview_id: str, now: datetime) -> Preview | None: ...
 
 
 @dataclass(frozen=True, slots=True)
 class Subscriptions:
-    pages: Pages
-    billing: Billing
-    changes: Changes
-    clock: Callable[[], datetime]
+    pages: StripePages
+    billing: StripeSubscriptions
+    changes: ChangeTable
+    clock: Clock
 
     def start(self, customer: Customer, choice: Choice) -> CheckoutPage:
         now = self.clock()

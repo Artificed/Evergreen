@@ -1,10 +1,12 @@
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from time import monotonic, sleep
-from typing import Protocol
 from uuid import uuid4
 
+from evergreen.adapters.canary_table import Account, CanaryTable
+from evergreen.adapters.site import SignedEvents, Site
+from evergreen.clock import Clock
 from evergreen.domain.demo import day_of
 from evergreen.domain.plans import Feature
 from evergreen.domain.records import Record
@@ -12,7 +14,7 @@ from evergreen.domain.records import Record
 DELIVERIES = 2
 APPLIED_WITHIN_SECONDS = 60
 PAUSE_SECONDS = 1
-SHORTEST_SESSION = timedelta(hours=1)
+MIN_SESSION_LENGTH = timedelta(hours=1)
 CLOCK_ARRIVED = "test_helpers.test_clock.ready"
 
 
@@ -21,74 +23,42 @@ class CanaryError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
-class Session:
-    token: str = field(repr=False)
-    cookies: Mapping[str, str] = field(repr=False)
-
-
-@dataclass(frozen=True, slots=True)
-class Account:
-    customer_id: str
-    started_at: datetime
-    expires_at: datetime
-    cookies: Mapping[str, str] = field(repr=False)
-    heard_from_stripe: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class Checked:
+class CheckResult:
     customer_id: str
     seconds: float
-
-
-class Site(Protocol):
-    def start(self) -> tuple[Record, Session]: ...
-    def come_back(self, cookies: Mapping[str, str]) -> Session | None: ...
-    def skip_a_day(self, token: str) -> None: ...
-    def ask(self, method: str, path: str, token: str) -> Record: ...
-
-
-class Events(Protocol):
-    def deliver(self, event: Record) -> None: ...
-
-
-class Accounts(Protocol):
-    def last(self) -> Account | None: ...
-    def save(self, account: Account) -> None: ...
-    def note_stripe(self, account: Account) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
 class Canary:
     site: Site
-    events: Events
-    accounts: Accounts
-    clock: Callable[[], datetime]
+    events: SignedEvents
+    accounts: CanaryTable
+    clock: Clock
     api_version: str
     stripe_is_connected: bool
 
-    def check(self) -> Checked:
+    def check(self) -> CheckResult:
         account, token = self._log_in()
         if self.stripe_is_connected and not account.heard_from_stripe:
-            self.site.skip_a_day(token)
+            self.site.skip_day(token)
             self._wait_for(token, "Stripe's event about the skipped day", type_is(CLOCK_ARRIVED))
             self.accounts.note_stripe(account)
         seconds = self._send_an_event(account, token)
         access = self.site.ask("GET", f"/v1/access/{Feature.ANALYTICS}", token)
         if access["allowed"]:
             raise CanaryError("A free account can use something that only paid plans have.")
-        return Checked(account.customer_id, seconds)
+        return CheckResult(account.customer_id, seconds)
 
     def _log_in(self) -> tuple[Account, str]:
         now, account = self.clock(), self.accounts.last()
         if account is None or day_of(account.started_at) < day_of(now):
             return self._start(now)
-        session = self.site.come_back(account.cookies)
+        session = self.site.refresh_session(account.cookies)
         if session:
             account = replace(account, cookies=session.cookies)
             self.accounts.save(account)
             return account, session.token
-        if now - account.started_at < SHORTEST_SESSION:
+        if now - account.started_at < MIN_SESSION_LENGTH:
             raise CanaryError("The session of a new demo account is already over.")
         return self._start(now)
 

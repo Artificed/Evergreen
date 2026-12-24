@@ -1,13 +1,14 @@
-from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
+from evergreen.clock import Clock
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, StoredEvent
 from evergreen.domain.customers import Customer, ExpiredCustomerError, Latest, next_state
 from evergreen.domain.experiments import Part
+from evergreen.processor.experiments import ExperimentStore, crash_if_wanted, part_of
 
 TRIES = 5
 
@@ -17,10 +18,6 @@ class Outcome(StrEnum):
     EXPIRED_CUSTOMER = "expired_customer"
     REPEAT = "repeat"
     UNKNOWN_CUSTOMER = "unknown_customer"
-
-
-class CrashedOnPurposeError(Exception):
-    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,17 +44,12 @@ class Billing(Protocol):
     def customer_of_charge(self, charge_id: str) -> str | None: ...
 
 
-class Store(Protocol):
+class Store(ExperimentStore, Protocol):
     def event(self, event_id: str) -> StoredEvent: ...
     def customer(self, stripe_id: str, now: datetime) -> Customer | None: ...
     def save(self, change: Change[StoredEvent]) -> None: ...
     def skip(self, event: StoredEvent, reason: str, now: datetime) -> None: ...
     def count_repeat(self, event: StoredEvent) -> None: ...
-    def count_part(self, part: Part, now: datetime) -> None: ...
-    def note_crash(self, part: Part, event: StoredEvent, now: datetime) -> bool: ...
-
-
-type Clock = Callable[[], datetime]
 
 
 def process(
@@ -84,21 +76,6 @@ def skip(event: StoredEvent, outcome: Outcome, store: Store, clock: Clock) -> Re
     return Result(outcome)
 
 
-def crash_if_wanted(customer: Customer, event: StoredEvent, store: Store, now: datetime) -> None:
-    experiment = customer.experiment
-    if experiment is None or not experiment.wants_a_crash(now):
-        return
-    if store.note_crash(Part(customer.id, experiment.id, number=1), event, now):
-        raise CrashedOnPurposeError
-
-
-def part_of(customer: Customer, event: StoredEvent, delivery: Delivery) -> Part | None:
-    experiment = customer.experiment
-    if experiment and experiment.crashed_event_id == event.id:
-        return Part(customer.id, experiment.id, number=1)
-    return delivery.part if delivery.again else None
-
-
 def apply(
     event: StoredEvent, store: Store, billing: Billing, clock: Clock, delivery: Delivery
 ) -> Result:
@@ -112,8 +89,7 @@ def apply(
             return skip(event, Outcome.UNKNOWN_CUSTOMER, store, clock)
         latest = billing.latest(customer)
         now = clock()
-        if delivery.tries == 1:
-            crash_if_wanted(customer, event, store, now)
+        crash_if_wanted(customer, event, delivery.tries, store, now)
         change = Change(
             event=event,
             customer=customer,
@@ -121,7 +97,7 @@ def apply(
             saved_at=now,
             latest_invoices=latest.invoices,
             tries=delivery.tries,
-            part=part_of(customer, event, delivery),
+            part=part_of(customer, event, delivery.part),
         )
         with suppress(OldVersionError):
             store.save(change)

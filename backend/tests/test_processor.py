@@ -1,9 +1,8 @@
-import importlib
 import json
 import os
 from collections.abc import Callable, Iterator
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from io import StringIO
 from types import ModuleType
 from typing import Any
@@ -21,13 +20,13 @@ from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.billing_table import MissingEventError
 from evergreen.adapters.sqs import NotSentError, SqsEventQueue
-from evergreen.adapters.stripe_api import NotASandboxKeyError
-from evergreen.adapters.stripe_errors import (
+from evergreen.adapters.stripe_client import (
+    SECONDS_TO_SAVE,
+    NotASandboxKeyError,
     StripeBusyError,
     StripeDownError,
     StripeFailedError,
 )
-from evergreen.adapters.stripe_key import SECONDS_TO_SAVE
 from evergreen.domain.changes import OldVersionError, StoredEvent
 from evergreen.domain.customers import Customer, Latest
 from evergreen.domain.experiments import Experiment, ExperimentKind, Part, PastEvent
@@ -36,7 +35,7 @@ from evergreen.time_left import OutOfTimeError
 
 KEY = "rk_test_only_for_tests_7xQz"
 KEY_NAME = "/evergreen/test/stripe/processor-key"
-MOST_TRIES = 8
+MAX_TRIES = 8
 
 
 def create_queue(name: str, **attributes: str) -> str:
@@ -118,14 +117,14 @@ def save_key(key: str) -> None:
 def dead(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     monkeypatch.setenv("TABLE_NAME", TABLE)
     monkeypatch.setenv("STRIPE_KEY_PARAMETER", KEY_NAME)
-    monkeypatch.setenv("MOST_TRIES", str(MOST_TRIES))
+    monkeypatch.setenv("MAX_TRIES", str(MAX_TRIES))
     with mock_aws():
         create_table()
         save_key(KEY)
         dead = create_queue("dead")
         arn = boto3.client("sqs").get_queue_attributes(QueueUrl=dead, AttributeNames=["QueueArn"])
         redrive = {
-            "maxReceiveCount": MOST_TRIES,
+            "maxReceiveCount": MAX_TRIES,
             "deadLetterTargetArn": arn["Attributes"]["QueueArn"],
         }
         queue = create_queue("events", RedrivePolicy=json.dumps(redrive))
@@ -220,18 +219,18 @@ def test_an_event_waits_until_stripe_is_back(
     [message] = take(processor.queue)
     with monkeypatch.context() as patch:
         patch.setattr(processor.module, "billing", Down())
-        for tries in range(1, MOST_TRIES):
+        for tries in range(1, MAX_TRIES):
             message["Attributes"]["ApproximateReceiveCount"] = str(tries)
             answer = processor.module.handler(from_queue([message]), context())
             assert answer == {"batchItemFailures": [{"itemIdentifier": message["MessageId"]}]}
-    message["Attributes"]["ApproximateReceiveCount"] = str(MOST_TRIES)
+    message["Attributes"]["ApproximateReceiveCount"] = str(MAX_TRIES)
 
     assert processor.module.handler(from_queue([message]), context()) == {"batchItemFailures": []}
 
     assert processor.customer.version == 1
     assert take(processor.dead) == []
     assert "listed_in" not in row_of(event)
-    assert [line["level"] for line in processor.log] == ["WARNING"] * (MOST_TRIES - 1) + ["INFO"]
+    assert [line["level"] for line in processor.log] == ["WARNING"] * (MAX_TRIES - 1) + ["INFO"]
 
 
 def test_events_that_waited_too_long_finish_after_they_are_sent_back(
@@ -346,7 +345,7 @@ def test_the_waits_grow_until_the_event_is_given_up(
     assert given_up["Attributes"]["MessageGroupId"] == CUSTOMER
 
 
-def test_an_event_stays_in_the_queue_when_the_dead_letter_queue_does_not_answer(
+def test_an_event_stays_queued_when_the_dead_letter_queue_is_down(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(**_: object) -> None:
@@ -374,12 +373,12 @@ def refused_by_aws(retries: int) -> ClientError:
 @pytest.mark.parametrize(
     ("error", "tries"),
     [
-        (StripeDownError(), MOST_TRIES),
-        (StripeBusyError(), MOST_TRIES),
-        (OldVersionError(), MOST_TRIES),
-        (EndpointConnectionError(endpoint_url="https://dynamodb"), MOST_TRIES),
-        (ReadTimeoutError(endpoint_url="https://dynamodb"), MOST_TRIES),
-        (refused_by_aws(retries=1), MOST_TRIES),
+        (StripeDownError(), MAX_TRIES),
+        (StripeBusyError(), MAX_TRIES),
+        (OldVersionError(), MAX_TRIES),
+        (EndpointConnectionError(endpoint_url="https://dynamodb"), MAX_TRIES),
+        (ReadTimeoutError(endpoint_url="https://dynamodb"), MAX_TRIES),
+        (refused_by_aws(retries=1), MAX_TRIES),
         (refused_by_aws(retries=0), 5),
         (StripeFailedError(), 5),
         (MissingEventError(), 5),
@@ -390,7 +389,7 @@ def refused_by_aws(retries: int) -> ClientError:
 def test_only_errors_that_pass_by_themselves_get_many_tries(
     processor: Processor, error: Exception, tries: int
 ) -> None:
-    assert processor.module.most_tries(error) == tries
+    assert processor.module.max_tries(error) == tries
 
 
 def row_of(event: StoredEvent) -> dict[str, Any]:
@@ -479,7 +478,7 @@ def test_the_timeline_says_how_many_tries_an_event_needed(processor: Processor) 
     assert (entry["id"], entry["tries"]) == (created.id, 2)
 
 
-def test_an_event_reaches_the_dead_letter_queue_even_when_the_note_is_not_saved(
+def test_an_event_is_given_up_even_when_its_note_is_not_saved(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(**_: object) -> None:
@@ -522,7 +521,7 @@ def parts(events: list[StoredEvent]) -> list[tuple[PastEvent, Part]]:
     ]
 
 
-def test_events_that_are_sent_again_arrive_one_by_one_in_the_order_they_were_sent(
+def test_events_that_are_sent_again_keep_their_order(
     processor: Processor,
 ) -> None:
     created, *others = processor.stripe.events
@@ -568,11 +567,11 @@ def test_a_crash_on_purpose_takes_one_more_try(processor: Processor) -> None:
 def test_an_event_without_enough_time_goes_back_to_the_queue(processor: Processor) -> None:
     processor.send(processor.stripe.events[0])
 
-    assert processor.run(lambda: context(seconds_left=14)) == MOST_TRIES
+    assert processor.run(lambda: context(seconds_left=14)) == MAX_TRIES
 
     assert processor.customer.version == 0
     assert {line["exception_name"] for line in processor.log} == {"OutOfTimeError"}
-    assert [line["level"] for line in processor.log] == ["WARNING"] * (MOST_TRIES - 1) + ["ERROR"]
+    assert [line["level"] for line in processor.log] == ["WARNING"] * (MAX_TRIES - 1) + ["ERROR"]
 
 
 @pytest.mark.parametrize("seconds", [0.2, 3.7, 4, 6.9])
@@ -608,7 +607,7 @@ def test_a_request_is_only_repeated_when_there_is_time_for_it(
 
 @pytest.mark.usefixtures("dead")
 @pytest.mark.parametrize("key", ["rk_live_1", "sk_live_1", "a placeholder"])
-def test_it_refuses_to_start_without_a_sandbox_key(key: str) -> None:
+def test_the_processor_refuses_to_start_without_a_sandbox_key(key: str) -> None:
     save_key(key)
 
     with pytest.raises(NotASandboxKeyError) as error:
@@ -667,9 +666,3 @@ def test_the_log_says_what_happened_without_keys_or_personal_data(
     assert "AuthenticationError 401" in written
     for private in (*PERSONAL, KEY, KEY[-4:]):
         assert private not in written
-
-
-def test_the_clock_is_the_real_time(processor: Processor) -> None:
-    module = importlib.reload(processor.module)
-
-    assert abs(module.now() - datetime.now(UTC)) < timedelta(seconds=5)

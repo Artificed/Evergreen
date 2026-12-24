@@ -4,10 +4,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from difflib import get_close_matches
 
-from evergreen.domain.claims import SENTENCE_END, wrong_claims
-from evergreen.domain.emails import dollars
-from evergreen.domain.facts import ASK_A_PERSON, Account
-from evergreen.domain.numbers import (
+from evergreen.assistant.claims import SENTENCE_END, wrong_claims
+from evergreen.assistant.numbers import (
     MONTH_NAME,
     NUMERIC_DATE,
     WRITTEN,
@@ -17,31 +15,31 @@ from evergreen.domain.numbers import (
     read_numbers,
     without_numbers,
 )
+from evergreen.domain.emails import dollars
+from evergreen.domain.facts import ASK_A_PERSON, Account
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import PLANS, TEAM
 from evergreen.domain.refunds import Refund
 
-LONGEST_ANSWER = 1_200
+MAX_ANSWER_LENGTH = 1_200
 DAYS_IN = {"day": 1, "week": 7}
 MONTHS_IN = {"month": 1, "year": 12}
 ALWAYS_TRUE: Count = (1, "month")
-MOST_DAYS_TO_NEXT_WEEK = 14
-SHORTEST_ANSWER = 3
+MAX_DAYS_TO_NEXT_WEEK = 14
+MIN_ANSWER_WORDS = 3
 SHORT_SENTENCE = 5
 ONLY_A_TYPO = 0.8
 CUSTOMERS_OWN = frozenset({"project", "seat"})
 NEVER_CALCULATE = "Leave the whole sentence out, and never calculate an amount."
 ABOUT_THEM = re.compile(r"\b(?:the|this) customer\b(?! before)", re.IGNORECASE)
 ENGLISH = frozenset(
-    (
-        *("a", "about", "after", "all", "an", "and", "any", "are", "as", "at", "be", "because"),
-        *("been", "before", "both", "but", "by", "can", "can't", "do", "don't", "each", "for"),
-        *("from", "has", "have", "hence", "how", "i", "if", "in", "is", "it", "it's", "its"),
-        *("more", "no", "not", "of", "on", "only", "or", "other", "please", "so", "than", "that"),
-        *("the", "then", "there", "therefore", "these", "they", "this", "those", "three", "to"),
-        *("two", "under", "until", "was", "were", "what", "when", "where", "which", "while"),
-        *("will", "with", "you", "you're", "your", "yours"),
-    )
+    """
+    a about after all an and any are as at be because been before both but by can can't
+    do don't each for from has have hence how i if in is it it's its more no not of on
+    only or other please so than that the then there therefore these they this those
+    three to two under until was were what when where which while will with you you're
+    your yours
+    """.split()
 )
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 QUOTED = re.compile(r'"([^"\n]{2,80})"')
@@ -135,7 +133,7 @@ def is_in(period: str, unit: str, day: date, today: date) -> bool:
     if unit == "month":
         months = 12 * (day.year - today.year) + day.month - today.month
         return months == distance
-    return 0 < distance * (day - today).days < MOST_DAYS_TO_NEXT_WEEK
+    return 0 < distance * (day - today).days < MAX_DAYS_TO_NEXT_WEEK
 
 
 def unknown_days(answer: str, known: Known, used: Numbers, days: Collection[date]) -> Iterator[str]:
@@ -242,8 +240,8 @@ def mistakes(answer: str, known: Known) -> list[str]:
         found += mistakes_about_a_request(answer, known.requested)
     if ABOUT_THEM.search(answer):
         found.append('Write "you" to the customer.')
-    if len(answer.split()) < SHORTEST_ANSWER:
+    if len(answer.split()) < MIN_ANSWER_WORDS:
         found.append("Write a whole sentence for the customer.")
-    if len(answer) > LONGEST_ANSWER:
+    if len(answer) > MAX_ANSWER_LENGTH:
         found.append("The answer is too long. Use at most five sentences.")
     return list(dict.fromkeys(found))

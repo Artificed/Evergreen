@@ -16,24 +16,19 @@ from saved_questions import answered, new_question, question_table, request_refu
 from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table, read_rows
 
-from evergreen.adapters.attack_check import AttackCheck
-from evergreen.adapters.change_rows import IS_NEW
+from evergreen.adapters.bedrock import AttackCheck
 from evergreen.adapters.model_budget import ModelBudget
 from evergreen.adapters.question_rows import question_row
 from evergreen.adapters.question_table import QuestionTable
+from evergreen.adapters.table_rows import IS_NEW
 from evergreen.assistant.conversation import ModelError, Reply
 from evergreen.assistant.prompt import VERSION
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account
 from evergreen.domain.invoices import InvoiceStatus
-from evergreen.domain.questions import (
-    ATTACK_CHECK_COSTS,
-    DAILY_BUDGET,
-    MOST_FOR_ONE_ANSWER,
-    Question,
-)
+from evergreen.domain.questions import ATTACK_CHECK_COSTS, DAILY_BUDGET, MAX_ANSWER_COST, Question
 from evergreen.domain.refunds import RefundState
-from evergreen.own_events import Outcome
+from evergreen.own_events import SaveOutcome
 
 REFUND = ("request_refund", {"invoice_number": "EVER-0001"})
 REQUESTED = "I've requested the refund of $10.00. A person decides about it."
@@ -247,7 +242,7 @@ def test_two_questions_never_ask_for_the_same_refund(assistant: Assistant) -> No
     def ask_too(customer: Customer, now: datetime) -> None:
         other = new_question(now - timedelta(minutes=2), "Refund me.")
         assistant.table._write(question_row(customer, other, IS_NEW))  # noqa: SLF001
-        assert request_refund(customer, other) is Outcome.SAVED
+        assert request_refund(customer, other) is SaveOutcome.SAVED
 
     assistant.meanwhile(ask_too)
     row = assistant.handle(question, FakeModel(uses(REFUND), says(REQUESTED)))
@@ -266,7 +261,7 @@ def test_the_second_of_two_answers_gives_no_money_back(assistant: Assistant) -> 
     row = assistant.handle(question, FakeModel(says("It's $10.00 a month.")))
 
     assert row["answer"] == "You're on Pro."
-    assert assistant.spent == MOST_FOR_ONE_ANSWER
+    assert assistant.spent == MAX_ANSWER_COST
 
 
 @pytest.mark.parametrize("busy", [1, 3])

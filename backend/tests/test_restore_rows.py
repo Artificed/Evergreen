@@ -71,7 +71,7 @@ def test_only_what_is_missing_comes_back(
     assert "rows were copied back." in capsys.readouterr().out
 
 
-def test_without_the_flag_it_only_counts(
+def test_without_write_the_missing_rows_are_only_counted(
     before: Rows, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     lose(before, "INBOX", "NOW#ACCESS")

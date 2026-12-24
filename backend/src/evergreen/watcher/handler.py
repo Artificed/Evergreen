@@ -1,5 +1,4 @@
 import os
-from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -9,14 +8,10 @@ from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
 from evergreen.adapters.step_functions import LatePayments, WaitingSteps
 from evergreen.adapters.wait_table import WaitTable
+from evergreen.clock import now
 from evergreen.entry import entry
 from evergreen.log import logger
 from evergreen.watcher.watch import Watcher
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
-
 
 dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
 step_functions = boto3.client("stepfunctions", config=FAIL_FAST)
@@ -33,11 +28,11 @@ watcher = Watcher(
 def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     message = event["detail"]
     logger.append_keys(event_id=message["id"], customer_id=message["customer_id"])
-    report = watcher.look(message["customer_id"])
+    report = watcher.check(message["customer_id"])
     logger.info(
-        "Looked for late payments",
+        "Late payments checked",
         extra={
-            "went_on": report.went_on,
+            "resumed": report.resumed,
             "invoice_id": report.late_invoice,
             "started": report.started,
         },

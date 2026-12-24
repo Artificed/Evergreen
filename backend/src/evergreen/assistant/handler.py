@@ -1,17 +1,16 @@
 import json
 import os
-from datetime import UTC, datetime
 from typing import Any
 
 import boto3
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-from evergreen.adapters.attack_check import AttackCheck
 from evergreen.adapters.aws import FAIL_FAST
-from evergreen.adapters.bedrock import MODELS, PATIENT, BedrockModel
+from evergreen.adapters.bedrock import MODELS, PATIENT, AttackCheck, BedrockModel
 from evergreen.adapters.model_budget import ModelBudget
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.assistant.respond import Assistant, Result
+from evergreen.clock import now
 from evergreen.entry import entry
 from evergreen.log import logger
 
@@ -28,10 +27,6 @@ WORTH_LOGGING = (
     "tools",
     "error",
 )
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def connect_assistant() -> Assistant:

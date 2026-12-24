@@ -9,11 +9,14 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from evergreen.adapters.cognito_users import SessionOverError
-from evergreen.adapters.stripe_api import KeyNotSavedYetError
-from evergreen.adapters.stripe_errors import StripeBusyError, StripeFailedError
+from evergreen.adapters.stripe_client import (
+    MissingStripeKeyError,
+    StripeBusyError,
+    StripeFailedError,
+)
 from evergreen.api.errors import Problem, answer
 from evergreen.domain.demo import DemoLimitError
-from evergreen.domain.plan_changes import RefusedError
+from evergreen.domain.refusals import RefusedError
 from evergreen.log import log_failure, logger
 
 
@@ -29,7 +32,7 @@ KNOWN: dict[type[Exception], tuple[str, str | None]] = {
     DemoLimitError: ("demo-limit", None),
     HTTPException: ("not-found", None),
     SessionOverError: ("session-over", None),
-    KeyNotSavedYetError: ("billing-unavailable", "This environment has no Stripe key yet."),
+    MissingStripeKeyError: ("billing-unavailable", "This environment has no Stripe key yet."),
     StripeBusyError: (
         "billing-unavailable",
         "Stripe is still busy with this customer. Try again in a few seconds.",
@@ -71,7 +74,7 @@ def facts(scope: Scope, status: int, started: float) -> dict[str, Any]:
     }
 
 
-class Failures:
+class RequestLogMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 

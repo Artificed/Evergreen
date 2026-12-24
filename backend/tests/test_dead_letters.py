@@ -8,7 +8,7 @@ from lambda_tools import take
 from moto import mock_aws
 from move_tasks import MoveTasks
 
-from evergreen.adapters.dead_letters import DeadLetterQueue
+from evergreen.adapters.sqs import DeadLetterQueue
 from evergreen.domain.dead_letters import AlreadyMovingError, MoveStatus
 
 
@@ -71,7 +71,7 @@ def test_the_events_are_only_sent_back_once_at_a_time(queues: Queues) -> None:
     assert len(queues.moves.tasks) == 2
 
 
-def test_somebody_else_can_be_a_moment_faster(
+def test_a_redrive_that_started_in_the_meantime_is_an_error(
     queues: Queues, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     queues.dead.send_back()

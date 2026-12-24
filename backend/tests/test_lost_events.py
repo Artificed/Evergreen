@@ -18,7 +18,7 @@ from evergreen.reconciler.compare import Comparison, Suspect
 ABOUT_THE_CUSTOMER = {"CUSTOMER#customer-1", f"STRIPE#{CUSTOMER}", f"STRIPE#{CLOCK}"}
 
 
-class NobodyElse:
+class NoUnknownSubscribers:
     def unknown(self, _known: Container[str], _now: datetime) -> list[Customer]:
         return []
 
@@ -53,11 +53,11 @@ def test_a_comparison_repairs_whatever_got_lost(
         lose_some_events(run, random)
         lose_some_rows(random)
         table = ComparisonTable(boto3.client("dynamodb"), TABLE)
-        comparison = Comparison(run.stripe, NobodyElse(), table, run.clock)
+        comparison = Comparison(run.stripe, NoUnknownSubscribers(), table, run.clock)
 
-        found = comparison.look(suspect)
+        found = comparison.check(suspect)
         if isinstance(found, Suspect):
-            found = comparison.look(found)
+            found = comparison.check(found)
             assert isinstance(found, Difference)
 
         event("something was lost" if found else "nothing was lost")
@@ -66,4 +66,4 @@ def test_a_comparison_repairs_whatever_got_lost(
         assert run.store.invoice_statuses == {
             each.id: each.status.value for each in latest.invoices
         }
-        assert comparison.look(suspect) is None
+        assert comparison.check(suspect) is None

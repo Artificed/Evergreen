@@ -25,8 +25,8 @@ from evergreen.domain.subscriptions import Status, Subscription
 
 ASK_A_PERSON = "Ask a person"
 FIX_CARD = "Fix your card"
-MOST_INVOICES = 12
-MOST_EVENTS = 12
+MAX_LISTED_INVOICES = 12
+MAX_LISTED_EVENTS = 12
 NEVER_STARTED = frozenset({Status.INCOMPLETE, Status.INCOMPLETE_EXPIRED})
 
 REASONS = {
@@ -126,7 +126,7 @@ def about_next_payment(account: Account, subscription: Subscription) -> Iterator
         yield f"It's paid until {ends}."
         yield f"With the credit of {dollars(credit)}, the next payment on {ends} is {dollars(due)}."
         yield f"After that payment, {dollars(left)} of the credit is left."
-        yield from about_the_last_of_it(credit, monthly, subscription)
+        yield from about_the_end_of_the_credit(credit, monthly, subscription)
     else:
         yield f"It's paid until {ends}. The next payment of {dollars(monthly)} is on {ends}."
     yield from about_a_year(credit, 12 * monthly)
@@ -134,7 +134,9 @@ def about_next_payment(account: Account, subscription: Subscription) -> Iterator
     yield f"Everything still works until {ends} then, and after that the account is on {FREE.name}."
 
 
-def about_the_last_of_it(credit: int, monthly: int, subscription: Subscription) -> Iterator[str]:
+def about_the_end_of_the_credit(
+    credit: int, monthly: int, subscription: Subscription
+) -> Iterator[str]:
     payments = ceil(credit / monthly)
     if payments > 1:
         last = day(subscription.renewal(payments - 1))
@@ -229,11 +231,11 @@ def about_refund(account: Account, invoice: Invoice) -> str | None:
         return None
     if account.time >= ends:
         return f"A refund was possible until {day(ends)} and isn't anymore."
-    most = account.refundable(invoice)
-    if not most:
+    refundable = account.refundable(invoice)
+    if not refundable:
         return "A refund isn't possible, because it became credit for the next payments."
     credit = about_the_credit(account, invoice)
-    return f"A refund of up to {dollars(most)} is possible until {day(ends)}.{credit}"
+    return f"A refund of up to {dollars(refundable)} is possible until {day(ends)}.{credit}"
 
 
 def about_payment(account: Account, invoice: Invoice) -> str:
@@ -313,7 +315,7 @@ def about_the_sum(invoice: Invoice) -> Iterator[str]:
 
 
 def about_invoices(account: Account) -> Iterator[str]:
-    for invoice in account.invoices[:MOST_INVOICES]:
+    for invoice in account.invoices[:MAX_LISTED_INVOICES]:
         reason = about_reason(invoice)
         title = f"Invoice {invoice.number} from {day(invoice.finalized_at)} for {reason}"
         yield f"- {title}: {about_payment(account, invoice)}"
@@ -354,7 +356,7 @@ def about_events(entries: Iterable[Record]) -> Iterator[str]:
         for entry in entries
         if (text := about_entry(entry))
     ]
-    newest = sorted(told, key=itemgetter(0), reverse=True)[:MOST_EVENTS]
+    newest = sorted(told, key=itemgetter(0), reverse=True)[:MAX_LISTED_EVENTS]
     yield from [f"- {day(at)}: {text}" for at, text in newest] or ["Nothing happened yet."]
 
 

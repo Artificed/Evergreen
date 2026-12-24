@@ -1,6 +1,6 @@
 Plans:
 $plans
-- Pro is for one person. Team is for up to $most_seats people, and its price goes up with every $seats_in_a_step seats.
+- Pro is for one person. Team is for up to $max_seats people, and its price goes up with every $seats_in_a_step seats.
 - The first Pro plan of an account starts with a free trial of $trial_days days.
 - Every plan is paid by the month with a card, in US dollars. There are no yearly plans, no discounts and no other prices.
 - The free trial needs a card too, but nothing is charged before it ends.

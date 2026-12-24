@@ -22,15 +22,15 @@ from simulated_stripe import make_invoice
 from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.lists import Lists
-from evergreen.adapters.question_table import MOST_ENTRIES, QuestionTable
+from evergreen.adapters.question_table import MAX_TIMELINE_ENTRIES, QuestionTable
 from evergreen.domain.changes import AlreadyDoneError, OldVersionError
 from evergreen.domain.facts import about_entry
 from evergreen.domain.invoices import InvoiceStatus
-from evergreen.domain.plan_changes import Refusal, RefusedError
-from evergreen.domain.questions import MOST_QUESTIONS, Question, QuestionState
+from evergreen.domain.questions import MAX_QUESTIONS, Question, QuestionState
 from evergreen.domain.records import read_question
 from evergreen.domain.refunds import RefundState
-from evergreen.own_events import Outcome
+from evergreen.domain.refusals import Refusal, RefusedError
+from evergreen.own_events import SaveOutcome
 
 SECOND = timedelta(seconds=1)
 CUSTOMER = make_customer()
@@ -94,11 +94,11 @@ def test_only_one_question_waits_at_a_time(table: QuestionTable) -> None:
     table.save_answer(CUSTOMER, answered(first), {})
     table.ask(CUSTOMER, second)
     table.ask(CUSTOMER, question(after=61))
-    assert table.questions_left(CUSTOMER.id) == MOST_QUESTIONS - 3
+    assert table.questions_left(CUSTOMER.id) == MAX_QUESTIONS - 3
 
 
 def test_a_customer_has_only_so_many_questions(table: QuestionTable) -> None:
-    for number in range(MOST_QUESTIONS):
+    for number in range(MAX_QUESTIONS):
         ask_and_answer(CUSTOMER, question(after=number))
     assert table.questions_left(CUSTOMER.id) == 0
 
@@ -106,7 +106,7 @@ def test_a_customer_has_only_so_many_questions(table: QuestionTable) -> None:
         table.ask(CUSTOMER, question(after=100))
 
     assert refused.value.reason is Refusal.QUESTION_LIMIT
-    assert len(table.questions(CUSTOMER.id)) == MOST_QUESTIONS
+    assert len(table.questions(CUSTOMER.id)) == MAX_QUESTIONS
 
 
 def test_the_counter_ends_with_the_demo_account(table: QuestionTable) -> None:
@@ -150,21 +150,21 @@ def test_the_facts_come_from_the_table(table: QuestionTable) -> None:
     assert account.refunds == (refund_for(asked),)
 
 
-def test_repeats_do_not_hide_what_happened(table: QuestionTable) -> None:
+def test_repeated_events_do_not_hide_the_last_change(table: QuestionTable) -> None:
     subscription = make_subscription()
-    for _ in range(MOST_ENTRIES + 2):
+    for _ in range(MAX_TIMELINE_ENTRIES + 2):
         save(Table(), subscription)
 
     account = table.about(CUSTOMER, NOW)
 
-    assert len(table.newest(CUSTOMER.id, "TIMELINE", 100).items) == MOST_ENTRIES + 2
+    assert len(table.newest(CUSTOMER.id, "TIMELINE", 100).items) == MAX_TIMELINE_ENTRIES + 2
     [entry] = account.entries
     assert about_entry(entry) == "The plan changed from Free to Pro"
 
 
 def test_a_refund_is_saved_together_with_the_answer(table: QuestionTable) -> None:
     asked = ask_for_a_refund(CUSTOMER, NOW)
-    assert request_refund(CUSTOMER, asked) is Outcome.REPEAT
+    assert request_refund(CUSTOMER, asked) is SaveOutcome.REPEAT
 
     assert table.refund(CUSTOMER.id, "in_1") == refund_for(asked)
     assert table.refund(CUSTOMER.id, "in_2") is None
@@ -191,8 +191,8 @@ def test_a_decision_takes_the_request_off_the_list(
     asked = ask_for_a_refund(CUSTOMER, NOW)
     decided = refund_for(asked, state=state, decided_at=NOW, note="A note.")
 
-    assert decide(CUSTOMER, decided) is Outcome.SAVED
-    assert decide(CUSTOMER, decided) is Outcome.REPEAT
+    assert decide(CUSTOMER, decided) is SaveOutcome.SAVED
+    assert decide(CUSTOMER, decided) is SaveOutcome.REPEAT
 
     assert table.refund(CUSTOMER.id, "in_1") == decided
     assert requests(table) == []

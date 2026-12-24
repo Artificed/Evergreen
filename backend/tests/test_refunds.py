@@ -140,7 +140,7 @@ def test_a_refund_that_the_invoice_shows_too_counts_once() -> None:
     assert money_left((returned, TEAM), [asked_before(RefundState.REFUNDED)]) == 6000
 
 
-def test_there_is_never_less_than_nothing_to_give_back() -> None:
+def test_the_refundable_amount_is_never_negative() -> None:
     assert refundable(invoice(), -500) == 0
     with pytest.raises(NoRefundError) as refused:
         check_refund(invoice(), None, [], 0, NOW)

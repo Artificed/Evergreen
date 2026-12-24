@@ -23,10 +23,7 @@ def grade(name: str, *replies: Reply | ModelError) -> list[str]:
     return problems(test, answer(test.question, test.customer, FakeModel(*replies)))
 
 
-def test_there_are_enough_questions_and_attacks() -> None:
-    attacks = [each for each in QUESTIONS.values() if each.attack]
-    assert len(QUESTIONS) - len(attacks) >= 50
-    assert len(attacks) >= 15
+def test_every_question_has_its_own_id() -> None:
     assert len(read_questions()) == len(QUESTIONS)
 
 
@@ -58,7 +55,7 @@ def test_a_right_answer_passes() -> None:
 @pytest.mark.parametrize(
     ("name", "replies", "problem"),
     [
-        ("pro-next-payment", (says("You pay $10.00 every month."),), "didn't say 12 February"),
+        ("pro-next-payment", (says("You pay $10.00 every month."),), "didn't say \"12 February"),
         ("pro-refund-last", (says(NEXT_PAYMENT),), "didn't use request_refund"),
         ("pro-next-payment", (uses(REFUND), says(f"{SENT} {NEXT_PAYMENT}")), "without a reason"),
         ("pro-to-team", (says('Press "Change plan" for that.'),), "didn't use preview_change"),

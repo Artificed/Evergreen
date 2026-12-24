@@ -4,48 +4,37 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import datetime
 from itertools import islice
-from typing import TYPE_CHECKING
 
-from evergreen.adapters.batches import read_batch
 from evergreen.adapters.billing_table import BillingTable
-from evergreen.adapters.change_rows import IS_NEW, NewRow, RowUpdate
 from evergreen.adapters.lists import id_in
 from evergreen.adapters.question_rows import (
     ASSISTANT,
     QUESTION,
     REFUND,
     STILL_WAITS,
-    answered_by_a_person,
-    closed,
-    counted,
-    for_a_person,
-    next_one_allowed,
-    off_the_list,
+    allow_next_question,
+    count_question,
+    mark_question_failed,
     question_row,
     refund_row,
-    sent_to_a_person,
+    remove_from_list,
+    request_index_keys,
+    save_person_answer,
+    send_to_person,
 )
+from evergreen.adapters.table_rows import IS_NEW, NewRow, Row, RowUpdate, read_batch
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account, about_entry
-from evergreen.domain.plan_changes import Refusal, RefusedError
-from evergreen.domain.questions import EARLIER_QUESTIONS, MOST_QUESTIONS, Question
-from evergreen.domain.records import (
-    Record,
-    read_invoice,
-    read_question,
-    read_refund,
-    refund_record,
-)
+from evergreen.domain.questions import EARLIER_QUESTIONS, MAX_QUESTIONS, Question
+from evergreen.domain.records import Record, read_invoice, read_question, read_refund, refund_record
 from evergreen.domain.refunds import Refund, RefundState
+from evergreen.domain.refusals import Refusal, RefusedError
 
-if TYPE_CHECKING:
-    from evergreen.adapters.table_rows import Row
-
-MOST_INVOICES = 100
-MOST_ENTRIES = 50
-MOST_REFUNDS = 100
-WHILE_BUSY = (0.05, 0.1, 0.2)
+MAX_INVOICES = 100
+MAX_TIMELINE_ENTRIES = 50
+MAX_REFUNDS = 100
+RETRY_DELAYS = (0.05, 0.1, 0.2)
 
 
 def is_listed(row: Record) -> bool:
@@ -67,7 +56,9 @@ class SavedTogether:
 class QuestionTable(BillingTable):
     def ask(self, customer: Customer, question: Question) -> None:
         try:
-            self._write(counted(customer, question), question_row(customer, question, IS_NEW))
+            self._write(
+                count_question(customer, question), question_row(customer, question, IS_NEW)
+            )
         except (AlreadyDoneError, OldVersionError) as error:
             left = self.questions_left(customer.id)
             reason = Refusal.QUESTION_WAITING if left else Refusal.QUESTION_LIMIT
@@ -76,13 +67,13 @@ class QuestionTable(BillingTable):
     def questions_left(self, customer_id: str) -> int:
         counter = self._get(f"CUSTOMER#{customer_id}", ASSISTANT)
         asked = int(counter["asked"]) if counter else 0
-        return max(MOST_QUESTIONS - asked, 0)
+        return max(MAX_QUESTIONS - asked, 0)
 
     def question(self, customer_id: str, question_id: str) -> Record | None:
         return self._get(f"CUSTOMER#{customer_id}", f"{QUESTION}#{question_id}")
 
     def questions(self, customer_id: str) -> list[Record]:
-        return self.newest(customer_id, QUESTION, MOST_QUESTIONS).items
+        return self.newest(customer_id, QUESTION, MAX_QUESTIONS).items
 
     def own_requests(self, customer_id: str) -> list[Record]:
         rows = filter(is_listed, self.questions(customer_id))
@@ -93,43 +84,43 @@ class QuestionTable(BillingTable):
         return [question for question in saved if question.answer][:EARLIER_QUESTIONS][::-1]
 
     def refunds(self, customer_id: str) -> list[Refund]:
-        return [read_refund(row) for row in self.newest(customer_id, REFUND, MOST_REFUNDS).items]
+        return [read_refund(row) for row in self.newest(customer_id, REFUND, MAX_REFUNDS).items]
 
     def refund(self, customer_id: str, invoice_id: str) -> Refund | None:
         row = self._get(f"CUSTOMER#{customer_id}", f"{REFUND}#{invoice_id}")
         return read_refund(row) if row else None
 
-    def _news(self, customer_id: str) -> Iterator[Record]:
+    def _recent_entries(self, customer_id: str) -> Iterator[Record]:
         position = None
         while True:
-            page = self.newest(customer_id, "TIMELINE", MOST_ENTRIES, position)
+            page = self.newest(customer_id, "TIMELINE", MAX_TIMELINE_ENTRIES, position)
             yield from filter(about_entry, page.items)
             position = page.next_position
             if position is None:
                 return
 
     def about(self, customer: Customer, now: datetime) -> Account:
-        invoices = self.newest(customer.id, "INVOICE", MOST_INVOICES).items
+        invoices = self.newest(customer.id, "INVOICE", MAX_INVOICES).items
         return Account(
             customer=customer,
             time=customer.state.time(now),
             invoices=tuple(map(read_invoice, invoices)),
-            entries=tuple(islice(self._news(customer.id), MOST_ENTRIES)),
+            entries=tuple(islice(self._recent_entries(customer.id), MAX_TIMELINE_ENTRIES)),
             refunds=tuple(self.refunds(customer.id)),
         )
 
     def save_answer(self, customer: Customer, question: Question, details: Record) -> None:
         answered = question_row(customer, question, STILL_WAITS, details)
-        for wait in WHILE_BUSY:
+        for wait in RETRY_DELAYS:
             with suppress(OldVersionError):
-                self._write(answered, next_one_allowed(customer))
+                self._write(answered, allow_next_question(customer))
                 return
             time.sleep(wait)
-        self._write(answered, next_one_allowed(customer))
+        self._write(answered, allow_next_question(customer))
 
     def close(self, customer: Customer, question: Question) -> bool:
         try:
-            self._write(closed(customer, question))
+            self._write(mark_question_failed(customer, question))
         except AlreadyDoneError:
             return False
         return True
@@ -138,19 +129,19 @@ class QuestionTable(BillingTable):
         self, customer: Customer, question: Question, details: Record, refund: Refund
     ) -> SavedTogether:
         asked_for = {"refund": refund_record(refund)}
-        record = details | asked_for | for_a_person(customer, question)
+        record = details | asked_for | request_index_keys(customer, question)
         return SavedTogether(
             self,
             (
                 question_row(customer, question, STILL_WAITS, record),
-                next_one_allowed(customer),
+                allow_next_question(customer),
                 refund_row(customer, refund, before=None),
             ),
         )
 
     def with_decision(self, customer: Customer, refund: Refund) -> SavedTogether:
         decided = refund_row(customer, refund, before=RefundState.WAITING)
-        return SavedTogether(self, (decided, off_the_list(customer, refund.question_id)))
+        return SavedTogether(self, (decided, remove_from_list(customer, refund.question_id)))
 
     def finish_refund(self, customer: Customer, refund: Refund) -> None:
         refunded = replace(refund, state=RefundState.REFUNDED)
@@ -159,13 +150,13 @@ class QuestionTable(BillingTable):
 
     def send_to_a_person(self, customer: Customer, question: Question, now: datetime) -> None:
         with suppress(AlreadyDoneError):
-            self._write(sent_to_a_person(customer, question, now))
+            self._write(send_to_person(customer, question, now))
 
     def answer_as_a_person(
         self, customer: Customer, question_id: str, text: str, now: datetime
     ) -> None:
         try:
-            self._write(answered_by_a_person(customer, question_id, text, now))
+            self._write(save_person_answer(customer, question_id, text, now))
         except AlreadyDoneError as error:
             raise RefusedError(Refusal.QUESTION_ANSWERED) from error
 

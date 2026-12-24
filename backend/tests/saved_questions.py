@@ -11,7 +11,7 @@ from evergreen.domain.changes import OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.questions import Question, QuestionState
 from evergreen.domain.refunds import Refund, RefundState
-from evergreen.own_events import Outcome, save_own_event
+from evergreen.own_events import SaveOutcome, save_own_event
 
 
 def question_table() -> QuestionTable:
@@ -37,7 +37,7 @@ def refund_for(question: Question, invoice_id: str = "in_1", **more: Any) -> Ref
     return replace(Refund(invoice_id, number, 1000, "usd", question.asked_at, question.id), **more)
 
 
-def request_refund(customer: Customer, question: Question, invoice_id: str = "in_1") -> Outcome:
+def request_refund(customer: Customer, question: Question, invoice_id: str = "in_1") -> SaveOutcome:
     refund = refund_for(question, invoice_id)
     event = OwnEvent("refund.requested", refund.invoice_id, refund.asked_at)
     together = question_table().with_refund(
@@ -50,11 +50,11 @@ def request_refund(customer: Customer, question: Question, invoice_id: str = "in
 def ask_for_a_refund(customer: Customer, at: datetime, invoice_id: str = "in_1") -> Question:
     question = new_question(at, "Please give me my money back.")
     question_table().ask(customer, question)
-    assert request_refund(customer, question, invoice_id) is Outcome.SAVED
+    assert request_refund(customer, question, invoice_id) is SaveOutcome.SAVED
     return question
 
 
-def decide(customer: Customer, refund: Refund) -> Outcome:
+def decide(customer: Customer, refund: Refund) -> SaveOutcome:
     event = OwnEvent(f"refund.{refund.state}", refund.invoice_id, refund.asked_at)
     together = question_table().with_decision(customer, refund)
     saved = save_own_event(customer.id, lambda *_: event, together, lambda: refund.asked_at)
@@ -63,5 +63,5 @@ def decide(customer: Customer, refund: Refund) -> Outcome:
 
 def approve(customer: Customer, question: Question, invoice_id: str = "in_1") -> Refund:
     refund = refund_for(question, invoice_id, state=RefundState.APPROVED)
-    assert decide(customer, refund) is Outcome.SAVED
+    assert decide(customer, refund) is SaveOutcome.SAVED
     return refund

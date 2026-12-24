@@ -3,8 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from evergreen.adapters.pages import read_page
-from evergreen.adapters.table_rows import Row, key, to_row
+from evergreen.adapters.table_rows import Row, key, read_page, to_row
 from evergreen.domain.records import Page, Record
 
 if TYPE_CHECKING:
@@ -32,7 +31,7 @@ TABLE_KEYS: dict[List, Callable[[list[str]], Row]] = {
 }
 
 
-def listed(which: List, *order: str) -> Record:
+def index_keys(which: List, *order: str) -> Record:
     return {"listed_in": which.value, "listed_by": "#".join(order)}
 
 
@@ -85,7 +84,7 @@ class Lists:
         }
         if after:
             row_key = TABLE_KEYS[which](after.split("#"))
-            query["ExclusiveStartKey"] = row_key | to_row(listed(which, (start or "") + after))
+            query["ExclusiveStartKey"] = row_key | to_row(index_keys(which, (start or "") + after))
         return read_page(
             self._client, query, limit, lambda row: row["listed_by"].removeprefix(start or "")
         )

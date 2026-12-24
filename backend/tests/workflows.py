@@ -17,7 +17,7 @@ FOLDER = Path(__file__).parents[2] / "infrastructure" / "modules" / "evergreen"
 REMINDER = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-reminder"
 TIMER = "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-timer"
 ROLE = "arn:aws:iam::123456789012:role/evergreen-test-late-payments"
-LONGEST_TEST = timedelta(seconds=20)
+MAX_TEST_DURATION = timedelta(seconds=20)
 
 type Function = Callable[[dict[str, Any]], object]
 
@@ -91,7 +91,7 @@ class Execution:
         return self.status == "RUNNING" and self.history[-1]["type"] == "TaskSubmitted"
 
     def settle(self) -> None:
-        until = datetime.now(UTC) + LONGEST_TEST
+        until = datetime.now(UTC) + MAX_TEST_DURATION
         while self.status == "RUNNING" and not self.is_waiting:
             assert datetime.now(UTC) < until, self.history[-3:]
             time.sleep(0.02)

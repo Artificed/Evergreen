@@ -169,9 +169,7 @@ def test_canceled_before_created_still_gives_the_right_access(shop: Shop) -> Non
 
 
 @pytest.mark.parametrize("step", range(4))
-def test_a_processor_that_stopped_in_the_middle_is_finished_by_the_next_try(
-    shop: Shop, step: int
-) -> None:
+def test_the_next_try_finishes_an_event_that_was_interrupted(shop: Shop, step: int) -> None:
     class StoppedError(Exception):
         pass
 

@@ -1,7 +1,6 @@
 import logging
 import os
 from contextlib import suppress
-from datetime import UTC, datetime
 
 import boto3
 from aws_lambda_powertools.logging import correlation_paths
@@ -9,27 +8,20 @@ from aws_lambda_powertools.utilities.parameters import SSMProvider
 from mangum import Mangum
 from mangum.types import LambdaContext, LambdaEvent
 
-from evergreen.adapters.aws import FAIL_FAST
+from evergreen.adapters.aws import FAIL_FAST, read_secret
 from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
-from evergreen.adapters.dead_letters import DeadLetterQueue
-from evergreen.adapters.demo_limits import DemoLimits
-from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.demo_table import DemoLimits, DemoTable
 from evergreen.adapters.health_table import HealthTable
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.login_page import LoginPage
 from evergreen.adapters.model_budget import ModelBudget
-from evergreen.adapters.question_queue import QuestionQueue
 from evergreen.adapters.question_table import QuestionTable
-from evergreen.adapters.sqs import SqsEventQueue
+from evergreen.adapters.sqs import DeadLetterQueue, QuestionQueue, SqsEventQueue
 from evergreen.adapters.step_functions import LatePayments
-from evergreen.adapters.stripe_api import KeyNotSavedYetError
-from evergreen.adapters.stripe_cards import StripeCards
-from evergreen.adapters.stripe_clocks import StripeClocks
-from evergreen.adapters.stripe_customers import StripeDemoCustomers
-from evergreen.adapters.stripe_key import saved_key
-from evergreen.adapters.stripe_pages import StripePages
-from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
+from evergreen.adapters.stripe_client import MissingStripeKeyError, client_from_parameter
+from evergreen.adapters.stripe_demo import StripeCards, StripeClocks, StripeDemoCustomers
+from evergreen.adapters.stripe_subscriptions import StripePages, StripeSubscriptions
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
@@ -38,28 +30,21 @@ from evergreen.api.experiments import Experiments
 from evergreen.api.once import Answers
 from evergreen.api.questions import Questions
 from evergreen.api.services import Services
-from evergreen.api.site import OnlyThroughTheSite
+from evergreen.api.site import OriginCheckMiddleware
 from evergreen.api.subscriptions import Subscriptions
+from evergreen.clock import now
 from evergreen.entry import entry
 
-SECRET_MAX_AGE_SECONDS = 300
 STRIPE_READ_SECONDS = 10
 
 logging.getLogger().setLevel(logging.ERROR)
 
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
-stripe_client = saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS)
-with suppress(KeyNotSavedYetError):
+stripe_client = client_from_parameter(
+    parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS
+)
+with suppress(MissingStripeKeyError):
     stripe_client()
-
-
-def visitor_secret() -> str:
-    name = os.environ["VISITOR_SECRET_PARAMETER"]
-    return str(parameters.get(name, max_age=SECRET_MAX_AGE_SECONDS, decrypt=True))
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def connect_services() -> Services:
@@ -129,14 +114,14 @@ def connect_services() -> Services:
             os.environ["OPERATOR_PAGE_URL"],
         ),
         answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
-        visitor_secret=visitor_secret,
+        visitor_secret=lambda: read_secret(parameters, os.environ["VISITOR_SECRET_PARAMETER"]),
         clock=now,
     )
 
 
 app.state.services = connect_services()
 respond = Mangum(
-    OnlyThroughTheSite(app, os.environ["ORIGIN_SECRET_HASHES"].split(",")),
+    OriginCheckMiddleware(app, os.environ["ORIGIN_SECRET_HASHES"].split(",")),
     lifespan="off",
     text_mime_types=["application/json", "application/problem+json"],
 )

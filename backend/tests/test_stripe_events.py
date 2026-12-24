@@ -5,7 +5,7 @@ import stripe
 from stripe import WebhookSignature
 from stripe_payloads import CUSTOMER, PERSONAL, as_body, stripe_event
 
-from evergreen.adapters.stripe_api import API_VERSION
+from evergreen.adapters.stripe_client import API_VERSION
 from evergreen.adapters.stripe_events import read_event
 
 SECRET = "whsec_only_for_tests_9zQx"  # noqa: S105

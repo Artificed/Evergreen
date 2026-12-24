@@ -3,7 +3,7 @@ locals {
   with_faults  = try(var.load_test.faults, false)
 
   fake_stripe = local.is_load_test ? {
-    STRIPE_STAND_IN_URL = trimsuffix(aws_lambda_function_url.fake_stripe[0].function_url, "/")
+    FAKE_STRIPE_URL = trimsuffix(aws_lambda_function_url.fake_stripe[0].function_url, "/")
   } : {}
 
   faults_arn   = "arn:aws:s3:::evergreen-faults-${var.account_id}-us-east-1-an"
@@ -14,11 +14,6 @@ locals {
     AWS_FIS_SLOW_POLL_INTERVAL_SECONDS = "5"
     AWS_LAMBDA_EXEC_WRAPPER            = "/opt/aws-fis/bootstrap"
   } : {}
-}
-
-moved {
-  from = module.stripe_stand_in
-  to   = module.fake_stripe
 }
 
 module "fake_stripe" {
@@ -38,11 +33,6 @@ module "fake_stripe" {
   environment_variables = local.faults_settings
 }
 
-moved {
-  from = aws_lambda_function_url.stripe_stand_in
-  to   = aws_lambda_function_url.fake_stripe
-}
-
 resource "aws_lambda_function_url" "fake_stripe" {
   #checkov:skip=CKV_AWS_258:Stripe's library can't sign requests for AWS, so the function checks the API key itself
   count = local.is_load_test ? 1 : 0
@@ -50,11 +40,6 @@ resource "aws_lambda_function_url" "fake_stripe" {
   function_name      = module.fake_stripe[0].name
   qualifier          = module.fake_stripe[0].alias
   authorization_type = "NONE"
-}
-
-moved {
-  from = aws_lambda_permission.stripe_stand_in_url
-  to   = aws_lambda_permission.fake_stripe_url
 }
 
 resource "aws_lambda_permission" "fake_stripe_url" {
@@ -67,11 +52,6 @@ resource "aws_lambda_permission" "fake_stripe_url" {
   action                 = "lambda:InvokeFunctionUrl"
   principal              = "*"
   function_url_auth_type = "NONE"
-}
-
-moved {
-  from = aws_lambda_permission.stripe_stand_in
-  to   = aws_lambda_permission.fake_stripe
 }
 
 resource "aws_lambda_permission" "fake_stripe" {

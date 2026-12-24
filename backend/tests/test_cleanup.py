@@ -1,7 +1,7 @@
 import json
 import time
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from io import StringIO
 from types import ModuleType
 from typing import Any
@@ -14,8 +14,8 @@ from lambda_tools import context, load
 from moto import mock_aws
 from moto.cognitoidp.models import cognitoidp_backends
 
-from evergreen.adapters import stripe_key
-from evergreen.adapters.stripe_api import NotASandboxKeyError
+from evergreen.adapters import stripe_client
+from evergreen.adapters.stripe_client import NotASandboxKeyError
 
 HOUR = 3600
 OLD, NEW = 25.1 * HOUR, 24.9 * HOUR
@@ -58,8 +58,8 @@ class Cleanup:
 
 @pytest.fixture
 def cleanup(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cleanup]:
-    monkeypatch.setattr(stripe_key, "RequestsClient", lambda **_: stripe)
-    stripe_key.client_for.cache_clear()
+    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
+    stripe_client.client_for.cache_clear()
     with mock_aws():
         save_parameter(STRIPE_KEY, KEY)
         pool = create_users()["USER_POOL_ID"]
@@ -69,7 +69,7 @@ def cleanup(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cle
         for handler in cleanup.module.logger.handlers:
             monkeypatch.setattr(handler, "stream", cleanup.output)
         yield cleanup
-    stripe_key.client_for.cache_clear()
+    stripe_client.client_for.cache_clear()
 
 
 def test_expired_demo_accounts_leave_nothing_behind(cleanup: Cleanup) -> None:
@@ -86,7 +86,7 @@ def test_expired_demo_accounts_leave_nothing_behind(cleanup: Cleanup) -> None:
     assert lines == [("clocks", 1, 0), ("guests", 1, 0)]
 
 
-def test_everything_else_stays(cleanup: Cleanup) -> None:
+def test_other_clocks_and_users_stay(cleanup: Cleanup) -> None:
     others = {
         cleanup.add_clock(name, 100 * OLD)
         for name in ("evergreen/staging/demo-1", "evergreen/test-2/demo-1", "My own test", "")
@@ -99,7 +99,7 @@ def test_everything_else_stays(cleanup: Cleanup) -> None:
     assert cleanup.users == {"paul"}
 
 
-def test_there_can_be_more_than_a_page(cleanup: Cleanup) -> None:
+def test_users_on_every_page_are_deleted(cleanup: Cleanup) -> None:
     for number in range(70):
         cleanup.add_user(f"demo-{number}", OLD)
 
@@ -108,7 +108,9 @@ def test_there_can_be_more_than_a_page(cleanup: Cleanup) -> None:
     assert cleanup.users == set()
 
 
-def test_what_is_gone_already_is_fine(cleanup: Cleanup, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_what_is_already_deleted_is_no_error(
+    cleanup: Cleanup, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for leftovers in cleanup.module.LEFTOVERS.values():
         monkeypatch.setattr(leftovers, "before", lambda _: ["clock_gone"])
 
@@ -137,7 +139,7 @@ def test_one_failure_does_not_stop_the_rest(cleanup: Cleanup) -> None:
     assert stuck not in cleanup.output.getvalue()
 
 
-def test_a_stripe_that_is_down_does_not_keep_the_users(cleanup: Cleanup) -> None:
+def test_users_are_deleted_while_stripe_is_down(cleanup: Cleanup) -> None:
     cleanup.add_user("demo-1", OLD)
 
     def refuse(_: Asked) -> None:
@@ -168,7 +170,3 @@ def test_the_cleanup_refuses_a_live_key(cleanup: Cleanup) -> None:
     with pytest.raises(NotASandboxKeyError):
         load("cleanup")
     assert cleanup.stripe.asked == []
-
-
-def test_the_clock_is_the_real_time(cleanup: Cleanup) -> None:
-    assert abs(cleanup.module.now() - datetime.now(UTC)) < timedelta(seconds=5)

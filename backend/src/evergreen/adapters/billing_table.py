@@ -5,24 +5,32 @@ from typing import TYPE_CHECKING, Any, cast
 
 from botocore.exceptions import ClientError
 
-from evergreen.adapters.batches import read_batch
 from evergreen.adapters.change_rows import (
-    NewRow,
-    RowUpdate,
     change_rows,
     done_row,
     email_rows,
-    finished,
     fixed_card_rows,
     invoice_rows,
 )
-from evergreen.adapters.customer_rows import CUSTOMER_ROWS, read_customer
-from evergreen.adapters.experiment_rows import crashed, handled_part
+from evergreen.adapters.customer_rows import (
+    CUSTOMER_ROWS,
+    mark_crashed,
+    mark_part_handled,
+    profile_rows,
+    read_customer,
+)
+from evergreen.adapters.event_store import mark_event_done, read_stored_event
 from evergreen.adapters.lists import id_in
-from evergreen.adapters.pages import read_page
-from evergreen.adapters.profile_rows import profile_rows
-from evergreen.adapters.stored_events import read_stored_event
-from evergreen.adapters.table_rows import from_row, key, to_row
+from evergreen.adapters.table_rows import (
+    NewRow,
+    RowUpdate,
+    from_row,
+    key,
+    put_request,
+    read_batch,
+    read_page,
+    to_row,
+)
 from evergreen.domain.changes import (
     AlreadyDoneError,
     Change,
@@ -37,7 +45,6 @@ from evergreen.domain.records import Page, Record
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
     from mypy_boto3_dynamodb.type_defs import (
-        PutTypeDef,
         QueryInputTypeDef,
         TransactWriteItemTypeDef,
         UpdateTypeDef,
@@ -64,14 +71,6 @@ class BillingTable:
         )
         return from_row(found["Item"]) if "Item" in found else None
 
-    def _put(self, row: NewRow) -> PutTypeDef:
-        put: PutTypeDef = {"TableName": self._table, "Item": row.key | to_row(row.record)}
-        if row.only_if:
-            put["ConditionExpression"] = row.only_if
-        if row.values:
-            put["ExpressionAttributeValues"] = to_row(row.values)
-        return put
-
     def _update(self, row: RowUpdate) -> UpdateTypeDef:
         update: UpdateTypeDef = {
             "TableName": self._table,
@@ -86,7 +85,7 @@ class BillingTable:
     def _item(self, row: NewRow | RowUpdate) -> TransactWriteItemTypeDef:
         if isinstance(row, RowUpdate):
             return {"Update": self._update(row)}
-        return {"Put": self._put(row)}
+        return {"Put": put_request(self._table, row)}
 
     def event(self, event_id: str) -> StoredEvent:
         row = self._get(f"EVENT#{event_id}", "EVENT")
@@ -144,10 +143,10 @@ class BillingTable:
     def save(self, change: Change[StoredEvent]) -> None:
         first: list[RowUpdate] = []
         if change.part is None or not change.part.again:
-            first.append(finished(change.event, "applied", change.saved_at))
+            first.append(mark_event_done(change.event, "applied", change.saved_at))
         if change.part:
-            news = bool(change.changed or change.invoices)
-            first.append(handled_part(change.part, change.saved_at, news=news))
+            changed = bool(change.changed or change.invoices)
+            first.append(mark_part_handled(change.part, change.saved_at, changed=changed))
         self._write(*first, *change_rows(change), *invoice_rows(change), *fixed_card_rows(change))
 
     def save_own(self, change: Change[OwnEvent], *more: NewRow | RowUpdate) -> None:
@@ -155,11 +154,11 @@ class BillingTable:
 
     def count_part(self, part: Part, now: datetime) -> None:
         with suppress(AlreadyDoneError):
-            self._write(handled_part(part, now, news=False))
+            self._write(mark_part_handled(part, now, changed=False))
 
     def note_crash(self, part: Part, event: StoredEvent, now: datetime) -> bool:
         try:
-            self._write(crashed(part, event, now))
+            self._write(mark_crashed(part, event, now))
         except AlreadyDoneError:
             return False
         return True
@@ -176,7 +175,7 @@ class BillingTable:
             raise
 
     def skip(self, event: StoredEvent, reason: str, now: datetime) -> None:
-        update: Any = self._update(finished(event, reason, now))
+        update: Any = self._update(mark_event_done(event, reason, now))
         try:
             self._client.update_item(**update)
         except self._client.exceptions.ConditionalCheckFailedException as error:

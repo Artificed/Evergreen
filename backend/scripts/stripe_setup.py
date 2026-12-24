@@ -2,7 +2,7 @@ import os
 from getpass import getpass
 from typing import TYPE_CHECKING
 
-from evergreen.adapters.stripe_api import SANDBOX_KEYS
+from evergreen.adapters.stripe_client import SANDBOX_KEYS
 
 if TYPE_CHECKING:
     from mypy_boto3_ssm import SSMClient

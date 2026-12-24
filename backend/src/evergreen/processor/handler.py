@@ -1,5 +1,4 @@
 import os
-from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -15,48 +14,39 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from evergreen.adapters.aws import FAIL_FAST, aws_is_down
 from evergreen.adapters.billing_table import BillingTable
-from evergreen.adapters.failed_events import FailedEvents
+from evergreen.adapters.event_store import FailedEvents
 from evergreen.adapters.sqs import SqsEventQueue
 from evergreen.adapters.stripe_billing import StripeBilling
-from evergreen.adapters.stripe_key import stripe_or_stand_in
+from evergreen.adapters.stripe_client import client_from_settings
+from evergreen.clock import now
 from evergreen.domain.changes import OldVersionError
 from evergreen.domain.events import Failure
 from evergreen.domain.experiments import Part
 from evergreen.entry import entry
 from evergreen.errors import TemporaryError
 from evergreen.log import log_failure, logger
-from evergreen.processor.process import (
-    Billing,
-    CrashedOnPurposeError,
-    Delivery,
-    Result,
-    Store,
-    process,
-)
+from evergreen.processor.experiments import CrashedOnPurposeError
+from evergreen.processor.process import Delivery, Result, process
 from evergreen.time_left import TimeLeft
 
-MOST_TRIES = int(os.environ["MOST_TRIES"])
-MOST_FAILURES = 5
+MAX_TRIES = int(os.environ["MAX_TRIES"])
+MAX_FAILURES = 5
 FIRST_WAIT_SECONDS = 10
-LONGEST_WAIT_SECONDS = 300
+MAX_WAIT_SECONDS = 300
 SECONDS_FOR_ONE_EVENT = 15
 
 batch = BatchProcessor(event_type=EventType.SQS, raise_on_entire_batch_failure=False)
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 time_left = TimeLeft()
-stripe_client = stripe_or_stand_in(os.environ, parameters, time_left)
+stripe_client = client_from_settings(os.environ, parameters, time_left)
 stripe_client()
 dynamodb = boto3.client("dynamodb", config=FAIL_FAST)
-store: Store = BillingTable(dynamodb, os.environ["TABLE_NAME"])
+store = BillingTable(dynamodb, os.environ["TABLE_NAME"])
 failures = FailedEvents(dynamodb, os.environ["TABLE_NAME"])
-billing: Billing = StripeBilling(stripe_client)
+billing = StripeBilling(stripe_client)
 sqs = boto3.client("sqs", config=FAIL_FAST)
 queue = SqsEventQueue(sqs, os.environ["QUEUE_URL"])
 dead_letters = SqsEventQueue(sqs, os.environ["DEAD_LETTERS_URL"])
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def facts(result: Result, delivery: Delivery) -> dict[str, Any]:
@@ -75,13 +65,13 @@ def facts(result: Result, delivery: Delivery) -> dict[str, Any]:
     return {**known, "seconds": round(waited.total_seconds(), 3)}
 
 
-def most_tries(error: Exception) -> int:
+def max_tries(error: Exception) -> int:
     passes = isinstance(error, TemporaryError | OldVersionError) or aws_is_down(error)
-    return MOST_TRIES if passes else MOST_FAILURES
+    return MAX_TRIES if passes else MAX_FAILURES
 
 
 def wait_after(tries: int, record: SQSRecord) -> None:
-    seconds = min(FIRST_WAIT_SECONDS * 2 ** (tries - 1), LONGEST_WAIT_SECONDS)
+    seconds = min(FIRST_WAIT_SECONDS * 2 ** (tries - 1), MAX_WAIT_SECONDS)
     try:
         queue.hide_for(seconds, record.receipt_handle)
     except BotoCoreError, ClientError:
@@ -123,7 +113,7 @@ def handle(record: SQSRecord) -> None:
             wait_after(delivery.tries, record)
             raise
         except Exception as error:
-            given_up = delivery.tries >= most_tries(error)
+            given_up = delivery.tries >= max_tries(error)
             log_failure("Could not apply an event", error, for_good=given_up, given_up=given_up)
             if given_up:
                 give_up(record, delivery.tries, error)

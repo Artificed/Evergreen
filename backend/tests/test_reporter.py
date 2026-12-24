@@ -135,13 +135,7 @@ def test_the_log_names_the_alarms_that_are_on(
     run(reporter)
 
     line: dict[str, Any] = json.loads(output.getvalue())
-    assert (line["message"], line["alarms"]) == ("Saved the health", ["canary"])
-
-
-def test_the_clock_is_the_real_one(monkeypatch: pytest.MonkeyPatch, reporter: ModuleType) -> None:
-    monkeypatch.undo()
-
-    assert abs(reporter.now() - datetime.now(UTC)) < timedelta(seconds=5)
+    assert (line["message"], line["alarms"]) == ("Health saved", ["canary"])
 
 
 @pytest.mark.parametrize(

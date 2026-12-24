@@ -22,7 +22,6 @@ from evergreen.api.models import (
     ExperimentState,
     FailPaymentResult,
     FeatureAccess,
-    Hello,
     InboxPage,
     InvoicePage,
     Me,
@@ -34,11 +33,12 @@ from evergreen.api.models import (
     TimelinePage,
     TimeRequest,
     TimeResult,
+    Version,
     feature_access,
 )
 from evergreen.api.once import Once
-from evergreen.api.questions import Shown
-from evergreen.api.services import Account, Repeatable, Services, Used, Visitor
+from evergreen.api.questions import QuestionDetails
+from evergreen.api.services import Account, Repeatable, Services, ServicesDep, Visitor
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.experiments import ExperimentKind
 from evergreen.domain.plans import Feature
@@ -48,23 +48,21 @@ v1 = APIRouter(prefix="/v1")
 SavedId = Annotated[str, Path(max_length=255, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
-@v1.get("/hello", openapi_extra=PUBLIC)
-def hello() -> Hello:
-    return Hello(
-        message="Hello from Evergreen",
-        environment=os.environ["ENVIRONMENT"],
-        release=os.environ["RELEASE"],
-    )
+@v1.get("/version", openapi_extra=PUBLIC)
+def version() -> Version:
+    return Version(environment=os.environ["ENVIRONMENT"], release=os.environ["RELEASE"])
 
 
 @v1.post("/demo/session", status_code=HTTPStatus.CREATED, openapi_extra=PUBLIC)
-def start_demo(response: Response, visitor: Visitor, used: Used, once: Repeatable) -> DemoSession:
+def start_demo(
+    response: Response, visitor: Visitor, services: ServicesDep, once: Repeatable
+) -> DemoSession:
     def create() -> DemoAccount:
-        customer = used.accounts.create(visitor)
+        customer = services.accounts.create(visitor)
         return DemoAccount.read({"customer_id": customer.id, "expires_at": customer.expires_at})
 
     demo = once.run("start-demo", visitor, create, DemoAccount)
-    tokens = used.users.sign_in(demo.customer_id)
+    tokens = services.users.sign_in(demo.customer_id)
     GUEST_SESSION.keep(response, tokens.refresh)
     return DemoSession(
         access_token=tokens.access,
@@ -75,53 +73,59 @@ def start_demo(response: Response, visitor: Visitor, used: Used, once: Repeatabl
 
 
 @v1.post("/demo/time")
-def skip_time(wanted: TimeRequest, customer: Account, used: Used, once: Repeatable) -> TimeResult:
+def skip_time(
+    wanted: TimeRequest, customer: Account, services: ServicesDep, once: Repeatable
+) -> TimeResult:
     def skip() -> TimeResult:
-        return TimeResult(moving_to=used.controls.skip(customer, wanted.skip))
+        return TimeResult(moving_to=services.controls.skip(customer, wanted.skip))
 
     return once.run("skip-time", customer.id, skip, TimeResult, wanted)
 
 
 @v1.post("/demo/fail-payment")
-def fail_payment(customer: Account, used: Used, once: Repeatable) -> FailPaymentResult:
+def fail_payment(customer: Account, services: ServicesDep, once: Repeatable) -> FailPaymentResult:
     def fail() -> FailPaymentResult:
-        used.controls.fail_the_next_payment(customer)
+        services.controls.fail_the_next_payment(customer)
         return FailPaymentResult(next_payment_fails=True)
 
     return once.run("fail-payment", customer.id, fail, FailPaymentResult)
 
 
 def start_experiment(
-    kind: ExperimentKind, customer: Customer, used: Services, once: Once
+    kind: ExperimentKind, customer: Customer, services: Services, once: Once
 ) -> ExperimentState:
     def start() -> ExperimentState:
-        return ExperimentState.of(used.experiments.start(customer, kind))
+        return ExperimentState.of(services.experiments.start(customer, kind))
 
     return once.run(kind.value, customer.id, start, ExperimentState)
 
 
 @v1.post("/demo/resend")
-def resend(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
-    return start_experiment(ExperimentKind.RESEND, customer, used, once)
+def resend(customer: Account, services: ServicesDep, once: Repeatable) -> ExperimentState:
+    return start_experiment(ExperimentKind.RESEND, customer, services, once)
 
 
 @v1.post("/demo/shuffle")
-def shuffle(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
-    return start_experiment(ExperimentKind.SHUFFLE, customer, used, once)
+def shuffle(customer: Account, services: ServicesDep, once: Repeatable) -> ExperimentState:
+    return start_experiment(ExperimentKind.SHUFFLE, customer, services, once)
 
 
 @v1.post("/demo/crash")
-def crash(customer: Account, used: Used, once: Repeatable) -> ExperimentState:
-    return start_experiment(ExperimentKind.CRASH, customer, used, once)
+def crash(customer: Account, services: ServicesDep, once: Repeatable) -> ExperimentState:
+    return start_experiment(ExperimentKind.CRASH, customer, services, once)
 
 
 @v1.post("/demo/refunds/{invoice_id}/decision")
 def decide_own_refund(
-    invoice_id: SavedId, wanted: RefundDecision, customer: Account, used: Used, once: Repeatable
+    invoice_id: SavedId,
+    wanted: RefundDecision,
+    customer: Account,
+    services: ServicesDep,
+    once: Repeatable,
 ) -> RefundRequest:
     def decide() -> RefundRequest:
         approved = wanted.approved
-        return RefundRequest.of(used.questions.decide(customer, invoice_id, approved=approved))
+        return RefundRequest.of(services.questions.decide(customer, invoice_id, approved=approved))
 
     owner = f"{customer.id} {invoice_id}"
     return once.run("decide-own-refund", owner, decide, RefundRequest, wanted)
@@ -130,115 +134,119 @@ def decide_own_refund(
 @v1.post("/session/refresh", openapi_extra=PUBLIC)
 def refresh_session(
     response: Response,
-    used: Used,
+    services: ServicesDep,
     token: Annotated[str | None, Cookie(alias=GUEST_SESSION.name, pattern=COOKIE_SHAPE)] = None,
 ) -> AccessToken:
     if token is None:
         raise Problem("session-over")
-    tokens = used.users.refresh(token)
+    tokens = services.users.refresh(token)
     GUEST_SESSION.keep(response, tokens.refresh)
     return AccessToken(access_token=tokens.access, expires_in=tokens.expires_in)
 
 
 @v1.get("/me")
-def me(customer: Account, used: Used) -> Me:
-    return Me.of(customer, used.clock())
+def me(customer: Account, services: ServicesDep) -> Me:
+    return Me.of(customer, services.clock())
 
 
 @v1.get("/access/{feature}")
-def access(feature: Feature, customer: Account, used: Used) -> FeatureAccess:
-    listed = feature_access(access_now(customer.state, used.clock()))
+def access(feature: Feature, customer: Account, services: ServicesDep) -> FeatureAccess:
+    listed = feature_access(access_now(customer.state, services.clock()))
     return next(each for each in listed if each.feature is feature)
 
 
 @v1.get("/invoices")
 def invoices(
-    customer: Account, used: Used, limit: Limit = 20, cursor: Cursor = None
+    customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
 ) -> InvoicePage:
-    page = used.store.newest(customer.id, "INVOICE", limit, to_position(cursor))
+    page = services.store.newest(customer.id, "INVOICE", limit, to_position(cursor))
     return InvoicePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
 @v1.get("/timeline")
 def timeline(
-    customer: Account, used: Used, limit: Limit = 20, cursor: Cursor = None
+    customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
 ) -> TimelinePage:
-    page = used.store.newest(customer.id, "TIMELINE", limit, to_position(cursor))
+    page = services.store.newest(customer.id, "TIMELINE", limit, to_position(cursor))
     return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
 @v1.get("/inbox")
-def inbox(customer: Account, used: Used, limit: Limit = 20, cursor: Cursor = None) -> InboxPage:
-    page = used.store.newest(customer.id, "INBOX", limit, to_position(cursor))
+def inbox(
+    customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
+) -> InboxPage:
+    page = services.store.newest(customer.id, "INBOX", limit, to_position(cursor))
     return InboxPage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
 
 
 @v1.post("/checkout")
 def start_checkout(
-    wanted: PlanRequest, customer: Account, used: Used, once: Repeatable
+    wanted: PlanRequest, customer: Account, services: ServicesDep, once: Repeatable
 ) -> Checkout:
     def start() -> Checkout:
-        return Checkout.of(used.subscriptions.start(customer, wanted.choice))
+        return Checkout.of(services.subscriptions.start(customer, wanted.choice))
 
     return once.run("start-checkout", customer.id, start, Checkout, wanted)
 
 
 @v1.post("/portal")
-def open_portal(customer: Account, used: Used) -> Portal:
-    return Portal(url=used.subscriptions.open_portal(customer))
+def open_portal(customer: Account, services: ServicesDep) -> Portal:
+    return Portal(url=services.subscriptions.open_portal(customer))
 
 
 @v1.post("/subscription/preview")
-def preview_change(wanted: PlanRequest, customer: Account, used: Used) -> ChangePreview:
-    return ChangePreview.of(used.subscriptions.preview(customer, wanted.choice))
+def preview_change(wanted: PlanRequest, customer: Account, services: ServicesDep) -> ChangePreview:
+    return ChangePreview.of(services.subscriptions.preview(customer, wanted.choice))
 
 
 @v1.post("/subscription/change")
 def change_plan(
-    wanted: ChangeRequest, customer: Account, used: Used, once: Repeatable
+    wanted: ChangeRequest, customer: Account, services: ServicesDep, once: Repeatable
 ) -> ChangeResult:
     def change() -> ChangeResult:
-        return ChangeResult.of(*used.subscriptions.change(customer, str(wanted.preview_id)))
+        return ChangeResult.of(*services.subscriptions.change(customer, str(wanted.preview_id)))
 
     return once.run("change-plan", customer.id, change, ChangeResult, wanted)
 
 
 @v1.post("/subscription/cancel")
-def cancel_subscription(customer: Account, used: Used, once: Repeatable) -> CancelResult:
+def cancel_subscription(customer: Account, services: ServicesDep, once: Repeatable) -> CancelResult:
     def cancel() -> CancelResult:
-        return CancelResult.of(used.subscriptions.set_to_cancel(customer, cancel=True))
+        return CancelResult.of(services.subscriptions.set_to_cancel(customer, cancel=True))
 
     return once.run("cancel-subscription", customer.id, cancel, CancelResult)
 
 
 @v1.post("/subscription/resume")
-def resume_subscription(customer: Account, used: Used, once: Repeatable) -> CancelResult:
+def resume_subscription(customer: Account, services: ServicesDep, once: Repeatable) -> CancelResult:
     def resume() -> CancelResult:
-        return CancelResult.of(used.subscriptions.set_to_cancel(customer, cancel=False))
+        return CancelResult.of(services.subscriptions.set_to_cancel(customer, cancel=False))
 
     return once.run("resume-subscription", customer.id, resume, CancelResult)
 
 
-def as_answer(found: Shown) -> AssistantQuestion:
+def as_answer(found: QuestionDetails) -> AssistantQuestion:
     return AssistantQuestion.of(found.row, found.state, found.refund)
 
 
 @v1.get("/assistant/questions")
-def assistant_questions(customer: Account, used: Used) -> AssistantQuestions:
-    found, left = used.questions.every(customer)
+def assistant_questions(customer: Account, services: ServicesDep) -> AssistantQuestions:
+    found, left = services.questions.every(customer)
     return AssistantQuestions(items=list(map(as_answer, found)), left=left)
 
 
 @v1.post("/assistant/questions", status_code=HTTPStatus.ACCEPTED)
 def ask_the_assistant(
-    wanted: QuestionRequest, customer: Account, used: Used, once: Repeatable
+    wanted: QuestionRequest, customer: Account, services: ServicesDep, once: Repeatable
 ) -> AssistantQuestion:
     def ask() -> AssistantQuestion:
-        return as_answer(used.questions.ask(customer, wanted.text))
+        return as_answer(services.questions.ask(customer, wanted.text))
 
     return once.run("ask-the-assistant", customer.id, ask, AssistantQuestion, wanted)
 
 
 @v1.post("/assistant/questions/{question_id}/person")
-def ask_a_person(question_id: SavedId, customer: Account, used: Used) -> AssistantQuestion:
-    return as_answer(used.questions.send_to_a_person(customer, question_id))
+def ask_a_person(
+    question_id: SavedId, customer: Account, services: ServicesDep
+) -> AssistantQuestion:
+    return as_answer(services.questions.send_to_a_person(customer, question_id))

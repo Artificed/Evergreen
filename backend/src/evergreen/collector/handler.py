@@ -6,7 +6,7 @@ from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
-from evergreen.adapters.stripe_key import saved_key
+from evergreen.adapters.stripe_client import client_from_parameter
 from evergreen.adapters.stripe_payments import Payment, StripePayments
 from evergreen.entry import entry
 from evergreen.log import logger
@@ -15,7 +15,7 @@ STRIPE_READ_SECONDS = 20
 
 parameters = SSMProvider(boto3_client=boto3.client("ssm", config=FAIL_FAST))
 payments = StripePayments(
-    saved_key(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS)
+    client_from_parameter(parameters, os.environ["STRIPE_KEY_PARAMETER"], STRIPE_READ_SECONDS)
 )
 
 

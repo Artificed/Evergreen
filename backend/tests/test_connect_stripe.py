@@ -7,13 +7,14 @@ from urllib.parse import parse_qs, urlsplit
 import boto3
 import pytest
 from botocore.stub import Stubber
+from fake_stripe import listed
 from moto import mock_aws
 from stripe import HTTPClient, StripeClient
 
 import connect_stripe
 import stripe_setup
-from evergreen.adapters import stripe_api
-from evergreen.adapters.stripe_api import API_VERSION
+from evergreen.adapters import stripe_client
+from evergreen.adapters.stripe_client import API_VERSION
 from evergreen.domain.events import HANDLED_EVENTS
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ KEY = "alias/evergreen-nonproduction"
 SECRET_NAME = "/evergreen/staging/stripe/webhook-secret"  # noqa: S105
 
 
-class FakeStripe(HTTPClient):
+class FakeWebhookEndpoints(HTTPClient):
     name = "fake"
 
     def __init__(self) -> None:
@@ -56,14 +57,7 @@ class FakeStripe(HTTPClient):
         path = urlsplit(url).path
         answer: dict[str, Any]
         if method == "get":
-            answer = {
-                "object": "list",
-                "url": path,
-                "has_more": False,
-                "data": [
-                    endpoint for endpoint in self.endpoints.values() if "deleted" not in endpoint
-                ],
-            }
+            answer = listed(row for row in self.endpoints.values() if "deleted" not in row)
         elif method == "delete":
             self.endpoints[path.rsplit("/", 1)[1]]["deleted"] = True
             answer = {"id": path.rsplit("/", 1)[1], "object": "webhook_endpoint", "deleted": True}
@@ -93,13 +87,13 @@ def ssm() -> Iterator[SSMClient]:
 
 
 @pytest.fixture
-def server() -> FakeStripe:
-    return FakeStripe()
+def server() -> FakeWebhookEndpoints:
+    return FakeWebhookEndpoints()
 
 
 @pytest.fixture
-def stripe(server: FakeStripe) -> StripeClient:
-    return stripe_api.connect("sk_test_fake", http_client=server)
+def stripe(server: FakeWebhookEndpoints) -> StripeClient:
+    return stripe_client.connect("sk_test_fake", http_client=server)
 
 
 def gateway_with(*pages: list[str]) -> ApiGatewayV2Client:
@@ -126,7 +120,7 @@ def saved_secret(ssm: SSMClient) -> str:
 
 
 def test_the_endpoint_gets_our_events_in_our_version(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeWebhookEndpoints, stripe: StripeClient, ssm: SSMClient
 ) -> None:
     endpoint_id = connect_stripe.connect(stripe, ssm, "staging", ADDRESS)
 
@@ -152,7 +146,7 @@ def test_the_secret_is_saved_with_the_key_it_already_had(
 
 
 def test_running_it_again_replaces_only_the_endpoint_of_that_environment(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeWebhookEndpoints, stripe: StripeClient, ssm: SSMClient
 ) -> None:
     server.add(metadata={"evergreen": "preview"})
     server.add(metadata={})
@@ -165,7 +159,7 @@ def test_running_it_again_replaces_only_the_endpoint_of_that_environment(
 
 
 def test_nothing_is_created_without_a_place_for_the_secret(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeWebhookEndpoints, stripe: StripeClient, ssm: SSMClient
 ) -> None:
     with pytest.raises(SystemExit, match="Apply infrastructure/bootstrap first"):
         connect_stripe.connect(stripe, ssm, "production", ADDRESS)
@@ -174,7 +168,7 @@ def test_nothing_is_created_without_a_place_for_the_secret(
 
 
 def test_a_new_endpoint_is_removed_when_its_secret_can_not_be_saved(
-    server: FakeStripe,
+    server: FakeWebhookEndpoints,
     stripe: StripeClient,
     ssm: SSMClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -192,7 +186,7 @@ def test_a_new_endpoint_is_removed_when_its_secret_can_not_be_saved(
 
 
 def test_a_preview_replaces_the_one_before(
-    server: FakeStripe, stripe: StripeClient, ssm: SSMClient
+    server: FakeWebhookEndpoints, stripe: StripeClient, ssm: SSMClient
 ) -> None:
     ssm.put_parameter(
         Name="/evergreen/preview/stripe/webhook-secret",
@@ -211,7 +205,7 @@ def test_a_preview_replaces_the_one_before(
 
 
 def test_only_the_named_environment_is_disconnected(
-    server: FakeStripe,
+    server: FakeWebhookEndpoints,
     stripe: StripeClient,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -219,7 +213,7 @@ def test_only_the_named_environment_is_disconnected(
     server.add(metadata={"evergreen": "staging", "environment": "staging"})
     server.add(metadata={"evergreen": "preview", "environment": "pr-12"})
     monkeypatch.setenv("STRIPE_API_KEY", "rk_test_fake")
-    monkeypatch.setattr(stripe_api, "connect", lambda _: stripe)
+    monkeypatch.setattr(stripe_client, "connect", lambda _: stripe)
 
     for environment, left in (("pr-1", ["we_1", "we_2"]), ("pr-12", ["we_1"])):
         monkeypatch.setattr(sys, "argv", ["connect_stripe.py", environment, "--remove"])
@@ -241,13 +235,13 @@ def test_only_sandbox_keys_are_accepted(key: str, monkeypatch: pytest.MonkeyPatc
 
 
 def test_the_secret_and_the_key_are_never_printed(
-    server: FakeStripe,
+    server: FakeWebhookEndpoints,
     ssm: SSMClient,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    real_connect = stripe_api.connect
-    monkeypatch.setattr(stripe_api, "connect", lambda key: real_connect(key, server))
+    real_connect = stripe_client.connect
+    monkeypatch.setattr(stripe_client, "connect", lambda key: real_connect(key, server))
     monkeypatch.setattr(stripe_setup, "getpass", lambda _: "rk_test_typed_7kWv")
     monkeypatch.setattr(sys, "argv", ["connect_stripe.py", "staging"])
     monkeypatch.setattr(connect_stripe, "address_of", lambda *_: ADDRESS)
@@ -278,7 +272,7 @@ def test_an_environment_has_to_be_deployed_first() -> None:
         connect_stripe.address_of(gateway_with(["evergreen-pr-12-http"]), "pr-1")
 
 
-def test_an_address_is_never_a_guess() -> None:
+def test_two_apis_with_the_same_name_are_an_error() -> None:
     gateway = gateway_with(["evergreen-production-http"], ["evergreen-production-http"])
 
     with pytest.raises(SystemExit, match="2 APIs are called evergreen-production-http"):

@@ -1,14 +1,24 @@
+from collections.abc import Mapping
 from contextlib import suppress
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from evergreen.adapters.table_rows import expiry, from_row, key, to_row
-from evergreen.canary.check import Account
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
 
 ROW = key("CANARY", "ACCOUNT")
+
+
+@dataclass(frozen=True, slots=True)
+class Account:
+    customer_id: str
+    started_at: datetime
+    expires_at: datetime
+    cookies: Mapping[str, str] = field(repr=False)
+    heard_from_stripe: bool = False
 
 
 class CanaryTable:

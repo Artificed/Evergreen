@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from stripe import APIConnectionError, HTTPClient
 
-from evergreen.adapters.stripe_catalog import PORTAL
+from evergreen.adapters.stripe_billing import PORTAL
 from evergreen.domain.plans import PRO, TEAM, Plan
 
 DAY = 86400
