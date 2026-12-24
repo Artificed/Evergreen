@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
 import { useTemplateRef } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { demoQuery } from "@/api/queries";
 import { withChat } from "@/assistant/chat";
 import StepChart from "@/chart/step-chart.vue";
@@ -26,6 +26,7 @@ const CARDS = [
   },
 ];
 
+const router = useRouter();
 const { data: isSignedIn } = useQuery(demoQuery);
 
 useArrival(useTemplateRef<HTMLHeadingElement>("heading"));
@@ -48,7 +49,7 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
         >
           Back to your demo
         </RouterLink>
-        <TryButton v-else>Try the demo</TryButton>
+        <TryButton v-else @started="router.push('/account')">Try the demo</TryButton>
         <p class="max-w-[24em] text-small text-soft">
           It works without a sign-up or real money, and your account gets deleted after 24 hours.
         </p>

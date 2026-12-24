@@ -40,6 +40,16 @@ describe("the start page", () => {
     expect(api.sent.map(({ request }) => request)).toContain("POST /v1/demo/session");
   });
 
+  it("leaves visitors where they went before the account was ready", async () => {
+    const { user, api } = openPage("/", { signedIn: false });
+    const answer = api.hold("POST /v1/demo/session");
+    await user.click(await button("Try the demo"));
+    await user.click(await link("Operator page"));
+    expect(await heading("There's no demo account here")).toBeVisible();
+    answer();
+    expect(await heading("The operator page")).toBeVisible();
+  });
+
   it("offers the way back to a demo that is still there", async () => {
     const { user } = openPage("/");
     await user.click(await screen.findByRole("link", { name: "Back to your demo" }));
@@ -61,7 +71,7 @@ describe("the account", () => {
     const { user } = openPage("/account", { signedIn: false });
     expect(await heading("There's no demo account here")).toBeVisible();
     await user.click(await button("Start a new demo"));
-    expect(await heading("You're on the Free plan")).toBeVisible();
+    expect(await heading("You're on the Free plan")).toHaveFocus();
   });
 
   it("can be loaded again after a problem", async () => {
