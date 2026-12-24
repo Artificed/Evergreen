@@ -85,7 +85,7 @@ eval "$(aws configure export-credentials --format env)"
 docker compose run --rm script retry_failures staging
 ```
 
-When Stripe answered with a 500, a refund has to wait for the next full hour, because Stripe repeats its last answer until then.
+A refund that got a 500 from Stripe has to wait for the next full hour, because Stripe repeats that answer until then. Everything else can be tried again right away.
 
 ## unpublished
 
