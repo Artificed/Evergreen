@@ -84,7 +84,7 @@ When Stripe answered with a 500, a refund has to wait for the next full hour, be
 
 ## unpublished
 
-A message couldn't be sent to EventBridge for an hour. The customer's access is right, but emails are missing and late payments aren't followed up. `Errors` has the reason. When it shows nothing, the trigger of `evergreen-staging-publisher` in the Lambda console is off.
+A message couldn't be sent to EventBridge for an hour. The customer's access is right, but emails are missing and late payments aren't followed up. `Errors` has the reason. When it shows nothing, the publisher's trigger [was off for a while](#notifier).
 
 After a fix, this sends the messages again:
 
@@ -92,6 +92,26 @@ After a fix, this sends the messages again:
 eval "$(aws configure export-credentials --format env)"
 docker compose run --rm script republish_messages staging
 ```
+
+## notifier
+
+The notifier hasn't run for an hour, although the canary changes an account every 15 minutes. The customers' access is right, but emails are missing. When the alarm `canary` or `unpublished` is on too, start with that one. Otherwise the publisher's trigger is off, or it can't read the table's stream:
+
+```sh
+source=$(aws lambda list-event-source-mappings --function-name evergreen-staging-publisher:live \
+  --query 'EventSourceMappings[0].UUID' --output text)
+aws lambda get-event-source-mapping --uuid "$source" --query '[State, LastProcessingResult]' --output text
+```
+
+With `Enabled`, the text after it says what's wrong. With `Disabled`, this turns it on again, and so does the next release:
+
+```sh
+aws lambda update-event-source-mapping --uuid "$source" --enabled
+```
+
+The stream keeps messages for 24 hours. The ones that have waited for more than an hour go to the queue of [unpublished](#unpublished) messages when the trigger works again.
+
+When nothing is wrong with the trigger, the rule `evergreen-staging-notifier` on the event bus `evergreen-staging-billing` is off.
 
 ## reconciler
 
@@ -108,9 +128,27 @@ The alarm looks at the last 24 hours, so it stays on for a day.
 
 The nightly cleanup of old demo accounts has failed three times. Nobody can use these accounts anymore, and the next night tries again. `Errors` has the reason.
 
+## server-errors
+
+Three requests within 15 minutes got a server error, so a visitor's click didn't work, or Stripe has to send an event again. This shows the routes, in the log group `/aws/vendedlogs/apigateway/evergreen-staging-http`:
+
+```text
+filter status >= 500
+| stats count() as errors by route, status, integrationError
+```
+
+When `integrationError` isn't `-`, the function gave no answer, and the text says why. Otherwise the function answered with the error itself. `Errors` has the reason for `POST /webhooks/stripe`, and this shows it for all other routes, in the log group `/aws/lambda/evergreen-staging-api`:
+
+```text
+filter message = "Could not answer a request"
+| display @timestamp, problem, exception_name, exception
+```
+
+With `StripeDownError`, [Stripe is down](#stripe-is-down). When the errors started with a release, [go back to an older one](#rollout).
+
 ## flood
 
-The API has been getting more than 8 requests a second for 15 minutes. This shows where they go, in the log group `/aws/vendedlogs/apigateway/evergreen-staging-http`:
+The API has been getting more than 5 requests a second for 15 minutes. When they go to `POST /v1/demo/session`, nobody else can start a demo account. This shows the routes, in the log group `/aws/vendedlogs/apigateway/evergreen-staging-http`:
 
 ```text
 stats count() as requests by route, status

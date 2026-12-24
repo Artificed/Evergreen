@@ -9,13 +9,15 @@ from typing import Any
 
 import boto3
 import pytest
-from tables import TABLE
+from moto.events.models import EventPattern
+from tables import MODULE, TABLE
 
 from evergreen import entry, log
 
 BUS = "evergreen-test-billing"
 EMPTY_ANSWERS = 5
 LOG = (log.__name__, entry.__name__)
+STREAM_FILTER = EventPattern.load((MODULE / "stream-filter.json").read_text())
 
 
 def load(function: str) -> ModuleType:
@@ -82,7 +84,10 @@ def as_json(value: Any) -> Any:  # noqa: ANN401
 
 def from_stream() -> dict[str, Any]:
     rows = boto3.client("dynamodb").scan(TableName=TABLE)["Items"]
-    waiting = [row for row in rows if row["pk"]["S"].startswith("OUTBOX#")]
+    changes = [as_json({"dynamodb": {"NewImage": row}}) for row in rows]
+    waiting = [
+        each["dynamodb"]["NewImage"] for each in changes if STREAM_FILTER.matches_event(each)
+    ]
     return {
         "Records": [
             {
@@ -91,7 +96,7 @@ def from_stream() -> dict[str, Any]:
                 "eventSource": "aws:dynamodb",
                 "dynamodb": {
                     "Keys": {"pk": row["pk"], "sk": row["sk"]},
-                    "NewImage": as_json(row),
+                    "NewImage": row,
                     "SequenceNumber": f"{number}00",
                     "StreamViewType": "NEW_IMAGE",
                 },

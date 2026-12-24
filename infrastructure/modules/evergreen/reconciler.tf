@@ -3,6 +3,8 @@ locals {
 }
 
 data "aws_iam_policy_document" "reconciler" {
+  source_policy_documents = [data.aws_iam_policy_document.read_secrets["reconciler"].json]
+
   dynamic "statement" {
     for_each = {
       ListCustomers = { action = "dynamodb:Query", on = module.table.lists_arn, rows = ["CUSTOMERS"] }
@@ -68,30 +70,6 @@ data "aws_iam_policy_document" "reconciler" {
       test     = "StringEquals"
       variable = "kms:EncryptionContext:aws:dynamodb:tableName"
       values   = ["${local.name}-app"]
-    }
-  }
-
-  statement {
-    sid       = "ReadTheStripeKey"
-    actions   = ["ssm:GetParameter"]
-    resources = [local.processor_key_arn]
-  }
-
-  statement {
-    sid       = "DecryptTheStripeKey"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["ssm.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = [local.processor_key_arn]
     }
   }
 }

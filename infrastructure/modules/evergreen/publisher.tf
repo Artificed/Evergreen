@@ -149,7 +149,7 @@ resource "aws_lambda_event_source_mapping" "messages" {
 
   filter_criteria {
     filter {
-      pattern = jsonencode({ dynamodb = { NewImage = { pk = { S = [{ prefix = "OUTBOX#" }] } } } })
+      pattern = jsonencode(jsondecode(file("${path.module}/stream-filter.json")))
     }
   }
 

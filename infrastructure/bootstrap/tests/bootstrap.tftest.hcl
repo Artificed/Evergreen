@@ -85,8 +85,8 @@ run "every_environment_only_reaches_its_own_resources" {
   command = apply
 
   assert {
-    condition = flatten([
-      for environment in ["preview", "production", "staging"] : [
+    condition = transpose({
+      for environment in ["preview", "production", "staging"] : environment => distinct([
         for statement in concat(
           data.aws_iam_policy_document.deploy[environment].statement,
           data.aws_iam_policy_document.deploy_workflows[environment].statement,
@@ -94,7 +94,7 @@ run "every_environment_only_reaches_its_own_resources" {
           try(data.aws_iam_policy_document.deploy_monitoring[environment].statement, []),
           try(data.aws_iam_policy_document.deploy_firewall[environment].statement, []),
           data.aws_iam_policy_document.environment_boundary[environment].statement,
-        ) : "${environment} ${statement.sid}"
+        ) : statement.sid
         if anytrue([
           for action in statement.actions : can(regex("^(cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|logs|pricingplanmanager|scheduler|sqs|ssm|states|wafv2):", action))
           ]) && !alltrue([
@@ -106,44 +106,22 @@ run "every_environment_only_reaches_its_own_resources" {
             value == local.environment_tags[environment] || strcontains(value, trimsuffix(local.name_patterns[environment], "*"))
           ])
         ])
-      ]
-      ]) == [
-      "preview ReadTriggerTags",
-      "preview ReadTriggers",
-      "preview UseFaultLayer",
-      "preview ReadUserPools",
-      "preview ActionsWithoutResources",
-      "preview ValidateWorkflows",
-      "preview ReadDeploymentConfigs",
-      "preview ActionsWithoutResources",
-      "preview ReadAlarms",
-      "production ReadTriggerTags",
-      "production ReadTriggers",
-      "production ReadUserPools",
-      "production ActionsWithoutResources",
-      "production ValidateWorkflows",
-      "production ReadDeploymentConfigs",
-      "production StopDeployments",
-      "production ManageSavedQueries",
-      "production UseManagedRuleGroups",
-      "production ManagePricingPlans",
-      "production ReadMetricsAndProtections",
-      "production ActionsWithoutResources",
-      "production ReadAlarms",
-      "staging ReadTriggerTags",
-      "staging ReadTriggers",
-      "staging ReadUserPools",
-      "staging ActionsWithoutResources",
-      "staging ValidateWorkflows",
-      "staging ReadDeploymentConfigs",
-      "staging StopDeployments",
-      "staging ManageSavedQueries",
-      "staging UseManagedRuleGroups",
-      "staging ManagePricingPlans",
-      "staging ReadMetricsAndProtections",
-      "staging ActionsWithoutResources",
-      "staging ReadAlarms",
-    ]
+      ])
+      }) == tomap({
+      ActionsWithoutResources   = ["preview", "production", "staging"]
+      ManagePricingPlans        = ["production", "staging"]
+      ManageSavedQueries        = ["production", "staging"]
+      ReadAlarms                = ["preview", "production", "staging"]
+      ReadDeploymentConfigs     = ["preview", "production", "staging"]
+      ReadMetricsAndProtections = ["production", "staging"]
+      ReadTriggerTags           = ["preview", "production", "staging"]
+      ReadTriggers              = ["preview", "production", "staging"]
+      ReadUserPools             = ["preview", "production", "staging"]
+      StopDeployments           = ["production", "staging"]
+      UseFaultLayer             = ["preview"]
+      UseManagedRuleGroups      = ["production", "staging"]
+      ValidateWorkflows         = ["preview", "production", "staging"]
+    })
     error_message = "Every other statement has to name the environment in its resources or in a condition."
   }
 

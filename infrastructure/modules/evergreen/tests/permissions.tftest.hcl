@@ -54,7 +54,7 @@ run "every_role_can_only_do_its_own_work" {
         publisher     = data.aws_iam_policy_document.publisher.json
         reconciler    = data.aws_iam_policy_document.reconciler.json
         refunder      = data.aws_iam_policy_document.refunder.json
-        reminder      = data.aws_iam_policy_document.save_steps.json
+        reminder      = data.aws_iam_policy_document.reminder.json
         reporter      = data.aws_iam_policy_document.reporter.json
         timer         = data.aws_iam_policy_document.timer.json
         wake_ups      = data.aws_iam_policy_document.wake_ups.json
@@ -192,8 +192,8 @@ run "every_role_can_only_do_its_own_work" {
         data.aws_iam_policy_document.publisher.json,
         data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
+        data.aws_iam_policy_document.reminder.json,
         data.aws_iam_policy_document.reporter.json,
-        data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
         data.aws_iam_policy_document.wake_ups.json,
         data.aws_iam_policy_document.watcher.json,
@@ -236,8 +236,8 @@ run "roles_only_use_the_key_through_a_service" {
         data.aws_iam_policy_document.publisher.json,
         data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
+        data.aws_iam_policy_document.reminder.json,
         data.aws_iam_policy_document.reporter.json,
-        data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
         data.aws_iam_policy_document.wake_ups.json,
         data.aws_iam_policy_document.watcher.json,
@@ -341,7 +341,7 @@ run "every_role_only_reaches_its_own_rows" {
         processor  = data.aws_iam_policy_document.processor.json
         reconciler = data.aws_iam_policy_document.reconciler.json
         refunder   = data.aws_iam_policy_document.refunder.json
-        reminder   = data.aws_iam_policy_document.save_steps.json
+        reminder   = data.aws_iam_policy_document.reminder.json
         reporter   = data.aws_iam_policy_document.reporter.json
         timer      = data.aws_iam_policy_document.timer.json
         watcher    = data.aws_iam_policy_document.watcher.json
@@ -425,11 +425,12 @@ run "every_role_only_reaches_its_own_rows" {
         data.aws_iam_policy_document.api.json,
         data.aws_iam_policy_document.assistant.json,
         data.aws_iam_policy_document.canary.json,
+        data.aws_iam_policy_document.notifier.json,
         data.aws_iam_policy_document.processor.json,
         data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
+        data.aws_iam_policy_document.reminder.json,
         data.aws_iam_policy_document.reporter.json,
-        data.aws_iam_policy_document.save_steps.json,
         data.aws_iam_policy_document.timer.json,
         data.aws_iam_policy_document.watcher.json,
         data.aws_iam_policy_document.webhook.json,
@@ -447,10 +448,11 @@ run "every_role_only_reaches_its_own_rows" {
       for policy in [
         data.aws_iam_policy_document.api.json,
         data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.notifier.json,
         data.aws_iam_policy_document.processor.json,
         data.aws_iam_policy_document.reconciler.json,
         data.aws_iam_policy_document.refunder.json,
-        data.aws_iam_policy_document.save_steps.json,
+        data.aws_iam_policy_document.reminder.json,
         ] : [
         for statement in jsondecode(policy).Statement :
         statement.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == "TransactWriteItems"
@@ -462,6 +464,30 @@ run "every_role_only_reaches_its_own_rows" {
   }
 
   assert {
+    condition = toset(flatten([
+      for policy in [
+        data.aws_iam_policy_document.api.json,
+        data.aws_iam_policy_document.assistant.json,
+        data.aws_iam_policy_document.canary.json,
+        data.aws_iam_policy_document.notifier.json,
+        data.aws_iam_policy_document.processor.json,
+        data.aws_iam_policy_document.reconciler.json,
+        data.aws_iam_policy_document.refunder.json,
+        data.aws_iam_policy_document.reminder.json,
+        data.aws_iam_policy_document.reporter.json,
+        data.aws_iam_policy_document.timer.json,
+        data.aws_iam_policy_document.watcher.json,
+        data.aws_iam_policy_document.webhook.json,
+        ] : [
+        for statement in jsondecode(policy).Statement : "${statement.Sid} ${statement.Resource}"
+        if can(statement.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"]) &&
+        statement.Resource != "arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app"
+      ]
+    ])) == toset(["ListCustomers arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/index/lists"])
+    error_message = "Every other statement about rows has to name the table."
+  }
+
+  assert {
     condition = [
       for statement in jsondecode(data.aws_iam_policy_document.api.json).Statement : {
         attributes = sort(statement.Condition["ForAllValues:StringEquals"]["dynamodb:Attributes"])
@@ -469,6 +495,83 @@ run "every_role_only_reaches_its_own_rows" {
       } if try(statement.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"], "") == "WAIT#*"
     ] == [{ attributes = tolist(["pk", "sk", "step"]), select = "SPECIFIC_ATTRIBUTES" }]
     error_message = "The API can't read the tokens of the workflows."
+  }
+}
+
+run "every_role_only_decrypts_its_own_data" {
+  command = plan
+
+  assert {
+    condition = {
+      for role, policy in {
+        api        = data.aws_iam_policy_document.api.json
+        assistant  = data.aws_iam_policy_document.assistant.json
+        canary     = data.aws_iam_policy_document.canary.json
+        cleanup    = data.aws_iam_policy_document.cleanup.json
+        collector  = data.aws_iam_policy_document.collector.json
+        notifier   = data.aws_iam_policy_document.notifier.json
+        processor  = data.aws_iam_policy_document.processor.json
+        publisher  = data.aws_iam_policy_document.publisher.json
+        reconciler = data.aws_iam_policy_document.reconciler.json
+        refunder   = data.aws_iam_policy_document.refunder.json
+        reminder   = data.aws_iam_policy_document.reminder.json
+        reporter   = data.aws_iam_policy_document.reporter.json
+        timer      = data.aws_iam_policy_document.timer.json
+        watcher    = data.aws_iam_policy_document.watcher.json
+        webhook    = data.aws_iam_policy_document.webhook.json
+        } : role => sort(flatten([
+          for statement in jsondecode(policy).Statement : [
+            for name in flatten([try(
+              statement.Condition.StringEquals["kms:EncryptionContext:PARAMETER_ARN"],
+              statement.Condition.StringEquals["kms:EncryptionContext:aws:dynamodb:tableName"],
+              "everything",
+            )]) : "${split(".", statement.Condition.StringEquals["kms:ViaService"])[0]} ${trimprefix(name, "arn:aws:ssm:us-east-1:123456789012:parameter")}"
+          ] if contains(flatten([statement.Action]), "kms:Decrypt")
+      ]))
+      } == {
+      api = tolist([
+        "dynamodb evergreen-pr-12-app",
+        "dynamodb evergreen-pr-12-idempotency",
+        "sqs everything",
+        "ssm /evergreen/preview/stripe/api-key",
+        "ssm /evergreen/preview/visitor-secret",
+      ])
+      assistant  = tolist(["dynamodb evergreen-pr-12-app", "sqs everything"])
+      canary     = tolist(["dynamodb evergreen-pr-12-app", "ssm /evergreen/preview/stripe/webhook-secret"])
+      cleanup    = tolist(["ssm /evergreen/preview/stripe/api-key"])
+      collector  = tolist(["sqs everything", "ssm /evergreen/preview/stripe/api-key"])
+      notifier   = tolist(["dynamodb evergreen-pr-12-app", "sqs everything"])
+      processor  = tolist(["dynamodb evergreen-pr-12-app", "sqs everything", "ssm /evergreen/preview/stripe/processor-key"])
+      publisher  = tolist(["dynamodb evergreen-pr-12-app", "sqs everything"])
+      reconciler = tolist(["dynamodb evergreen-pr-12-app", "ssm /evergreen/preview/stripe/processor-key"])
+      refunder   = tolist(["dynamodb evergreen-pr-12-app", "sqs everything", "ssm /evergreen/preview/stripe/refunder-key"])
+      reminder   = tolist(["dynamodb evergreen-pr-12-app"])
+      reporter   = tolist(["dynamodb evergreen-pr-12-app"])
+      timer      = tolist(["dynamodb evergreen-pr-12-app"])
+      watcher    = tolist(["dynamodb evergreen-pr-12-app", "sqs everything"])
+      webhook    = tolist(["dynamodb evergreen-pr-12-app", "sqs everything", "ssm /evergreen/preview/stripe/webhook-secret"])
+    }
+    error_message = "Every role can only decrypt the tables and secrets that its function needs."
+  }
+
+  assert {
+    condition = alltrue([
+      for policy in [
+        data.aws_iam_policy_document.api.json,
+        data.aws_iam_policy_document.canary.json,
+        data.aws_iam_policy_document.cleanup.json,
+        data.aws_iam_policy_document.collector.json,
+        data.aws_iam_policy_document.processor.json,
+        data.aws_iam_policy_document.reconciler.json,
+        data.aws_iam_policy_document.refunder.json,
+        data.aws_iam_policy_document.webhook.json,
+        ] : toset(flatten([
+          for statement in jsondecode(policy).Statement : statement.Resource if statement.Action == "ssm:GetParameter"
+          ])) == toset(flatten([
+          for statement in jsondecode(policy).Statement : try(statement.Condition.StringEquals["kms:EncryptionContext:PARAMETER_ARN"], [])
+      ]))
+    ])
+    error_message = "Every role can only read the secrets that it can decrypt."
   }
 }
 

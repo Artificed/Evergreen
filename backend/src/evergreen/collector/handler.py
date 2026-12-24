@@ -24,7 +24,7 @@ def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     message = event["detail"]
     logger.append_keys(event_id=message["id"], customer_id=message["customer_id"])
     for invoice_id in payments.late_invoices(message["after"]["subscription"]["id"]):
-        payment = payments.pay(invoice_id, message["id"])
+        payment = payments.pay(invoice_id)
         logger.info(
             "Tried the new card", extra={"invoice_id": invoice_id, "outcome": payment.value}
         )

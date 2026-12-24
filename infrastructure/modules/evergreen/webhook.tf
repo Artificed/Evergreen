@@ -4,6 +4,8 @@ locals {
 }
 
 data "aws_iam_policy_document" "webhook" {
+  source_policy_documents = [data.aws_iam_policy_document.read_secrets["webhook"].json]
+
   statement {
     sid       = "StoreEvents"
     actions   = ["dynamodb:UpdateItem"]
@@ -55,30 +57,6 @@ data "aws_iam_policy_document" "webhook" {
       test     = "StringEquals"
       variable = "kms:ViaService"
       values   = ["sqs.us-east-1.amazonaws.com"]
-    }
-  }
-
-  statement {
-    sid       = "ReadTheSigningSecret"
-    actions   = ["ssm:GetParameter"]
-    resources = [local.webhook_secret_arn]
-  }
-
-  statement {
-    sid       = "DecryptTheSigningSecret"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["ssm.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = [local.webhook_secret_arn]
     }
   }
 }

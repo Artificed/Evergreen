@@ -242,7 +242,9 @@ run "every_alarm_sends_alerts" {
         aws_cloudwatch_metric_alarm.crashes,
         aws_cloudwatch_metric_alarm.failures,
         aws_cloudwatch_metric_alarm.flood,
+        aws_cloudwatch_metric_alarm.notifier,
         aws_cloudwatch_metric_alarm.reconciler,
+        aws_cloudwatch_metric_alarm.server_errors,
         aws_cloudwatch_metric_alarm.unpublished,
       ) :
       alarm.alarm_actions == toset(["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-nonproduction"]) &&
@@ -261,16 +263,45 @@ run "every_alarm_sends_alerts" {
       "evergreen-staging-events-dead-letters",
       "evergreen-staging-failures",
       "evergreen-staging-flood",
+      "evergreen-staging-notifier",
       "evergreen-staging-questions-dead-letters",
       "evergreen-staging-reconciler",
       "evergreen-staging-rollout",
+      "evergreen-staging-server-errors",
       "evergreen-staging-unpublished",
     ])
     error_message = "The list has to have every alarm, because the dashboard and the reporter use it."
   }
 }
 
-run "flood_alarm_counts_every_request" {
+run "api_alarms_count_every_request" {
+  command = apply
+
+  variables {
+    environment      = "staging"
+    environment_type = "staging"
+  }
+
+  assert {
+    condition = {
+      for alarm in concat(aws_cloudwatch_metric_alarm.flood, aws_cloudwatch_metric_alarm.server_errors) : alarm.metric_name => alarm.dimensions
+      } == {
+      "5xx" = tomap({ ApiId = module.http_api.id })
+      Count = tomap({ ApiId = module.http_api.id })
+    }
+    error_message = "The alarms have to count every request to the API, also the ones that never reach a function."
+  }
+
+  assert {
+    condition = (
+      one(aws_cloudwatch_metric_alarm.flood[*].threshold) <=
+      one(aws_cloudwatch_metric_alarm.flood[*].period) * local.api_routes["POST /v1/demo/session"].requests_per_second
+    )
+    error_message = "A flood that keeps visitors from starting a demo has to set off the alarm."
+  }
+}
+
+run "a_silent_notifier_sets_off_an_alarm" {
   command = apply
 
   variables {
@@ -280,10 +311,10 @@ run "flood_alarm_counts_every_request" {
 
   assert {
     condition = (
-      one(aws_cloudwatch_metric_alarm.flood[*].metric_name) == "Count" &&
-      one(aws_cloudwatch_metric_alarm.flood[*].dimensions) == tomap({ ApiId = module.http_api.id })
+      one(aws_cloudwatch_metric_alarm.notifier[*].dimensions) == tomap({ FunctionName = module.notifier.name }) &&
+      one(aws_cloudwatch_metric_alarm.notifier[*].treat_missing_data) == "breaching"
     )
-    error_message = "The alarm has to count every request to the API, also the refused ones."
+    error_message = "A function that doesn't run sends no metrics, so missing data has to set off the alarm."
   }
 }
 
@@ -354,6 +385,45 @@ run "every_trigger_uses_the_alias" {
   assert {
     condition     = local.watcher_arn == module.watcher.arn
     error_message = "The wake-up schedules need the ARN of the watcher."
+  }
+}
+
+run "a_failed_message_is_tried_again" {
+  command = apply
+
+  assert {
+    condition     = aws_lambda_event_source_mapping.events.function_response_types == toset(["ReportBatchItemFailures"])
+    error_message = "Without ReportBatchItemFailures, Lambda deletes the events that the processor couldn't apply."
+  }
+
+  assert {
+    condition     = aws_lambda_event_source_mapping.messages.function_response_types == toset(["ReportBatchItemFailures"])
+    error_message = "Without ReportBatchItemFailures, Lambda skips the messages that the publisher couldn't send."
+  }
+}
+
+run "the_publisher_only_gets_messages" {
+  command = apply
+
+  assert {
+    condition = jsondecode(one(one(aws_lambda_event_source_mapping.messages.filter_criteria).filter).pattern) == {
+      dynamodb = { NewImage = { pk = { S = [{ prefix = "OUTBOX#" }] } } }
+    }
+    error_message = "The publisher can't read any other row of the table."
+  }
+}
+
+run "messages_stay_hidden_while_a_function_works_on_them" {
+  command = apply
+
+  assert {
+    condition     = module.events.visibility_timeout_seconds >= 6 * local.processor_timeout_seconds
+    error_message = "AWS asks for six times the timeout of the function, so that Lambda can start it again after throttling."
+  }
+
+  assert {
+    condition     = module.questions.visibility_timeout_seconds > local.assistant_timeout_seconds
+    error_message = "A question can't come back while the assistant is still working on it."
   }
 }
 

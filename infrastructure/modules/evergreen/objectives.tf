@@ -9,7 +9,7 @@ locals {
       bad     = "{ $.route = \"POST /webhooks/stripe\" && ($.status = \"429\" || $.status = \"5*\") }"
     }
     changes = {
-      promise = "99.5% of the events change the access of their customer within 60 seconds"
+      promise = "99.5% of the events are applied within 60 seconds"
       goal    = 0.995
       metric  = "EventsApplied"
       log     = "/aws/lambda/${module.processor.name}"

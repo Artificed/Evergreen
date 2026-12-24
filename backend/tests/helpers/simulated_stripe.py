@@ -261,7 +261,7 @@ class SimulatedStripe:
             if invoice.unpaid
         ]
 
-    def pay_invoice(self, invoice_id: str, _event_id: str) -> Payment:
+    def pay_invoice(self, invoice_id: str) -> Payment:
         each = self.last
         if each is None or invoice_id not in self.late_invoices(each.now.id):
             return Payment.NOT_OPEN

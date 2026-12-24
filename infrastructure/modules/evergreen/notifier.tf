@@ -25,3 +25,24 @@ module "notifier" {
     TABLE_NAME              = module.table.name
   }
 }
+
+resource "aws_cloudwatch_metric_alarm" "notifier" {
+  count = local.is_preview ? 0 : 1
+
+  alarm_name          = "${local.name}-notifier"
+  alarm_description   = "The notifier hasn't run for an hour. Runbook: ${local.runbook}#notifier"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Invocations"
+  statistic           = "Sum"
+  comparison_operator = "LessThanThreshold"
+  threshold           = 1
+  period              = 900
+  evaluation_periods  = 4
+  treat_missing_data  = "breaching"
+  alarm_actions       = local.alarm_topic_arns
+  ok_actions          = local.alarm_topic_arns
+
+  dimensions = {
+    FunctionName = module.notifier.name
+  }
+}

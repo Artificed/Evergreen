@@ -6,6 +6,8 @@ locals {
 }
 
 data "aws_iam_policy_document" "processor" {
+  source_policy_documents = [data.aws_iam_policy_document.read_secrets["processor"].json]
+
   dynamic "statement" {
     for_each = {
       ReadEventsAndLookups = { action = "dynamodb:GetItem", rows = ["EVENT#*", "STRIPE#*"] }
@@ -102,30 +104,6 @@ data "aws_iam_policy_document" "processor" {
       test     = "StringEquals"
       variable = "kms:ViaService"
       values   = ["sqs.us-east-1.amazonaws.com"]
-    }
-  }
-
-  statement {
-    sid       = "ReadTheStripeKey"
-    actions   = ["ssm:GetParameter"]
-    resources = [local.processor_key_arn]
-  }
-
-  statement {
-    sid       = "DecryptTheStripeKey"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["ssm.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:PARAMETER_ARN"
-      values   = [local.processor_key_arn]
     }
   }
 }
