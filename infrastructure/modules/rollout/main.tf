@@ -74,7 +74,7 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   count = var.step_by_step ? 1 : 0
 
   alarm_name          = var.name
-  alarm_description   = "The newest release logged an error, so the traffic goes back to the one before. Runbook: ${var.runbook_url}"
+  alarm_description   = "The newest release logged an error. Runbook: ${var.runbook_url}"
   namespace           = var.namespace
   metric_name         = "Errors"
   statistic           = "Sum"

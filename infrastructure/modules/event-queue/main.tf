@@ -40,7 +40,7 @@ resource "aws_cloudwatch_metric_alarm" "dead_letters" {
   count = length(var.alarm_topic_arns) > 0 ? 1 : 0
 
   alarm_name          = "${var.name}-dead-letters"
-  alarm_description   = "A message failed for good and waits in the dead-letter queue. Runbook: ${var.runbook_url}"
+  alarm_description   = "A message is in the dead-letter queue. Runbook: ${var.runbook_url}"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   statistic           = "Maximum"

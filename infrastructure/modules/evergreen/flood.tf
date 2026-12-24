@@ -2,7 +2,7 @@ resource "aws_cloudwatch_metric_alarm" "flood" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = "${local.name}-flood"
-  alarm_description   = "The API gets far more requests than visitors make. Runbook: ${local.runbook}#flood"
+  alarm_description   = "The API got more than 2,500 requests in 5 minutes, 3 times in a row. Runbook: ${local.runbook}#flood"
   namespace           = "AWS/ApiGateway"
   metric_name         = "Count"
   statistic           = "Sum"

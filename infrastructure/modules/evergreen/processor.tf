@@ -172,7 +172,7 @@ resource "aws_cloudwatch_metric_alarm" "crashes" {
   count = local.is_preview ? 0 : 1
 
   alarm_name          = "${local.name}-crashes"
-  alarm_description   = "The function that applies Stripe's events stopped before it was done, three times within 15 minutes. Runbook: ${local.runbook}#crashes"
+  alarm_description   = "The processor crashed 3 times in 15 minutes. Runbook: ${local.runbook}#crashes"
   namespace           = "AWS/Lambda"
   metric_name         = "Errors"
   statistic           = "Sum"
