@@ -260,7 +260,7 @@ def test_a_wrong_setting_is_our_own_error(api: Api, login: FakeLogin, error: str
         },
     ],
 )
-def test_what_can_not_be_from_a_login_is_never_sent_to_cognito(
+def test_malformed_codes_and_cookies_never_reach_cognito(
     api: Api, login: FakeLogin, call: dict[str, Any]
 ) -> None:
     answer = api.call(**call)

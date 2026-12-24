@@ -179,7 +179,7 @@ def test_an_event_that_is_not_applied_in_a_minute_is_an_error(canary: Canary) ->
     assert canary.site.waiting == 1
 
 
-def test_silence_from_stripe_is_an_error_until_its_event_comes(canary: Canary) -> None:
+def test_a_missing_stripe_event_is_an_error_until_it_arrives(canary: Canary) -> None:
     canary.site.sends_events = False
 
     with pytest.raises(check.CanaryError, match="Stripe's event about the skipped day"):

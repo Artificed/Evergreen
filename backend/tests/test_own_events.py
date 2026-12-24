@@ -28,7 +28,7 @@ def clock() -> datetime:
     return NOW
 
 
-def test_it_is_saved_once(store: MemoryStore) -> None:
+def test_an_own_event_is_saved_once(store: MemoryStore) -> None:
     first = save_own_event(CUSTOMER.id, decide, store, clock)
     second = save_own_event(CUSTOMER.id, decide, store, clock)
 
@@ -36,7 +36,7 @@ def test_it_is_saved_once(store: MemoryStore) -> None:
     assert [entry["id"] for entry in store.timeline] == ["late_payment_paid_in_1"]
 
 
-def test_it_is_decided_again_when_the_customer_changed_in_the_meantime(
+def test_an_own_event_is_decided_again_when_the_customer_changed(
     store: MemoryStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     save, other = store.save_own, OwnEvent("late_payment.reminder", "in_1", NOW)

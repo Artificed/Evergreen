@@ -101,7 +101,7 @@ def test_the_list_shows_what_every_customer_has(api: Api) -> None:
     assert (without["id"], without["plan"], without["status"]) == (free.id, "free", None)
 
 
-def test_there_can_be_no_customers(api: Api) -> None:
+def test_the_list_of_customers_can_be_empty(api: Api) -> None:
     sign_up(api, 1, expires_at=NOW - DAY)
 
     assert look(api, CUSTOMERS).body == {"items": [], "next_cursor": None}

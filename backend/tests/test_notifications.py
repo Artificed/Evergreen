@@ -77,7 +77,7 @@ def test_a_trial_ends_three_days_after_its_email() -> None:
     assert "$10.00 a month" in found.email.text
 
 
-def test_a_clock_that_jumped_over_the_trial_still_shows_the_email_with_its_own_day() -> None:
+def test_a_jump_over_the_trial_keeps_the_day_of_its_email() -> None:
     later = replace(TRIAL, status=Status.ACTIVE, period_end=NOW + 33 * DAY)
 
     [found] = emails_in(message(later, kind=TRIAL_ENDS))

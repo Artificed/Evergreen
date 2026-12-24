@@ -288,7 +288,7 @@ def test_the_clock_is_asked_when_there_is_no_subscription_yet() -> None:
     assert server.asked[-1] == ("test_helpers/test_clocks/clock_1", {})
 
 
-def test_a_deleted_customer_has_no_features_and_keeps_the_last_time_of_its_clock() -> None:
+def test_a_deleted_customer_keeps_the_last_time_of_its_clock() -> None:
     server = FakeBilling(subscriptions=[subscription(status="canceled", test_clock="clock_1")])
     server.refused = {
         "entitlements/active_entitlements": "resource_missing",
@@ -306,7 +306,7 @@ def test_a_deleted_customer_has_no_features_and_keeps_the_last_time_of_its_clock
 @pytest.mark.parametrize(
     "path", ["entitlements/active_entitlements", "test_helpers/test_clocks/clock_1"]
 )
-def test_another_refusal_is_an_error(path: str) -> None:
+def test_other_errors_of_stripe_are_not_temporary(path: str) -> None:
     server = FakeBilling()
     server.refused = {path: "parameter_invalid"}
 

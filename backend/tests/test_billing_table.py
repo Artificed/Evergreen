@@ -26,13 +26,7 @@ from evergreen.domain.changes import (
     change_record,
     own_change,
 )
-from evergreen.domain.customers import (
-    ClockMove,
-    Customer,
-    ExpiredCustomerError,
-    FailingCard,
-    State,
-)
+from evergreen.domain.customers import ClockMove, Customer, ExpiredCustomerError, FailingCard, State
 from evergreen.domain.emails import Email, EmailKind
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice
 from evergreen.domain.plans import PRO, TEAM
@@ -131,7 +125,7 @@ def test_what_was_saved_is_read_back_with_the_next_version(store: AnyStore, afte
     assert store.customer("cus_1", NOW) == replace(CUSTOMER, version=1, state=after)
 
 
-def test_a_subscription_that_was_saved_with_fewer_fields_can_still_be_read(table: Table) -> None:
+def test_a_subscription_with_missing_fields_can_be_read(table: Table) -> None:
     table.save(change())
     boto3.client("dynamodb").update_item(
         TableName=TABLE,
@@ -205,7 +199,7 @@ def test_a_skipped_event_is_done_too(store: AnyStore) -> None:
         store.save(change())
 
 
-def test_a_change_is_one_row_for_each_thing_that_has_to_know(table: Table) -> None:
+def test_a_change_writes_the_message_the_timeline_and_the_event(table: Table) -> None:
     table.save(change())
 
     record = json.loads(json.dumps(change_record(change())))

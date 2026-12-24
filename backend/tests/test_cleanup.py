@@ -86,7 +86,7 @@ def test_expired_demo_accounts_leave_nothing_behind(cleanup: Cleanup) -> None:
     assert lines == [("clocks", 1, 0), ("guests", 1, 0)]
 
 
-def test_everything_else_stays(cleanup: Cleanup) -> None:
+def test_other_clocks_and_users_stay(cleanup: Cleanup) -> None:
     others = {
         cleanup.add_clock(name, 100 * OLD)
         for name in ("evergreen/staging/demo-1", "evergreen/test-2/demo-1", "My own test", "")
@@ -99,7 +99,7 @@ def test_everything_else_stays(cleanup: Cleanup) -> None:
     assert cleanup.users == {"paul"}
 
 
-def test_there_can_be_more_than_a_page(cleanup: Cleanup) -> None:
+def test_users_on_every_page_are_deleted(cleanup: Cleanup) -> None:
     for number in range(70):
         cleanup.add_user(f"demo-{number}", OLD)
 
@@ -108,7 +108,9 @@ def test_there_can_be_more_than_a_page(cleanup: Cleanup) -> None:
     assert cleanup.users == set()
 
 
-def test_what_is_gone_already_is_fine(cleanup: Cleanup, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_what_is_already_deleted_is_no_error(
+    cleanup: Cleanup, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for leftovers in cleanup.module.LEFTOVERS.values():
         monkeypatch.setattr(leftovers, "before", lambda _: ["clock_gone"])
 
@@ -137,7 +139,7 @@ def test_one_failure_does_not_stop_the_rest(cleanup: Cleanup) -> None:
     assert stuck not in cleanup.output.getvalue()
 
 
-def test_a_stripe_that_is_down_does_not_keep_the_users(cleanup: Cleanup) -> None:
+def test_users_are_deleted_while_stripe_is_down(cleanup: Cleanup) -> None:
     cleanup.add_user("demo-1", OLD)
 
     def refuse(_: Asked) -> None:

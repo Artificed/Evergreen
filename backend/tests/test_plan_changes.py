@@ -537,9 +537,7 @@ def test_a_late_customer_can_still_cancel(shop: Shop) -> None:
     assert shop.post("/v1/subscription/cancel").status == 200
 
 
-def test_a_stripe_that_is_busy_asks_for_a_little_patience(
-    shop: Shop, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_rate_limit_at_stripe_is_a_503(shop: Shop, monkeypatch: pytest.MonkeyPatch) -> None:
     def refuse(_: Asked) -> dict[str, Any]:
         raise RefusedError(429, message="Test clock advancement underway")
 
@@ -554,7 +552,7 @@ def test_a_stripe_that_is_busy_asks_for_a_little_patience(
     assert line["level"] == "WARNING"
 
 
-def test_a_customer_without_a_clock_lives_in_real_time(shop: Shop) -> None:
+def test_a_customer_without_a_clock_uses_the_real_time(shop: Shop) -> None:
     shop.api.table.register(Customer("customer-2", "cus_2"), datetime.now(UTC))
     shop.stripe.subscribe("cus_2")
 

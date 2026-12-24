@@ -71,7 +71,7 @@ def test_an_operator_decides_about_a_refund(shop: Shop) -> None:
     ]
 
 
-def test_a_visitor_can_play_the_operator_for_the_own_account(shop: Shop) -> None:
+def test_a_visitor_can_decide_about_the_own_refund(shop: Shop) -> None:
     ask_for_a_refund(shop.customer, datetime.now(UTC))
     path, key = "/v1/demo/refunds/in_1/decision", new_key()
 

@@ -150,7 +150,7 @@ def test_the_facts_come_from_the_table(table: QuestionTable) -> None:
     assert account.refunds == (refund_for(asked),)
 
 
-def test_repeats_do_not_hide_what_happened(table: QuestionTable) -> None:
+def test_repeated_events_do_not_hide_the_last_change(table: QuestionTable) -> None:
     subscription = make_subscription()
     for _ in range(MAX_TIMELINE_ENTRIES + 2):
         save(Table(), subscription)

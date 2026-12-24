@@ -88,7 +88,7 @@ def test_the_real_time_counts_for_a_customer_without_a_clock() -> None:
     assert is_over(wait, real, FAILED + 3 * DAY)
 
 
-def test_a_step_is_over_when_another_invoice_is_late_or_the_customer_is_gone() -> None:
+def test_a_step_is_over_when_its_invoice_is_not_late_anymore() -> None:
     wait = Wait("demo-1", "in_1", Step.REMINDER, "token")
 
     assert still_late("in_1", customer(FAILED), NOW) is None
@@ -114,7 +114,7 @@ def test_the_longest_wait_ends_a_bit_after_the_demo_account() -> None:
     ],
     ids=["right away", "a day before", "too late"],
 )
-def test_the_longest_wait_of_a_real_customer_ends_a_bit_after_the_day_of_the_step(
+def test_the_longest_wait_of_a_real_customer_ends_after_the_step(
     now: datetime, expected: timedelta
 ) -> None:
     real = customer(now, with_clock=False)

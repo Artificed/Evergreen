@@ -162,7 +162,7 @@ def test_a_wrong_code_can_be_corrected(
 @pytest.mark.parametrize(
     ("words", "stop"), [((), KeyboardInterrupt), (("no",) * 10, SystemExit)], ids=["left", "wrong"]
 )
-def test_nobody_is_left_behind_without_both_factors(
+def test_a_login_without_both_factors_is_deleted(
     cognito: Cognito, run: Run, asked_for: str, words: tuple[str, ...], stop: type[BaseException]
 ) -> None:
     with pytest.raises(stop):
@@ -182,7 +182,7 @@ def test_a_secret_never_goes_into_a_file(
     assert (cognito.calls, capsys.readouterr().out) == ([], "")
 
 
-def test_a_second_login_with_the_same_name_has_to_be_wanted(cognito: Cognito, run: Run) -> None:
+def test_an_existing_login_is_only_replaced_with_the_flag(cognito: Cognito, run: Run) -> None:
     run("staging", "ada")
 
     with pytest.raises(SystemExit, match="ada already exists"):
@@ -195,7 +195,7 @@ def test_a_second_login_with_the_same_name_has_to_be_wanted(cognito: Cognito, ru
 
 
 @pytest.mark.parametrize("name", ["demo-ada", "ada@example.com", "Ada", "a", "-ada", ""])
-def test_some_names_are_refused(cognito: Cognito, run: Run, name: str) -> None:
+def test_invalid_names_are_refused(cognito: Cognito, run: Run, name: str) -> None:
     with pytest.raises(SystemExit):
         run("staging", name)
 
@@ -210,7 +210,7 @@ def test_the_environment_needs_a_login_page(cognito: Cognito, run: Run) -> None:
             run(environment, "ada")
 
 
-def test_a_login_never_goes_into_a_lookalike(cognito: Cognito, run: Run) -> None:
+def test_two_user_pools_with_the_same_name_are_an_error(cognito: Cognito, run: Run) -> None:
     cognito.make_pool("staging")
 
     with pytest.raises(SystemExit, match="2 user pools are called evergreen-staging-users"):

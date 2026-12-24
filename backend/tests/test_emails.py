@@ -48,7 +48,7 @@ def test_an_email_is_plain_text(email: Email) -> None:
     assert email.text == email.text.strip()
 
 
-def test_an_ended_subscription_only_mentions_the_card_when_it_was_not_paid() -> None:
+def test_the_last_email_only_mentions_the_card_after_a_failed_payment() -> None:
     unpaid = emails.subscription_ended(PRO, ENDED, unpaid=True)
     canceled = emails.subscription_ended(PRO, ENDED, unpaid=False)
 

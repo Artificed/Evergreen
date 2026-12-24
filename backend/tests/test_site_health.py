@@ -52,7 +52,7 @@ def compare(*differences: Difference, failed: tuple[str, ...] = (), minute: int 
 
 
 @pytest.mark.parametrize("claims", [OPERATOR, VISITOR], ids=["operator", "visitor"])
-def test_there_is_nothing_to_see_before_the_first_check(api: Api, claims: dict[str, str]) -> None:
+def test_the_health_is_empty_before_the_first_check(api: Api, claims: dict[str, str]) -> None:
     assert look(api, claims) == {
         "checked_at": None,
         "objectives": [],

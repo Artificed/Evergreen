@@ -345,7 +345,7 @@ def test_the_waits_grow_until_the_event_is_given_up(
     assert given_up["Attributes"]["MessageGroupId"] == CUSTOMER
 
 
-def test_an_event_stays_in_the_queue_when_the_dead_letter_queue_does_not_answer(
+def test_an_event_stays_queued_when_the_dead_letter_queue_is_down(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(**_: object) -> None:
@@ -478,7 +478,7 @@ def test_the_timeline_says_how_many_tries_an_event_needed(processor: Processor) 
     assert (entry["id"], entry["tries"]) == (created.id, 2)
 
 
-def test_an_event_reaches_the_dead_letter_queue_even_when_the_note_is_not_saved(
+def test_an_event_is_given_up_even_when_its_note_is_not_saved(
     processor: Processor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(**_: object) -> None:
@@ -521,7 +521,7 @@ def parts(events: list[StoredEvent]) -> list[tuple[PastEvent, Part]]:
     ]
 
 
-def test_events_that_are_sent_again_arrive_one_by_one_in_the_order_they_were_sent(
+def test_events_that_are_sent_again_keep_their_order(
     processor: Processor,
 ) -> None:
     created, *others = processor.stripe.events
@@ -607,7 +607,7 @@ def test_a_request_is_only_repeated_when_there_is_time_for_it(
 
 @pytest.mark.usefixtures("dead")
 @pytest.mark.parametrize("key", ["rk_live_1", "sk_live_1", "a placeholder"])
-def test_it_refuses_to_start_without_a_sandbox_key(key: str) -> None:
+def test_the_processor_refuses_to_start_without_a_sandbox_key(key: str) -> None:
     save_key(key)
 
     with pytest.raises(NotASandboxKeyError) as error:

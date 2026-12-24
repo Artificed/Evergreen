@@ -95,9 +95,7 @@ def save(
 
 
 @pytest.mark.parametrize("function", SLOTS)
-def test_a_key_with_every_permission_is_saved_with_the_same_encryption_key(
-    ssm: SSMClient, function: str
-) -> None:
+def test_a_saved_key_keeps_its_encryption_key(ssm: SSMClient, function: str) -> None:
     save(ssm, FakePermissions(), function)
 
     assert {name for name in SLOTS if saved(ssm, name) == KEY} == {function}

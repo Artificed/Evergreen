@@ -335,7 +335,7 @@ def test_the_button_for_a_person_is_only_named_when_it_is_there() -> None:
         ("You are on Pro. " * 100, "too long"),
     ],
 )
-def test_other_things_customers_should_not_read(answer: str, why: str) -> None:
+def test_answers_in_a_wrong_format_are_refused(answer: str, why: str) -> None:
     assert why in wrong(answer)
 
 

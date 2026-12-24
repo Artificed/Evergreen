@@ -149,7 +149,7 @@ def test_an_event_that_is_applied_again_is_applied_once_for_every_part(
     assert (harness.experiment.handled, harness.customer.version) == (1, version + 1)
 
 
-def test_news_at_stripe_shows_up_when_an_event_is_applied_again(harness: ExperimentHarness) -> None:
+def test_applying_an_event_again_reads_the_latest_state(harness: ExperimentHarness) -> None:
     harness.start(ExperimentKind.SHUFFLE, sent=2)
     harness.stripe.change_plan(TEAM)
 
@@ -239,9 +239,7 @@ def test_only_one_of_two_events_at_the_same_time_crashes(
     assert harness.experiment.crashed_event_id == second
 
 
-def test_a_crash_that_nobody_needed_for_ten_minutes_is_forgotten(
-    harness: ExperimentHarness,
-) -> None:
+def test_an_unused_crash_ends_after_ten_minutes(harness: ExperimentHarness) -> None:
     harness.start(ExperimentKind.CRASH, sent=1, started_at=START - EXPERIMENT_LASTS)
     harness.stripe.change_plan(TEAM)
 

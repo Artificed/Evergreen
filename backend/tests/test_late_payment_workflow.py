@@ -242,7 +242,7 @@ def test_one_search_finds_everything_about_a_customer(world: World) -> None:
     assert "token" not in world.output.getvalue().lower()
 
 
-def test_a_jump_over_day_three_and_seven_sends_both_emails_with_their_own_day(
+def test_a_jump_over_two_steps_sends_both_emails_with_their_own_day(
     world: World,
 ) -> None:
     world.stripe.fail_the_next_payment()

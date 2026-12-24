@@ -5,14 +5,7 @@ from typing import Any
 import pytest
 from simulated_stripe import make_invoice
 
-from evergreen.domain.access import (
-    FREE_ACCESS,
-    GRACE,
-    Access,
-    Banner,
-    current,
-    decide,
-)
+from evergreen.domain.access import FREE_ACCESS, GRACE, Access, Banner, current, decide
 from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, first_unpaid
 from evergreen.domain.plans import FREE, PRO, TEAM, Plan
 from evergreen.domain.subscriptions import Status, Subscription
@@ -72,7 +65,7 @@ def test_a_feature_that_stripe_does_not_list_yet_is_not_given() -> None:
         Status.PAUSED,
     ],
 )
-def test_other_statuses_give_the_free_plan_even_when_stripe_still_lists_features(
+def test_other_statuses_give_the_free_plan(
     status: Status,
 ) -> None:
     assert decide(subscription(status), ENTITLED, START) == Access(FREE, frozenset())
@@ -115,7 +108,7 @@ def test_after_seven_days_it_is_read_only(age: timedelta) -> None:
     )
 
 
-def test_a_late_subscription_that_was_canceled_ends_at_the_end_of_its_period() -> None:
+def test_a_canceled_late_subscription_ends_with_its_period() -> None:
     soon = FAILED + timedelta(days=2)
     later = FAILED + timedelta(days=30)
 
@@ -159,7 +152,7 @@ OPEN, PAID, VOID = InvoiceStatus.OPEN, InvoiceStatus.PAID, InvoiceStatus.VOID
         "all",
     ],
 )
-def test_the_seven_days_start_at_the_first_of_the_invoices_that_are_unpaid_in_a_row(
+def test_the_grace_period_starts_at_the_first_unpaid_invoice_in_a_row(
     newest_first: list[Invoice], first: str | None
 ) -> None:
     found = first_unpaid(newest_first)

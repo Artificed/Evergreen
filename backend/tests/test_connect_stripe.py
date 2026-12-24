@@ -272,7 +272,7 @@ def test_an_environment_has_to_be_deployed_first() -> None:
         connect_stripe.address_of(gateway_with(["evergreen-pr-12-http"]), "pr-1")
 
 
-def test_an_address_is_never_a_guess() -> None:
+def test_two_apis_with_the_same_name_are_an_error() -> None:
     gateway = gateway_with(["evergreen-production-http"], ["evergreen-production-http"])
 
     with pytest.raises(SystemExit, match="2 APIs are called evergreen-production-http"):

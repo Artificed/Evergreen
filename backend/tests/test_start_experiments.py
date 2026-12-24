@@ -261,7 +261,7 @@ def test_the_same_request_starts_one_experiment(busy_shop: Shop, path: str) -> N
     assert experiment_of(busy_shop).count == 1
 
 
-def test_a_crash_that_stripe_never_heard_of_can_start_again(shop: Shop) -> None:
+def test_a_crash_can_start_again_after_an_error_at_stripe(shop: Shop) -> None:
     shop.stripe.before = fail_with(ConnectionError("no answer"))
     assert refused(shop.post(CRASH)) == (503, "billing-unavailable")
     assert shown(shop) is None

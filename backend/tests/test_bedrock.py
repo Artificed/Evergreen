@@ -133,7 +133,7 @@ def test_a_try_without_an_answer_counts_as_the_most_it_can_cost() -> None:
     assert failed.value.micro_dollars == MAX_TRIES * no_answer
 
 
-def test_the_functions_and_the_test_questions_may_use_the_model_that_they_ask() -> None:
+def test_lambda_and_the_evals_may_use_the_chosen_model() -> None:
     settings = (INFRASTRUCTURE / "modules" / "evergreen" / "assistant.tf").read_text()
     [chosen] = re.findall(r'assistant_model\s+= "(.+)"', settings)
     arn = f'"arn:aws:bedrock:us-east-1::foundation-model/{MODELS[chosen].id}"'
@@ -142,7 +142,7 @@ def test_the_functions_and_the_test_questions_may_use_the_model_that_they_ask() 
     assert arn in (INFRASTRUCTURE / "bootstrap" / "evals.tf").read_text()
 
 
-def test_the_money_that_is_set_aside_covers_the_dearest_answer() -> None:
+def test_the_reserved_budget_covers_the_most_expensive_answer() -> None:
     dearest_call = MODELS["gpt-oss-120b"].micro_dollars(6_000, MAX_REPLY_TOKENS)
 
     assert MAX_MODEL_CALLS * dearest_call + ATTACK_CHECK_COSTS <= MAX_ANSWER_COST

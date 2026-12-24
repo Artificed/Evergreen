@@ -294,7 +294,7 @@ def test_a_customer_that_can_not_be_compared_does_not_stop_the_rest(
     assert {line["level"] for line in reconciler.log} == {"INFO", "WARNING"}
 
 
-def test_a_short_problem_is_not_a_failure(
+def test_a_customer_is_compared_again_after_an_error(
     reconciler: Reconciler, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     latest, problems = reconciler.stripe.latest, [OldVersionError()]
@@ -315,7 +315,7 @@ def test_a_short_problem_is_not_a_failure(
 @pytest.mark.parametrize(
     ("failing", "corrected"), [({1}, True), ({2}, True), ({3}, True), ({1, 2}, False)]
 )
-def test_a_difference_is_not_lost_when_a_look_fails(
+def test_a_difference_survives_one_failed_comparison(
     reconciler: Reconciler, monkeypatch: pytest.MonkeyPatch, failing: set[int], *, corrected: bool
 ) -> None:
     latest, looks = reconciler.stripe.latest, count(1)
@@ -345,7 +345,9 @@ def test_a_new_account_without_events_is_fine(module: ModuleType, monkeypatch: A
     assert reconciler.customer.state.clock == reconciler.stripe.time
 
 
-def test_everybody_is_compared(reconciler: Reconciler, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_every_customer_is_compared(
+    reconciler: Reconciler, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(comparison_table, "PAGE_SIZE", 2)
     names = [f"customer-{number}" for number in range(2, 7)]
     for name in names:
