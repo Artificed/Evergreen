@@ -1,22 +1,14 @@
 # Evergreen
 
-A subscription billing backend on AWS, built with Python 3.14, Stripe and Terraform. Stripe takes the payments, and Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway.
+A subscription billing backend on AWS for an app with monthly plans, built with Python 3.14, Stripe and Terraform. Stripe takes the payments while Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway. Every night it compares all accounts with Stripe and corrects what's different.
 
-**[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. All payments are tests, and the card 4242 4242 4242 4242 works.
+**[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. The app is made up, all payments are tests, and the card 4242 4242 4242 4242 works.
 
 ![Evergreen on AWS](docs/images/aws.webp)
 
-| Part | Built with | What it does |
-| --- | --- | --- |
-| Page | CloudFront, AWS WAF, S3, Vue, TypeScript | Serves the page and passes `/v1` on to the API, which refuses requests that go around CloudFront |
-| API | API Gateway, Lambda, FastAPI, Cognito | Checks the access token before a function runs, and takes the customer ID from the token |
-| Webhooks | SQS FIFO, Lambda, DynamoDB | Handles the events of a customer one at a time, and saves the new access in a transaction |
-| Events | DynamoDB Streams, EventBridge | Starts the emails, the reminders for late payments and the refunds after a change |
-| Late payments | Step Functions, EventBridge Scheduler | Runs a workflow for each unpaid invoice, which waits for days and ends when the invoice is paid |
-| Assistant | Amazon Bedrock, SQS FIFO | Answers questions about the bill, after Python compared the answer with the account |
-| Access and secrets | IAM, KMS, Parameter Store | Gives each function its own role, limited to the table rows and Stripe keys it needs |
-| Monitoring | CloudWatch, X-Ray, SNS | Keeps logs without personal data, and sends an email when an error budget runs out too fast |
-| Releases | Terraform, GitHub Actions, CodeDeploy | Builds a copy of everything for each pull request, and starts a release with 10% of the traffic |
+CloudFront serves the page from S3 and passes `/v1` on to API Gateway, which checks the Cognito token before a Lambda function runs. Stripe's events wait in an SQS FIFO queue until the processor has saved the new access in DynamoDB, one event at a time for each customer. EventBridge then starts the emails, the refunds and a Step Functions workflow for each late payment. Questions to the assistant have a queue of their own, because the model on Bedrock can need a few seconds for an answer.
+
+An app with a thousand customers could start with the webhook, the queue, the processor and the nightly comparison, and add the rest later.
 
 ## Design decisions
 
@@ -37,7 +29,7 @@ A smaller app could start with the webhook, the queue, the processor and the nig
 - Subscribe to a plan, then change it or cancel it.
 - Skip a day, a week or the time until the next payment, and see what happens to the account.
 - Let a payment fail and read the emails that a late customer gets.
-- Send an event again, shuffle all of them, or crash the processor in the middle of one.
+- Send an event again, shuffle the events of the last month, or crash the processor in the middle of one.
 - Ask the AI assistant about the bill, or ask it for a refund.
 - Open the operator page to see what happened to the account and how well the site works.
 
