@@ -27,7 +27,7 @@ Stripe charges a new month about an hour after it starts. The plan can't change 
 
 ## What isn't covered
 
-Stripe's invoices only show refunds that have a credit note, like all the ones that Evergreen makes. After a refund without one in Stripe's Dashboard, or a payment that the customer disputes at the bank, a smaller plan still gives credit for that payment.
+Stripe's invoices only show refunds that have a credit note, like all the ones that Evergreen makes. When a payment was refunded in Stripe's Dashboard without a credit note, or the customer disputed it at the bank, a smaller plan still gives credit for it.
 
 ## Tests
 
