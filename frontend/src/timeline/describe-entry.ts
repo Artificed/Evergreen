@@ -109,7 +109,7 @@ function cancelled({ plan, cancel_at }: Subscription): Story {
       label: "Cancelled",
     };
   }
-  return { tone: "good", title: "The cancellation was undone", label: "Kept" };
+  return { tone: "good", title: "The cancellation was undone", label: "Cancellation undone" };
 }
 
 function trialEnded({ due_invoice }: Subscription): Story {

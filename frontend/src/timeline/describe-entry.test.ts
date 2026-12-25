@@ -111,7 +111,7 @@ describe("what an event means", () => {
       "5 seats",
     ],
     ["a cancellation", pro, ending, {}, "Pro was set to end on 29 January", "Cancelled"],
-    ["a change of mind", ending, pro, {}, "The cancellation was undone", "Kept"],
+    ["a change of mind", ending, pro, {}, "The cancellation was undone", "Cancellation undone"],
     ["the end", ending, ended, {}, "Pro ended", "Pro ended"],
     ["a failed payment", pro, late, open, "The payment of $10.00 failed", "Not paid"],
     [
