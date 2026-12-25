@@ -30,13 +30,13 @@ To read the code, start with [the Terraform module for a whole environment](infr
 
 ## Releases
 
-![From a pull request to the live site](docs/images/deploys.webp)
+![From a pull request to production](docs/images/deploys.webp)
 
-Every pull request gets its own copy of the site on AWS, and Terraform tests, TFLint and Checkov run next to the tests of the code. Staging and the live site get the same files, and a deploy checks their signature first. The live site waits for an approval, after the run has shown what Terraform would change there.
+Every pull request gets its own copy of the site on AWS, and Terraform tests, TFLint and Checkov run next to the tests of the code. Staging and production get the same files, and a deploy checks their signature first. Production waits for an approval, after the run has shown what Terraform would change there.
 
 A new release takes 10% of the traffic for 5 minutes, while a canary uses the demo and sends every event twice. When the release logs an error or the canary gets one, all traffic goes back to the old release. That caught a bug on staging, where an event that came twice at the same moment got a 500 ([the fix](https://github.com/Artificed/Evergreen/pull/53)).
 
-Every night `terraform plan` checks staging and the live site for changes that weren't made with Terraform.
+Every night `terraform plan` checks staging and production for drift.
 
 ## Numbers
 
@@ -46,14 +46,15 @@ Every night `terraform plan` checks staging and the live site for changes that w
 | From a webhook to the changed access | 0.2 s median, 0.3 s p95 |
 | 200 webhooks a second for 5 minutes, with a fake Stripe and 60 processors | All 60,000 events applied, 99.98% of them within 60 seconds |
 | AWS Fault Injection Service crashing a third of the webhook and processor runs | All 3,600 events applied once |
-| The fake Stripe down for 3 minutes | Nothing lost, the last event applied 2:40 after it was back |
+| The fake Stripe down for 3 minutes | Nothing lost, the last event applied 2 minutes 40 seconds after it was back |
 | Rollback of a broken deploy | 24 seconds |
 | [Restore of a deleted DynamoDB table](docs/runbook.md#the-whole-table-is-gone) | 5 minutes |
-| The same webhook 100 times at once | Applied once |
 | [10,000 random subscriptions](backend/tests/test_any_order.py) with crashes, repeated and shuffled events | None with the wrong access, in a simulation |
 | [10,000 random orders](backend/tests/domain/test_refunds_and_changes.py) of refunds, plan changes and declined cards | Nobody got back more than they had paid, in a simulation |
 
-The first two come from 1,076 webhooks and 507 events on the live site, where two thirds of the events are made by a canary that uses the demo every 15 minutes. The load test ran on a copy of staging. Its first run hit DynamoDB's write limit, because marking an event as done wrote its full text again and each event used 27 write units. Compressing the text brought that down to 16, and [the report](docs/load-test.md#the-first-one-failed) shows how the cause was found.
+The first two are from production, where most events come from the canary that uses the demo every 15 minutes. The rollback and the restore were measured on staging on 24 December 2026, and the load tests on a copy of it.
+
+The first load test hit DynamoDB's write limit, because marking an event as done wrote its full text again and each event used 27 write units. Compressing the text brought that down to 16, and today the text isn't saved at all. [The report](docs/load-test.md#the-first-one-failed) shows how the cause was found.
 
 ## Monitoring
 
@@ -95,9 +96,9 @@ It's tested with 100 questions and 24 attacks, each asked 5 times. 497 of the 50
 
 ## Limits
 
-- Stripe allows [25 requests a second](https://docs.stripe.com/rate-limits) to one endpoint, so with the real Stripe the processor can't apply more than 25 events a second. In a big burst of renewals the queue waits for Stripe long before it waits for AWS.
-- The nightly comparison takes the customers one after the other and has 10 minutes. 38 accounts on staging took 11 seconds, so a thousand customers fit into one run, but many more would need several side by side.
-- A refund starts with a question to the assistant, and an operator approves or rejects it.
+- Stripe allows [25 requests a second](https://docs.stripe.com/rate-limits) to one endpoint, so with the real Stripe the processor can't apply more than 25 events a second.
+- The nightly comparison takes the customers one after the other, and its 10 minutes are enough for more than a thousand.
+- An operator can approve or reject a refund, but not start one.
 - There are no yearly plans, discounts, taxes or other currencies.
 
 ## Repository
