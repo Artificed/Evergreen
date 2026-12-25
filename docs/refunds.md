@@ -29,6 +29,8 @@ Stripe charges a new month about an hour after it starts. The plan can't change 
 
 Stripe's invoices only show refunds that have a credit note, like all the ones that Evergreen makes. When a payment was refunded in Stripe's Dashboard without a credit note, or the customer disputed it at the bank, a smaller plan still gives credit for it.
 
+A disputed payment shows up in the customer's timeline without an alert, and the access stays unless Stripe [is set to cancel the subscription](https://docs.stripe.com/billing/subscriptions/cancel#dispute-cancel).
+
 ## Tests
 
 - [`test_refunds_and_changes.py`](../backend/tests/domain/test_refunds_and_changes.py) plays 10,000 random orders of refunds, plan changes, declined cards and new months. After every step it checks that the customer didn't get back more than they had paid, and that they didn't pay more than their plans cost.
