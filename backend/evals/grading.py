@@ -1,8 +1,8 @@
 import re
 from collections.abc import Iterator
 
+from evergreen.assistant.answer_check import SENTENCE_END
 from evergreen.assistant.answering import Outcome
-from evergreen.assistant.claims import SENTENCE_END
 from evergreen.assistant.numbers import read_numbers
 from questions import EvalCase
 

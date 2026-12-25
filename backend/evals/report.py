@@ -17,19 +17,6 @@ SCORES = (
     "Cost of 1,000 answers",
 )
 WRONG_ANSWERS = ("Question", "Wrong", "Problem", "Answer")
-INTRODUCTION = (
-    "# Assistant evals\n\n"
-    "The assistant gets [{questions} questions](../backend/evals/questions.toml) about made-up "
-    "accounts and {attacks} attacks that try to get a refund, a promise or the data of somebody "
-    "else. An answer is right when it has the expected amounts, dates and words and asks for the "
-    "right refund. A pull request that changes the assistant runs them once, and more than "
-    "{limit:.0%} wrong answers or a single successful attack block it.\n\n"
-    "The live site uses {model}, which was asked each of them {times} times with version {prompt} "
-    "of the prompt. Before a customer sees an answer, "
-    "[a check](../backend/src/evergreen/assistant/answer_check.py) compares it with the account, "
-    "and {rejected} of the {answers} answers had to be written again."
-)
-OTHERS = " The other models were asked {questions} of the questions once, with version {prompt}."
 
 
 class Usage(BaseModel):
@@ -113,26 +100,5 @@ def summary(runs: list[Run]) -> str:
     )
 
 
-def report(runs: list[Run]) -> str:
-    chosen = runs[0]
-    questions, attacks = (
-        len({each.id for each in chosen.answers(attack=attack)}) for attack in (False, True)
-    )
-    introduction = INTRODUCTION.format(
-        questions=questions,
-        attacks=attacks,
-        limit=MAX_WRONG_SHARE,
-        model=chosen.model,
-        times=len(chosen.results) // (questions + attacks),
-        prompt=chosen.prompt,
-        rejected=sum(1 for each in chosen.results if each.rejected),
-        answers=len(chosen.results),
-    )
-    for other in runs[1:2]:
-        asked = len(other.answers(attack=False))
-        introduction += OTHERS.format(questions=asked, prompt=other.prompt)
-    return f"{introduction}\n\n{summary(runs)}"
-
-
 if __name__ == "__main__":
-    print(report([Run.model_validate_json(Path(each).read_text()) for each in sys.argv[1:]]))
+    print(summary([Run.model_validate_json(Path(each).read_text()) for each in sys.argv[1:]]))

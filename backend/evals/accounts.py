@@ -2,8 +2,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from evergreen.domain.access import decide
+from evergreen.domain.accounts import Account
 from evergreen.domain.customers import Customer, State
-from evergreen.domain.facts import Account
 from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plans import PRO, TEAM, Plan
 from evergreen.domain.records import Record, access_record, subscription_record

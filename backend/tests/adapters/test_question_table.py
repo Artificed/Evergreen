@@ -23,8 +23,8 @@ from tables import TABLE, Table, create_table, read_rows
 
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.question_table import MAX_TIMELINE_ENTRIES, QuestionTable
+from evergreen.assistant.facts import describe_entry
 from evergreen.domain.changes import AlreadyDoneError, OldVersionError
-from evergreen.domain.facts import about_entry
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.questions import MAX_QUESTIONS, Question, QuestionState
 from evergreen.domain.records import read_question
@@ -159,7 +159,7 @@ def test_repeated_events_do_not_hide_the_last_change(table: QuestionTable) -> No
 
     assert len(table.newest(CUSTOMER.id, "TIMELINE", 100).items) == MAX_TIMELINE_ENTRIES + 2
     [entry] = account.entries
-    assert about_entry(entry) == "The plan changed from Free to Pro"
+    assert describe_entry(entry) == "The plan changed from Free to Pro"
 
 
 def test_a_refund_is_saved_together_with_the_answer(table: QuestionTable) -> None:

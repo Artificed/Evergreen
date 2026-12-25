@@ -17,8 +17,9 @@ from accounts import (
     plan,
     sent,
 )
+from evergreen.assistant.facts import MAX_LISTED_EVENTS, MAX_LISTED_INVOICES, facts
+from evergreen.domain.accounts import Account
 from evergreen.domain.customers import State
-from evergreen.domain.facts import MAX_LISTED_EVENTS, MAX_LISTED_INVOICES, Account, facts
 from evergreen.domain.invoices import DueInvoice, InvoiceStatus, Line
 from evergreen.domain.plan_changes import ALREADY_REFUNDED
 from evergreen.domain.plans import PRO, TEAM

@@ -4,7 +4,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from accounts import ACCOUNTS, on
-from evergreen.domain.facts import Account
+from evergreen.domain.accounts import Account
 from evergreen.domain.questions import Question
 
 ASKED_AT = on("2027-01-12")

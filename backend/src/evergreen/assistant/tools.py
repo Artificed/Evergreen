@@ -4,9 +4,10 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from evergreen.assistant.facts import ASK_A_PERSON, FIX_CARD, describe_credit, named
 from evergreen.assistant.numbers import amounts_in_question
+from evergreen.domain.accounts import Account
 from evergreen.domain.emails import day, dollars
-from evergreen.domain.facts import ASK_A_PERSON, FIX_CARD, Account, about_the_credit, named
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.plan_changes import TRIAL_DAYS, Choice
 from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, PRO
@@ -93,7 +94,7 @@ def why_no_refund(reason: NoRefund, account: Account, invoice: Invoice) -> str:
             why = f"that was only possible until {day(ends)} and today is {day(account.time)}"
         case _:
             why = f"at most {dollars(account.refundable(invoice))} can be given back"
-            credit = about_the_credit(account, invoice)
+            credit = describe_credit(account, invoice)
     return f"No refund was requested for invoice {number}, because {why}.{credit}"
 
 
@@ -184,7 +185,7 @@ class Toolbox:
             f" If they wrote about cancelling, say that {plan.name} isn't cancelled and which "
             "button does that."
         )
-        credit = about_the_credit(account, invoice) if cents == limit else ""
+        credit = describe_credit(account, invoice) if cents == limit else ""
         return Result(
             f"Tell the customer: A refund of {dollars(cents)} for invoice {number} is requested."
             f"{credit} A person at Evergreen decides about it, and the decision shows up right "

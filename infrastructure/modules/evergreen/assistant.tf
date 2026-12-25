@@ -22,7 +22,7 @@ data "aws_iam_policy_document" "assistant" {
   ]
 
   statement {
-    sid       = "TakeQuestionsFromTheQueue"
+    sid       = "ReceiveQuestions"
     actions   = ["sqs:ChangeMessageVisibility", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage"]
     resources = [module.questions.arn]
   }

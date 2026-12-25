@@ -22,8 +22,8 @@ from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.table_rows import IS_NEW
 from evergreen.assistant.conversation import ModelError, Reply
 from evergreen.assistant.prompt import VERSION
+from evergreen.domain.accounts import Account
 from evergreen.domain.customers import Customer
-from evergreen.domain.facts import Account
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.questions import (
     ATTACK_CHECK_MICRO_DOLLARS,
