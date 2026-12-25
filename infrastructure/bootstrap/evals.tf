@@ -1,6 +1,5 @@
 locals {
   assistant_model_arn = "arn:aws:bedrock:us-east-1::foundation-model/openai.gpt-oss-120b-1:0"
-  has_evals           = contains(var.environments, "preview")
 }
 
 data "aws_iam_policy_document" "evals_trust" {
@@ -36,7 +35,7 @@ data "aws_iam_policy_document" "evals" {
 }
 
 resource "aws_iam_role" "evals" {
-  count = local.has_evals ? 1 : 0
+  count = local.has_previews ? 1 : 0
 
   name               = "evergreen-evals"
   description        = "Used by GitHub Actions to ask the assistant the test questions of a pull request."
@@ -44,7 +43,7 @@ resource "aws_iam_role" "evals" {
 }
 
 resource "aws_iam_role_policy" "evals" {
-  count = local.has_evals ? 1 : 0
+  count = local.has_previews ? 1 : 0
 
   name   = "ask"
   role   = aws_iam_role.evals[0].id
