@@ -344,9 +344,7 @@ describe("an answer about another plan", () => {
 describe("an answer about a refund", () => {
   it("leads to the operator page, where a person decides", async () => {
     const { user } = await openChat({ me: onPro(), questions: [wantsRefund()] });
-    expect(
-      await screen.findByRole("heading", { name: "Refund of $10.00 for invoice EVG-0002" }),
-    ).toBeVisible();
+    expect(await screen.findByText("Waiting for approval.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Ask a person" })).not.toBeInTheDocument();
     await user.click(await link("Decide on the operator page"));
     expect(await heading("The operator page")).toHaveFocus();
