@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from evergreen.domain.invoices import Invoice, InvoiceStatus, Line
+from evergreen.domain.invoices import WITHOUT_A_PLAN, Invoice, InvoiceStatus, Line
 from evergreen.domain.refunds import (
     REFUND_WINDOW,
     NoRefund,
@@ -125,6 +125,17 @@ def test_credit_from_a_month_that_was_paid_with_credit_takes_nothing_more() -> N
     invoices = [smaller_again, next_month, SMALLER_PLAN, TEAM]
 
     assert refundable("in_2", invoices, []) == 2936
+
+
+def test_credit_that_was_used_up_without_a_plan_still_came_from_the_payment() -> None:
+    used_up = invoice(id="in_4", reason=WITHOUT_A_PLAN, total=3064, amount_due=0, amount_paid=0)
+    smaller_again = replace(SMALLER_PLAN, id="in_5", total=-2000)
+
+    assert refundable("in_2", [smaller_again, used_up, SMALLER_PLAN, TEAM], []) == 936
+
+
+def test_a_payment_without_a_plan_can_go_back_too() -> None:
+    assert refundable("in_1", [invoice(reason=WITHOUT_A_PLAN)], []) == 1000
 
 
 def test_credit_counts_against_the_newest_payment_and_not_against_older_months() -> None:

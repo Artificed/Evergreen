@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useFailPayment } from "@/api/queries";
 import ActionButton from "@/ui/action-button.vue";
 import ErrorText from "@/ui/error-text.vue";
@@ -6,11 +7,12 @@ import ErrorText from "@/ui/error-text.vue";
 const { disabled } = defineProps<{ disabled: boolean }>();
 
 const fail = useFailPayment();
+const isBusy = computed(() => fail.isPending || fail.isSuccess);
 </script>
 
 <template>
   <ActionButton
-    :busy="fail.isPending"
+    :busy="isBusy"
     :disabled="disabled"
     look="plain"
     waiting="Changing the card…"

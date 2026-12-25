@@ -6,10 +6,24 @@ import { monthlyPrice, nameWithSeats, planOf } from "@/plans/plans";
 type Words = Pick<Summary, "text" | "title">;
 type Description = Pick<Summary, "tone"> & { customer: Words; operator: Words };
 
+function describeNextPayment(me: Me, credit: string): string {
+  if (!me.next_payment_at) {
+    return "";
+  }
+  const day = formatLongDay(me.next_payment_at);
+  if (me.credit <= 0) {
+    return ` The next payment is on ${day}.`;
+  }
+  return me.next_payment_amount
+    ? ` ${credit} lowers the next payment on ${day} to ${formatMoney(me.next_payment_amount)}.`
+    : ` ${credit} covers the next payment on ${day}.`;
+}
+
 function describeState(me: Me): Description {
   const state = stateOf(me);
   const plan = planOf(me.plan);
   const price = formatMoney(monthlyPrice(plan, me.seats));
+  const credit = `credit of ${formatMoney(me.credit)}`;
   switch (state.kind) {
     case "new":
       return {
@@ -35,18 +49,20 @@ function describeState(me: Me): Description {
           text: "This customer is still on the Free plan.",
         },
       };
-    case "ended":
+    case "ended": {
+      const left = me.credit > 0 ? ` A ${credit} is left for the next plan.` : "";
       return {
         tone: "quiet",
         customer: {
           title: "Your plan has ended",
-          text: "You're on Free now, and you keep every project.",
+          text: `You're on Free now, and you keep every project.${left}`,
         },
         operator: {
           title: "The plan has ended",
-          text: "This customer is on the Free plan now and keeps every project.",
+          text: `This customer is on the Free plan now and keeps every project.${left}`,
         },
       };
+    }
     case "read_only": {
       const text = `The payment is more than 7 days late. ${plan.name} comes back as soon as it's paid.`;
       return {
@@ -100,13 +116,16 @@ function describeState(me: Me): Description {
     }
     case "active": {
       const name = nameWithSeats(me.plan, me.seats);
-      const next = me.next_payment_at
-        ? ` The next payment is on ${formatLongDay(me.next_payment_at)}.`
-        : "";
       return {
         tone: "good",
-        customer: { title: `You're on ${name}`, text: `It costs ${price} a month.${next}` },
-        operator: { title: `On ${name}`, text: `This customer pays ${price} a month.${next}` },
+        customer: {
+          title: `You're on ${name}`,
+          text: `It costs ${price} a month.${describeNextPayment(me, `Your ${credit}`)}`,
+        },
+        operator: {
+          title: `On ${name}`,
+          text: `This customer pays ${price} a month.${describeNextPayment(me, `The ${credit}`)}`,
+        },
       };
     }
   }

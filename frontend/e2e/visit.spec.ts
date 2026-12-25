@@ -88,7 +88,7 @@ test("changes the plan for the price that was shown", async ({ api, page }) => {
   Object.assign(api, {
     me: onPro({ plan: "team", seats: 10, version: 13 }),
     entries: [upgradeEntry, ...paidEntries],
-    invoices: [makeInvoice({ id: "in_4", total: 5323, amount_paid: 5323 })],
+    invoices: [makeInvoice({ id: "in_4", total: 5323, amount_due: 5323, amount_paid: 5323 })],
   });
   await expect(mainHeading(page)).toHaveText("You're on Team with 10 seats");
   await expect(page.getByRole("heading", { name: "Pro changed to Team for $53.23" })).toBeVisible();

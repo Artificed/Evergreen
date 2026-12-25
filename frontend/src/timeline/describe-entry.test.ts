@@ -41,6 +41,9 @@ const unpaid = makeState(
 const paid = (cents: number) => ({ invoices: [makeInvoice({ amount_paid: cents, total: cents })] });
 const open = { invoices: [makeInvoice({ status: "open", amount_paid: 0 })] };
 const refunded = { invoices: [makeInvoice({ refunded: 400 })] };
+const credited = (total: number, reason = "subscription_cycle") => ({
+  invoices: [makeInvoice({ amount_due: 0, amount_paid: 0, reason, total })],
+});
 
 describe("what an event means", () => {
   it.each([
@@ -74,9 +77,41 @@ describe("what an event means", () => {
     ["a renewal", pro, pro, paid(1000), "$10.00 was paid for Pro", "Paid $10.00"],
     ["a bigger plan", pro, team, paid(2323), "Pro changed to Team for $23.23", "Changed to Team"],
     ["a smaller plan", team, pro, {}, "Team changed to Pro", "Changed to Pro"],
+    [
+      "a credit for the unused days",
+      team,
+      pro,
+      credited(-1992),
+      "Team changed to Pro and left a credit of $19.92",
+      "Changed to Pro",
+    ],
+    [
+      "a month that the credit paid",
+      pro,
+      pro,
+      credited(1000),
+      "The credit paid $10.00 for Pro",
+      "Paid by credit",
+    ],
+    [
+      "a credit that was used up for a failing payment",
+      pro,
+      pro,
+      credited(1992, "manual"),
+      "The credit of $19.92 was used up",
+      "Credit used up",
+    ],
     ["more seats", team, biggerTeam, paid(3000), "Team went from 5 to 10 seats", "10 seats"],
+    [
+      "fewer seats",
+      biggerTeam,
+      team,
+      credited(-3000),
+      "Team went from 10 to 5 seats and left a credit of $30.00",
+      "5 seats",
+    ],
     ["a cancellation", pro, ending, {}, "Pro was set to end on 29 January", "Cancelled"],
-    ["a change of mind", ending, pro, {}, "The cancellation was undone", "Kept"],
+    ["a change of mind", ending, pro, {}, "The cancellation was undone", "Cancellation undone"],
     ["the end", ending, ended, {}, "Pro ended", "Pro ended"],
     ["a failed payment", pro, late, open, "The payment of $10.00 failed", "Not paid"],
     [
@@ -186,7 +221,20 @@ describe("what changed", () => {
     ["more seats", team, biggerTeam],
     ["a late payment", late, pro],
   ])("knows how long %s is paid", (_, before, after) => {
-    expect(changesOf("invoice.paid", before, after, paid(1000))).toContain("Paid until 29 January");
+    for (const invoices of [paid(1000), credited(1000)]) {
+      expect(changesOf("invoice.paid", before, after, invoices)).toContain("Paid until 29 January");
+    }
+  });
+
+  it("names the end of a trial that isn't paid yet", () => {
+    expect(changesOf("customer.subscription.updated", trial, pro)).toEqual(["Trial over"]);
+    expect(changesOf("invoice.paid", trial, pro, paid(1000))).toEqual(["Paid until 29 January"]);
+  });
+
+  it("knows how much credit was used up", () => {
+    expect(changesOf("invoice.paid", pro, pro, credited(1992, "manual"))).toEqual([
+      "Credit from $19.92 to $0.00",
+    ]);
   });
 
   it("lists nothing for a refund or a declined card", () => {

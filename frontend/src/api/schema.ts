@@ -260,6 +260,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/demo/questions/{question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a question without an operator */
+        post: operations["answer_own_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo/refunds/{invoice_id}/decision": {
         parameters: {
             query?: never;
@@ -1120,6 +1137,11 @@ export interface components {
         Me: {
             banner: components["schemas"]["Banner"] | null;
             /**
+             * Credit
+             * @description What lowers the next payments, in cents. It's below zero when an amount was too small to be charged alone and comes on top of the next payment
+             */
+            credit: number;
+            /**
              * Ends At
              * @description When a cancelled subscription ends
              */
@@ -1140,6 +1162,11 @@ export interface components {
              * @description Where the test clock moves to right now
              */
             moving_to: string | null;
+            /**
+             * Next Payment Amount
+             * @description What the card is charged then, after the credit, in cents
+             */
+            next_payment_amount: number | null;
             /** Next Payment At */
             next_payment_at: string | null;
             /**
@@ -2120,6 +2147,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FailPaymentResult"];
+                };
+            };
+            /** @description What went wrong, in the format of RFC 9457 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answer_own_question: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A random value. The same key gets the same answer again for 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantQuestion"];
                 };
             };
             /** @description What went wrong, in the format of RFC 9457 */

@@ -76,7 +76,8 @@ def refundable(invoice_id: str, newest_first: Iterable[Invoice], refunds: Sequen
         worth = invoice.total - invoice.amount_due + invoice.amount_paid
         if invoice.id == invoice_id:
             return max(min(invoice.amount_paid, worth - became_credit) - returned, 0)
-        became_credit = max(became_credit - worth + returned, 0)
+        if invoice.is_for_a_plan:
+            became_credit = max(became_credit - worth + returned, 0)
     return 0
 
 

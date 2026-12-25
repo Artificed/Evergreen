@@ -13,6 +13,7 @@ from evergreen.domain.time_travel import DemoClock
 
 FAILING_CARD = "pm_card_chargeCustomerFail"
 LAST_DIGITS = "0341"
+CREDIT_USED_UP = "Credit used up for the failing payment"
 
 
 def clock_name(environment: str, customer_id: str = "") -> str:
@@ -102,16 +103,23 @@ class StripeCards:
         self._client = client
 
     @without_details()
-    def use_failing_card(self, customer: Customer) -> str:
+    def use_failing_card(self, customer: Customer) -> tuple[str, int]:
         client = self._client()
         card = failing_card(client, customer)
-        client.v1.customers.update(
+        updated = client.v1.customers.update(
             customer.stripe_id, {"invoice_settings": {"default_payment_method": card}}
         )
         for subscription in subscriptions_of(client, customer):
             if subscription.default_payment_method and subscription.status not in ENDED:
                 client.v1.subscriptions.update(subscription.id, {"default_payment_method": ""})
-        return card
+        return card, -(updated.balance or 0)
+
+    @without_details()
+    def use_up(self, customer: Customer, credit: int) -> None:
+        invoices = self._client().v1.invoices
+        draft = invoices.create({"customer": customer.stripe_id, "auto_advance": False})
+        invoices.add_lines(draft.id, {"lines": [{"amount": credit, "description": CREDIT_USED_UP}]})
+        invoices.finalize_invoice(draft.id)
 
 
 class Subscribers:

@@ -9,7 +9,7 @@ from evergreen.domain.access import Access, Banner, grace_ends
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.emails import day, dollars
 from evergreen.domain.invoices import PLAN_CHANGE, DueInvoice, Invoice, InvoiceStatus, charged
-from evergreen.domain.plan_changes import ALREADY_REFUNDED, Choice
+from evergreen.domain.plan_changes import ALREADY_REFUNDED, Choice, next_payment
 from evergreen.domain.plans import FREE, PLANS, Plan
 from evergreen.domain.records import Record, to_moment
 from evergreen.domain.refunds import (
@@ -127,7 +127,7 @@ def about_payment_after_due(subscription: Subscription, due: DueInvoice) -> Iter
 def about_next_payment(account: Account, subscription: Subscription) -> Iterator[str]:
     monthly = Choice(subscription.plan, subscription.seats).monthly_cents
     ends, credit = day(subscription.period_end), account.credit
-    due, left = charged(monthly - credit), max(credit - monthly, 0)
+    due, left = next_payment(subscription, credit), max(credit - monthly, 0)
     trial = subscription.status is Status.TRIALING
     if trial:
         yield f"It's in the free trial until {ends}, so nothing was paid for it yet."

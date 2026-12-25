@@ -41,7 +41,8 @@ def change_rows(change: AnyChange) -> Iterator[NewRow]:
     customer, after, event_id = change.customer, change.after, change.event.id
     moment, record = sortable(change.saved_at), change_record(change)
     saved = {"version": change.version, "saved_at": moment, "event_id": event_id}
-    subscription = {**saved, **facts_record(after), "invoices": change.fingerprints}
+    known = {"credit": change.credit, "invoices": change.fingerprints}
+    subscription = {**saved, **facts_record(after), **known}
     if customer.version:
         as_read = ("version = :read", {":read": customer.version})
         yield customer_row(customer, SUBSCRIPTION, subscription, *as_read)

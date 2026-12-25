@@ -7,6 +7,7 @@ from evergreen.domain.emails import Email
 from evergreen.domain.experiments import Part
 from evergreen.domain.invoices import Invoice
 from evergreen.domain.records import Record, fingerprint, invoice_record, state_record
+from evergreen.domain.refunds import credit_left
 
 
 class AlreadyDoneError(Exception):
@@ -78,6 +79,12 @@ class Change[Event: StoredEvent | OwnEvent | Correction]:
     @property
     def changed(self) -> list[str]:
         return changed_fields(state_record(self.customer.state), state_record(self.after))
+
+    @property
+    def credit(self) -> int:
+        if isinstance(self.event, OwnEvent):
+            return self.customer.credit
+        return credit_left(self.latest_invoices)
 
     @property
     def fingerprints(self) -> dict[str, str]:

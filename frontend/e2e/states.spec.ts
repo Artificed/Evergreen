@@ -18,6 +18,8 @@ import {
 } from "../src/testing/fixtures";
 import { makeHealth, TROUBLED } from "../src/testing/health";
 import {
+  creditInvoices,
+  downgradeEntry,
   lateEmails,
   lateEntries,
   lateInvoices,
@@ -29,6 +31,7 @@ import {
   readOnlyEntries,
   trialEntries,
   trialInvoices,
+  upgradeEntry,
 } from "../src/testing/story";
 import {
   chatButton,
@@ -48,6 +51,11 @@ const STATES = {
   "a trial": { me: onTrial(), entries: trialEntries, invoices: trialInvoices },
   "a paid plan": PAID,
   "a plan with seats": { me: onPro({ plan: "team", seats: 10 }), entries: paidEntries },
+  "a credit that pays the next month": {
+    me: onPro({ credit: 4992, next_payment_amount: 0 }),
+    entries: [downgradeEntry, upgradeEntry, ...paidEntries],
+    invoices: creditInvoices,
+  },
   "a cancelled plan": { me: onPro({ ends_at: RENEWS, next_payment_at: null }) },
   "a payment that will fail": { me: onPro({ next_payment_fails: true }), entries: paidEntries },
   "a clock that moves": { me: onPro({ moving_to: RENEWS }), entries: paidEntries },

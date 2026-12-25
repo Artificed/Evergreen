@@ -188,6 +188,18 @@ describe("the account", () => {
     expect(screen.getByRole("cell", { name: "Partly refunded" })).toBeVisible();
   });
 
+  it("says how to get a payment back for 14 days", async () => {
+    const paid = makeInvoice({ paid_at: TODAY });
+    const { look } = openPage("/account", { me: onPro(), invoices: [paid] });
+    const hint = "The assistant can ask for a refund up to 14 days after a payment.";
+    expect(await screen.findByText(hint)).toBeVisible();
+    await look({ me: onPro({ now: "2027-01-05T13:50:20Z", version: 7 }) });
+    await waitFor(() => expect(screen.queryByText(hint)).not.toBeInTheDocument());
+    await look({ me: onPro({ version: 8 }), invoices: [{ ...paid, refunded: 1000 }] });
+    expect(await screen.findByRole("cell", { name: "Refunded" })).toBeVisible();
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
   it("says that nobody charges the unpaid invoice of a plan that has ended", async () => {
     openPage("/account", {
       me: makeMe({ status: "canceled", version: 20 }),
@@ -371,7 +383,7 @@ describe("the time machine", () => {
     const answer = api.hold("POST /v1/demo/time");
     api.me = onTrial({ moving_to: RENEWS });
     await user.click(jump);
-    expect(await screen.findByText("Moving the clock…")).toBeVisible();
+    expect(await screen.findByText("Skipping ahead…")).toBeVisible();
     answer();
     expect(await screen.findByText("Moving to Friday, 29 January")).toBeVisible();
     expect(requests(api)).toEqual([{ request: "POST /v1/demo/time", body: { skip } }]);
@@ -418,6 +430,27 @@ describe("the time machine", () => {
     await waitFor(() =>
       expect(goTo).toHaveBeenCalledWith("https://billing.stripe.com/p/session/test"),
     );
+  });
+
+  it("uses up a credit that would pay the next payment", async () => {
+    const { user, api, look } = openPage("/account", {
+      me: onPro({ credit: 4992, next_payment_amount: 0 }),
+    });
+    api.give("POST /v1/demo/fail-payment", { next_payment_fails: false });
+    const hint = "Making the next payment fail also uses up your credit of $49.92.";
+    expect(await screen.findByText(hint)).toBeVisible();
+    await user.click(await button("Make the next payment fail"));
+    await waitFor(() => expect(requests(api)).toHaveLength(1));
+    expect(await button("Changing the card…")).toHaveAttribute("aria-disabled", "true");
+    await look({ me: onPro({ next_payment_fails: true, version: 7 }) });
+    expect(await screen.findByText(/^Your card will be declined next time/)).toBeVisible();
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
+  it("only talks about a credit that pays the whole next payment", async () => {
+    openPage("/account", { me: onPro({ credit: 500, next_payment_amount: 500 }) });
+    expect(await button("Make the next payment fail")).toBeVisible();
+    expect(screen.queryByText(/uses up your credit/)).not.toBeInTheDocument();
   });
 
   it("says when the clock can't be moved", async () => {

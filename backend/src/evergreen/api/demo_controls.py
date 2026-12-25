@@ -7,7 +7,7 @@ from evergreen.adapters.stripe_demo import StripeCards, StripeClocks
 from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
 from evergreen.clock import Clock
 from evergreen.domain.customers import ClockMove, Customer, FailingCard
-from evergreen.domain.plan_changes import check_paid, check_renews
+from evergreen.domain.plan_changes import check_paid, check_renews, next_payment
 from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.domain.time_travel import MOVE_LASTS, Skip, after_the_next_payment, days_later
 
@@ -38,7 +38,9 @@ class DemoControls:
         with self.changes.one_at_a_time(customer, now):
             self._clock_of(customer)
             live = check_renews(self.billing.live(customer, now))
-            card = self.cards.use_failing_card(customer)
+            card, credit = self.cards.use_failing_card(customer)
+            if not next_payment(live.subscription, credit):
+                self.cards.use_up(customer, credit)
             failing = FailingCard(card, live.subscription.id, since=now)
             self.store.save_failing_card(customer, failing)
 

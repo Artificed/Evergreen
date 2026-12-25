@@ -1,22 +1,29 @@
 <script setup lang="ts">
 import { ref, useId } from "vue";
-import { useAnswerQuestion } from "@/operator/queries";
+import { useAnswerOwnQuestion, useAnswerQuestion } from "@/operator/queries";
 import ActionButton from "@/ui/action-button.vue";
 import ErrorText from "@/ui/error-text.vue";
 
-const { customerId, questionId } = defineProps<{ customerId: string; questionId: string }>();
+const { customerId, onlyMe, questionId } = defineProps<{
+  customerId: string;
+  onlyMe: boolean;
+  questionId: string;
+}>();
 const emit = defineEmits<{ done: [text: string] }>();
 
 const MAX_LENGTH = 2_000;
 
 const id = useId();
 const text = ref("");
-const answer = useAnswerQuestion();
+const answer = onlyMe ? useAnswerOwnQuestion() : useAnswerQuestion();
+const news = onlyMe
+  ? "Your answer is on your account page now."
+  : "The customer can see your answer now.";
 
 function send() {
   const wanted = { customer_id: customerId, question_id: questionId, text: text.value.trim() };
   if (wanted.text) {
-    answer.start(wanted, () => emit("done", "The customer can see your answer now."));
+    answer.start(wanted, () => emit("done", news));
   }
 }
 </script>

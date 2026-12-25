@@ -10,6 +10,7 @@ const DAY_MS = 86_400_000;
 const DEMO_MS = DAY_MS;
 const DAYS_BEFORE = 45;
 const DAYS_AFTER = 80;
+const GRACE_MS = 7 * DAY_MS;
 
 export type Level = PlanName | "read_only";
 export type Access = { level: Level; note: string | null; late: boolean };
@@ -61,15 +62,24 @@ function accessAfter({ subscription, access }: Schema<"CustomerState">, now: num
   });
 }
 
+function daysOfAFailedPayment({ next_payment_at, next_payment_fails, read_only_at }: Me) {
+  if (read_only_at) {
+    return { late: 0, readOnly: Date.parse(read_only_at) };
+  }
+  const late = next_payment_fails && next_payment_at ? Date.parse(next_payment_at) : Infinity;
+  return { late, readOnly: late + GRACE_MS };
+}
+
 function accessFrom(me: Me, now: number): Access {
+  const { late, readOnly } = daysOfAFailedPayment(me);
   if (me.plan === "free" || isPast(me.ends_at, now)) {
     return FREE;
   }
-  if (me.read_only || isPast(me.read_only_at, now)) {
+  if (me.read_only || now >= readOnly) {
     return READ_ONLY;
   }
   return accessTo(me.plan, {
-    late: me.read_only_at !== null,
+    late: now >= late,
     seats: me.seats,
     trial: me.trial_ends_at !== null && !isPast(me.trial_ends_at, now),
   });

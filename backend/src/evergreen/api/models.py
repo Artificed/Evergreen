@@ -12,7 +12,7 @@ from evergreen.domain.emails import EmailKind
 from evergreen.domain.experiments import Experiment, ExperimentKind
 from evergreen.domain.invoices import InvoiceStatus
 from evergreen.domain.late_payments import Step
-from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview
+from evergreen.domain.plan_changes import CheckoutPage, Choice, Preview, next_payment
 from evergreen.domain.plans import FREE, MAX_SEATS, PLANS, Feature
 from evergreen.domain.questions import (
     MAX_NOTE_LENGTH,
@@ -109,7 +109,14 @@ class Me(Answer):
     read_only: bool
     banner: Banner | None
     status: Status | None
+    credit: int = Field(
+        description="What lowers the next payments, in cents. It's below zero when an amount was "
+        "too small to be charged alone and comes on top of the next payment"
+    )
     next_payment_at: datetime | None
+    next_payment_amount: int | None = Field(
+        description="What the card is charged then, after the credit, in cents"
+    )
     period_ends_at: datetime | None = Field(description="When the running month or trial ends")
     trial_ends_at: datetime | None
     ends_at: datetime | None = Field(description="When a cancelled subscription ends")
@@ -130,6 +137,7 @@ class Me(Answer):
         is_late = paid and paid.status is Status.PAST_DUE
         late = access.banner is Banner.PAYMENT_FAILED
         last = customer.shown_experiment(now)
+        payment_at = paid.next_payment_at if paid and not is_late else None
         return cls.model_validate(
             {
                 "id": customer.id,
@@ -140,7 +148,11 @@ class Me(Answer):
                 "read_only": access.read_only,
                 "banner": access.banner,
                 "status": customer.state.subscription and customer.state.subscription.status,
-                "next_payment_at": paid.next_payment_at if paid and not is_late else None,
+                "credit": customer.credit,
+                "next_payment_at": payment_at,
+                "next_payment_amount": next_payment(paid, customer.credit)
+                if paid and payment_at
+                else None,
                 "period_ends_at": paid and paid.period_end,
                 "trial_ends_at": paid.trial_end
                 if paid and paid.status is Status.TRIALING

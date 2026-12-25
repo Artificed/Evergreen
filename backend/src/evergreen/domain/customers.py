@@ -4,6 +4,7 @@ from datetime import datetime
 from evergreen.domain.access import FREE_ACCESS, PAID_STATUSES, Access, current, decide
 from evergreen.domain.experiments import Experiment
 from evergreen.domain.invoices import Invoice
+from evergreen.domain.plan_changes import next_payment
 from evergreen.domain.plans import Feature
 from evergreen.domain.subscriptions import Subscription
 from evergreen.domain.time_travel import MOVE_LASTS
@@ -58,6 +59,7 @@ class Customer:
     expires_at: datetime | None = None
     version: int = 0
     state: State = State()
+    credit: int = 0
     invoice_fingerprints: dict[str, str] = field(default_factory=dict)
     failing_card: FailingCard | None = None
     move: ClockMove | None = None
@@ -68,7 +70,8 @@ class Customer:
         card, subscription = self.failing_card, self.state.subscription
         if card is None or subscription is None or subscription.status not in PAID_STATUSES:
             return False
-        return card.subscription_id == subscription.id
+        is_charged = next_payment(subscription, self.credit) > 0
+        return is_charged and card.subscription_id == subscription.id
 
     def moving_to(self, now: datetime) -> datetime | None:
         if self.move is None or now >= self.move.given_up_at:

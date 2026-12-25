@@ -54,6 +54,21 @@ describe("the access on each day", () => {
     ]);
   });
 
+  it("plans the seven days after a payment that will fail", () => {
+    const failing = { next_payment_fails: true };
+    expect(stretchesOf(onTrial(failing), trialEntries)).toEqual([
+      "11-07 free",
+      "12-22 pro Free trial",
+      "12-29 pro Payment late late",
+      "01-05 read_only Read only late",
+    ]);
+    expect(stretchesOf(onPro({ ...failing, now: TRIAL_ENDS }), paidEntries).slice(2)).toEqual([
+      "12-29 pro $10.00 a month",
+      "01-29 pro Payment late late",
+      "02-05 read_only Read only late",
+    ]);
+  });
+
   it("becomes read only after seven days without an event", () => {
     const me = isReadOnly({ now: "2027-02-10T10:00:00Z" });
     expect(stretchesOf(me, lateEntries).slice(3)).toEqual([

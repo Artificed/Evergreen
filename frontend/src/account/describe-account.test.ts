@@ -85,6 +85,30 @@ describe("the sentence about the account", () => {
     );
   });
 
+  it.each([
+    ["covers", 4992, 0, "Your credit of $49.92 covers the next payment on Friday, 29 January."],
+    [
+      "lowers",
+      500,
+      500,
+      "Your credit of $5.00 lowers the next payment on Friday, 29 January to $5.00.",
+    ],
+  ])("says when a credit %s the next payment", (_, credit, amount, text) => {
+    const me = onPro({ credit, next_payment_amount: amount });
+    expect(describeAccount(me).text).toBe(`It costs $10.00 a month. ${text}`);
+    expect(describeCustomer(me).text).toBe(
+      `This customer pays $10.00 a month. ${text.replace("Your", "The")}`,
+    );
+  });
+
+  it("says what is left of the credit after the end", () => {
+    const me = makeMe({ status: "canceled", credit: 3992 });
+    const left = / A credit of \$39\.92 is left for the next plan\.$/;
+    expect(describeAccount(me).text).toMatch(left);
+    expect(describeCustomer(me).text).toMatch(left);
+    expect(describeAccount(makeMe({ status: "canceled" })).text).not.toContain("credit");
+  });
+
   it("says that a month that started is billed after a cancellation too", () => {
     const me = onPro({ ends_at: RENEWS, next_payment_at: TODAY });
     expect(describeAccount(me).text).toMatch(/ This month is still billed\.$/);

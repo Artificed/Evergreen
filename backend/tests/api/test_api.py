@@ -59,7 +59,7 @@ def test_an_id_only_has_the_letters_of_an_id(shop: Shop, wrong: str) -> None:
         if f"{{{name}}}" in operation.route
     }
 
-    assert len(tried) == 4
+    assert len(tried) == 5
     for (_, name), answer in tried.items():
         assert refused(answer) == (422, "invalid-request")
         assert [error["field"] for error in answer.body["errors"]] == [f"path.{name}"]
