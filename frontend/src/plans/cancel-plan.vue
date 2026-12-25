@@ -41,7 +41,7 @@ const confirm = () =>
       >
         <AlertDialogTitle class="text-section">Cancel {{ name }}?</AlertDialogTitle>
         <AlertDialogDescription class="mt-3">
-          You keep everything in {{ name }} until {{ ends }} and move to Free after it.
+          You keep everything in {{ name }} until {{ ends }} and move to Free after that.
           <template v-if="isDue">This month is still billed.</template>
         </AlertDialogDescription>
         <div class="mt-6 flex flex-wrap gap-3">

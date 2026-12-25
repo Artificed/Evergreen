@@ -76,11 +76,11 @@ function describeState(me: Me): Description {
         tone: "quiet",
         customer: {
           title: `Your ${ends}`,
-          text: `You keep everything until then and move to Free after it.${due}`,
+          text: `You keep everything until then and move to Free after that.${due}`,
         },
         operator: {
           title: `The ${ends}`,
-          text: `This customer keeps everything until then and moves to Free after it.${due}`,
+          text: `This customer keeps everything until then and moves to Free after that.${due}`,
         },
       };
     }
