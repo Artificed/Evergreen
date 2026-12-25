@@ -6,7 +6,7 @@ import { type Days, describeDay, describeStretch, nameOf } from "@/chart/days";
 import { HEIGHT, LEVELS, layOutChart, scaleFor, scaleToFit, topOf } from "@/chart/lay-out";
 import { widthOf } from "@/chart/text-width";
 import { useDrag } from "@/chart/use-drag";
-import { useRoom } from "@/chart/use-room";
+import { useElementWidth } from "@/chart/use-element-width";
 import { useShownDay } from "@/chart/use-shown-day";
 
 type Props = {
@@ -30,14 +30,14 @@ const {
 } = defineProps<Props>();
 
 const scroller = useTemplateRef<HTMLElement>("scroller");
-const room = useRoom(scroller);
+const width = useElementWidth(scroller);
 const shown = useShownDay(() => ({ begins: begins ?? days.today, movingTo, today: days.today }));
 const drag = useDrag(scroller);
 const pointer = ref<number | null>(null);
 
-const scale = computed(() => (fit ? scaleToFit(room.value, days) : scaleFor(room.value)));
+const scale = computed(() => (fit ? scaleToFit(width.value, days) : scaleFor(width.value)));
 const chart = computed(() =>
-  layOutChart(days, { ...scale.value, day: shown.value, room: room.value, widthOf }),
+  layOutChart(days, { ...scale.value, day: shown.value, room: width.value, widthOf }),
 );
 
 const pointedDay = computed(() => {
@@ -55,7 +55,7 @@ function point({ clientX, currentTarget, pointerType }: PointerEvent) {
 }
 
 watch(
-  [() => chart.value.left, room],
+  [() => chart.value.left, width],
   ([left]) => {
     if (scroller.value) {
       scroller.value.scrollLeft = left;

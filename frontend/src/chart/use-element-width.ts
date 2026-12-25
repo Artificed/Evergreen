@@ -1,9 +1,9 @@
 import { onMounted, onUnmounted, ref } from "vue";
 
-export function useRoom(element: Readonly<{ value: HTMLElement | null }>) {
-  const room = ref(0);
+export function useElementWidth(element: Readonly<{ value: HTMLElement | null }>) {
+  const width = ref(0);
   const measure = () => {
-    room.value = element.value?.clientWidth ?? 0;
+    width.value = element.value?.clientWidth ?? 0;
   };
   const resized = new ResizeObserver(measure);
   onMounted(() => {
@@ -13,5 +13,5 @@ export function useRoom(element: Readonly<{ value: HTMLElement | null }>) {
     }
   });
   onUnmounted(() => resized.disconnect());
-  return room;
+  return width;
 }
