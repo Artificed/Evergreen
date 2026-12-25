@@ -5,6 +5,7 @@ import { forPerson, makeRequest, onPro, TRIAL_ENDS, wantsRefund } from "@/testin
 import { openPage } from "@/testing/open-page";
 
 const OWN = "POST /v1/demo/refunds/in_2/decision";
+const ANSWER_OWN = "POST /v1/demo/questions/question-1/answer";
 const DECIDE = "POST /v1/admin/customers/cus-1/refunds/in_2/decision";
 const ANSWER = "POST /v1/admin/customers/cus-1/questions/question-1/answer";
 
@@ -114,11 +115,19 @@ describe("requests on the operator page", () => {
     expect(screen.getAllByText("The assistant answered:")).toHaveLength(1);
   });
 
-  it("don't let visitors answer a question", async () => {
-    openPage("/operator", { me: onPro(), requests: [makeRequest(forPerson(), { facts: null })] });
-    expect(await screen.findByText(/^Only an operator can answer it/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Send the answer" })).not.toBeInTheDocument();
+  it("let visitors answer a question of their own account", async () => {
+    const requests = [makeRequest(forPerson(), { facts: null })];
+    const { api, user } = openPage("/operator", { me: onPro(), requests });
+    api.give(ANSWER_OWN, forPerson(), { requests: [] });
+    const send = await button("Send the answer");
     expect(screen.queryByText("What the assistant knew about the account")).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Your answer" }), "Yes, it's sent.");
+    await user.click(send);
+    expect(await screen.findByText("Your answer is on your account page now.")).toBeVisible();
+    expect(await requestList()).toHaveFocus();
+    expect(sentTo(api, ANSWER_OWN)).toEqual([
+      { request: ANSWER_OWN, body: { text: "Yes, it's sent." } },
+    ]);
   });
 
   it("come in pages", async () => {

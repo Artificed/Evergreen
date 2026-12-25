@@ -141,6 +141,18 @@ export const useAnswerQuestion = () =>
     REQUESTS,
   );
 
+export const useAnswerOwnQuestion = () =>
+  useAction<PersonAnswer, Schema<"AssistantQuestion">>(
+    ({ input: { question_id, text }, key }) =>
+      read(
+        api.POST("/v1/demo/questions/{question_id}/answer", {
+          params: { path: { question_id }, ...repeatable(key).params },
+          body: { text },
+        }),
+      ),
+    REQUESTS,
+  );
+
 export const useLogin = () => useAction<void, Schema<"NextPage">>(startLogin);
 
 export const finishedLoginQuery = (cameBack: Schema<"LoginCode">) =>

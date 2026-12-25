@@ -50,12 +50,10 @@ const refund = computed(() => question.value.refund);
         class="mt-4"
         @done="emit('done', $event)"
       />
-      <p v-else-if="onlyMe" class="mt-4 max-w-[38em]">
-        Only an operator can answer it, and the answer shows up on your account page.
-      </p>
       <SendAnswer
         v-else
         :customer-id="request.customer_id"
+        :only-me="onlyMe"
         :question-id="question.id"
         class="mt-4"
         @done="emit('done', $event)"
