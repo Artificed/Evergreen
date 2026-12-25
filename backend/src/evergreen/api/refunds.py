@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-from evergreen.adapters.change_table import ChangeTable
+from evergreen.adapters.plan_change_table import PlanChangeTable
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
 from evergreen.clock import Clock
@@ -25,7 +25,7 @@ def waiting(refunds: Iterable[Refund], invoice_id: str) -> Refund:
 class Refunds:
     store: QuestionTable
     billing: StripeSubscriptions
-    changes: ChangeTable
+    changes: PlanChangeTable
     clock: Clock
 
     def decide(

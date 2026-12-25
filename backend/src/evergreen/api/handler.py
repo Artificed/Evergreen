@@ -9,13 +9,13 @@ from mangum import Mangum
 from mangum.types import LambdaContext, LambdaEvent
 
 from evergreen.adapters.aws import FAIL_FAST, read_secret
-from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.cognito_users import CognitoUsers
 from evergreen.adapters.demo_table import DemoLimits, DemoTable
 from evergreen.adapters.health_table import HealthTable
 from evergreen.adapters.lists import Lists
 from evergreen.adapters.login_page import LoginPage
 from evergreen.adapters.model_budget import ModelBudget
+from evergreen.adapters.plan_change_table import PlanChangeTable
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.sqs import DeadLetterQueue, QuestionQueue, SqsEventQueue
 from evergreen.adapters.step_functions import LatePayments
@@ -55,7 +55,7 @@ def connect_services() -> Services:
     sqs = boto3.client("sqs", config=FAIL_FAST)
     table = os.environ["TABLE_NAME"]
     store, demo = QuestionTable(dynamodb, table), DemoTable(dynamodb, table)
-    billing, changes = StripeSubscriptions(stripe_client), ChangeTable(dynamodb, table)
+    billing, changes = StripeSubscriptions(stripe_client), PlanChangeTable(dynamodb, table)
     customers = StripeDemoCustomers(stripe_client, os.environ["ENVIRONMENT"])
     users = CognitoUsers(
         boto3.client("cognito-idp", config=FAIL_FAST),

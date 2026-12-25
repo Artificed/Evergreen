@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 LOCK_LASTS = timedelta(minutes=1)
 
 
-class ChangeTable:
+class PlanChangeTable:
     def __init__(self, client: DynamoDBClient, table: str) -> None:
         self._client = client
         self._table = table

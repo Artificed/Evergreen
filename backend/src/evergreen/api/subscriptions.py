@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from uuid import uuid4
 
-from evergreen.adapters.change_table import ChangeTable
+from evergreen.adapters.plan_change_table import PlanChangeTable
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.stripe_subscriptions import StripePages, StripeSubscriptions
 from evergreen.clock import Clock
@@ -28,7 +28,7 @@ from evergreen.domain.subscriptions import Subscription
 class Subscriptions:
     pages: StripePages
     billing: StripeSubscriptions
-    changes: ChangeTable
+    changes: PlanChangeTable
     store: QuestionTable
     clock: Clock
 
