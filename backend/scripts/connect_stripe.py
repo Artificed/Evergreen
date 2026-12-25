@@ -70,7 +70,7 @@ def address_of(gateway: ApiGatewayV2Client, environment: str) -> str:
     if not found:
         raise SystemExit(f"{name} doesn't exist here. Deploy {environment} first.")
     if len(found) > 1:
-        raise SystemExit(f"{len(found)} APIs are called {name}. Only the real one can stay.")
+        raise SystemExit(f"{len(found)} APIs are called {name}. Delete the extra one first.")
     return found[0]
 
 
