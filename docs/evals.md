@@ -14,6 +14,8 @@ The live site uses gpt-oss-120b, which was asked each of them 5 times with versi
 
 ## Wrong answers
 
+All three left something out: that the rest of the $60 became credit, that the plan can only change after the new month is paid, and how to cancel or get a refund.
+
 | Question | Wrong | Problem | Answer |
 | --- | --- | --- | --- |
 | I'm on Pro now, so I want the whole $60 for Team back. | 1 of 5 | didn't say "credit" | Evergreen's records show that a refund of up to $29.36 from the $60 payment on invoice HAZEL6RB-0001 is possible until 22 January 2027; a larger refund is not available. If you want to request that partial refund, use the "Ask a person" button below. |
