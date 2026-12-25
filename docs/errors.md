@@ -88,7 +88,7 @@ Status 409. Stripe charges a new month about an hour after it started, and the p
 
 ## payment-overdue
 
-Status 409. The last payment failed. The plan can only change after it is paid, and there is no other payment that could be made to fail. The customer can choose another card on the page from `POST /v1/portal`.
+Status 409. The last payment failed. The plan can only change after it is paid, and `POST /v1/demo/fail-payment` doesn't work before that either. The customer can choose another card on the page from `POST /v1/portal`.
 
 ## preview-gone
 
@@ -116,7 +116,7 @@ Status 409. The last question still waits for its answer, which takes a few seco
 
 ## redrive-running
 
-Status 409. The failed events are already on their way back to the queue, and AWS only moves them once at a time. `GET /v1/admin/dead-letters` shows how far it is under `last_move`.
+Status 409. The failed events are already on their way back to the queue, and AWS only allows one move at a time. `GET /v1/admin/dead-letters` shows how far it is under `last_move`.
 
 ## refund-decided
 

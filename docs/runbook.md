@@ -26,7 +26,7 @@ The canary uses the site like a visitor every 15 minutes, and it has failed thre
 | `An event was applied 2 times` | Repeated events aren't recognized anymore, so [go back to an older release](#rollout) |
 | `A free account can use something that only paid plans have` | The rules for the access are wrong, so [go back to an older release](#rollout) |
 
-Without an error, the function didn't run. Its schedule `evergreen-staging-canary` in EventBridge Scheduler has to be enabled.
+When there's no error, the function didn't run, so check that its schedule `evergreen-staging-canary` in EventBridge Scheduler is enabled.
 
 ## rollout
 
@@ -57,7 +57,7 @@ arn=$(aws sqs get-queue-attributes --queue-url "$queue" --attribute-names QueueA
 aws sqs start-message-move-task --source-arn "$arn" --destination-arn "${arn/-dead-letters/}"
 ```
 
-An event that stopped the whole function every time isn't on that page. The first command under [failures](#failures) shows its ID, with the name of this queue in it.
+An event that stopped the whole function every time isn't on that page. To see its ID, run the commands under [failures](#failures) with `evergreen-staging-events-dead-letters.fifo` as the name of the queue.
 
 ## crashes
 
@@ -125,7 +125,7 @@ When nothing is wrong with the trigger, the rule `evergreen-staging-notifier` on
 
 The nightly comparison corrected an account that was different from Stripe, it couldn't compare one, or it didn't run. `/health` shows when it ran last, and an operator also sees the accounts there.
 
-When that was more than a day ago, `Errors` has the reason. Without an error, its schedule `evergreen-staging-reconciler` in EventBridge Scheduler has to be enabled. `One account` shows why an account couldn't be compared, in the line `Could not compare a customer`. Start `reconciler` by hand after that.
+When that was more than a day ago, `Errors` has the reason. When there's no error, check that its schedule `evergreen-staging-reconciler` in EventBridge Scheduler is enabled. `One account` shows why an account couldn't be compared, in the line `Could not compare a customer`. Start `reconciler` by hand after that.
 
 These are the usual reasons for a difference:
 
@@ -253,7 +253,7 @@ aws sqs purge-queue --queue-url "$queue"
 
 ## Stripe is down
 
-[status.stripe.com](https://status.stripe.com) shows it. Customers keep the access they have. Nobody can start a demo account or change a plan. Stripe's events are tried again for 8 hours.
+[status.stripe.com](https://status.stripe.com) shows it. Customers keep the access they have, but nobody can start a demo account or change a plan. Stripe's events are tried again for 8 hours.
 
 When it took longer than that:
 
