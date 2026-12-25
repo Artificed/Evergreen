@@ -201,6 +201,10 @@ TRIES: dict[str, Callable[[CustomerWithData], Tries]] = {
             "body": {"approved": True, "customer_id": other.id},
         },
     ],
+    "answer_own_question": lambda other: [
+        {"ids": {"question_id": each}, "body": {"text": "It's paid."}}
+        for each in other.question_ids
+    ],
     "admin_health": lambda _: [{}],
     "admin_requests": lambda other: [
         {},

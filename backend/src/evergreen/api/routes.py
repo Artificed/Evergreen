@@ -27,6 +27,7 @@ from evergreen.api.models import (
     InboxPage,
     InvoicePage,
     Me,
+    PersonAnswer,
     PlanRequest,
     Portal,
     QuestionRequest,
@@ -147,6 +148,21 @@ def decide_own_refund(
 
     owner = f"{customer.id} {invoice_id}"
     return once.run("decide-own-refund", owner, decide, RefundRequest, wanted)
+
+
+@demo.post("/demo/questions/{question_id}/answer", summary="Answer a question without an operator")
+def answer_own_question(
+    question_id: SavedId,
+    wanted: PersonAnswer,
+    customer: Account,
+    services: ServicesDep,
+    once: Repeatable,
+) -> AssistantQuestion:
+    def send() -> AssistantQuestion:
+        return as_answer(services.questions.answer(customer, question_id, wanted.text))
+
+    owner = f"{customer.id} {question_id}"
+    return once.run("answer-own-question", owner, send, AssistantQuestion, wanted)
 
 
 @demo.post("/session/refresh", summary="Get a new access token", openapi_extra=PUBLIC)

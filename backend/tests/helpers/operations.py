@@ -11,6 +11,7 @@ BODIES: dict[str, dict[str, Any]] = {
     "change_plan": {"preview_id": str(uuid4())},
     "finish_login": {"code": "a-code", "state": "a-state"},
     "ask_the_assistant": {"text": "When do I pay?"},
+    "answer_own_question": {"text": "It's paid."},
     "decide_own_refund": {"approved": True},
     "decide_refund": {"approved": True},
     "answer_question": {"text": "It's fixed."},
