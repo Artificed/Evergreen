@@ -46,10 +46,7 @@ const jumps = computed(() => {
       <p v-else-if="time.isPending" class="text-lead font-semibold">Skipping ahead…</p>
       <template v-else>
         <p class="text-lead font-semibold">Today is {{ formatLongDay(me.now) }}</p>
-        <p v-if="willFail">
-          Your card will be declined next time.
-          <template v-if="hasPayment">Skip to the next payment to see what happens.</template>
-        </p>
+        <p v-if="willFail">Your card will be declined next time.</p>
         <p v-else-if="me.banner" class="sm:hidden">
           {{ describeAccount(me).title }}. You can fix your card at the top of the page.
         </p>

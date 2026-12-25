@@ -420,11 +420,7 @@ describe("the time machine", () => {
     const fail = await button("Make the next payment fail");
     api.me = onPro({ next_payment_fails: true });
     await user.click(fail);
-    expect(
-      await screen.findByText(
-        "Your card will be declined next time. Skip to the next payment to see what happens.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("Your card will be declined next time.")).toBeVisible();
     expect(screen.getByText("4242 4242 4242 4242")).toBeVisible();
     await user.click(await button("Use a working card"));
     await waitFor(() =>
