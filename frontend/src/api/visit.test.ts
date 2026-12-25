@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { demoVisit, operatorVisit, placeBefore, rememberPlace } from "@/api/visit";
+import { addressBeforeLogin, demoVisit, operatorVisit, rememberAddress } from "@/api/visit";
 import { TODAY, TOMORROW } from "@/testing/fixtures";
 
 it("remembers a demo until it ends", () => {
@@ -17,9 +17,9 @@ it("remembers a demo until it ends", () => {
 });
 
 it("remembers where a login started", () => {
-  expect(placeBefore()).toBe("/operator");
-  rememberPlace("/operator/customers/cus-1");
-  expect(placeBefore()).toBe("/operator/customers/cus-1");
+  expect(addressBeforeLogin()).toBe("/operator");
+  rememberAddress("/operator/customers/cus-1");
+  expect(addressBeforeLogin()).toBe("/operator/customers/cus-1");
 });
 
 it("works in a browser that blocks storage", () => {
@@ -30,9 +30,9 @@ it("works in a browser that blocks storage", () => {
   );
   demoVisit.remember(TOMORROW);
   demoVisit.forget();
-  rememberPlace("/operator/customers/cus-1");
+  rememberAddress("/operator/customers/cus-1");
   expect(demoVisit.ends()).toBeNull();
-  expect(placeBefore()).toBe("/operator");
+  expect(addressBeforeLogin()).toBe("/operator");
   for (const storage of blocked) {
     storage.mockRestore();
   }

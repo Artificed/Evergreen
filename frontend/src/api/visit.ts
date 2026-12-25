@@ -20,9 +20,10 @@ function makeVisit(key: string): Visit {
 export const demoVisit = makeVisit("demo-ends");
 export const operatorVisit = makeVisit("operator-ends");
 
-const PLACE = "login-from";
+const LOGIN_FROM = "login-from";
 
-export const rememberPlace = (address: string) =>
-  storage("sessionStorage")?.setItem(PLACE, address);
+export const rememberAddress = (address: string) =>
+  storage("sessionStorage")?.setItem(LOGIN_FROM, address);
 
-export const placeBefore = () => storage("sessionStorage")?.getItem(PLACE) ?? "/operator";
+export const addressBeforeLogin = () =>
+  storage("sessionStorage")?.getItem(LOGIN_FROM) ?? "/operator";

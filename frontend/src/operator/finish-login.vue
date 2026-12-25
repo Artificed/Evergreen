@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/vue-query";
 import { watch } from "vue";
 import { useRouter } from "vue-router";
 import { explain } from "@/api/problem";
-import { placeBefore } from "@/api/visit";
+import { addressBeforeLogin } from "@/api/visit";
 import FailedLogin from "@/operator/failed-login.vue";
 import { finishedLoginQuery } from "@/operator/queries";
 import LoadedPage from "@/ui/loaded-page.vue";
@@ -19,7 +19,7 @@ watch(
   () => login.data,
   (isDone) => {
     if (isDone) {
-      router.replace(placeBefore());
+      router.replace(addressBeforeLogin());
     }
   },
   { immediate: true },

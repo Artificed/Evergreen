@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from "vue-router";
 import type { Schema } from "@/api/client";
-import { rememberPlace } from "@/api/visit";
+import { rememberAddress } from "@/api/visit";
 import { goTo, useLeaving } from "@/lib/leave";
 import { useLogin } from "@/operator/queries";
 import ActionButton from "@/ui/action-button.vue";
@@ -20,7 +20,7 @@ const isLeaving = useLeaving(login);
 
 function leave({ url }: Schema<"NextPage">) {
   if (!isRetry) {
-    rememberPlace(route.fullPath);
+    rememberAddress(route.fullPath);
   }
   goTo(url);
 }
