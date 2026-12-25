@@ -50,7 +50,7 @@ def test_a_person_answers_what_the_assistant_could_not(shop: Shop) -> None:
     assert refused(operate(shop, path, {"text": "Hello."})) == (409, "question-answered")
 
 
-def test_a_visitor_can_answer_the_own_question(shop: Shop) -> None:
+def test_visitors_can_answer_their_own_question(shop: Shop) -> None:
     question = new_question(datetime.now(UTC))
     ask_and_answer(shop.customer, question)
     path = f"/v1/demo/questions/{question.id}/answer"
@@ -84,7 +84,7 @@ def test_an_operator_decides_about_a_refund(shop: Shop) -> None:
     ]
 
 
-def test_a_visitor_can_decide_about_the_own_refund(shop: Shop) -> None:
+def test_visitors_can_decide_about_their_own_refund(shop: Shop) -> None:
     shop.pay_for(PRO)
     ask_for_a_refund(shop.customer, datetime.now(UTC))
     path, key = "/v1/demo/refunds/in_1/decision", new_key()
