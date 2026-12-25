@@ -4,7 +4,14 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
-from evergreen.domain.invoices import PLAN_CHANGE, Invoice, InvoiceStatus, Line, charged
+from evergreen.domain.invoices import (
+    PLAN_CHANGE,
+    WITHOUT_A_PLAN,
+    Invoice,
+    InvoiceStatus,
+    Line,
+    charged,
+)
 from evergreen.domain.refunds import (
     Refund,
     RefundState,
@@ -28,6 +35,7 @@ class History:
     charged_at: datetime | None = None
     now: datetime = START
     used: float = 0
+    used_up: int = 0
     rounding: int = 1
 
     def __post_init__(self) -> None:
@@ -36,7 +44,7 @@ class History:
     def rest_of_the_month(self, price: int) -> int:
         return round(price * (1 - (self.now - self.month_starts) / MONTH))
 
-    def bill(self, *amounts: int, card_works: bool = True) -> bool:
+    def bill(self, *amounts: int, card_works: bool = True, reason: str = PLAN_CHANGE) -> bool:
         self.invoices = [each for each in self.invoices if not each.is_declined_change]
         total = sum(amounts)
         due = charged(total - credit_left(self.invoices))
@@ -45,11 +53,11 @@ class History:
         invoice = Invoice(
             id=f"in_{number}",
             number=f"EVER-{number:04}",
-            subscription_id="sub_1",
+            subscription_id=None if reason == WITHOUT_A_PLAN else "sub_1",
             status=InvoiceStatus.PAID if is_paid else InvoiceStatus.OPEN,
             unpaid=not is_paid,
             finalized_at=self.now,
-            reason=PLAN_CHANGE,
+            reason=reason,
             currency="usd",
             total=total,
             amount_due=due,
@@ -82,7 +90,11 @@ class History:
         if self.charged_at:
             return
         unused, rest = self.rest_of_the_month(self.price), self.rest_of_the_month(price)
-        month = [each for each in self.invoices if each.finalized_at >= self.month_starts]
+        month = [
+            each
+            for each in self.invoices
+            if each.subscription_id and each.finalized_at >= self.month_starts
+        ]
         owed = already_refunded(unused, month, self.refunds)
         if not self.bill(-unused, rest, owed, card_works=card_works):
             return
@@ -98,10 +110,16 @@ class History:
             refund = Refund(invoice.id, "", amount, "usd", self.now, "", RefundState.REFUNDED)
             self.refunds.append(refund)
 
+    def use_up_the_credit(self) -> None:
+        if (credit := credit_left(self.invoices)) > 0:
+            self.bill(credit, reason=WITHOUT_A_PLAN)
+            self.used_up += credit
+
     @property
     def kept(self) -> int:
         paid = sum(each.amount_paid for each in self.invoices)
-        return paid - sum(each.amount for each in self.refunds) - credit_left(self.invoices)
+        returned = sum(each.amount for each in self.refunds)
+        return paid - returned - credit_left(self.invoices) - self.used_up
 
 
 steps = st.one_of(
@@ -120,6 +138,7 @@ steps = st.one_of(
         st.integers(0, 5),
         st.one_of(st.just(1.0), st.floats(0, 1)),
     ),
+    st.just(("use_up_the_credit",)),
 )
 
 
