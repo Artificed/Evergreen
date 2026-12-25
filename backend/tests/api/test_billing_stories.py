@@ -161,6 +161,17 @@ def test_a_declined_change_gives_its_credit_to_the_next_one(story: Story) -> Non
     assert story.paid_for_plans == 3000
 
 
+def test_a_credit_that_was_used_up_is_never_refunded(story: Story) -> None:
+    assert story.change("team", 10) == (5000, 0)
+    upgrade = story.invoices[0]
+    assert story.change("team", 5) == (0, 3000)
+    assert story.post("/v1/demo/fail-payment", {}).status == 200
+    assert credit_left(story.invoices) == 0
+    assert story.change("pro") == (0, 2000)
+
+    assert refused(story.refund(upgrade, 1)) == (409, "refund-too-much")
+
+
 def test_a_plan_only_changes_when_its_month_is_paid(story: Story) -> None:
     story.start_the_next_month()
 

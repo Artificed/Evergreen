@@ -164,7 +164,7 @@ class FakeStripe(HTTPClient):
             self.card_works = self.cards.get(card, {}).get("card") != {"last4": "0341"}
         if experiment := fields.get("metadata[experiment_id]"):
             customer["experiment_id"] = experiment
-        return {"id": path[0], "object": "customer"}
+        return {"id": path[0], "object": "customer", "balance": -self.credit(path[0])}
 
     def answer_payment_methods(self, _method: str, path: list[str], fields: dict[str, str]) -> Row:
         last4 = {"pm_card_chargeCustomerFail": "0341", "pm_card_visa": "4242"}[path[0]]
@@ -215,6 +215,17 @@ class FakeStripe(HTTPClient):
                 return self.invoices[invoice_id]
             case ["post", "create_preview"]:
                 return self.preview(fields)
+            case ["post"]:
+                draft = self.charge(fields["customer"], [], "manual")
+                draft["status"] = "draft"
+                return draft
+            case ["post", invoice_id, "add_lines"]:
+                line = (fields["lines[0][description]"], int(fields["lines[0][amount]"]))
+                self.invoices[invoice_id]["lines"] = line_items([line])
+            case ["post", invoice_id, "finalize"]:
+                draft = self.invoices.pop(invoice_id)
+                lines = [(line["description"], line["amount"]) for line in draft["lines"]["data"]]
+                return self.charge(draft["customer"], lines, "manual")
             case ["post", invoice_id, "pay"]:
                 invoice = self.invoices[invoice_id]
                 if invoice["status"] != "open":
@@ -361,16 +372,22 @@ class FakeStripe(HTTPClient):
         )
 
     def bill(self, subscription: Row, lines: Lines, reason: str = "subscription_create") -> Row:
-        customer, number = subscription["customer"], len(self.invoices) + 1
+        invoice = self.charge(subscription["customer"], lines, reason)
+        invoice["parent"] = {"subscription_details": {"subscription": subscription["id"]}}
+        subscription["latest_invoice"] = invoice["id"]
+        return invoice
+
+    def charge(self, customer: str, lines: Lines, reason: str) -> Row:
+        number = len(self.invoices) + 1
         total = sum(amount for _, amount in lines)
         due = charged(total - self.credit(customer))
         paid, now = self.card_works or not due, int(time.time())
-        invoice = {
+        invoice: Row = {
             "id": f"in_{number}",
             "object": "invoice",
             "customer": customer,
             "number": f"EVER-{number:04}",
-            "parent": {"subscription_details": {"subscription": subscription["id"]}},
+            "parent": None,
             "status": "paid" if paid else "open",
             "status_details": None,
             "status_transitions": {"finalized_at": now, "paid_at": now if paid else None},
@@ -386,7 +403,6 @@ class FakeStripe(HTTPClient):
             "invoice_pdf": f"https://pay.stripe.com/invoice/in_{number}/pdf",
         }
         self.invoices[invoice["id"]] = invoice
-        subscription["latest_invoice"] = invoice["id"]
         return invoice
 
     def start_a_month(self, subscription: Row, finalizes_at: int) -> None:

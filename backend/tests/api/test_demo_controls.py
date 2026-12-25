@@ -9,11 +9,14 @@ from fake_stripe import RefusedError, Row, fail_with, lose_answers
 from lambda_tools import context
 from saved_customers import NOW, make_subscription, save
 from shop import GUEST, Shop, refused
+from simulated_stripe import make_invoice
 from tables import TABLE
 
 from evergreen.adapters.stripe_client import SECONDS_TO_SAVE
 from evergreen.domain.changes import Change, StoredEvent
 from evergreen.domain.customers import Customer, State
+from evergreen.domain.invoices import InvoiceStatus
+from evergreen.domain.plans import TEAM
 
 TIME = "/v1/demo/time"
 FAIL = "/v1/demo/fail-payment"
@@ -227,6 +230,62 @@ def test_the_failing_card_is_only_added_once(shop: Shop) -> None:
 
     assert [card["card"]["last4"] for card in shop.stripe.cards.values()] == ["4242", "0341"]
     assert shop.stripe.customers["cus_1"]["card"] == "pm_2"
+
+
+def leave_a_credit(shop: Shop) -> Row:
+    shop.pay_for(TEAM, 5)
+    assert shop.change(shop.preview("pro")).status == 200
+    assert shop.stripe.credit("cus_1") == 2000
+    return shop.stripe.subscriptions["sub_1"]
+
+
+def test_a_credit_is_used_up_first(shop: Shop) -> None:
+    subscription = leave_a_credit(shop)
+
+    for _ in range(2):
+        assert shop.post(FAIL).status == 200
+
+    [_, _, used_up] = shop.stripe.invoices.values()
+    assert (used_up["status"], used_up["total"], used_up["amount_paid"]) == ("paid", 2000, 0)
+    renewal = shop.stripe.bill(subscription, [("Pro", 1000)])
+    assert (renewal["status"], renewal["amount_due"]) == ("open", 1000)
+
+
+def test_a_credit_is_used_up_by_the_second_try(shop: Shop) -> None:
+    leave_a_credit(shop)
+    unavailable = RefusedError(503, type="api_error")
+    shop.stripe.before = lambda asked: (
+        fail_with(unavailable)(asked) if asked.path.endswith("finalize") else None
+    )
+    assert refused(shop.post(FAIL)) == (503, "billing-unavailable")
+    assert shop.stripe.credit("cus_1") == 2000
+
+    shop.stripe.before = lambda _: None
+    assert shop.post(FAIL).status == 200
+    assert shop.stripe.credit("cus_1") == 0
+
+
+def test_a_credit_that_only_pays_a_part_stays(shop: Shop) -> None:
+    subscription = shop.stripe.subscribe("cus_1")
+    shop.stripe.charge("cus_1", [("Credit", -400)], "manual")
+
+    assert shop.post(FAIL).status == 200
+
+    assert shop.stripe.credit("cus_1") == 400
+    assert shop.stripe.bill(subscription, [("Pro", 1000)])["status"] == "open"
+
+
+def test_a_payment_only_fails_when_no_credit_pays_it(shop: Shop) -> None:
+    saved = make_subscription(id=shop.stripe.subscribe("cus_1")["id"])
+    paid = make_invoice(1, NOW, InvoiceStatus.PAID)
+    credit = replace(paid, total=-2000, amount_due=0, amount_paid=0)
+    save(shop.api.table, saved, invoices=[credit])
+
+    shop.post(FAIL)
+    assert not me(shop)["next_payment_fails"]
+
+    save(shop.api.table, saved, invoices=[replace(credit, id="in_2", total=2000), credit])
+    assert me(shop)["next_payment_fails"]
 
 
 @pytest.mark.parametrize(

@@ -32,4 +32,4 @@ Stripe's invoices only show refunds that have a credit note, like all the ones t
 ## Tests
 
 - [`test_refunds_and_changes.py`](../backend/tests/domain/test_refunds_and_changes.py) plays 10,000 random orders of refunds, plan changes, declined cards and new months. After every step it checks that the customer didn't get back more than they had paid, and that they didn't pay more than their plans cost.
-- [`test_billing_stories.py`](../backend/tests/api/test_billing_stories.py) plays six stories through the API, with a fake Stripe in every pull request and [with the sandbox](setup.md#3-stripe) after a new API version.
+- [`test_billing_stories.py`](../backend/tests/api/test_billing_stories.py) plays seven stories through the API, with a fake Stripe in every pull request and [with the sandbox](setup.md#3-stripe) after a new API version.
