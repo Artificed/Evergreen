@@ -148,7 +148,7 @@ The refresh cookie is missing or too old. An operator logs in again with `POST /
 
 ## set-to-cancel
 
-The plan can't change after a cancellation, and there is no next payment to skip to.
+The plan can't change after a cancellation, and there is no next payment that could fail.
 
 ## visitor-limit
 
