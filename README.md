@@ -90,28 +90,12 @@ It's tested with 100 questions and 24 attacks, each asked 5 times. 497 of the 50
 - An operator can approve or reject a refund, but not start one.
 - There are no yearly plans, discounts, taxes or other currencies.
 
-## Repository
-
-| Path | What's there |
-| --- | --- |
-| `infrastructure/environments`, `infrastructure/modules` | Preview, staging and production, all built from the same modules |
-| `infrastructure/bootstrap` | What an AWS account needs once: keys, secrets, and the roles of the pipeline with their limits |
-| `.github/workflows` | The checks, previews and releases, and what runs every night |
-| `tools` | Shell scripts of the pipeline |
-| `backend/src/evergreen` | A package for each Lambda function, the billing rules in `domain`, and the code for AWS and Stripe in `adapters` |
-| `backend/scripts` | Python scripts that build, release and set up the project |
-| `backend/evals` | The assistant's test questions and attacks |
-| `frontend` | The page and its browser tests |
-| `tests` | Smoke tests for a deployed site, and the load test |
-
-[Setup](docs/setup.md) explains how to run it on another AWS account and GitHub repository, the [runbook](docs/runbook.md) has the steps for each alarm, [Database](docs/database.md) lists the rows of the DynamoDB table, and [Errors](docs/errors.md) the errors of the API.
-
 ## Development
 
-Docker is the only thing to install. The API needs AWS, so the page connects to a deployed environment:
+Docker is the only thing to install. This starts the page on http://127.0.0.1:5173 with the API of the live demo:
 
 ```sh
-API_URL=https://d2icg8a9q5w7h4.cloudfront.net docker compose up page
+docker compose up page
 ```
 
 | Command | What it does |
@@ -119,5 +103,7 @@ API_URL=https://d2icg8a9q5w7h4.cloudfront.net docker compose up page
 | `docker compose run --rm checks` | Linter, types and tests of the backend |
 | `docker compose run --rm page-checks` | The same for the page, and its build |
 | `docker compose run --rm page-browser` | Playwright in Chromium, WebKit and Firefox |
-| `docker compose run --rm histories` | The 10,000 random subscriptions |
+| `docker compose run --rm api-types` | Generates the page's API client after a change of the API |
 | `docker compose up api` | The API's docs on http://127.0.0.1:8000/docs |
+
+[Setup](docs/setup.md) explains how to run it on another AWS account and GitHub repository, and the [runbook](docs/runbook.md) has the steps for each alarm. [Database](docs/database.md) lists the rows and keys in DynamoDB, [Refunds and plan changes](docs/refunds.md) has an example with amounts, and [Errors](docs/errors.md) explains what the API answers.
