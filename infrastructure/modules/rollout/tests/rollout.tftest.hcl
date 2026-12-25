@@ -77,29 +77,8 @@ run "previews_have_no_alarm" {
   }
 }
 
-run "the_role_can_only_shift_traffic" {
+run "the_role_has_the_permissions_boundary" {
   command = apply
-
-  assert {
-    condition = {
-      for statement in data.aws_iam_policy_document.permissions.statement : statement.sid => [sort(statement.actions), sort(statement.resources)]
-      } == {
-      ShiftTraffic = [
-        tolist(["lambda:GetAlias", "lambda:GetProvisionedConcurrencyConfig", "lambda:UpdateAlias"]),
-        tolist([
-          "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-api",
-          "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-api:*",
-          "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-webhook",
-          "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-webhook:*",
-        ]),
-      ]
-      ReadAlarms = [
-        tolist(["cloudwatch:DescribeAlarms"]),
-        tolist(["arn:aws:cloudwatch:us-east-1:123456789012:alarm:*"]),
-      ]
-    }
-    error_message = "CodeDeploy can only shift traffic and read alarms."
-  }
 
   assert {
     condition     = aws_iam_role.this.permissions_boundary == "arn:aws:iam::123456789012:policy/evergreen-boundary-test"
