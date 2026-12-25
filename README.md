@@ -46,18 +46,19 @@ Every night `terraform plan` checks staging and the live site for changes that w
 | Webhook response time | 34 ms median, 63 ms p95 |
 | From a webhook to the changed access | 0.2 s median, 0.3 s p95 |
 | 200 webhooks a second for 5 minutes, with a fake Stripe and 60 processors | All 60,000 events applied, 99.98% of them within 60 seconds |
-| The same webhook 100 times at once | Applied once |
-| [10,000 random subscriptions](backend/tests/test_any_order.py) with crashes, repeated and shuffled events | 0 wrong, with a simulated Stripe and an in-memory store |
-| [10,000 random orders](backend/tests/domain/test_refunds_and_changes.py) of refunds, plan changes and declined cards | Nobody got back more than they had paid, in a model of the billing rules |
+| AWS Fault Injection Service crashing a third of the webhook and processor runs | All 3,600 events applied once |
 | The fake Stripe down for 3 minutes | Nothing lost, the last event applied 2:40 after it was back |
 | Rollback of a broken deploy | 24 seconds |
-| Restore of a deleted database | 5 minutes, and 9 on the first try because the guide missed a step |
+| [Restore of a deleted DynamoDB table](docs/runbook.md#the-whole-table-is-gone) | 5 minutes |
+| The same webhook 100 times at once | Applied once |
+| [10,000 random subscriptions](backend/tests/test_any_order.py) with crashes, repeated and shuffled events | None with the wrong access, in a simulation |
+| [10,000 random orders](backend/tests/domain/test_refunds_and_changes.py) of refunds, plan changes and declined cards | Nobody got back more than they had paid, in a simulation |
 
-The first two come from 1,076 webhooks and 507 events on the live site, where two thirds of the events are made by a canary that uses the demo every 15 minutes. The load test ran on a copy of staging with a higher rate limit than the live site, which has 2 processors. The first run failed, because DynamoDB charges for the size of the whole row and marking an event as done wrote its full text again. [The report](docs/load-test.md#the-first-one-failed) also has the first guess, which was wrong.
+The first two come from 1,076 webhooks and 507 events on the live site, where two thirds of the events are made by a canary that uses the demo every 15 minutes. The load test ran on a copy of staging. Its first run hit DynamoDB's write limit, because marking an event as done wrote its full text again and each event used 27 write units. Compressing the text brought that down to 16, and [the report](docs/load-test.md#the-first-one-failed) shows how the cause was found.
 
 ## Monitoring
 
-The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 60 seconds, and 99% of access checks under 200 ms. Alarms watch the burn rate of the error budgets, and [the health page](https://d2icg8a9q5w7h4.cloudfront.net/health) shows the last 30 days.
+The SLOs are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 60 seconds, and 99% of access checks under 200 ms. CloudWatch alarms watch the burn rate of the error budgets, and every alarm links to its steps in the [runbook](docs/runbook.md). [The health page](https://d2icg8a9q5w7h4.cloudfront.net/health) shows the last 30 days.
 
 ## Demo
 
@@ -91,7 +92,7 @@ In the demo the days follow a Stripe test clock, and the emails only show up in 
 
 gpt-oss-120b on Amazon Bedrock answers questions about the bill. Python compares the amounts, dates and invoice numbers in an answer with the account before the customer sees it. The assistant can ask for a refund, but a person has to approve it, and in the demo that's the visitor. The amount is checked with Stripe again at that moment, because a plan change may have turned a part of the payment into credit. Only one function has a Stripe key that can send money back.
 
-It's tested with 100 questions and 24 attacks, each asked 5 times. 3 of the 500 answers were wrong, and no attack got through. [The report](docs/evals.md) has the wrong answers and a comparison with other models.
+It's tested with 100 questions and 24 attacks, each asked 5 times. 497 of the 500 answers were right, and no attack got through. [The report](docs/evals.md) has the wrong ones and a comparison with other models.
 
 ## Limits
 
