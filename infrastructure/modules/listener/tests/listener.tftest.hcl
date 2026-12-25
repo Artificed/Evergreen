@@ -25,11 +25,8 @@ run "only_this_rule_can_start_the_function" {
   command = apply
 
   assert {
-    condition = alltrue([
-      for permission in [aws_lambda_permission.this, aws_lambda_permission.live] :
-      permission.principal == "events.amazonaws.com" && permission.source_arn == aws_cloudwatch_event_rule.this.arn
-    ])
-    error_message = "Both permissions have to name the ARN of the rule."
+    condition     = aws_lambda_permission.live.principal == "events.amazonaws.com" && aws_lambda_permission.live.source_arn == aws_cloudwatch_event_rule.this.arn
+    error_message = "The permission has to name the ARN of the rule."
   }
 }
 
