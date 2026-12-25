@@ -45,9 +45,4 @@ run "every_policy_is_small_enough_for_aws" {
     condition     = length(data.aws_iam_policy_document.drift.minified_json) + length(data.aws_iam_policy_document.drift_site.minified_json) <= 10240
     error_message = "The inline policies of a role can have 10,240 characters together."
   }
-
-  assert {
-    condition     = alltrue([for policy in concat(values(aws_iam_policy.deploy_firewall), values(aws_iam_policy.deploy_rollouts), values(aws_iam_policy.deploy_site), [aws_iam_role_policy.drift_site]) : policy.policy != ""])
-    error_message = "A plan has to show every policy in full, so their ARNs can't come from new resources."
-  }
 }

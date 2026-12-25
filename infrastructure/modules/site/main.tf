@@ -91,7 +91,7 @@ resource "aws_cloudfront_origin_access_control" "page" {
 
 resource "aws_cloudfront_function" "page_address" {
   name    = "${var.name}-page-address"
-  comment = "Every address without a file leads to the page."
+  comment = "Serves index.html for paths without a file extension."
   runtime = "cloudfront-js-2.0"
   code    = file("${local.edge}/page-address.js")
 }
@@ -105,7 +105,7 @@ resource "aws_cloudfront_function" "page_headers" {
 
 resource "aws_cloudfront_function" "visitor_address" {
   name    = "${var.name}-visitor-address"
-  comment = "Tells the API who is asking."
+  comment = "Passes the visitor's IP address to the API."
   runtime = "cloudfront-js-2.0"
   code    = file("${local.edge}/visitor-address.js")
 }

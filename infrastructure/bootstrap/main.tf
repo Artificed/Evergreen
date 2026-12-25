@@ -1,4 +1,5 @@
 locals {
+  has_previews     = contains(var.environments, "preview")
   state_bucket     = "evergreen-terraform-state-${var.account_id}-us-east-1-an"
   state_bucket_arn = "arn:aws:s3:::${local.state_bucket}"
 }

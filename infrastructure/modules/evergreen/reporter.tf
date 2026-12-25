@@ -18,7 +18,7 @@ data "aws_iam_policy_document" "reporter" {
     for_each = local.is_preview ? [] : [local.alarms]
 
     content {
-      sid       = "ReadTheAlarms"
+      sid       = "ReadAlarms"
       actions   = ["cloudwatch:DescribeAlarms"]
       resources = [for name in statement.value : "arn:aws:cloudwatch:us-east-1:${var.account_id}:alarm:${name}"]
     }
@@ -41,9 +41,15 @@ module "reporter" {
   log_retention_days = var.log_retention_days
 
   environment_variables = {
-    ALARMS                  = jsonencode(local.alarms)
-    ENVIRONMENT             = var.environment
-    OBJECTIVES              = jsonencode({ for name in keys(module.objective) : name => { for part in ["goal", "metric", "promise"] : part => local.objectives[name][part] } })
+    ALARMS      = jsonencode(local.alarms)
+    ENVIRONMENT = var.environment
+    OBJECTIVES = jsonencode({
+      for name in keys(module.objective) : name => {
+        goal    = local.objectives[name].target
+        metric  = local.objectives[name].metric
+        promise = local.objectives[name].description
+      }
+    })
     POWERTOOLS_SERVICE_NAME = "reporter"
     TABLE_NAME              = module.table.name
   }

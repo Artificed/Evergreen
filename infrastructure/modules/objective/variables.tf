@@ -3,18 +3,18 @@ variable "name" {
   type        = string
 }
 
-variable "promise" {
+variable "description" {
   description = "The objective in words, like \"99.9% of the valid webhooks get a 200\"."
   type        = string
 }
 
-variable "goal" {
+variable "target" {
   description = "Share of all events that have to be good, like 0.999."
   type        = number
 
   validation {
-    condition     = var.goal > 0 && var.goal < 1
-    error_message = "The goal has to be above 0 and below 1."
+    condition     = var.target > 0 && var.target < 1
+    error_message = "The target has to be above 0 and below 1."
   }
 }
 
@@ -33,12 +33,12 @@ variable "log_group_name" {
   type        = string
 }
 
-variable "good" {
+variable "good_pattern" {
   description = "Filter pattern of the good events."
   type        = string
 }
 
-variable "bad" {
+variable "bad_pattern" {
   description = "Filter pattern of the bad events."
   type        = string
 }

@@ -80,7 +80,7 @@ resource "aws_lambda_function" "this" {
 
 resource "aws_lambda_alias" "live" {
   name             = "live"
-  description      = "Leads to the version that gets the traffic."
+  description      = "Version that gets the traffic."
   function_name    = aws_lambda_function.this.function_name
   function_version = aws_lambda_function.this.version
 

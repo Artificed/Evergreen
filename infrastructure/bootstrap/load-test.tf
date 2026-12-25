@@ -1,6 +1,5 @@
 locals {
-  load_test      = "evergreen-pr-0"
-  has_load_tests = contains(var.environments, "preview") ? 1 : 0
+  load_test = "evergreen-pr-0"
 
   faults_bucket       = "evergreen-faults-${var.account_id}-us-east-1-an"
   faults_bucket_arn   = "arn:aws:s3:::${local.faults_bucket}"
@@ -41,14 +40,14 @@ resource "aws_s3_bucket" "faults" {
   #checkov:skip=CKV_AWS_18:Only load tests use it
   #checkov:skip=CKV_AWS_21:It only has faults that are active
   #checkov:skip=CKV_AWS_145:S3 already encrypts it with a key that AWS manages
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   bucket           = local.faults_bucket
   bucket_namespace = "account-regional"
 }
 
 resource "aws_s3_bucket_public_access_block" "faults" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   bucket                  = aws_s3_bucket.faults[0].id
   block_public_acls       = true
@@ -58,7 +57,7 @@ resource "aws_s3_bucket_public_access_block" "faults" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "faults" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   bucket = aws_s3_bucket.faults[0].id
 
@@ -99,7 +98,7 @@ data "aws_iam_policy_document" "faults_bucket" {
 }
 
 resource "aws_s3_bucket_policy" "faults" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   bucket = aws_s3_bucket.faults[0].id
   policy = data.aws_iam_policy_document.faults_bucket.json
@@ -151,7 +150,7 @@ data "aws_iam_policy_document" "faults" {
 }
 
 resource "aws_iam_role" "faults" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   name               = "evergreen-faults"
   description        = "Used by AWS Fault Injection Service to break the functions of a load test."
@@ -159,7 +158,7 @@ resource "aws_iam_role" "faults" {
 }
 
 resource "aws_iam_role_policy" "faults" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   name   = "break"
   role   = aws_iam_role.faults[0].id
@@ -167,13 +166,13 @@ resource "aws_iam_role_policy" "faults" {
 }
 
 resource "aws_iam_service_linked_role" "faults" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   aws_service_name = "fis.amazonaws.com"
 }
 
 resource "aws_fis_experiment_template" "faults" {
-  for_each = local.has_load_tests == 1 ? local.faults : {}
+  for_each = local.has_previews ? local.faults : {}
 
   description = each.value.description
   role_arn    = "arn:aws:iam::${var.account_id}:role/${aws_iam_role.faults[0].name}"
@@ -221,7 +220,7 @@ resource "aws_fis_experiment_template" "faults" {
 }
 
 data "aws_iam_policy_document" "load_test" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   statement {
     sid       = "ReadTheSigningSecret"
@@ -282,7 +281,7 @@ data "aws_iam_policy_document" "load_test" {
 }
 
 resource "aws_iam_role" "load_test" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   name                 = "evergreen-load-test"
   description          = "Used by GitHub Actions to run a load test and check its results."
@@ -291,7 +290,7 @@ resource "aws_iam_role" "load_test" {
 }
 
 resource "aws_iam_role_policy" "load_test" {
-  count = local.has_load_tests
+  count = local.has_previews ? 1 : 0
 
   name   = "load-test"
   role   = aws_iam_role.load_test[0].id

@@ -18,11 +18,6 @@ output "max_tries" {
   value       = var.max_receive_count
 }
 
-output "visibility_timeout_seconds" {
-  description = "Seconds that a message stays hidden while a function works on it."
-  value       = aws_sqs_queue.this.visibility_timeout_seconds
-}
-
 output "alarm" {
   description = "Name of the alarm of the dead-letter queue, if there is one."
   value       = one(aws_cloudwatch_metric_alarm.dead_letters[*].alarm_name)

@@ -1,7 +1,7 @@
 locals {
   counted = {
-    good = { pattern = var.good, value = "1" }
-    bad  = { pattern = var.bad, value = "0" }
+    good = { pattern = var.good_pattern, value = "1" }
+    bad  = { pattern = var.bad_pattern, value = "0" }
   }
 
   windows = {
@@ -18,7 +18,7 @@ locals {
   }
 
   min_errors   = 3
-  error_budget = format("%.5f", 1 - var.goal)
+  error_budget = format("%.5f", 1 - var.target)
   burn_rate    = "IF((total - good) >= ${local.min_errors}, (total - good) / total / ${local.error_budget}, 0)"
 }
 
@@ -40,7 +40,7 @@ resource "aws_cloudwatch_metric_alarm" "budget" {
   for_each = var.alarms ? local.windows : {}
 
   alarm_name                = "${var.name}-${each.key}"
-  alarm_description         = "${var.promise}. ${each.value.text} Runbook: ${var.runbook_url}"
+  alarm_description         = "${var.description}. ${each.value.text} Runbook: ${var.runbook_url}"
   comparison_operator       = "GreaterThanThreshold"
   threshold                 = each.value.burn_rate
   evaluation_periods        = 1

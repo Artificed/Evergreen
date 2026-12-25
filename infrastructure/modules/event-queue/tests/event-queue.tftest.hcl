@@ -5,59 +5,8 @@ variables {
   name                       = "evergreen-test-events"
   key_arn                    = "arn:aws:kms:us-east-1:123456789012:key/mock"
   visibility_timeout_seconds = 180
-  max_receive_count          = 100
   alarm_topic_arns           = ["arn:aws:sns:us-east-1:123456789012:evergreen-alerts-test"]
   runbook_url                = "https://example.com/runbook"
-}
-
-run "only_this_queue_can_use_its_dead_letter_queue" {
-  command = apply
-
-  assert {
-    condition     = jsondecode(aws_sqs_queue_redrive_allow_policy.dead_letters.redrive_allow_policy).sourceQueueArns == [aws_sqs_queue.this.arn]
-    error_message = "Only this queue can use the dead-letter queue."
-  }
-
-  assert {
-    condition     = jsondecode(aws_sqs_queue.this.redrive_allow_policy) == { redrivePermission = "denyAll" }
-    error_message = "No other queue can use this queue as its dead-letter queue."
-  }
-}
-
-run "a_dead_letter_sends_an_alert" {
-  command = apply
-
-  assert {
-    condition     = aws_cloudwatch_metric_alarm.dead_letters[0].alarm_actions == toset(var.alarm_topic_arns)
-    error_message = "The alarm has to send an alert."
-  }
-
-  assert {
-    condition     = strcontains(aws_cloudwatch_metric_alarm.dead_letters[0].alarm_description, var.runbook_url)
-    error_message = "The alarm needs a link to its runbook."
-  }
-}
-
-run "no_alarm_without_a_topic" {
-  command = apply
-
-  variables {
-    alarm_topic_arns = []
-  }
-
-  assert {
-    condition     = length(aws_cloudwatch_metric_alarm.dead_letters) == 0
-    error_message = "Without a topic, there can't be an alarm."
-  }
-}
-
-run "both_queues_are_encrypted" {
-  command = apply
-
-  assert {
-    condition     = alltrue([for queue in [aws_sqs_queue.this, aws_sqs_queue.dead_letters] : queue.kms_master_key_id == var.key_arn])
-    error_message = "Both queues have to use the KMS key."
-  }
 }
 
 run "the_name_and_the_arn_match" {

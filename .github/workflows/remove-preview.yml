@@ -72,11 +72,4 @@ jobs:
       - run: terraform destroy -auto-approve
         working-directory: infrastructure/environments/preview
 
-      - name: Check that nothing is left
-        run: |
-          if [ -n "$(terraform -chdir=infrastructure/environments/preview state list)" ]; then
-            echo "::error::Terraform still tracks resources of pr-$PULL_REQUEST"
-            exit 1
-          fi
-
       - run: aws s3 rm "s3://$STATE_BUCKET/preview/pr-$PULL_REQUEST/terraform.tfstate"

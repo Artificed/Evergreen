@@ -20,7 +20,7 @@ export -f check
 
 terraform -chdir="$1" show -json change.tfplan | jq -j '
   .resource_changes[]
-  | . as {$address, $type, change: {$after, $after_unknown}}
+  | . as {$address, $type, change: {$after}}
   | select($after)
   | if $type == "aws_iam_role" then ["RESOURCE_POLICY", "AWS::IAM::AssumeRolePolicyDocument", "assume_role_policy"]
     elif $type | test("^aws_iam_(role_)?policy$") then ["IDENTITY_POLICY", "", "policy"]

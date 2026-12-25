@@ -30,7 +30,7 @@ data "aws_iam_policy_document" "late_payments_trust" {
 
 data "aws_iam_policy_document" "late_payments" {
   statement {
-    sid       = "StartTheSteps"
+    sid       = "InvokeSteps"
     actions   = ["lambda:InvokeFunction"]
     resources = [module.reminder.arn, module.timer.arn]
   }
@@ -134,7 +134,7 @@ resource "aws_sfn_state_machine" "late_payments" {
 
 resource "aws_cloudwatch_event_rule" "failed_workflows" {
   name        = local.failed_workflows
-  description = "Keeps every late payment workflow that didn't reach its end."
+  description = "Sends failed late payment workflows to the failures queue."
 
   event_pattern = jsonencode({
     source        = ["aws.states"]

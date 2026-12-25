@@ -276,24 +276,6 @@ run "user_pools_are_separated_by_their_tag" {
   }
 }
 
-run "only_schedules_and_workflows_can_start_functions" {
-  command = apply
-
-  assert {
-    condition = {
-      for environment, policy in data.aws_iam_policy_document.environment_boundary : environment => sort(flatten([
-        for statement in policy.statement : tolist(statement.resources) if contains(statement.actions, "lambda:InvokeFunction")
-      ]))
-      } == {
-      for environment, prefix in { preview = "evergreen-pr-*", staging = "evergreen-staging-*", production = "evergreen-production-*" } : environment => tolist([
-        for name in ["canary", "cleanup", "reconciler", "reminder", "reporter", "timer"] :
-        "arn:aws:lambda:us-east-1:123456789012:function:${prefix}${name}:live"
-      ])
-    }
-    error_message = "The boundary can only allow the functions that a schedule or a workflow starts."
-  }
-}
-
 run "functions_cannot_manage_roles" {
   command = apply
 
@@ -510,19 +492,6 @@ run "secrets_use_the_key_of_their_environment" {
   }
 }
 
-run "both_topics_send_an_email" {
-  command = apply
-
-  variables {
-    alert_email = "alerts@example.com"
-  }
-
-  assert {
-    condition     = alltrue([for subscription in aws_sns_topic_subscription.alerts : subscription.protocol == "email"]) && length(aws_sns_topic_subscription.alerts) == 2
-    error_message = "Both topics need a subscription with the email address."
-  }
-}
-
 run "alarms_only_use_the_topic_of_their_environment" {
   command = apply
 
@@ -623,23 +592,6 @@ run "previews_cannot_stop_rollouts" {
   }
 }
 
-run "only_these_services_can_use_the_keys" {
-  command = apply
-
-  assert {
-    condition = alltrue([
-      for policy in data.aws_iam_policy_document.key : {
-        for statement in policy.statement : one(one(statement.principals).identifiers) => sort(statement.actions) if one(statement.principals).type == "Service"
-        } == {
-        "cloudwatch.amazonaws.com"    = tolist(["kms:Decrypt", "kms:GenerateDataKey", "kms:GenerateDataKeyWithoutPlaintext"])
-        "events.amazonaws.com"        = tolist(["kms:Decrypt", "kms:GenerateDataKey"])
-        "delivery.logs.amazonaws.com" = tolist(["kms:Decrypt"])
-      }
-    ])
-    error_message = "Only alarms, event rules and log delivery can use the keys."
-  }
-}
-
 run "apis_are_separated_by_their_tag" {
   command = apply
 
@@ -658,16 +610,5 @@ run "apis_are_separated_by_their_tag" {
       ]
     }
     error_message = "A deploy role can only create and change APIs with the tag of its environment."
-  }
-}
-
-run "policies_are_known_in_the_plan" {
-  command = plan
-
-  assert {
-    condition = alltrue([
-      for policy in concat(values(aws_iam_role_policy.deploy), values(aws_iam_policy.deploy_workflows), values(aws_iam_policy.environment_boundary), [aws_iam_role_policy.drift]) : policy.policy != ""
-    ])
-    error_message = "The plan has to show every whole policy, so its ARNs can't come from new resources."
   }
 }

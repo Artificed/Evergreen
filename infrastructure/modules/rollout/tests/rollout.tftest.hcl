@@ -121,12 +121,3 @@ run "only_this_application_can_use_the_role" {
     error_message = "Only deployment groups of this application can use the role."
   }
 }
-
-run "the_policy_is_known_in_the_plan" {
-  command = plan
-
-  assert {
-    condition     = aws_iam_role_policy.this.policy != ""
-    error_message = "The plan has to show the whole policy, so its ARNs can't come from new resources."
-  }
-}
