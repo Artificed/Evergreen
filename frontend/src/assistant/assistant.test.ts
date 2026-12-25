@@ -386,7 +386,7 @@ describe("asking a person", () => {
     api.give(request, sent, { questions: [sent] });
     const ask = await button("Ask a person");
     await user.click(ask);
-    expect(await screen.findByText(/^It's on the operator page now/)).toBeVisible();
+    expect(await link("Answer it on the operator page")).toHaveAttribute("href", "/operator");
     expect(await button("Sent to a person")).toHaveAttribute("aria-disabled", "true");
     expect(ask).toHaveFocus();
 
