@@ -47,7 +47,9 @@ def test_a_new_customer_is_on_the_free_plan(api: Api) -> None:
         "read_only": False,
         "banner": None,
         "status": None,
+        "credit": 0,
         "next_payment_at": None,
+        "next_payment_amount": None,
         "period_ends_at": None,
         "trial_ends_at": None,
         "ends_at": None,
@@ -65,15 +67,22 @@ def test_a_new_customer_is_on_the_free_plan(api: Api) -> None:
     [
         (
             make_subscription(),
-            {"plan": "pro", "status": "active", "seats": 1, "next": 28 * DAY},
+            {"plan": "pro", "status": "active", "seats": 1, "next": 28 * DAY, "amount": 1000},
         ),
         (
             make_subscription(plan=TEAM, seats=7),
-            {"plan": "team", "status": "active", "seats": 7, "next": 28 * DAY},
+            {"plan": "team", "status": "active", "seats": 7, "next": 28 * DAY, "amount": 6000},
         ),
         (
             make_subscription(status=Status.TRIALING, period_end=NOW + DAY, trial_end=NOW + DAY),
-            {"plan": "pro", "status": "trialing", "seats": 1, "next": DAY, "trial": DAY},
+            {
+                "plan": "pro",
+                "status": "trialing",
+                "seats": 1,
+                "next": DAY,
+                "amount": 1000,
+                "trial": DAY,
+            },
         ),
         (
             make_subscription(cancel_at=NOW + 28 * DAY),
@@ -103,14 +112,21 @@ def test_a_new_customer_is_on_the_free_plan(api: Api) -> None:
         ),
         (make_subscription(status=Status.CANCELED), {"plan": "free", "status": "canceled"}),
         (
-            make_subscription(due_invoice=DueInvoice(1000, 1000, NOW + HOUR)),
-            {"plan": "pro", "status": "active", "seats": 1, "next": HOUR},
+            make_subscription(due_invoice=DueInvoice(1000, 900, NOW + HOUR)),
+            {"plan": "pro", "status": "active", "seats": 1, "next": HOUR, "amount": 900},
         ),
         (
             make_subscription(
                 cancel_at=NOW + 28 * DAY, due_invoice=DueInvoice(1000, 1000, NOW + HOUR)
             ),
-            {"plan": "pro", "status": "active", "seats": 1, "next": HOUR, "ends": 28 * DAY},
+            {
+                "plan": "pro",
+                "status": "active",
+                "seats": 1,
+                "next": HOUR,
+                "amount": 1000,
+                "ends": 28 * DAY,
+            },
         ),
     ],
     ids=[
@@ -143,10 +159,23 @@ def test_the_page_shows_the_plan_and_what_comes_next(
         expected.get("read_only", False),
     )
     assert page["next_payment_at"] == date("next")
+    assert page["next_payment_amount"] == expected.get("amount")
     assert page["period_ends_at"] == shown(saved.period_end if expected.get("seats") else None)
     assert page["trial_ends_at"] == date("trial")
     assert page["ends_at"] == date("ends")
     assert page["read_only_at"] == date("read_only_at")
+
+
+@pytest.mark.parametrize(("credit", "amount"), [(4992, 0), (980, 0), (400, 600), (-12, 1012)])
+def test_a_credit_lowers_the_next_payment(api: Api, credit: int, amount: int) -> None:
+    paid = make_invoice(1, NOW, InvoiceStatus.PAID)
+    changed = replace(paid, id="in_2", total=-credit, amount_due=0, amount_paid=0)
+    save(api.table, make_subscription(), invoices=[changed, paid])
+    send_receipt(api.table, "demo-1", paid)
+
+    page = me(api)
+
+    assert (page["credit"], page["next_payment_amount"]) == (credit, amount)
 
 
 def test_a_feature_is_checked_against_the_plan(api: Api) -> None:

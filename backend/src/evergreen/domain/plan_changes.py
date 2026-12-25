@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from evergreen.domain.access import PAID_STATUSES
-from evergreen.domain.invoices import Invoice, Line
+from evergreen.domain.invoices import Invoice, Line, charged
 from evergreen.domain.plans import PRO, Plan
 from evergreen.domain.refusals import Refusal, RefusedError
 from evergreen.domain.subscriptions import Status, Subscription
@@ -86,6 +86,12 @@ class CheckoutPage:
     url: str
     expires_at: datetime
     trial_days: int | None
+
+
+def next_payment(subscription: Subscription, credit: int) -> int:
+    if due := subscription.due_invoice:
+        return due.amount_due
+    return charged(Choice(subscription.plan, subscription.seats).monthly_cents - credit)
 
 
 def of_this_period(subscription: Subscription, invoices: Iterable[Invoice]) -> list[Invoice]:

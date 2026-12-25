@@ -58,6 +58,7 @@ class Customer:
     expires_at: datetime | None = None
     version: int = 0
     state: State = State()
+    credit: int = 0
     invoice_fingerprints: dict[str, str] = field(default_factory=dict)
     failing_card: FailingCard | None = None
     move: ClockMove | None = None

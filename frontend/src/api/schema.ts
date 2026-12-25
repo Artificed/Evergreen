@@ -1120,6 +1120,11 @@ export interface components {
         Me: {
             banner: components["schemas"]["Banner"] | null;
             /**
+             * Credit
+             * @description What lowers the next payments, in cents. It's below zero when an amount was too small to be charged alone and comes on top of the next payment
+             */
+            credit: number;
+            /**
              * Ends At
              * @description When a cancelled subscription ends
              */
@@ -1140,6 +1145,11 @@ export interface components {
              * @description Where the test clock moves to right now
              */
             moving_to: string | null;
+            /**
+             * Next Payment Amount
+             * @description What the card is charged then, after the credit, in cents
+             */
+            next_payment_amount: number | null;
             /** Next Payment At */
             next_payment_at: string | null;
             /**
