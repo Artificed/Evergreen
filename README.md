@@ -39,19 +39,22 @@ To read the code, start with [the processor](backend/src/evergreen/processor/pro
 | --- | --- |
 | [![The account page after a failed payment, with the date on which the account gets read only](docs/images/late.png)](docs/images/late.png) | [![The assistant's answer to a customer who wants a payment back, with a refund that waits for approval](docs/images/assistant.png)](docs/images/assistant.png) |
 
-## From a webhook to the access
+## What happens to a webhook
 
-The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. While Stripe or AWS is down, the queue retries with backoff for up to 8 hours. An event that keeps failing for another reason goes to a dead-letter queue, and an operator can send it back from the operator page. A nightly job compares all accounts with Stripe and corrects what's different.
+The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. While Stripe or AWS is down, the queue retries with backoff for up to 8 hours. An event that keeps failing for another reason goes to a dead-letter queue until an operator sends it back from the operator page.
+
+## Who has access
 
 | Subscription | Access |
 | --- | --- |
 | In a trial, or paid | Everything in the plan |
 | Set to cancel | Everything until the period ends |
+| Refunded | The same as before the refund |
 | Late with a payment, for the first 7 days | Everything, with a banner and emails on day 0 and 3 |
 | Late with a payment, after that | Read only, with a last email |
-| Canceled, unpaid, paused or never started | The free plan |
+| Cancelled, unpaid, paused or never started | The free plan |
 
-In the demo the days follow a Stripe test clock, and the emails only show up in the inbox on the page. [Errors](docs/errors.md) follow RFC 9457, and a test tries every route with the data of another customer.
+In the demo the days follow a Stripe test clock, and the emails only show up in the inbox on the page.
 
 ## Assistant
 
@@ -101,7 +104,7 @@ Staging and the live site get the same files, and a deploy checks their signatur
 | `tests` | Smoke tests for a deployed site, and the load test |
 | `tools` | Shell scripts of the pipeline |
 
-[Setup](docs/setup.md) explains how to run it on another AWS account and GitHub repository, the [runbook](docs/runbook.md) has the steps for each alarm, and [Database](docs/database.md) lists the rows of the DynamoDB table.
+[Setup](docs/setup.md) explains how to run it on another AWS account and GitHub repository, the [runbook](docs/runbook.md) has the steps for each alarm, [Database](docs/database.md) lists the rows of the DynamoDB table, and [Errors](docs/errors.md) the errors of the API.
 
 ## Development
 
