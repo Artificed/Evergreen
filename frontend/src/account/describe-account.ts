@@ -126,7 +126,7 @@ function whatComesFirst(me: Me, text: string): string {
   if (me.banner) {
     return "Fix your card before you change your plan.";
   }
-  return me.ends_at ? "Keep it first, then you can change it." : text;
+  return me.ends_at ? "Undo the cancellation first, then you can change it." : text;
 }
 
 export function describePlanPage(me: Me): Summary {

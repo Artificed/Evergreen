@@ -50,7 +50,7 @@ describe("a problem", () => {
   });
 
   it("explains what to do", () => {
-    expect(explain(problem(409, "set-to-cancel"))).toContain("Keep it first");
+    expect(explain(problem(409, "set-to-cancel"))).toContain("Undo the cancellation first");
     expect(explain(problem(503, "billing-unavailable"))).toContain("may have worked");
     expect(explain(new Problem(403, "<html>"))).toContain("The firewall blocked this.");
     expect(explain(problem(500, "server-error"))).toContain("Something went wrong on our side");

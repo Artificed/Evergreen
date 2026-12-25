@@ -343,10 +343,10 @@ describe("the account", () => {
     });
     api.give("POST /v1/subscription/resume", { ends_at: null });
     await user.click(await button("Keep Pro"));
-    expect(await screen.findByText("Stripe is keeping Pro on…")).toBeVisible();
+    expect(await screen.findByText("Stripe is undoing the cancellation…")).toBeVisible();
     await look({ me: onPro({ version: 7 }) });
     expect(await heading("You're on Pro")).toBeVisible();
-    expect(screen.queryByText("Stripe is keeping Pro on…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Stripe is undoing the cancellation…")).not.toBeInTheDocument();
   });
 });
 
@@ -798,7 +798,11 @@ describe("another plan", () => {
 
   it.each([
     ["is late", isLate(), "Fix your card before you change your plan."],
-    ["was cancelled", onPro({ ends_at: RENEWS }), "Keep it first, then you can change it."],
+    [
+      "was cancelled",
+      onPro({ ends_at: RENEWS }),
+      "Undo the cancellation first, then you can change it.",
+    ],
   ])("has no buttons when the plan %s", async (_, me, reason) => {
     openPage("/account/plan", { me });
     expect(await screen.findByText(reason, { exact: false })).toBeVisible();
