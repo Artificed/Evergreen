@@ -12,7 +12,6 @@ from lambda_tools import capture_log, context, load, log_lines
 from moto import mock_aws
 from moto.cognitoidp.models import cognitoidp_backends
 
-from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_client import NotASandboxKeyError
 
 HOUR = 3600
@@ -55,16 +54,13 @@ class Cleanup:
 
 
 @pytest.fixture
-def cleanup(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cleanup]:
-    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
-    stripe_client.client_for.cache_clear()
+def cleanup(patched_stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cleanup]:
     with mock_aws():
         save_parameter(STRIPE_KEY, KEY)
         pool = create_users()["USER_POOL_ID"]
         monkeypatch.setenv("USER_POOL_ID", pool)
         monkeypatch.setenv("STRIPE_KEY_PARAMETER", STRIPE_KEY)
-        yield Cleanup(stripe, pool, monkeypatch)
-    stripe_client.client_for.cache_clear()
+        yield Cleanup(patched_stripe, pool, monkeypatch)
 
 
 def test_expired_demo_accounts_leave_nothing_behind(cleanup: Cleanup) -> None:

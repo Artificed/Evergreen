@@ -24,7 +24,7 @@ from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from tables import MODULE, TABLE, Table, create_table, read_rows
 
-from evergreen.adapters import comparison_table, stripe_client
+from evergreen.adapters import comparison_table
 from evergreen.adapters.demo_table import DemoTable
 from evergreen.domain.changes import OldVersionError
 from evergreen.domain.customers import ClockMove, Customer, Latest
@@ -110,16 +110,13 @@ class Reconciler:
 
 
 @pytest.fixture
-def module(monkeypatch: pytest.MonkeyPatch, stripe: FakeStripe) -> Iterator[ModuleType]:
-    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
-    stripe_client.client_for.cache_clear()
+def module(monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
     with mock_aws():
         create_table()
         save_parameter(PROCESSOR_KEY, KEY)
         monkeypatch.setenv("STRIPE_KEY_PARAMETER", PROCESSOR_KEY)
         monkeypatch.setenv("TABLE_NAME", TABLE)
         yield load("reconciler")
-    stripe_client.client_for.cache_clear()
 
 
 @pytest.fixture
@@ -391,6 +388,7 @@ def test_the_report_is_kept_for_a_month(reconciler: Reconciler) -> None:
     assert {name: row[name] for name in report} == report
 
 
+@pytest.mark.usefixtures("patched_stripe")
 def test_stripe_knows_the_subscribers_of_an_environment(
     module: ModuleType, stripe: FakeStripe
 ) -> None:
@@ -420,6 +418,7 @@ def test_stripe_knows_the_subscribers_of_an_environment(
     assert abs(now - found.created_at - timedelta(hours=1)) < timedelta(seconds=10)
 
 
+@pytest.mark.usefixtures("patched_stripe")
 def test_a_customer_is_compared_with_the_real_client(
     module: ModuleType, stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch
 ) -> None:

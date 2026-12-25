@@ -67,6 +67,14 @@ def stripe() -> FakeStripe:
 
 
 @pytest.fixture
+def patched_stripe(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStripe]:
+    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
+    stripe_client.client_for.cache_clear()
+    yield stripe
+    stripe_client.client_for.cache_clear()
+
+
+@pytest.fixture
 def lambda_log_level() -> Iterator[None]:
     root = logging.getLogger()
     before = root.level
@@ -77,17 +85,14 @@ def lambda_log_level() -> Iterator[None]:
 
 @pytest.fixture
 def api(
-    stripe: FakeStripe,
+    patched_stripe: FakeStripe,
     lambda_log_level: None,  # noqa: ARG001
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Api]:
-    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
-    stripe_client.client_for.cache_clear()
     with mock_aws():
         for name, value in environment_of_the_api().items():
             monkeypatch.setenv(name, value)
-        yield Api(stripe, monkeypatch)
-    stripe_client.client_for.cache_clear()
+        yield Api(patched_stripe, monkeypatch)
 
 
 @pytest.fixture

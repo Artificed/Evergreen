@@ -14,7 +14,6 @@ from saved_customers import make_customer
 from saved_questions import approve, ask_for_a_refund, question_table
 from tables import TABLE, create_table
 
-from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_client import StripeFailedError
 from evergreen.adapters.stripe_payments import StripeRefunds
 from evergreen.domain.questions import Question
@@ -64,18 +63,15 @@ class Refunder:
 
 
 @pytest.fixture
-def refunder(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Refunder]:
-    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
+def refunder(patched_stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Refunder]:
     monkeypatch.setenv("STRIPE_KEY_PARAMETER", KEY_NAME)
     monkeypatch.setenv("TABLE_NAME", TABLE)
-    stripe_client.client_for.cache_clear()
     with mock_aws():
         create_table()
         question_table().register(CUSTOMER, NOW)
         boto3.client("ssm").put_parameter(Name=KEY_NAME, Value=KEY, Type="SecureString")
         module = load("refunder")
-        yield Refunder(module, stripe, capture_log(monkeypatch, module))
-    stripe_client.client_for.cache_clear()
+        yield Refunder(module, patched_stripe, capture_log(monkeypatch, module))
 
 
 def test_an_approved_refund_is_paid_back(refunder: Refunder) -> None:
