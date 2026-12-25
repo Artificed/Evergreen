@@ -26,7 +26,6 @@ export type CustomerSummary = Schema<"CustomerSummary">;
 export type CustomerDetails = Schema<"CustomerDetails">;
 export type Workflow = Schema<"WorkflowState">;
 export type FailedEvent = Schema<"FailedEvent">;
-export type FailedEventPage = Schema<"FailedEventPage">;
 export type WaitingRequest = Schema<"WaitingRequest">;
 export type Queue = Schema<"DeadLetters">;
 
