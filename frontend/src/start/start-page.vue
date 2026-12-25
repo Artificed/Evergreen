@@ -15,11 +15,11 @@ import { buttonStyle } from "@/ui/button-style";
 const CARDS = [
   {
     title: "Skip ahead",
-    text: "Skip to the next payment and see what gets charged, or cancel and skip to the day your plan ends.",
+    text: "Go to the next payment, or cancel and go to the day your plan ends.",
   },
   {
     title: "Make a payment fail",
-    text: "See what happens in the next seven days.",
+    text: "You get reminders, and after seven days your account becomes read only.",
   },
   {
     title: "Try to break it",
@@ -49,8 +49,8 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
     <div class="pt-[clamp(2.75rem,6vw,4.75rem)] pb-[clamp(2rem,4vw,3rem)]">
       <h1 ref="heading" class="text-hero" tabindex="-1">A subscription you can fast forward</h1>
       <p class="mt-5 max-w-[36em] text-lead">
-        Evergreen does the billing for a small app with monthly plans. Pick a plan, skip ahead, and
-        see what happens to the payments and to your account.
+        Evergreen does the billing for a small app with monthly plans. Pick a plan and skip ahead,
+        or let a payment fail.
       </p>
       <div class="mt-7.5 flex flex-wrap items-center gap-x-6.5 gap-y-4">
         <RouterLink
