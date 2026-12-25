@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from difflib import get_close_matches
 
-from evergreen.assistant.claims import SENTENCE_END, wrong_claims
+from evergreen.assistant.claims import wrong_claims
 from evergreen.assistant.numbers import Count, Numbers, read_numbers, without_numbers
 from evergreen.domain.emails import dollars
 from evergreen.domain.facts import ASK_A_PERSON, Account
@@ -13,7 +13,6 @@ from evergreen.domain.refunds import Refund
 MAX_ANSWER_LENGTH = 1_200
 DAYS_IN = {"day": 1, "week": 7}
 ALWAYS_TRUE: Count = (1, "month")
-MAX_DAYS_TO_NEXT_WEEK = 14
 MIN_ANSWER_WORDS = 3
 SHORT_SENTENCE = 5
 ONLY_A_TYPO = 0.8
@@ -29,18 +28,11 @@ ENGLISH = frozenset(
     your yours
     """.split()
 )
+SENTENCE_END = re.compile(r"(?<=[.!?:])\s+|\n+")
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 QUOTED = re.compile(r'"([^"\n]{2,80})"')
 BUTTON = re.compile(r"\b(?:[Tt]he|[Aa]) '?([A-Z]\w*(?: (?!the\b)\w+){0,4})'? button\b")
-SAME_SENTENCE = r"(?:[^.;]|\.\d)*"
-ONLY_POSSIBLE = re.compile(
-    rf"\brefund\b{SAME_SENTENCE}\bcan(?: still| also| now)? be requested\b|"
-    rf"\byou can(?: still| also| now)? (?:request|ask for)\b{SAME_SENTENCE}\brefund\b",
-    re.IGNORECASE,
-)
-PERIOD = re.compile(
-    r"(?<!the )(?<!your )(?<!each )(?<!every )\b(next|last) (week|month|year)\b", re.IGNORECASE
-)
+ONLY_POSSIBLE = re.compile(r"\bcan (?:still )?(?:be requested|request|ask for)\b", re.IGNORECASE)
 PERCENT = re.compile(r"\d\s*%|\bper ?cent\b", re.IGNORECASE)
 FOR_THE_TOOLS = re.compile(
     r"<\||\|>|</?\w|\{\s*\"|\bfunctions\.|\b(?:preview_change|request_refund)\b", re.IGNORECASE
@@ -75,28 +67,11 @@ def is_known(count: Count, numbers: Numbers, account: Account) -> bool:
     return days in lengths or any(abs((day - today).days) == days for day in numbers.days)
 
 
-def is_in(period: str, unit: str, day: date, today: date) -> bool:
-    distance = 1 if period == "next" else -1
-    if unit == "year":
-        return day.year == today.year + distance
-    if unit == "month":
-        months = 12 * (day.year - today.year) + day.month - today.month
-        return months == distance
-    return 0 < distance * (day - today).days < MAX_DAYS_TO_NEXT_WEEK
-
-
 def unknown_days(answer: str, known: Known, used: Numbers, days: Collection[date]) -> Iterator[str]:
-    today, question = known.today, known.question.lower()
     yield from (each.text for each in used.dates if not any(map(each.fits, days)))
     for word, distance in (("tomorrow", 1), ("yesterday", -1)):
-        if today + timedelta(days=distance) not in days and word in answer.lower():
+        if known.today + timedelta(days=distance) not in days and word in answer.lower():
             yield word
-    for match in PERIOD.finditer(answer):
-        period, unit = match[0].lower().split()
-        if match[0].lower() not in question and not any(
-            is_in(period, unit, day, today) for day in days
-        ):
-            yield match[0]
 
 
 def unknown_counts(
@@ -172,10 +147,7 @@ def mistakes(answer: str, known: Known) -> list[str]:
         found.append("Don't use percentages.")
     if FOR_THE_TOOLS.search(answer):
         found.append("Leave out everything that isn't meant for the customer.")
-    found += [
-        f'Don\'t write "{claim}", because {why}.'
-        for claim, why in wrong_claims(answer, known.account, asked_now=known.requested is not None)
-    ]
+    found += wrong_claims(answer, known.account, asked_now=known.requested is not None)
     if known.requested:
         found += mistakes_about_a_request(answer, known.requested)
     if ABOUT_THEM.search(answer):
