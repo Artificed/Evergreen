@@ -44,7 +44,12 @@ describe("the health page", () => {
       "href",
       expect.stringMatching(/runbook\.md#canary$/),
     );
-    expect(screen.getByText("The other one is quiet.")).toBeVisible();
+  });
+
+  it("has no list of warnings when none is on", async () => {
+    openPage(HEALTH, { health: makeHealth() });
+    await heading("Everything works");
+    expect(screen.queryByRole("heading", { name: "Warnings" })).not.toBeInTheDocument();
   });
 
   it("shows an operator every account that was different", async () => {

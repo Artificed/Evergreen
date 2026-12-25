@@ -114,14 +114,6 @@ export function describeAlarm({ since, state }: Alarm): string {
   return `${state === "alarm" ? "On" : "Without data"} since ${dayAndTime(since)}`;
 }
 
-export function describeQuiet(alarms: readonly Alarm[]): string {
-  const quiet = withState(alarms, "ok").length;
-  if (quiet === alarms.length) {
-    return `None of the ${quiet} warnings is on.`;
-  }
-  return quiet === 1 ? "The other one is quiet." : `The other ${quiet} are quiet.`;
-}
-
 const CORRECTED = ["nothing was different", "1 was different and has been corrected"];
 
 export function describeComparison(comparison: Comparison): string {

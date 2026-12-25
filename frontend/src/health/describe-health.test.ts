@@ -5,7 +5,6 @@ import {
   describeComparison,
   describeHealth,
   describeObjective,
-  describeQuiet,
   layOutBars,
 } from "@/health/describe-health";
 import { makeAlarm, makeComparison, makeHealth, makeObjective } from "@/testing/health";
@@ -116,16 +115,6 @@ describe("the bars of a service level", () => {
       "22 December: 1,003 of 1,005",
     );
     expect(describeBar(bars[1] ?? never())).toBe("26 November: nothing measured");
-  });
-});
-
-describe("the quiet warnings", () => {
-  it.each([
-    [[makeAlarm("canary"), makeAlarm("failures")], "None of the 2 warnings is on."],
-    [[on("canary"), makeAlarm("failures"), makeAlarm("rollout")], "The other 2 are quiet."],
-    [[silent("canary"), makeAlarm("failures")], "The other one is quiet."],
-  ])("are counted", (alarms, text) => {
-    expect(describeQuiet(alarms)).toBe(text);
   });
 });
 
