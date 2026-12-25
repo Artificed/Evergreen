@@ -3,7 +3,7 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { FakeApi, LOGOUT_PAGE } from "../src/testing/fake-api";
 import { TOMORROW } from "../src/testing/fixtures";
 
-const LEFT_BEFORE_IT_LOADED = "status=2152398850";
+const NS_BINDING_ABORTED = "status=2152398850";
 
 type Fixtures = {
   hasDemo: boolean;
@@ -63,7 +63,7 @@ export const test = base.extend<Fixtures>({
       page.on("console", (message) => {
         const { url } = message.location();
         const text = message.text();
-        const isKnown = refused.has(url) || text.includes(LEFT_BEFORE_IT_LOADED);
+        const isKnown = refused.has(url) || text.includes(NS_BINDING_ABORTED);
         const isOurs = !url || url.startsWith(baseURL ?? "");
         if (["error", "warning"].includes(message.type()) && isOurs && !isKnown) {
           errors.push(text);
