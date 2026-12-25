@@ -475,6 +475,18 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
+    sid       = "CreateHttpApis"
+    actions   = ["apigateway:POST"]
+    resources = ["arn:aws:apigateway:us-east-1::/apis"]
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/Environment"
+      values   = [local.environment_tags[each.key]]
+    }
+  }
+
+  statement {
     sid = "ManageHttpApis"
     actions = [
       "apigateway:DELETE",
@@ -483,27 +495,10 @@ data "aws_iam_policy_document" "deploy" {
       "apigateway:POST",
       "apigateway:PUT",
     ]
-    resources = [
-      "arn:aws:apigateway:us-east-1::/apis",
-      "arn:aws:apigateway:us-east-1::/apis/*",
-      "arn:aws:apigateway:us-east-1::/tags/*",
-    ]
-  }
-
-  statement {
-    sid       = "DenyOtherEnvironments"
-    effect    = "Deny"
-    actions   = ["apigateway:*"]
-    resources = ["arn:aws:apigateway:us-east-1::/apis/*"]
+    resources = ["arn:aws:apigateway:us-east-1::/apis/*", "arn:aws:apigateway:us-east-1::/tags/*"]
 
     condition {
-      test     = "Null"
-      variable = "aws:ResourceTag/Environment"
-      values   = ["false"]
-    }
-
-    condition {
-      test     = "StringNotLike"
+      test     = "StringLike"
       variable = "aws:ResourceTag/Environment"
       values   = [local.environment_tags[each.key]]
     }

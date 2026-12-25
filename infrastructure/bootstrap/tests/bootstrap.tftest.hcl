@@ -96,7 +96,7 @@ run "every_environment_only_reaches_its_own_resources" {
           data.aws_iam_policy_document.environment_boundary[environment].statement,
         ) : statement.sid
         if anytrue([
-          for action in statement.actions : can(regex("^(cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|logs|pricingplanmanager|scheduler|sqs|ssm|states|wafv2):", action))
+          for action in statement.actions : can(regex("^(apigateway|cloudwatch|codedeploy|cognito-idp|dynamodb|events|iam|lambda|logs|pricingplanmanager|scheduler|sqs|ssm|states|wafv2):", action))
           ]) && !alltrue([
           for resource in statement.resources :
           strcontains(resource, trimsuffix(local.name_patterns[environment], "*")) || strcontains(resource, ":parameter/evergreen/${environment}/")
@@ -286,33 +286,24 @@ run "only_schedules_and_workflows_can_start_functions" {
       ]))
       } == {
       for environment, prefix in { preview = "evergreen-pr-*", staging = "evergreen-staging-*", production = "evergreen-production-*" } : environment => tolist([
-        for name in [
-          "canary:live", "cleanup", "cleanup:live", "reconciler:live", "reminder", "reminder:live", "reporter:live",
-          "timer", "timer:live", "watcher", "watcher:live",
-        ] : "arn:aws:lambda:us-east-1:123456789012:function:${prefix}${name}"
+        for name in ["canary", "cleanup", "reconciler", "reminder", "reporter", "timer"] :
+        "arn:aws:lambda:us-east-1:123456789012:function:${prefix}${name}:live"
       ])
     }
     error_message = "The boundary can only allow the functions that a schedule or a workflow starts."
   }
 }
 
-run "functions_can_only_pass_the_role_of_wake_ups" {
+run "functions_cannot_manage_roles" {
   command = apply
 
   assert {
-    condition = {
-      for environment, policy in data.aws_iam_policy_document.environment_boundary : environment => flatten([
-        for statement in policy.statement : concat(tolist(statement.resources), flatten([
-          for condition in statement.condition : "${condition.test} ${condition.variable} ${one(condition.values)}"
-        ])) if contains(statement.actions, "iam:PassRole")
-      ])
-      } == {
-      for environment, prefix in { preview = "evergreen-pr-*", staging = "evergreen-staging-*", production = "evergreen-production-*" } : environment => [
-        "arn:aws:iam::123456789012:role/${prefix}wake-ups",
-        "StringEquals iam:PassedToService scheduler.amazonaws.com",
+    condition = alltrue(flatten([
+      for policy in data.aws_iam_policy_document.environment_boundary : [
+        for statement in policy.statement : [for action in statement.actions : !startswith(action, "iam:")]
       ]
-    }
-    error_message = "The boundary can only allow the role that starts the watcher."
+    ]))
+    error_message = "The boundary can't allow any action of IAM."
   }
 }
 
@@ -657,16 +648,16 @@ run "apis_are_separated_by_their_tag" {
       for environment, policy in data.aws_iam_policy_document.deploy : environment => flatten([
         for statement in policy.statement : [
           for condition in statement.condition :
-          "${statement.effect} ${one(statement.actions)} ${condition.test} ${condition.variable} ${one(condition.values)}"
-          if condition.test == "StringNotLike"
-        ] if statement.sid == "DenyOtherEnvironments"
+          "${statement.sid} ${condition.test} ${condition.variable} ${one(condition.values)}"
+        ] if anytrue([for action in statement.actions : startswith(action, "apigateway:")])
       ])
       } == {
-      preview    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment pr-*"]
-      staging    = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment staging"]
-      production = ["Deny apigateway:* StringNotLike aws:ResourceTag/Environment production"]
+      for environment, tag in { preview = "pr-*", staging = "staging", production = "production" } : environment => [
+        "CreateHttpApis StringLike aws:RequestTag/Environment ${tag}",
+        "ManageHttpApis StringLike aws:ResourceTag/Environment ${tag}",
+      ]
     }
-    error_message = "Every deploy role has to deny changes to the APIs of other environments."
+    error_message = "A deploy role can only create and change APIs with the tag of its environment."
   }
 }
 

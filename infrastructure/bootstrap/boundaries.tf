@@ -78,10 +78,8 @@ data "aws_iam_policy_document" "environment_boundary" {
     sid     = "StartFunctions"
     actions = ["lambda:InvokeFunction"]
     resources = [
-      for name in concat(
-        ["cleanup", "reminder", "timer", "watcher"],
-        ["canary:live", "cleanup:live", "reconciler:live", "reminder:live", "reporter:live", "timer:live", "watcher:live"],
-      ) : "arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}${name}"
+      for name in ["canary", "cleanup", "reconciler", "reminder", "reporter", "timer"] :
+      "arn:aws:lambda:${local.regional}:function:${local.name_patterns[each.key]}${name}:live"
     ]
   }
 
@@ -107,24 +105,6 @@ data "aws_iam_policy_document" "environment_boundary" {
     sid       = "DescribeWorkflows"
     actions   = ["states:DescribeExecution"]
     resources = ["arn:aws:states:${local.regional}:execution:${local.name_patterns[each.key]}late-payments:*"]
-  }
-
-  statement {
-    sid       = "ScheduleWakeUps"
-    actions   = ["scheduler:CreateSchedule"]
-    resources = ["arn:aws:scheduler:${local.regional}:schedule/${local.name_patterns[each.key]}wake-ups/*"]
-  }
-
-  statement {
-    sid       = "PassWakeUpRole"
-    actions   = ["iam:PassRole"]
-    resources = ["arn:aws:iam::${var.account_id}:role/${local.name_patterns[each.key]}wake-ups"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "iam:PassedToService"
-      values   = ["scheduler.amazonaws.com"]
-    }
   }
 
   statement {

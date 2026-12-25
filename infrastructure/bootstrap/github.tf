@@ -91,7 +91,7 @@ data "aws_iam_policy_document" "drift_trust" {
 
 resource "aws_iam_role" "drift" {
   name               = "evergreen-drift"
-  description        = "Used by the nightly drift check. It can only read."
+  description        = "Used by the nightly drift check and the plan before a live release. It can only read."
   assume_role_policy = data.aws_iam_policy_document.drift_trust.json
 }
 
