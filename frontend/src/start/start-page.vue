@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
-import { useTemplateRef } from "vue";
-import { RouterLink } from "vue-router";
+import { computed, useTemplateRef } from "vue";
+import { RouterLink, useRouter } from "vue-router";
 import { demoQuery } from "@/api/queries";
+import { withChat } from "@/assistant/chat";
 import StepChart from "@/chart/step-chart.vue";
 import { useArrival } from "@/lib/use-arrival";
+import { useMedia } from "@/lib/use-media";
 import { useTabTitle } from "@/lib/use-tab-title";
 import { EXAMPLE, EXAMPLE_BEGINS } from "@/start/example";
 import TryButton from "@/start/try-button.vue";
@@ -13,11 +15,15 @@ import { buttonStyle } from "@/ui/button-style";
 const CARDS = [
   {
     title: "Skip ahead",
-    text: "Jump a day, a week or a month ahead and see what gets charged.",
+    text: "Skip to the next payment and see what gets charged, or cancel and skip to the day your plan ends.",
   },
   {
-    title: "Make it go wrong",
-    text: "Let a payment fail and see what happens in the next seven days.",
+    title: "Make a payment fail",
+    text: "See what happens in the next seven days.",
+  },
+  {
+    title: "Try to break it",
+    text: "Send an event again, shuffle the events of the last month, or crash the server in the middle of one.",
   },
   {
     title: "Ask about your bill",
@@ -25,7 +31,14 @@ const CARDS = [
   },
 ];
 
+const router = useRouter();
 const { data: isSignedIn } = useQuery(demoQuery);
+const isTouch = useMedia("(pointer: coarse)");
+const caption = computed(() =>
+  isTouch.value
+    ? "An example of a subscription, day by day"
+    : "An example of a subscription. Point at a day to see its plan.",
+);
 
 useArrival(useTemplateRef<HTMLHeadingElement>("heading"));
 useTabTitle(() => "Evergreen, a subscription you can fast forward");
@@ -40,24 +53,23 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
         see what happens to the payments and to your account.
       </p>
       <div class="mt-7.5 flex flex-wrap items-center gap-x-6.5 gap-y-4">
-        <RouterLink v-if="isSignedIn" :class="buttonStyle({ size: 'large' })" to="/account">
+        <RouterLink
+          v-if="isSignedIn"
+          :class="buttonStyle({ size: 'large' })"
+          :to="withChat('/account')"
+        >
           Back to your demo
         </RouterLink>
-        <TryButton v-else>Try the demo</TryButton>
+        <TryButton v-else @started="router.push('/account')">Try the demo</TryButton>
         <p class="max-w-[24em] text-small text-soft">
           It works without a sign-up or real money, and your account gets deleted after 24 hours.
         </p>
       </div>
     </div>
-    <StepChart
-      :begins="EXAMPLE_BEGINS"
-      :days="EXAMPLE"
-      caption="An example of a subscription, day by day"
-      fit
-    />
+    <StepChart :begins="EXAMPLE_BEGINS" :caption="caption" :days="EXAMPLE" fit />
     <section class="pt-[clamp(2.75rem,5vw,4.25rem)]">
       <h2 class="text-section">What to do in the demo</h2>
-      <ul class="mt-6.5 grid gap-x-10 gap-y-9 lg:grid-cols-3">
+      <ul class="mt-6.5 grid gap-x-10 gap-y-9 sm:grid-cols-2 xl:grid-cols-4">
         <li v-for="{ text, title } in CARDS" :key="title" class="border-t border-ink pt-4">
           <h3 class="text-lead">{{ title }}</h3>
           <p class="mt-1.5">{{ text }}</p>

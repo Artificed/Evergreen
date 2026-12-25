@@ -39,6 +39,7 @@ export function openPage(address: string, changes: Partial<FakeApi> = {}) {
   return {
     api,
     user: userEvent.setup(),
+    goBack: () => history.go(-1),
     look: async (news: Partial<FakeApi>, at = "me") => {
       Object.assign(api, news);
       await queryClient.refetchQueries({ queryKey: [at] });

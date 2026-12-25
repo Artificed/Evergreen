@@ -45,6 +45,13 @@ describe("the operator page", () => {
     expect(await button("Log in as an operator")).toBeVisible();
   });
 
+  it("opens for visitors who start a demo there", async () => {
+    const { user } = openPage("/operator", { signedIn: false });
+    await user.click(await button("Start a new demo"));
+    expect(await heading("The operator page")).toHaveFocus();
+    expect(await link("cus-1")).toBeVisible();
+  });
+
   it("has nothing to search for a visitor", async () => {
     const { api } = openPage("/operator?search=cus_nobody");
     expect(await link("cus-1")).toBeVisible();

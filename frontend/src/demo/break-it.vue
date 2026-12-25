@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { type ExperimentKind, isRunning, type Me, useExperiment } from "@/api/queries";
-import { describeExperiment } from "@/experiments/describe-experiment";
+import { describeExperiment } from "@/demo/describe-experiment";
 import ActionButton from "@/ui/action-button.vue";
 import ErrorText from "@/ui/error-text.vue";
 
@@ -26,7 +26,15 @@ const isBusy = computed(
 
 <template>
   <section :aria-labelledby="name" class="rounded-panel bg-wash px-6 pt-5.5 pb-6">
-    <h3 :id="name" class="text-lead">Try to break it</h3>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-5">
+      <h3 :id="name" class="text-lead">Try to break it</h3>
+      <a
+        class="text-small"
+        href="https://github.com/Artificed/Evergreen/blob/main/backend/src/evergreen/processor/process.py"
+      >
+        See the code
+      </a>
+    </div>
     <ul class="mt-3.5 grid gap-x-7 gap-y-5 md:grid-cols-3">
       <li
         v-for="{ kind, label, text } in CHOICES"

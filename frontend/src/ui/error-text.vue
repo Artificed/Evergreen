@@ -10,7 +10,7 @@ const reference = computed(() =>
 </script>
 
 <template>
-  <p v-if="error" class="mt-3 max-w-[36em] text-alarm" role="alert">
+  <p v-if="error" class="order-last mt-3 basis-full text-alarm" role="alert">
     {{ explain(error) }}
     <span v-if="reference" class="block text-small">Reference: {{ reference }}</span>
   </p>

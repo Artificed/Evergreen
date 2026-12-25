@@ -14,16 +14,20 @@ test("a mark leads to its day", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Friday, 29 January" })).toBeInViewport();
 });
 
-test("a mouse can pull the chart without opening a mark", async ({ isMobile, page }) => {
+test("a mark opens with Enter, but not when a mouse pulls the chart", async ({
+  isMobile,
+  page,
+}) => {
   test.skip(isMobile, "A finger scrolls the chart by itself");
   await page.goto("/account");
   const chart = page.getByRole("region", { name: /^Your days/ });
   const position = () => chart.evaluate(({ scrollLeft }) => scrollLeft);
-  const mark = await page.getByRole("link", { name: "29 January: Not paid" }).boundingBox();
-  if (!mark) {
+  const mark = page.getByRole("link", { name: "29 January: Not paid" });
+  const box = await mark.boundingBox();
+  if (!box) {
     throw new Error("The mark isn't on the screen");
   }
-  const [x, y] = [mark.x + 10, mark.y + mark.height / 2];
+  const [x, y] = [box.x + 10, box.y + box.height / 2];
   const before = await position();
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -31,6 +35,8 @@ test("a mouse can pull the chart without opening a mark", async ({ isMobile, pag
   await page.mouse.up();
   expect(await position()).toBe(before - 200);
   await expect(page).toHaveURL(/\/account$/);
+  await mark.press("Enter");
+  await expect(page).toHaveURL(/#day-\d+$/);
 });
 
 for (const [name, address] of [

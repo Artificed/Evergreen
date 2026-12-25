@@ -76,11 +76,11 @@ function describeState(me: Me): Description {
         tone: "quiet",
         customer: {
           title: `Your ${ends}`,
-          text: `You keep everything until then and move to Free after it.${due}`,
+          text: `You keep everything until then and move to Free after that.${due}`,
         },
         operator: {
           title: `The ${ends}`,
-          text: `This customer keeps everything until then and moves to Free after it.${due}`,
+          text: `This customer keeps everything until then and moves to Free after that.${due}`,
         },
       };
     }
@@ -126,7 +126,7 @@ function whatComesFirst(me: Me, text: string): string {
   if (me.banner) {
     return "Fix your card before you change your plan.";
   }
-  return me.ends_at ? "Keep it first, then you can change it." : text;
+  return me.ends_at ? "Undo the cancellation first, then you can change it." : text;
 }
 
 export function describePlanPage(me: Me): Summary {

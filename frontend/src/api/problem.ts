@@ -77,10 +77,10 @@ const EXPLANATIONS: Partial<Record<Code, string>> = {
   "redrive-running": "Events are already on their way back. Try again when they've arrived.",
   "refund-decided": "Somebody else has already decided about this refund.",
   "refund-too-much":
-    "A part of this payment has become credit since the question, so it can't all go back. Reject the request instead.",
+    "A part of this payment became credit after the refund was requested, so it can't all go back. Reject the request instead.",
   "request-in-progress": "This is still running. Give it a few seconds.",
   "same-plan": "You already have this plan with this many seats.",
-  "set-to-cancel": "Your plan is set to end. Keep it first, then change it.",
+  "set-to-cancel": "Your plan is set to end. Undo the cancellation first, then change it.",
   "too-many-requests": "That was a lot at once. Wait a few seconds and try again.",
   "visitor-limit":
     "10 demo accounts were already started from your network today. The next one is possible after midnight, UTC time.",

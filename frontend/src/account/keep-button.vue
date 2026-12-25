@@ -8,14 +8,13 @@ const emit = defineEmits<{ news: [text: string] }>();
 
 const resume = useResume();
 
-const keep = () => resume.start(undefined, () => emit("news", `Stripe is keeping ${name} on`));
+const keep = () =>
+  resume.start(undefined, () => emit("news", "Stripe is undoing the cancellation"));
 </script>
 
 <template>
-  <div>
-    <ActionButton :busy="resume.isPending" :waiting="`Keeping ${name}…`" @click="keep">
-      Keep {{ name }}
-    </ActionButton>
-    <ErrorText :error="resume.error" />
-  </div>
+  <ActionButton :busy="resume.isPending" :waiting="`Keeping ${name}…`" @click="keep">
+    Keep {{ name }}
+  </ActionButton>
+  <ErrorText :error="resume.error" />
 </template>

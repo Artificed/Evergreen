@@ -3,7 +3,7 @@ import { useAccount } from "@/account/account-context";
 import EmailInbox from "@/account/email-inbox.vue";
 import FeatureList from "@/account/feature-list.vue";
 import InvoiceList from "@/account/invoice-list.vue";
-import BreakIt from "@/experiments/break-it.vue";
+import BreakIt from "@/demo/break-it.vue";
 import PlanList from "@/plans/plan-list.vue";
 import EventLedger from "@/timeline/event-ledger.vue";
 import LoadedSection from "@/ui/loaded-section.vue";
@@ -17,7 +17,7 @@ const account = useAccount();
   >
     <div class="grid min-w-0 content-start gap-14">
       <section v-if="account.me.plan === 'free'">
-        <h2 class="text-section">Pick a plan</h2>
+        <h2 id="plans" class="text-section" tabindex="-1">Pick a plan</h2>
         <PlanList :me="account.me" class="mt-4" @news="account.waitFor" />
       </section>
       <section>

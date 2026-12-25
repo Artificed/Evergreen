@@ -2,6 +2,7 @@
 import { useRouter } from "vue-router";
 import { useAccount } from "@/account/account-context";
 import PortalButton from "@/account/portal-button.vue";
+import { withChat } from "@/assistant/chat";
 import PlanList from "@/plans/plan-list.vue";
 
 const account = useAccount();
@@ -9,7 +10,7 @@ const router = useRouter();
 
 function goBack(news: string) {
   account.waitFor(news);
-  router.push("/account");
+  router.push(withChat("/account"));
 }
 </script>
 
@@ -19,7 +20,7 @@ function goBack(news: string) {
     <PlanList :me="account.me" @news="goBack" />
     <section v-if="account.me.plan !== 'free'" class="mt-12">
       <h2 class="text-section">Your card</h2>
-      <PortalButton class="mt-4" look="plain">Update your card</PortalButton>
+      <div class="mt-4"><PortalButton look="plain">Update your card</PortalButton></div>
     </section>
   </div>
 </template>

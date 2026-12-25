@@ -12,15 +12,13 @@ const isLeaving = useLeaving(portal);
 </script>
 
 <template>
-  <div>
-    <ActionButton
-      :busy="isLeaving"
-      :look="look"
-      waiting="Opening Stripe…"
-      @click="portal.start(undefined, ({ url }) => goTo(url))"
-    >
-      <slot />
-    </ActionButton>
-    <ErrorText :error="portal.error" />
-  </div>
+  <ActionButton
+    :busy="isLeaving"
+    :look="look"
+    waiting="Opening Stripe…"
+    @click="portal.start(undefined, ({ url }) => goTo(url))"
+  >
+    <slot />
+  </ActionButton>
+  <ErrorText :error="portal.error" />
 </template>

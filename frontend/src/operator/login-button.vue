@@ -27,16 +27,14 @@ function leave({ url }: Schema<"NextPage">) {
 </script>
 
 <template>
-  <div>
-    <ActionButton
-      :busy="isLeaving"
-      :look="look"
-      :size="size"
-      waiting="Opening the login page…"
-      @click="login.start(undefined, leave)"
-    >
-      <slot />
-    </ActionButton>
-    <ErrorText :error="login.error" />
-  </div>
+  <ActionButton
+    :busy="isLeaving"
+    :look="look"
+    :size="size"
+    waiting="Opening the login page…"
+    @click="login.start(undefined, leave)"
+  >
+    <slot />
+  </ActionButton>
+  <ErrorText :error="login.error" />
 </template>

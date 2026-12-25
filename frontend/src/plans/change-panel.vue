@@ -87,7 +87,7 @@ onMounted(() => {
         Pay on Stripe's page
       </a>
     </template>
-    <div v-else class="mt-6 flex flex-wrap gap-3">
+    <div v-else class="mt-6 flex flex-wrap gap-3 max-sm:flex-col max-sm:items-start">
       <ActionButton :busy="change.isPending || isDone" :waiting="waiting" @click="pay">
         {{ isPaid ? `Pay ${money(preview.due_today)} and change` : `Change to ${name}` }}
       </ActionButton>

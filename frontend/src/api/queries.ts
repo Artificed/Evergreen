@@ -20,6 +20,7 @@ import {
   startDemo,
 } from "@/api/client";
 import { isSignedOut, isTemporary } from "@/api/problem";
+import { rememberMove } from "@/lib/use-arrival";
 
 export type Me = Schema<"Me">;
 export type Invoice = Schema<"SavedInvoice">;
@@ -163,7 +164,12 @@ export function makeQueryClient(): QueryClient {
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
   });
-  window.addEventListener("storage", () => closeSessions(client));
+  window.addEventListener("storage", () => {
+    closeSessions(client);
+    if (client.getQueryData(demoQuery.queryKey) === false) {
+      client.invalidateQueries({ queryKey: demoQuery.queryKey });
+    }
+  });
   return client;
 }
 
@@ -195,13 +201,14 @@ export function useAction<Input, Output>(
   return reactive({ data, error, isPending, isSuccess, reset, running, start });
 }
 
-export function useStartDemo() {
+export function useStartDemo(onStarted: () => void) {
   const client = useQueryClient();
   const router = useRouter();
   return useAction<void, void>(async ({ key }) => {
     await startDemo(key);
+    rememberMove(router);
+    onStarted();
     changeSession(client, demoQuery, true);
-    await router.push("/account");
   });
 }
 

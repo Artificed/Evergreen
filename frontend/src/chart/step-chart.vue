@@ -83,7 +83,6 @@ watch(
         </span>
       </div>
       <div :class="{ faded: !fit }" class="relative isolate">
-        <!-- biome-ignore lint/a11y/useKeyWithClickEvents: it only stops the click at the end of a drag -->
         <section
           ref="scroller"
           :aria-label="fit ? undefined : label"
@@ -92,7 +91,8 @@ watch(
           class="overflow-hidden"
           @click.capture="drag.end"
           @dragstart.prevent
-          @pointerdown="drag.begin"
+          @keydown="drag.reset"
+          @pointerdown="drag.reset"
           @pointermove="drag.pull"
         >
           <div

@@ -7,7 +7,6 @@ import ObjectiveEntry from "@/health/objective-entry.vue";
 import { healthQuery } from "@/health/queries";
 import WarningList from "@/health/warning-list.vue";
 import { useNow } from "@/lib/use-now";
-import BackLink from "@/operator/back-link.vue";
 import LoadedPage from "@/ui/loaded-page.vue";
 import PageTitle from "@/ui/page-title.vue";
 
@@ -34,11 +33,10 @@ const now = useNow();
       <PageTitle
         v-bind="describeHealth({ alarms, checked_at, comparison, objectives }, now)"
         tab="Health of the site"
-      >
-        <BackLink look="plain" />
-      </PageTitle>
+      />
       <div class="grid max-w-4xl gap-14 pt-4">
         <WarningList v-if="alarms.length > 0" :alarms="alarms" />
+        <LastComparison :comparison="comparison" />
         <section v-if="checked_at && objectives.length > 0">
           <h2 class="text-section">Service levels</h2>
           <p class="mt-3 max-w-[38em]">
@@ -55,7 +53,6 @@ const now = useNow();
             </li>
           </ul>
         </section>
-        <LastComparison :comparison="comparison" />
       </div>
     </main>
   </LoadedPage>

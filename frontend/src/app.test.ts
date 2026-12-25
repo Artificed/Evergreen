@@ -1,12 +1,14 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Experiment, ExperimentKind, TimelineEntry } from "@/api/queries";
-import { goTo } from "@/lib/leave";
-import { button, heading } from "@/testing/find";
+import { demoVisit } from "@/api/visit";
+import { goTo, reload } from "@/lib/leave";
+import type { PlanName } from "@/plans/plans";
+import { button, heading, link } from "@/testing/find";
 import {
   isLate,
   isReadOnly,
-  makeCorrection,
   makeEntry,
   makeExperiment,
   makeInvoice,
@@ -15,8 +17,10 @@ import {
   onTrial,
   RENEWS,
   TODAY,
+  TOMORROW,
 } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
+import { device } from "@/testing/setup";
 import {
   lateEntries,
   lateInvoices,
@@ -27,7 +31,11 @@ import {
   trialEntries,
 } from "@/testing/story";
 
-vi.mock(import("@/lib/leave"), async (load) => ({ ...(await load()), goTo: vi.fn() }));
+vi.mock(import("@/lib/leave"), async (load) => ({
+  ...(await load()),
+  goTo: vi.fn(),
+  reload: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.mocked(goTo).mockClear();
@@ -41,10 +49,42 @@ describe("the start page", () => {
     expect(api.sent.map(({ request }) => request)).toContain("POST /v1/demo/session");
   });
 
+  it("says that the mouse can point at a day", async () => {
+    openPage("/", { signedIn: false });
+    expect(await screen.findByText(/Point at a day to see its plan\.$/)).toBeVisible();
+  });
+
+  it("doesn't mention pointing at a day on a touchscreen", async () => {
+    device.isTouch = true;
+    openPage("/", { signedIn: false });
+    expect(await screen.findByText("An example of a subscription, day by day")).toBeVisible();
+  });
+
+  it("leaves visitors where they went before the account was ready", async () => {
+    const { user, api } = openPage("/", { signedIn: false });
+    const answer = api.hold("POST /v1/demo/session");
+    await user.click(await button("Try the demo"));
+    await user.click(await link("Operator page"));
+    expect(await heading("There's no demo account here")).toBeVisible();
+    answer();
+    expect(await heading("The operator page")).toBeVisible();
+  });
+
   it("offers the way back to a demo that is still there", async () => {
     const { user } = openPage("/");
     await user.click(await screen.findByRole("link", { name: "Back to your demo" }));
     expect(await heading("You're on the Free plan")).toBeVisible();
+  });
+
+  it("offers the way back to a demo that another tab started", async () => {
+    const { api, user } = openPage("/account", { signedIn: false });
+    expect(await heading("There's no demo account here")).toBeVisible();
+    await user.click(await link("Evergreen"));
+    expect(await button("Try the demo")).toBeVisible();
+    api.signedIn = true;
+    demoVisit.remember(TOMORROW);
+    fireEvent(window, new StorageEvent("storage"));
+    expect(await link("Back to your demo")).toBeVisible();
   });
 
   it("says when all demo accounts are taken", async () => {
@@ -57,12 +97,27 @@ describe("the start page", () => {
   });
 });
 
+describe("a bug", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows a message instead of the page, and the other pages still work", async () => {
+    const report = vi.spyOn(window, "reportError").mockImplementation(() => {});
+    const { user } = openPage("/account", { me: { ...onPro(), plan: "gold" as PlanName } });
+    expect(await heading("This page stopped working")).toHaveFocus();
+    expect(report).toHaveBeenCalledWith(new Error("There is no plan called gold"));
+    await user.click(await button("Load the page again"));
+    expect(reload).toHaveBeenCalled();
+    await user.click(await link("Evergreen"));
+    expect(await heading("A subscription you can fast forward")).toBeVisible();
+  });
+});
+
 describe("the account", () => {
   it("needs a demo account and can start one", async () => {
     const { user } = openPage("/account", { signedIn: false });
     expect(await heading("There's no demo account here")).toBeVisible();
     await user.click(await button("Start a new demo"));
-    expect(await heading("You're on the Free plan")).toBeVisible();
+    expect(await heading("You're on the Free plan")).toHaveFocus();
   });
 
   it("can be loaded again after a problem", async () => {
@@ -112,6 +167,15 @@ describe("the account", () => {
     expect(screen.queryByRole("link", { name: "Change plan" })).not.toBeInTheDocument();
   });
 
+  it("leads to the plans until there is one", async () => {
+    const { look } = openPage("/account");
+    expect(await link("Pick a plan")).toHaveAttribute("href", "#plans");
+    expect(screen.getByRole("heading", { name: "Pick a plan" })).toHaveAttribute("id", "plans");
+    await look({ me: onPro() });
+    expect(await link("Change plan")).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Pick a plan" })).not.toBeInTheDocument();
+  });
+
   it("says which payments went back to the card", async () => {
     openPage("/account", {
       me: onPro(),
@@ -150,9 +214,7 @@ describe("the account", () => {
     });
     const reminder = await screen.findByRole("heading", { name: "Evergreen sent a reminder" });
     const step = within(reminder.closest("article") as HTMLElement);
-    expect(step.getByText("late_payment.reminder")).toBeVisible();
     expect(step.getByText(/^The account becomes read only 7 days after/)).toBeVisible();
-    expect(step.queryByText("Changed")).not.toBeInTheDocument();
     const subject = await screen.findByText("Your payment is still open");
     const email = within(subject.closest("li") as HTMLElement).getByText(
       /^We still couldn't charge/,
@@ -160,18 +222,6 @@ describe("the account", () => {
     expect(email).not.toBeVisible();
     await user.click(step.getByRole("link", { name: "Read the email" }));
     expect(email).toBeVisible();
-  });
-
-  it("says that Evergreen compared the account with Stripe", async () => {
-    const { before, after } = readOnlyEntries[0] as TimelineEntry;
-    openPage("/account", { me: isReadOnly(), entries: [makeCorrection(before, after)] });
-    const title = "A comparison with Stripe fixed the account";
-    const fixed = await screen.findByRole("heading", { name: title });
-    const step = within(fixed.closest("article") as HTMLElement);
-    expect(step.getByText("Evergreen ran")).toBeVisible();
-    expect(step.getByText("reconciliation.corrected")).toBeVisible();
-    expect(step.queryByText("Stripe sent")).not.toBeInTheDocument();
-    expect(step.queryByText("Changed")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -293,10 +343,10 @@ describe("the account", () => {
     });
     api.give("POST /v1/subscription/resume", { ends_at: null });
     await user.click(await button("Keep Pro"));
-    expect(await screen.findByText("Stripe is keeping Pro on…")).toBeVisible();
+    expect(await screen.findByText("Stripe is undoing the cancellation…")).toBeVisible();
     await look({ me: onPro({ version: 7 }) });
     expect(await heading("You're on Pro")).toBeVisible();
-    expect(screen.queryByText("Stripe is keeping Pro on…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Stripe is undoing the cancellation…")).not.toBeInTheDocument();
   });
 });
 
@@ -390,6 +440,13 @@ describe("trying to break it", () => {
     expect(await button("Send again")).toHaveAccessibleDescription(
       "The last event arrives 10 more times.",
     );
+  });
+
+  it("leads to the code that handles the events", async () => {
+    openPage("/account", { me: onTrial(), entries: trialEntries });
+    const { href } = await screen.findByRole<HTMLAnchorElement>("link", { name: "See the code" });
+    const [, file] = href.split("/blob/main/");
+    expect(readFileSync(`../${file}`, "utf8")).toContain("def process(");
   });
 
   it("shows how far it is, and does one thing at a time", async () => {
@@ -689,6 +746,20 @@ describe("another plan", () => {
     expect(dialog.textContent.includes("This month is still billed.")).toBe(isBilled);
   });
 
+  it("keeps the question open while the plan is being cancelled", async () => {
+    const { user, api } = openPage("/account/plan", { me: onPro() });
+    api.give("POST /v1/subscription/cancel", { ends_at: RENEWS });
+    const answer = api.hold("POST /v1/subscription/cancel");
+    await user.click(await button("Cancel Pro"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
+    await user.click(dialog.getByRole("button", { name: "Keep Pro" }));
+    await user.keyboard("{Escape}");
+    expect(dialog.getByRole("button", { name: "Cancelling…" })).toBeVisible();
+    answer();
+    expect(await screen.findByText("Stripe is cancelling Pro…")).toBeVisible();
+  });
+
   describe("when Stripe's message is there before the page has looked", () => {
     it("goes back to the account after a cancellation", async () => {
       const { user, api } = openPage("/account/plan", { me: onPro() });
@@ -727,7 +798,11 @@ describe("another plan", () => {
 
   it.each([
     ["is late", isLate(), "Fix your card before you change your plan."],
-    ["was cancelled", onPro({ ends_at: RENEWS }), "Keep it first, then you can change it."],
+    [
+      "was cancelled",
+      onPro({ ends_at: RENEWS }),
+      "Undo the cancellation first, then you can change it.",
+    ],
   ])("has no buttons when the plan %s", async (_, me, reason) => {
     openPage("/account/plan", { me });
     expect(await screen.findByText(reason, { exact: false })).toBeVisible();

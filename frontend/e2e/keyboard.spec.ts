@@ -160,6 +160,23 @@ test("closes the chat and gives the focus back", async ({ api, page }) => {
   await page.keyboard.press("Enter");
   await expect(chatOn(page)).toBeHidden();
   await expect(chatButton(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(chatOn(page)).toBeVisible();
+  await page.goBack();
+  await expect(chatOn(page)).toBeHidden();
+  await expect(chatButton(page)).toBeFocused();
+});
+
+test("stays on the page when Escape closes the chat more than once", async ({ api, page }) => {
+  api.me = onPro();
+  await page.goto("/operator");
+  await page.getByRole("link", { name: "Your account" }).click();
+  await openChatWithKeyboard(page);
+  const pressEscape = () => page.keyboard.press("Escape");
+  await Promise.all([pressEscape(), pressEscape(), pressEscape()]);
+  await expect(chatOn(page)).toBeHidden();
+  await expect(chatButton(page)).toBeFocused();
+  await expect(page).toHaveURL(/\/account$/);
 });
 
 test("decides about a refund", async ({ api, page }) => {
@@ -268,7 +285,7 @@ test("the notice about missing updates never covers what has the focus", async (
       },
       { edge, max: BUTTON_HEIGHT },
     );
-  const last = page.locator("summary").last();
+  const last = page.getByRole("link", { name: "Health of the site" });
   while (!(await last.evaluate((element) => element === document.activeElement))) {
     await page.keyboard.press("Tab");
     await expect.poll(roomOfFocused).toBeGreaterThanOrEqual(0);

@@ -59,7 +59,7 @@ describe("the chat in the corner", () => {
     const { api } = openPage("/account", { me: onPro(), questions: [wantsTeam()] });
     expect(await launcher()).toBeVisible();
     await waitFor(() => expect(askedFor(api, "GET /v1/assistant/questions")).toHaveLength(1));
-    expect(await screen.findByText("1 new")).toBeVisible();
+    expect(await button("Ask about your bill 1 new")).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(askedFor(api, PRICE)).toEqual([]);
   });
@@ -75,6 +75,28 @@ describe("the chat in the corner", () => {
     expect(await field()).toHaveFocus();
     await user.click(await button("Close"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("closes with Back, and closing it leaves nothing to go back to", async () => {
+    const { goBack, user } = openPage("/operator", { me: onPro() });
+    await user.click(await link("Your account"));
+    await user.click(await launcher());
+    expect(await field()).toHaveFocus();
+    goBack();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await launcher()).toHaveFocus();
+    await user.click(await launcher());
+    await user.click(await button("Close"));
+    goBack();
+    expect(await heading("The operator page")).toHaveFocus();
+  });
+
+  it("opens from its address", async () => {
+    const { user } = openPage("/account#chat", { me: onPro() });
+    expect(await screen.findByRole("dialog", { name: "Ask about your bill" })).toBeVisible();
+    await user.click(await button("Close"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await heading("You're on Pro")).toBeVisible();
   });
 
   it("covers the page on a phone and keeps the keyboard away", async () => {
@@ -177,6 +199,27 @@ describe("asking the assistant", () => {
     expect(example).toHaveFocus();
     await user.click(example);
     expect(askedFor(api, ASK)).toEqual([{ request: ASK, body: { text: EXAMPLE } }]);
+  });
+
+  it("keeps what was typed while the question was on its way", async () => {
+    const { api, user } = await openChat({ me: onPro() });
+    api.give(ASK, waiting("What did I pay?"), { questions: [waiting("What did I pay?")] });
+    const answer = api.hold(ASK);
+    await user.type(await field(), "What did I pay?{Enter} And when?");
+    answer();
+    await waitFor(async () => expect(await field()).toHaveValue("And when?"));
+  });
+
+  it("keeps a text that replaced the question on its way", async () => {
+    const { api, user } = await openChat({ me: onPro() });
+    api.give(ASK, waiting("What did I pay?"), { questions: [waiting("What did I pay?")] });
+    const answer = api.hold(ASK);
+    await user.type(await field(), "What did I pay?{Enter}");
+    await user.clear(await field());
+    await user.type(await field(), "And when?");
+    answer();
+    expect(await screen.findByText("Looking at your account")).toBeVisible();
+    expect(await field()).toHaveValue("And when?");
   });
 
   it("keeps the text when the question couldn't be sent", async () => {

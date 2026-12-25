@@ -4,7 +4,7 @@ export function useDrag(scroller: Readonly<{ value: HTMLElement | null }>) {
   let pulled = 0;
 
   return {
-    begin: () => {
+    reset: () => {
       pulled = 0;
     },
     pull: ({ buttons, movementX, pointerType }: PointerEvent) => {

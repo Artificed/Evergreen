@@ -116,7 +116,7 @@ describe("the sentence above the plans", () => {
     [
       "that a cancelled plan has to stay first",
       onPro({ ends_at: RENEWS }),
-      "Your Pro plan ends on 29 January. Keep it first, then you can change it.",
+      "Your Pro plan ends on 29 January. Undo the cancellation first, then you can change it.",
     ],
   ])("says %s", (_, me, text) => {
     expect(describePlanPage(me)).toEqual({ tone: "good", title: "Change plan", text });

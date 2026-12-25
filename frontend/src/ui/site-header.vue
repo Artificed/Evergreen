@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { demoQuery, operatorQuery } from "@/api/queries";
 import { demoVisit } from "@/api/visit";
+import { withChat } from "@/assistant/chat";
 import { formatTimeLeft } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import LogOut from "@/operator/log-out.vue";
@@ -46,23 +47,19 @@ function placeOf(address: string) {
       </RouterLink>
       <div
         :class="{ 'max-sm:order-1 max-sm:basis-full': !isStart }"
-        class="flex flex-wrap gap-x-5.5 sm:gap-x-7.5"
+        class="flex flex-wrap gap-x-5.5 sm:contents"
       >
         <RouterLink
           v-for="{ name, to } in pages"
           :key="to"
           :aria-current="placeOf(to)"
-          :to="to"
+          :to="withChat(to)"
           class="nav-item"
         >
           {{ name }}
         </RouterLink>
-        <a
-          v-if="isStart"
-          class="nav-item max-sm:hidden"
-          href="https://github.com/Artificed/Evergreen"
-        >
-          Code on GitHub
+        <a v-if="isStart" class="nav-item" href="https://github.com/Artificed/Evergreen">
+          <span class="max-sm:sr-only">Code on</span> GitHub
         </a>
         <LogOut v-else-if="isLoggedIn" />
       </div>

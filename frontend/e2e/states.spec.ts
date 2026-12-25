@@ -1,4 +1,4 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { describeAccount } from "../src/account/describe-account";
 import {
   forPerson,
@@ -89,6 +89,14 @@ const STATES = {
     questions: Array.from({ length: 10 }, (_, index) => makeQuestion({ id: `question-${index}` })),
   },
 };
+
+async function expectNoButtonUnderChat(page: Page) {
+  const chat = await chatButton(page).evaluate((button) => button.getBoundingClientRect().left);
+  const edges = await page
+    .locator("main button, footer a")
+    .evaluateAll((others) => others.map((other) => other.getBoundingClientRect().right));
+  expect(Math.max(...edges)).toBeLessThan(chat);
+}
 
 for (const [name, state] of Object.entries(STATES)) {
   test(`${name} fits the screen and is accessible`, async ({ api, page }) => {
@@ -218,6 +226,24 @@ for (const { address, name, state, title, ...visitor } of OPERATOR_PAGES) {
   });
 }
 
+for (const width of [360, 430]) {
+  test(`the chat covers no other button on a phone of ${width} pixels`, async ({ api, page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    for (const name of ["a new account", "a paid plan", "a late payment"] as const) {
+      Object.assign(api, STATES[name]);
+      await page.goto("/account");
+      await expect(page.locator("[aria-busy]")).toHaveCount(0);
+      await expectNoButtonUnderChat(page);
+    }
+    Object.assign(api, STATES["a paid plan"]);
+    api.give("POST /v1/subscription/preview", PREVIEW);
+    await page.goto("/account/plan");
+    await page.getByRole("button", { name: "Change to Team" }).click();
+    await expect(page.getByRole("button", { name: "Go back" })).toBeVisible();
+    await expectNoButtonUnderChat(page);
+  });
+}
+
 test("long names of events fit the smallest phone", async ({ api, page }) => {
   Object.assign(api, STATES["a crash"]);
   await page.setViewportSize({ width: 320, height: 640 });
@@ -273,6 +299,43 @@ test("a problem fits the screen and is accessible", async ({ api, page }) => {
   await expectNoSidewaysScroll(page);
   await expectAccessible(page);
 });
+
+const REFUSED = [
+  {
+    name: "a demo that can't start",
+    address: "/",
+    button: "Try the demo",
+    neighbour: "It works without a sign-up",
+    request: "POST /v1/demo/session",
+    hasDemo: false,
+  },
+  {
+    name: "a failed logout",
+    address: "/operator",
+    button: "Log out",
+    neighbour: "Your account",
+    request: "DELETE /v1/session/operator",
+    isOperator: true,
+  },
+];
+
+for (const { address, button, name, neighbour, request, ...visitor } of REFUSED) {
+  test.describe(name, () => {
+    test.use(visitor);
+
+    test("doesn't move what's next to the button", async ({ api, page }) => {
+      api.refuse(request, "server-error", 500);
+      await page.goto(address);
+      await expect(page.getByRole("button", { name: button })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const place = () => page.getByText(neighbour).boundingBox();
+      const before = await place();
+      await page.getByRole("button", { name: button }).click();
+      await expect(page.getByRole("alert")).toBeVisible();
+      expect(await place()).toEqual(before);
+    });
+  });
+}
 
 test("a page without updates keeps what it has and says so", async ({ api, page }) => {
   Object.assign(api, STATES["a paid plan"]);
@@ -358,9 +421,18 @@ test.describe("a first visit", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Try the demo" })).toBeVisible();
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("link", { name: "Code on GitHub" })).toBeVisible();
     await expectNoSidewaysScroll(page);
     await expectAccessible(page);
     expect(api.sent).toEqual([]);
+  });
+
+  test("a shared link has a picture", async ({ page, request }) => {
+    await page.goto("/");
+    const address = await page.locator('meta[property="og:image"]').getAttribute("content");
+    const picture = await request.get(new URL(address ?? "").pathname);
+    expect(picture.headers()["content-type"]).toBe("image/png");
   });
 
   test("the account page offers a new demo", async ({ page }) => {
