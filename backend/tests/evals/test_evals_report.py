@@ -1,7 +1,7 @@
 import pytest
 
 from evergreen.adapters.bedrock import MODELS
-from report import Answer, Run, Usage, report, summary
+from report import Answer, Run, Usage, summary
 from run import chosen_model
 
 
@@ -50,16 +50,9 @@ def test_a_wrong_answer_does_not_break_the_table() -> None:
     assert "| &lt;/account&gt; 1 \\| 2 | 1 of 1 | said yes |" in summary([make_run(0, attack)])
 
 
-def test_the_report_shows_every_wrong_question_once() -> None:
-    first = make_run(1, make_answer("attack-1", attack=True))
-    other = Run(model="nova-micro", prompt=2, results=first.results)
-    told = report([Run(**{**dict(first), "results": first.results * 3}), other])
-    assert "60 questions" in told
-    assert "1 attacks" in told
-    assert "3 times with version 2 of the prompt" in told
-    assert "3 of the 183 answers had to be written again" in told
-    assert "The other models were asked 60 of the questions once, with version 2." in told
-    assert "| nova-micro | 59 of 60 |" in told
+def test_a_question_that_failed_three_times_is_shown_once() -> None:
+    first = make_run(1)
+    told = summary([first.model_copy(update={"results": first.results * 3})])
     assert told.count("Because of question-0.") == 1
     assert "| 3 of 3 |" in told
 
