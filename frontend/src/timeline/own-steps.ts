@@ -1,8 +1,8 @@
-import type { Story } from "@/timeline/describe-entry";
+import type { Description } from "@/timeline/describe-entry";
 
 const QUIET = { tone: "quiet", label: null } as const;
 
-export const OWN_STEPS: Readonly<Record<string, Story>> = {
+export const OWN_STEPS: Readonly<Record<string, Description>> = {
   "email.payment_received": { ...QUIET, title: "Evergreen sent a receipt", hasEmail: true },
   "email.subscription_ended": {
     ...QUIET,
