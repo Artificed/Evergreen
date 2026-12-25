@@ -35,24 +35,19 @@ class ModelSettings:
     id: str
     input_price: float
     output_price: float
-    settings: dict[str, Any] = field(default_factory=dict)
     own_settings: dict[str, Any] = field(default_factory=dict)
 
     def micro_dollars(self, input_tokens: int, output_tokens: int) -> int:
         return math.ceil(input_tokens * self.input_price + output_tokens * self.output_price)
 
 
-EXACT = {"temperature": 0.0}
+LOW_EFFORT = {"reasoning_effort": "low"}
 MODELS = {
-    "nova-micro": ModelSettings("us.amazon.nova-micro-v1:0", 0.035, 0.14, EXACT),
-    "nova-lite": ModelSettings("us.amazon.nova-lite-v1:0", 0.06, 0.24, EXACT),
-    "nova-2-lite": ModelSettings("us.amazon.nova-2-lite-v1:0", 0.33, 2.75, EXACT),
-    "gpt-oss-20b": ModelSettings(
-        "openai.gpt-oss-20b-1:0", 0.07, 0.30, EXACT, {"reasoning_effort": "low"}
-    ),
-    "gpt-oss-120b": ModelSettings(
-        "openai.gpt-oss-120b-1:0", 0.15, 0.60, EXACT, {"reasoning_effort": "low"}
-    ),
+    "nova-micro": ModelSettings("us.amazon.nova-micro-v1:0", 0.035, 0.14),
+    "nova-lite": ModelSettings("us.amazon.nova-lite-v1:0", 0.06, 0.24),
+    "nova-2-lite": ModelSettings("us.amazon.nova-2-lite-v1:0", 0.33, 2.75),
+    "gpt-oss-20b": ModelSettings("openai.gpt-oss-20b-1:0", 0.07, 0.30, LOW_EFFORT),
+    "gpt-oss-120b": ModelSettings("openai.gpt-oss-120b-1:0", 0.15, 0.60, LOW_EFFORT),
 }
 
 
@@ -82,7 +77,7 @@ class BedrockModel:
             "system": [{"text": system}],
             "messages": list(messages),
             "toolConfig": {"tools": list(map(tool_spec, tools))},
-            "inferenceConfig": {"maxTokens": MAX_REPLY_TOKENS, **self._settings.settings},
+            "inferenceConfig": {"maxTokens": MAX_REPLY_TOKENS, "temperature": 0.0},
             "additionalModelRequestFields": self._settings.own_settings,
         }
         max_tokens = len(json.dumps(request)) // MIN_TOKEN_LENGTH
