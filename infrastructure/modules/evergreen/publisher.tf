@@ -42,7 +42,7 @@ data "aws_iam_policy_document" "publisher" {
   source_policy_documents = [data.aws_iam_policy_document.decrypt_table.json]
 
   statement {
-    sid       = "ReadTheStream"
+    sid       = "ReadStream"
     actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"]
     resources = ["${module.table.arn}/stream/*"]
   }

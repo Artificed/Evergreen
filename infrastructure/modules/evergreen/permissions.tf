@@ -47,7 +47,7 @@ locals {
       SaveSteps     = { actions = ["dynamodb:PutItem"], keys = ["CUSTOMER#*", "OUTBOX#*"], in_transaction = true }
     }
     reporter = {
-      SaveTheHealth = { actions = ["dynamodb:PutItem"], keys = ["HEALTH"] }
+      SaveHealth = { actions = ["dynamodb:PutItem"], keys = ["HEALTH"] }
     }
     timer = {
       ReadCustomers = { actions = ["dynamodb:Query"], keys = ["CUSTOMER#*"] }
@@ -64,13 +64,13 @@ locals {
 
   secrets = {
     api        = { name = "Secrets", arns = local.api_secret_arns }
-    canary     = { name = "TheSigningSecret", arns = [local.webhook_secret_arn] }
-    cleanup    = { name = "TheStripeKey", arns = [local.api_key_arn] }
-    collector  = { name = "TheStripeKey", arns = [local.api_key_arn] }
-    processor  = { name = "TheStripeKey", arns = [local.processor_key_arn] }
-    reconciler = { name = "TheStripeKey", arns = [local.processor_key_arn] }
-    refunder   = { name = "TheStripeKey", arns = [local.refunder_key_arn] }
-    webhook    = { name = "TheSigningSecret", arns = [local.webhook_secret_arn] }
+    canary     = { name = "SigningSecret", arns = [local.webhook_secret_arn] }
+    cleanup    = { name = "StripeKey", arns = [local.api_key_arn] }
+    collector  = { name = "StripeKey", arns = [local.api_key_arn] }
+    processor  = { name = "StripeKey", arns = [local.processor_key_arn] }
+    reconciler = { name = "StripeKey", arns = [local.processor_key_arn] }
+    refunder   = { name = "StripeKey", arns = [local.refunder_key_arn] }
+    webhook    = { name = "SigningSecret", arns = [local.webhook_secret_arn] }
   }
 }
 

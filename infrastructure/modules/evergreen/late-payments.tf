@@ -30,7 +30,7 @@ data "aws_iam_policy_document" "late_payments_trust" {
 
 data "aws_iam_policy_document" "late_payments" {
   statement {
-    sid       = "StartTheSteps"
+    sid       = "InvokeSteps"
     actions   = ["lambda:InvokeFunction"]
     resources = [module.reminder.arn, module.timer.arn]
   }

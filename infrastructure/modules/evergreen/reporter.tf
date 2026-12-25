@@ -18,7 +18,7 @@ data "aws_iam_policy_document" "reporter" {
     for_each = local.is_preview ? [] : [local.alarms]
 
     content {
-      sid       = "ReadTheAlarms"
+      sid       = "ReadAlarms"
       actions   = ["cloudwatch:DescribeAlarms"]
       resources = [for name in statement.value : "arn:aws:cloudwatch:us-east-1:${var.account_id}:alarm:${name}"]
     }

@@ -73,7 +73,7 @@ run "only_these_statements_use_a_wildcard" {
       "ListStreams *",
       "ManageUsers arn:aws:cognito-idp:us-east-1:123456789012:userpool/*",
       "ReadMetrics *",
-      "ReadTheStream arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/stream/*",
+      "ReadStream arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/stream/*",
       "SendTraces *",
     ])
     error_message = "Every other statement has to name its exact resources."

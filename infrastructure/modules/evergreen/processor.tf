@@ -13,7 +13,7 @@ data "aws_iam_policy_document" "processor" {
   ]
 
   statement {
-    sid       = "TakeEventsFromTheQueue"
+    sid       = "ReceiveEvents"
     actions   = ["sqs:ChangeMessageVisibility", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage"]
     resources = [module.events.arn]
   }

@@ -23,7 +23,7 @@ data "aws_iam_policy_document" "trust" {
 
 data "aws_iam_policy_document" "permissions" {
   statement {
-    sid       = "StartTheFunction"
+    sid       = "InvokeFunction"
     actions   = ["lambda:InvokeFunction"]
     resources = [var.function_arn]
   }
