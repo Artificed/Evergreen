@@ -3,12 +3,17 @@ import { useQuery } from "@tanstack/vue-query";
 import { computed } from "vue";
 import { stateOf } from "@/account/account-state";
 import { describeInvoice } from "@/account/describe-invoice";
-import { invoicesQuery, type Me } from "@/api/queries";
+import { type Invoice, invoicesQuery, type Me } from "@/api/queries";
 import { useLastLoaded } from "@/api/use-last-loaded";
 import { formatDay } from "@/lib/format";
 import LoadedSection from "@/ui/loaded-section.vue";
 
 const { me } = defineProps<{ me: Me }>();
+
+const REFUND_MS = 14 * 86_400_000;
+
+const isRefundable = ({ amount_paid, paid_at, refunded }: Invoice) =>
+  amount_paid > refunded && Date.parse(me.now) < Date.parse(paid_at ?? me.now) + REFUND_MS;
 
 const invoices = useLastLoaded(useQuery(() => invoicesQuery(me.version)));
 const hasLeftovers = computed(
@@ -51,5 +56,8 @@ const hasLeftovers = computed(
       </tbody>
     </table>
     <p v-if="hasLeftovers" class="mt-3">Your card won't be charged for unpaid invoices anymore.</p>
+    <p v-if="data.some(isRefundable)" class="mt-3">
+      The assistant can ask for a refund up to 14 days after a payment.
+    </p>
   </LoadedSection>
 </template>

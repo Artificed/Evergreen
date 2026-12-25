@@ -188,6 +188,18 @@ describe("the account", () => {
     expect(screen.getByRole("cell", { name: "Partly refunded" })).toBeVisible();
   });
 
+  it("says how to get a payment back for 14 days", async () => {
+    const paid = makeInvoice({ paid_at: TODAY });
+    const { look } = openPage("/account", { me: onPro(), invoices: [paid] });
+    const hint = "The assistant can ask for a refund up to 14 days after a payment.";
+    expect(await screen.findByText(hint)).toBeVisible();
+    await look({ me: onPro({ now: "2027-01-05T13:50:20Z", version: 7 }) });
+    await waitFor(() => expect(screen.queryByText(hint)).not.toBeInTheDocument());
+    await look({ me: onPro({ version: 8 }), invoices: [{ ...paid, refunded: 1000 }] });
+    expect(await screen.findByRole("cell", { name: "Refunded" })).toBeVisible();
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
   it("says that nobody charges the unpaid invoice of a plan that has ended", async () => {
     openPage("/account", {
       me: makeMe({ status: "canceled", version: 20 }),
