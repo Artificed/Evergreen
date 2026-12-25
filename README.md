@@ -12,15 +12,17 @@ An app with a thousand customers could start with the webhook, the queue, the pr
 
 ## Design decisions
 
-- **Every event leads to a question to Stripe.** The processor doesn't trust what is inside an event, only what Stripe says at that moment. That takes extra requests to Stripe, but old, repeated and shuffled events can't change anything.
-- **One transaction for each change.** DynamoDB saves the new access, the mark that the event is done and the message for the other functions together, and a version number refuses older results. Reports about all customers would be easier with PostgreSQL.
+- **The processor always asks Stripe.** It works out the access from what Stripe says at that moment, not from what is inside the event. That takes extra requests, but then it doesn't matter if an event is old, repeated or out of order.
+- **One transaction for each change.** DynamoDB saves the new access, the mark that the event is done and the message for the other functions together. If another function saved first, the customer's version number has changed, so the processor throws its result away and asks Stripe again. Reports about all customers would be easier with PostgreSQL.
+- **A plan change knows about refunds.** Stripe gives credit for unused days even when they were already refunded, so the change adds the refund to the invoice as a line of its own. [Refunds and plan changes](docs/refunds.md) has an example.
 - **Lambda behind queues.** Billing is quiet until many subscriptions renew at once. The queue takes the burst and the processor works through it. With steady traffic all day, containers could be the cheaper choice.
 - **A workflow for each late payment.** Step Functions remembers for 7 days what each customer already got, without a job that searches all accounts every hour.
-- **No VPC.** Everything is reached through IAM, and there's no NAT gateway to pay for.
-- **Two AWS accounts.** The live site has its own, and staging and the previews share the other one.
+- **Every function only gets what it needs.** The customer ID comes from the access token, which [a test](backend/tests/api/test_isolation.py) checks on every route with the IDs of another customer. The role of each function only reaches the table rows and Stripe keys it uses.
+- **No VPC.** The table, the queues and the model are reached through IAM, so there's no NAT gateway to pay for.
+- **Two AWS accounts.** The live site has its own, while staging and the previews share the other one.
 - **No stored AWS keys.** GitHub Actions logs in with OIDC, and a permissions boundary limits every role that the pipeline creates.
 
-A smaller app could start with the webhook, the queue, the processor and the nightly comparison with Stripe.
+To read the code, start with [the processor](backend/src/evergreen/processor/process.py), [the access rules](backend/src/evergreen/domain/access.py), [what each function can reach](infrastructure/modules/evergreen/permissions.tf) and [the test with random orders and crashes](backend/tests/test_any_order.py).
 
 ## Demo
 
