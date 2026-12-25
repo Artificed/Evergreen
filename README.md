@@ -82,9 +82,11 @@ The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 
 
 ## Limits
 
-- Stripe allows [25 requests a second](https://docs.stripe.com/rate-limits) to one endpoint, and the processor asks three of them about each event. In a big burst of renewals the queue waits for Stripe long before it waits for AWS.
-- The nightly comparison takes the customers one after the other and has 10 minutes. 38 accounts on staging took 11 seconds, so thousands of customers would need several runs side by side.
-- There are no yearly plans, discounts, taxes or other currencies, and the emails aren't sent for real.
+- Stripe allows [25 requests a second](https://docs.stripe.com/rate-limits) to one endpoint, so with the real Stripe the processor can't apply more than 25 events a second. In a big burst of renewals the queue waits for Stripe long before it waits for AWS.
+- The nightly comparison takes the customers one after the other and has 10 minutes. 38 accounts on staging took 11 seconds, so a thousand customers fit into one run, but many more would need several side by side.
+- An operator can't start a refund, only approve or reject one that a customer asked the assistant for.
+- A payment that a customer disputes at the bank only shows up in the timeline. Nobody gets an alert, and the access stays, unless Stripe [is set to cancel the subscription](https://docs.stripe.com/billing/subscriptions/cancel#dispute-cancel). A smaller plan still gives credit for a disputed payment, or for one that was refunded in Stripe without a credit note.
+- There are no yearly plans, discounts, taxes or other currencies.
 
 ## Releases
 
