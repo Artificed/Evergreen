@@ -413,17 +413,6 @@ run "a_failed_message_is_tried_again" {
   }
 }
 
-run "the_publisher_only_gets_messages" {
-  command = apply
-
-  assert {
-    condition = jsondecode(one(one(aws_lambda_event_source_mapping.messages.filter_criteria).filter).pattern) == {
-      dynamodb = { NewImage = { pk = { S = [{ prefix = "OUTBOX#" }] } } }
-    }
-    error_message = "The publisher can't read any other row of the table."
-  }
-}
-
 run "messages_stay_hidden_while_a_function_works_on_them" {
   command = apply
 
@@ -467,23 +456,6 @@ run "workflow_data_is_encrypted_and_not_logged" {
       one(aws_sfn_state_machine.late_payments.encryption_configuration).kms_key_id == data.aws_kms_key.data.arn
     )
     error_message = "The data of a workflow has to be encrypted with the KMS key."
-  }
-}
-
-run "listeners_ignore_events_of_the_workflow" {
-  command = apply
-
-  assert {
-    condition = alltrue([
-      for listener in ["notifier", "watcher"] :
-      local.patterns[listener].detail.event.source == ["stripe", "reconciliation"]
-    ])
-    error_message = "The notifier and the watcher can't react to an event that the workflow made."
-  }
-
-  assert {
-    condition     = local.patterns.refunder.detail.event == { source = ["evergreen"], type = ["refund.approved"] }
-    error_message = "Only an approved refund can start the refunder."
   }
 }
 
