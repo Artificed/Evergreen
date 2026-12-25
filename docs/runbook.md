@@ -2,6 +2,12 @@
 
 Every alarm email links to its section here. The commands are for staging, so write `production` when the alarm came from the live site. They need a login to the AWS account of that environment, with `us-east-1` as the region.
 
+The commands with `docker compose` also need that login in the shell:
+
+```sh
+eval "$(aws configure export-credentials --format env)"
+```
+
 The dashboard `evergreen-staging-overview` in CloudWatch shows all alarms, the queues and the errors of each function. An alarm that's over is gone from `/health` on the site within 15 minutes.
 
 CloudWatch > Logs Insights > **Queries** has three saved searches for each environment: `One webhook` shows what every function did with an event, `One account` shows everything about one customer, and `Errors` shows what went wrong in any function. The operator page has the IDs to search for.
@@ -35,7 +41,6 @@ The new release logged an error or failed the canary's visits while it got its f
 A release that breaks later has to be rolled back by hand, with the full commit of an older one from **Actions > Release** in GitHub:
 
 ```sh
-eval "$(aws configure export-credentials --format env)"
 docker compose run --rm tools tools/roll-back.sh staging COMMIT
 ```
 
@@ -84,7 +89,6 @@ aws sqs receive-message --queue-url "$queue" --max-number-of-messages 10 --visib
 After a fix, this tries everything in the queue again:
 
 ```sh
-eval "$(aws configure export-credentials --format env)"
 docker compose run --rm script retry_failures staging
 ```
 
@@ -97,7 +101,6 @@ A message couldn't be sent to EventBridge for an hour. The customer's access is 
 After a fix, this sends the messages again:
 
 ```sh
-eval "$(aws configure export-credentials --format env)"
 docker compose run --rm script republish_messages staging
 ```
 
@@ -134,7 +137,7 @@ These are the usual reasons for a difference:
 - An event was late, so it's in the timeline of the account right after the correction.
 - An event was handled wrongly. It's in the timeline before the correction. Add a case with the same events to `backend/tests/test_any_order.py`.
 
-The alarm looks at the last 24 hours, so it stays on for a day.
+The alarm stays on for a day.
 
 ## cleanup
 
@@ -293,7 +296,6 @@ aws dynamodb restore-table-to-point-in-time --source-table-name evergreen-stagin
   --target-table-name evergreen-staging-app-restored --restore-date-time 2026-12-24T03:00:00Z
 aws dynamodb wait table-exists --table-name evergreen-staging-app-restored
 
-eval "$(aws configure export-credentials --format env)"
 docker compose run --rm script restore_rows staging evergreen-staging-app-restored
 ```
 
