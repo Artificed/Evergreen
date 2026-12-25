@@ -1,6 +1,6 @@
 # Setup
 
-These steps are done once. After that, every change goes through the pipeline.
+These steps are done once. After that, every change goes through the pipeline, apart from the ones in `infrastructure/bootstrap`.
 
 ## 1. AWS
 
@@ -66,11 +66,11 @@ Add `main` as a branch rule. A tag rule with the same name doesn't let the branc
 
 **Renovate**: install the app on the repository, and it reads `renovate.json`.
 
-GitHub turns the nightly workflow off after 60 days without activity in the repository. Actions > Nightly has the button that turns it on again.
+GitHub turns the workflows **Nightly** and **CodeQL** off after 60 days without activity in the repository. Their pages under Actions have a button that turns them on again.
 
 ## 3. Stripe
 
-All environments share one Stripe sandbox. Create it in the Stripe Dashboard, and in its [retry settings](https://dashboard.stripe.com/revenue_recovery/retries) choose that a subscription gets canceled when all retries for a payment fail.
+All environments share one Stripe sandbox. Create it in the Stripe Dashboard, and in its [retry settings](https://dashboard.stripe.com/revenue_recovery/retries) choose that a subscription gets cancelled when all retries for a payment fail.
 
 Each script below asks for a restricted key of that sandbox, made on the API keys page with **Create secret key** and **Assign permissions to your key**:
 
