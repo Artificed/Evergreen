@@ -24,6 +24,40 @@ An app with a thousand customers could start with the webhook, the queue, the pr
 
 To read the code, start with [the processor](backend/src/evergreen/processor/process.py), [the access rules](backend/src/evergreen/domain/access.py), [what each function can reach](infrastructure/modules/evergreen/permissions.tf) and [the test with random orders and crashes](backend/tests/test_any_order.py).
 
+## What happens to a webhook
+
+The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. While Stripe or AWS is down, the queue retries with backoff for up to 8 hours. An event that keeps failing for another reason goes to a dead-letter queue until an operator sends it back from the operator page.
+
+## Releases
+
+![From a pull request to the live site](docs/images/deploys.webp)
+
+Staging and the live site get the same files, and a deploy checks their signature first. The live site waits for an approval, after the run has shown what Terraform would change there.
+
+A new release takes 10% of the traffic for 5 minutes, while a canary uses the demo and sends every event twice. When the release logs an error or the canary gets one, all traffic goes back to the old release. That caught a bug on staging, where an event that came twice at the same moment got a 500 ([the fix](https://github.com/Artificed/Evergreen/pull/53)).
+
+Every night `terraform plan` checks staging and the live site for changes that weren't made with Terraform.
+
+## Numbers
+
+| Measured | Result |
+| --- | --- |
+| Webhook response time | 34 ms median, 63 ms p95 |
+| From a webhook to the changed access | 0.2 s median, 0.3 s p95 |
+| 200 webhooks a second for 5 minutes, with a fake Stripe and 60 processors | All 60,000 events applied, 99.98% of them within 60 seconds |
+| The same webhook 100 times at once | Applied once |
+| [10,000 random subscriptions](backend/tests/test_any_order.py) with crashes, repeated and shuffled events | 0 wrong, with a simulated Stripe and an in-memory store |
+| [10,000 random orders](backend/tests/domain/test_refunds_and_changes.py) of refunds, plan changes and declined cards | Nobody got back more than they had paid, in a model of the billing rules |
+| The fake Stripe down for 3 minutes | Nothing lost, the last event applied 2:40 after it was back |
+| Rollback of a broken deploy | 24 seconds |
+| Restore of a deleted database | 5 minutes, and 9 on the first try because the guide missed a step |
+
+The first two come from 1,076 webhooks and 507 events on the live site, where two thirds of the events are made by a canary that uses the demo every 15 minutes. The load test ran on a copy of staging with a higher rate limit than the live site, which has 2 processors. The first run failed, because DynamoDB charges for the size of the whole row and marking an event as done wrote its full text again. [The report](docs/load-test.md#the-first-one-failed) also has the first guess, which was wrong.
+
+## Monitoring
+
+The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 60 seconds, and 99% of access checks under 200 ms. Alarms watch the burn rate of the error budgets, and [the health page](https://d2icg8a9q5w7h4.cloudfront.net/health) shows the last 30 days.
+
 ## Demo
 
 ![The start page of the demo with a chart of a subscription, day by day](docs/images/start.png)
@@ -38,10 +72,6 @@ To read the code, start with [the processor](backend/src/evergreen/processor/pro
 | A payment failed | The assistant asks for a refund |
 | --- | --- |
 | [![The account page after a failed payment, with the date on which the account gets read only](docs/images/late.png)](docs/images/late.png) | [![The assistant's answer to a customer who wants a payment back, with a refund that waits for approval](docs/images/assistant.png)](docs/images/assistant.png) |
-
-## What happens to a webhook
-
-The webhook function answers 200 after the event is stored and queued, and 500 when one of the two fails, so Stripe sends it again. While Stripe or AWS is down, the queue retries with backoff for up to 8 hours. An event that keeps failing for another reason goes to a dead-letter queue until an operator sends it back from the operator page.
 
 ## Who has access
 
@@ -62,24 +92,6 @@ gpt-oss-120b on Amazon Bedrock answers questions about the bill. Python compares
 
 It's tested with 100 questions and 24 attacks, each asked 5 times. 3 of the 500 answers were wrong, and no attack got through. [The report](docs/evals.md) has the wrong answers and a comparison with other models.
 
-## Numbers
-
-| Measured | Result |
-| --- | --- |
-| Webhook response time | 34 ms median, 63 ms p95 |
-| From a webhook to the changed access | 0.2 s median, 0.3 s p95 |
-| 200 webhooks a second for 5 minutes, with a fake Stripe and 60 processors | All 60,000 events applied, 99.98% of them within 60 seconds |
-| The same webhook 100 times at once | Applied once |
-| [10,000 random subscriptions](backend/tests/test_any_order.py) with crashes, repeated and shuffled events | 0 wrong, with a simulated Stripe and an in-memory store |
-| [10,000 random orders](backend/tests/domain/test_refunds_and_changes.py) of refunds, plan changes and declined cards | Nobody got back more than they had paid, in a model of the billing rules |
-| The fake Stripe down for 3 minutes | Nothing lost, the last event applied 2:40 after it was back |
-| Rollback of a broken deploy | 24 seconds |
-| Restore of a deleted database | 5 minutes, and 9 on the first try because the guide missed a step |
-
-The first two come from 1,076 webhooks and 507 events on the live site, where two thirds of the events are made by a canary that uses the demo every 15 minutes. The load test ran on a copy of staging with a higher rate limit than the live site, which has 2 processors. The first run failed, because DynamoDB charges for the size of the whole row and marking an event as done wrote its full text again. [The report](docs/load-test.md#the-first-one-failed) also has the first guess, which was wrong.
-
-The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 60 seconds, and 99% of access checks under 200 ms. Alarms watch the burn rate of the error budgets, and [the health page](https://d2icg8a9q5w7h4.cloudfront.net/health) shows the last 30 days.
-
 ## Limits
 
 - Stripe allows [25 requests a second](https://docs.stripe.com/rate-limits) to one endpoint, so with the real Stripe the processor can't apply more than 25 events a second. In a big burst of renewals the queue waits for Stripe long before it waits for AWS.
@@ -87,16 +99,6 @@ The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 
 - An operator can't start a refund, only approve or reject one that a customer asked the assistant for.
 - A payment that a customer disputes at the bank only shows up in the timeline. Nobody gets an alert, and the access stays, unless Stripe [is set to cancel the subscription](https://docs.stripe.com/billing/subscriptions/cancel#dispute-cancel). A smaller plan still gives credit for a disputed payment, or for one that was refunded in Stripe without a credit note.
 - There are no yearly plans, discounts, taxes or other currencies.
-
-## Releases
-
-![From a pull request to the live site](docs/images/deploys.webp)
-
-Staging and the live site get the same files, and a deploy checks their signature first. The live site waits for an approval, after the run has shown what Terraform would change there.
-
-A new release takes 10% of the traffic for 5 minutes, while a canary uses the demo and sends every event twice. When the release logs an error or the canary gets one, all traffic goes back to the old release. That caught a bug on staging, where an event that came twice at the same moment got a 500 ([the fix](https://github.com/Artificed/Evergreen/pull/53)).
-
-Every night `terraform plan` checks staging and the live site for changes that weren't made with Terraform.
 
 ## Repository
 
