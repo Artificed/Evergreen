@@ -21,7 +21,7 @@ useTabTitle(() => `${tab} - Evergreen`);
       >
         {{ title }}
       </h1>
-      <p class="mt-3.5 max-w-[38em] text-lead">{{ text }}</p>
+      <p class="mt-3.5 max-w-[38em] text-lead text-pretty">{{ text }}</p>
     </div>
     <div class="mt-5.5 flex flex-wrap items-start gap-3 empty:hidden"><slot /></div>
   </div>
