@@ -5,8 +5,8 @@ import type { FakeApi } from "@/testing/fake-api";
 import { button, heading, link } from "@/testing/find";
 import { isLate, makeQuestion, onPro, TRIAL_ENDS, wantsRefund } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
+import { PREVIEW, paidInvoices, refundEntry, refundedInvoices } from "@/testing/scenarios";
 import { device } from "@/testing/setup";
-import { PREVIEW, paidInvoices, refundEntry, refundedInvoices } from "@/testing/story";
 
 const ASK = "POST /v1/assistant/questions";
 const PRICE = "POST /v1/subscription/preview";

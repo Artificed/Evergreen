@@ -16,7 +16,7 @@ import {
   TODAY,
   TRIAL_ENDS,
 } from "@/testing/fixtures";
-import { lateEntries, paidEntries, readOnlyEntries, trialEntries } from "@/testing/story";
+import { lateEntries, paidEntries, readOnlyEntries, trialEntries } from "@/testing/scenarios";
 import { describeEntries } from "@/timeline/entries";
 
 const short = (day: number) => toDate(day).toISOString().slice(5, 10);

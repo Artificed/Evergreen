@@ -13,7 +13,7 @@ import {
   TODAY,
 } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
-import { lateEntries } from "@/testing/story";
+import { lateEntries } from "@/testing/scenarios";
 
 const WAITING: Queue = { waiting: 2, last_move: null };
 const OTHER = summaryOf(onPro({ id: "other-customer", plan: "team" }), { stripe_id: "cus_other" });

@@ -11,7 +11,7 @@ import {
   RENEWS,
   wantsRefund,
 } from "../src/testing/fixtures";
-import { lateEntries, paidEntries, paidInvoices } from "../src/testing/story";
+import { lateEntries, paidEntries, paidInvoices } from "../src/testing/scenarios";
 import { chatButton, chatOn, expect, mainHeading, test } from "./test";
 
 const BUTTON_HEIGHT = 44;

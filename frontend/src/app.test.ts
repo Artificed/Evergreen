@@ -20,7 +20,6 @@ import {
   TOMORROW,
 } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
-import { device } from "@/testing/setup";
 import {
   lateEntries,
   lateInvoices,
@@ -29,7 +28,8 @@ import {
   readOnlyEmails,
   readOnlyEntries,
   trialEntries,
-} from "@/testing/story";
+} from "@/testing/scenarios";
+import { device } from "@/testing/setup";
 
 vi.mock(import("@/lib/leave"), async (load) => ({
   ...(await load()),

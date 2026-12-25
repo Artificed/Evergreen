@@ -32,7 +32,7 @@ import {
   trialEntries,
   trialInvoices,
   upgradeEntry,
-} from "../src/testing/story";
+} from "../src/testing/scenarios";
 import {
   chatButton,
   chatOn,

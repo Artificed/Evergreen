@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toDay } from "@/chart/days";
 import { FREE_STATE, makeEntry, makeState, makeSubscription } from "@/testing/fixtures";
-import { readOnlyEntries, trialEntries } from "@/testing/story";
+import { readOnlyEntries, trialEntries } from "@/testing/scenarios";
 import { describeEntries } from "@/timeline/entries";
 import { groupByDay } from "@/timeline/group-by-day";
 
