@@ -1,28 +1,29 @@
 # Evergreen
 
-A subscription billing backend on AWS for an app with monthly plans, built with Python 3.14, Stripe and Terraform. Stripe takes the payments while Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway. Every night it compares all accounts with Stripe and corrects what's different.
+A serverless subscription billing system on AWS for an app with monthly plans, built with Terraform, Python 3.14 and Stripe. Stripe takes the payments while Evergreen makes sure that each customer has the right access, even when webhooks arrive twice, arrive in the wrong order, or fail halfway. Every night it compares all accounts with Stripe and corrects what's different.
 
 **[Try the live demo](https://d2icg8a9q5w7h4.cloudfront.net)** without signing up. The app is made up, all payments are tests, and the card 4242 4242 4242 4242 works.
 
 ![Evergreen on AWS](docs/images/aws.webp)
 
-CloudFront serves the page from S3 and passes `/v1` on to API Gateway, which checks the Cognito token before a Lambda function runs. Stripe's events wait in an SQS FIFO queue until the processor has saved the new access in DynamoDB, one event at a time for each customer. EventBridge then starts the emails, the refunds and a Step Functions workflow for each late payment. Questions to the assistant have a queue of their own, because the model on Bedrock can need a few seconds for an answer.
+CloudFront with AWS WAF serves the page from S3 and passes `/v1` on to API Gateway, which checks the Cognito token before a Lambda function runs. Stripe's events wait in an SQS FIFO queue until the processor has saved the new access in DynamoDB, one event at a time for each customer. EventBridge then starts the emails, the refunds and a Step Functions workflow for each late payment. Questions to the assistant have a queue of their own, because the model on Bedrock can need a few seconds for an answer.
 
 An app with a thousand customers could start with the webhook, the queue, the processor and the nightly comparison, and add the rest later.
 
 ## Design decisions
 
-- **The processor always asks Stripe.** It works out the access from what Stripe says at that moment, not from what is inside the event. That takes extra requests, but then it doesn't matter if an event is old, repeated or out of order.
-- **One transaction for each change.** DynamoDB saves the new access, the mark that the event is done and the message for the other functions together. If another function saved first, the customer's version number has changed, so the processor throws its result away and asks Stripe again. Reports about all customers would be easier with PostgreSQL.
-- **A plan change knows about refunds.** Stripe gives credit for unused days even when they were already refunded, so the change adds the refund to the invoice as a line of its own. [Refunds and plan changes](docs/refunds.md) has an example.
+- **Two AWS accounts.** The live site has its own, while staging and the previews share the other one. All of them are built from the same Terraform modules.
+- **No stored AWS keys.** GitHub Actions logs in with OIDC, and a permissions boundary limits every role that the pipeline creates. The Stripe keys are in Parameter Store, encrypted with customer managed KMS keys.
+- **Every function only gets what it needs.** Its role only reaches the table rows and Stripe keys it uses, and IAM Access Analyzer checks the policies before each deploy. The customer ID comes from the access token, which [a test](backend/tests/api/test_isolation.py) checks on every route with the IDs of another customer.
 - **Lambda behind queues.** Billing is quiet until many subscriptions renew at once. The queue takes the burst and the processor works through it. With steady traffic all day, containers could be the cheaper choice.
 - **A workflow for each late payment.** Step Functions remembers for 7 days what each customer already got, without a job that searches all accounts every hour.
-- **Every function only gets what it needs.** The customer ID comes from the access token, which [a test](backend/tests/api/test_isolation.py) checks on every route with the IDs of another customer. The role of each function only reaches the table rows and Stripe keys it uses.
 - **No VPC.** The table, the queues and the model are reached through IAM, so there's no NAT gateway to pay for.
-- **Two AWS accounts.** The live site has its own, while staging and the previews share the other one.
-- **No stored AWS keys.** GitHub Actions logs in with OIDC, and a permissions boundary limits every role that the pipeline creates.
+- **Cost control.** A preview is deleted when its pull request closes, the assistant stops when its daily budget is used up, and AWS Budgets sends an email when the month is on course to pass its budget.
+- **One transaction for each change.** DynamoDB saves the new access, the mark that the event is done and the message for the other functions together. If another function saved first, the customer's version number has changed, so the processor throws its result away and asks Stripe again. Reports about all customers would be easier with PostgreSQL.
+- **The processor always asks Stripe.** It works out the access from what Stripe says at that moment, not from what is inside the event. That takes extra requests, but then it doesn't matter if an event is old, repeated or out of order.
+- **A plan change knows about refunds.** Stripe gives credit for unused days even when they were already refunded, so the change adds the refund to the invoice as a line of its own. [Refunds and plan changes](docs/refunds.md) has an example.
 
-To read the code, start with [the processor](backend/src/evergreen/processor/process.py), [the access rules](backend/src/evergreen/domain/access.py), [what each function can reach](infrastructure/modules/evergreen/permissions.tf) and [the test with random orders and crashes](backend/tests/test_any_order.py).
+To read the code, start with [the Terraform module for a whole environment](infrastructure/modules/evergreen), [what each function can reach](infrastructure/modules/evergreen/permissions.tf), [the processor](backend/src/evergreen/processor/process.py), [the access rules](backend/src/evergreen/domain/access.py) and [the test with random orders and crashes](backend/tests/test_any_order.py).
 
 ## What happens to a webhook
 
@@ -32,7 +33,7 @@ The webhook function answers 200 after the event is stored and queued, and 500 w
 
 ![From a pull request to the live site](docs/images/deploys.webp)
 
-Staging and the live site get the same files, and a deploy checks their signature first. The live site waits for an approval, after the run has shown what Terraform would change there.
+Every pull request gets its own copy of the site on AWS, and Terraform tests, TFLint and Checkov run next to the tests of the code. Staging and the live site get the same files, and a deploy checks their signature first. The live site waits for an approval, after the run has shown what Terraform would change there.
 
 A new release takes 10% of the traffic for 5 minutes, while a canary uses the demo and sends every event twice. When the release logs an error or the canary gets one, all traffic goes back to the old release. That caught a bug on staging, where an event that came twice at the same moment got a 500 ([the fix](https://github.com/Artificed/Evergreen/pull/53)).
 
