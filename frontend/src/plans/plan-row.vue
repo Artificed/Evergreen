@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
+import { focusInView } from "@/lib/focus-in-view";
 import { formatList, formatMoney } from "@/lib/format";
-import { moveTo } from "@/lib/move-to";
 import { formatProjects, inSentence, monthlyPrice, type Plan } from "@/plans/plans";
 
 const { plan, seats = 1 } = defineProps<{ plan: Plan; isCurrent?: boolean; seats?: number }>();
@@ -25,7 +25,7 @@ const included = computed(() => {
   return hasSeats.value ? `${formatList(all)}. ${step}` : formatList(all);
 });
 
-defineExpose({ focus: () => moveTo(heading.value) });
+defineExpose({ focus: () => focusInView(heading.value) });
 </script>
 
 <template>

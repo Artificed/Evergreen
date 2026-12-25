@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useInfiniteQuery } from "@tanstack/vue-query";
 import { computed, ref, useTemplateRef } from "vue";
-import { moveTo } from "@/lib/move-to";
+import { focusInView } from "@/lib/focus-in-view";
 import { requestsQuery } from "@/operator/queries";
 import WaitingRequest from "@/operator/waiting-request.vue";
 import LoadedSection from "@/ui/loaded-section.vue";
@@ -17,7 +17,7 @@ const requests = computed(() => found.data?.pages.flatMap(({ items }) => items) 
 
 function finish(text: string) {
   news.value = text;
-  moveTo(heading.value);
+  focusInView(heading.value);
 }
 </script>
 
