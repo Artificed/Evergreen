@@ -18,7 +18,7 @@ The canary uses the site like a visitor every 15 minutes, and it has failed thre
 
 | The error says | What is wrong |
 | --- | --- |
-| `POST /v1/demo/session answered with` | Nobody can start a demo account. A 429 means that the 50 accounts of the day are used up until midnight UTC, and a 503 that [Stripe is down](#stripe-is-down). After a 500, the error of `evergreen-staging-api` is in the same list |
+| `POST /v1/demo/session answered with` | Nobody can start a demo account. A 429 means that [the accounts of the day are used up](#demo-accounts), and a 503 that [Stripe is down](#stripe-is-down). After a 500, the error of `evergreen-staging-api` is in the same list |
 | `The session of a new demo account is already over` | Visitors get logged out. When it started with a release, [go back to an older one](#rollout). Otherwise, look for a change in the user pool `evergreen-staging-users` |
 | `POST /webhooks/stripe answered with` | Stripe's events aren't accepted. After a 500, the error of `evergreen-staging-webhook` is in the same list |
 | `An event wasn't applied within 60 seconds` | Events wait in the queue, or they fail. The dashboard shows how many wait, and the last search under [webhooks, changes and access](#webhooks-changes-and-access) shows why they fail |
@@ -139,6 +139,17 @@ The alarm looks at the last 24 hours, so it stays on for a day.
 ## cleanup
 
 The nightly cleanup of old demo accounts has failed three times. Nobody can use these accounts anymore, and the next night tries again. `Errors` has the reason.
+
+## demo-accounts
+
+The 50 demo accounts of the day are used up, so new visitors can't start one before midnight UTC. This shows how many were refused, in the log group `/aws/lambda/evergreen-production-api`:
+
+```text
+filter message = "Answered a request" and route = "/v1/demo/session"
+| stats count() as visitors by problem
+```
+
+One address gets 10 accounts at most, so they came from several. `DEMOS_A_DAY` in `backend/src/evergreen/domain/demo.py` is the limit.
 
 ## server-errors
 

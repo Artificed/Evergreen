@@ -28,11 +28,11 @@ Status 503. Stripe didn't answer in time, it was still busy with the same custom
 
 ## change-in-progress
 
-Status 409. A checkout, the price of a change, a plan change, a cancellation, the start of the customer portal or one of the demo controls of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
+Status 409. A checkout, the price of a change, a plan change, a cancellation, the decision about a refund, the start of the customer portal or one of the demo controls of the same customer is still running. After it finishes, the customer should look at the plan again before trying once more.
 
 ## clock-moving
 
-Status 409. The customer's test clock is still moving, which takes a few seconds and up to two minutes for a long jump. `GET /v1/me` has the target in `moving_to` until the clock has arrived, and then the same request works.
+Status 409. The customer's test clock is still moving, which takes a few seconds and up to two minutes for a long jump, and Stripe refuses every change in that time. `GET /v1/me` has the target in `moving_to` until the clock has arrived, and then the same request works.
 
 ## customer-not-found
 
@@ -40,7 +40,7 @@ Status 404. There is no customer with this ID, or this account may not see it. A
 
 ## demo-limit
 
-Status 429. There can be 50 new demo accounts a day for everyone, and 3 a day from the same address. The day ends at midnight UTC.
+Status 429. There can be 50 new demo accounts a day for everyone. The day ends at midnight UTC.
 
 ## experiment-limit
 
@@ -81,6 +81,10 @@ Status 403. The account is logged in, but its role can't use this route. An oper
 ## not-found
 
 Status 404. There is no route with this address. On AWS, API Gateway answers first here too.
+
+## payment-due
+
+Status 409. Stripe charges a new month about an hour after it started, and the plan can't change in that hour. A change would give credit for a month that nobody has paid yet.
 
 ## payment-overdue
 
@@ -145,6 +149,10 @@ Status 401. The refresh cookie is missing or too old, or the login of the demo a
 ## set-to-cancel
 
 Status 409. The subscription ends at the end of the period, so its plan can't change and there is no next payment. `POST /v1/subscription/resume` undoes the cancellation.
+
+## visitor-limit
+
+Status 429. There can be 10 new demo accounts a day from the same address. With IPv6, all addresses of a /48 network count as one. The day ends at midnight UTC.
 
 ## wrong-address
 

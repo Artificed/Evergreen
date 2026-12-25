@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 KEEP_ANSWERS = timedelta(hours=24)
 
 
-class Answers:
+class SavedAnswers:
     def __init__(self, client: DynamoDBClient, table: str) -> None:
         self.table = DynamoDBPersistenceLayer(
             table_name=table, key_attr="pk", expiry_attr="expires_at", boto3_client=client
@@ -39,7 +39,7 @@ class Answers:
 
 @dataclass(frozen=True, slots=True)
 class Once:
-    answers: Answers
+    answers: SavedAnswers
     key: str | None
     context: Any
 

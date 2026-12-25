@@ -27,7 +27,7 @@ ALL = [RESEND, SHUFFLE, CRASH]
 
 
 def customer_of(shop: Shop) -> Customer:
-    customer = shop.api.table.account("demo-1", datetime.now(UTC))
+    customer = shop.api.table.customer("demo-1", datetime.now(UTC))
     assert customer
     return customer
 

@@ -68,7 +68,7 @@ class ComparisonTable(BillingTable):
             missing |= {name for name, sort in STATE_ROWS.items() if sort not in rows}
         invoices = self.newest(customer_id, "INVOICE", NEWEST_INVOICES).items
         prints = {row["id"]: fingerprint(invoice_record(read_invoice(row))) for row in invoices}
-        return Saved(replace(customer, invoices=prints), frozenset(missing))
+        return Saved(replace(customer, invoice_fingerprints=prints), frozenset(missing))
 
     def _has(self, row: NewRow) -> bool:
         found = self._client.get_item(TableName=self._table, Key=row.key, ConsistentRead=True)

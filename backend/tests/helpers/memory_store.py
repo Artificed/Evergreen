@@ -49,7 +49,7 @@ class MemoryStore:
     def event(self, event_id: str) -> StoredEvent:
         return replace(self.events[event_id], done=event_id in self.outcomes)
 
-    def customer(self, stripe_id: str, now: datetime) -> Customer | None:
+    def by_stripe_id(self, stripe_id: str, now: datetime) -> Customer | None:
         customer_id = self.lookup.get(stripe_id)
         if customer_id is None:
             return None
@@ -63,7 +63,7 @@ class MemoryStore:
             raise AlreadyDoneError
         self.outcomes[event.id] = outcome
 
-    def account(self, customer_id: str, now: datetime) -> Customer | None:
+    def customer(self, customer_id: str, now: datetime) -> Customer | None:
         customer = self.customers.get(customer_id)
         if customer and customer.expires_at and customer.expires_at <= now:
             return None
@@ -153,7 +153,7 @@ class MemoryStore:
             customer,
             version=change.version,
             state=change.after,
-            invoices=change.fingerprints,
+            invoice_fingerprints=change.fingerprints,
             failing_card=None if change.replaces_failing_card else customer.failing_card,
         )
         self.timeline.append(change_record(change))

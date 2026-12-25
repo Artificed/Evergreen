@@ -101,6 +101,11 @@ KINDS = {
         "This doesn't exist",
         "There is nothing at this address.",
     ),
+    "payment-due": Kind(
+        HTTPStatus.CONFLICT,
+        "The new month isn't paid yet",
+        "Stripe charges it within an hour. The plan can change after that.",
+    ),
     "payment-overdue": Kind(
         HTTPStatus.CONFLICT,
         "The last payment failed",
@@ -180,6 +185,11 @@ KINDS = {
         HTTPStatus.CONFLICT,
         "The subscription is set to cancel",
         "Undo the cancellation with POST /v1/subscription/resume first.",
+    ),
+    "visitor-limit": Kind(
+        HTTPStatus.TOO_MANY_REQUESTS,
+        "This network can't start another demo account today",
+        "One address gets 10 a day. The next one is possible after midnight UTC.",
     ),
     "wrong-address": Kind(
         HTTPStatus.FORBIDDEN,

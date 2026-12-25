@@ -26,7 +26,7 @@ class SaveResult:
 
 
 class OwnEventStore(Protocol):
-    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
+    def customer(self, customer_id: str, now: datetime) -> Customer | None: ...
     def save_own(self, change: Change[OwnEvent]) -> None: ...
 
 
@@ -35,7 +35,7 @@ def save_own_event(
 ) -> SaveResult:
     for _ in range(TRIES):
         now = clock()
-        customer = store.account(customer_id, now)
+        customer = store.customer(customer_id, now)
         if customer is None:
             return SaveResult(SaveOutcome.NO_CUSTOMER)
         change = own_change(decide(customer, now), customer, now)

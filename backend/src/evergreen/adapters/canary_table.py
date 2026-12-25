@@ -13,7 +13,7 @@ ROW = key("CANARY", "ACCOUNT")
 
 
 @dataclass(frozen=True, slots=True)
-class Account:
+class CanaryAccount:
     customer_id: str
     started_at: datetime
     expires_at: datetime
@@ -26,12 +26,12 @@ class CanaryTable:
         self._client = client
         self._table = table
 
-    def last(self) -> Account | None:
+    def last(self) -> CanaryAccount | None:
         found = self._client.get_item(TableName=self._table, Key=ROW, ConsistentRead=True)
         if "Item" not in found:
             return None
         row = from_row(found["Item"])
-        return Account(
+        return CanaryAccount(
             customer_id=row["customer_id"],
             started_at=datetime.fromisoformat(row["started_at"]),
             expires_at=datetime.fromtimestamp(int(row["expires_at"]), UTC),
@@ -39,7 +39,7 @@ class CanaryTable:
             heard_from_stripe=row["heard_from_stripe"],
         )
 
-    def save(self, account: Account) -> None:
+    def save(self, account: CanaryAccount) -> None:
         fields = {
             "customer_id": account.customer_id,
             "started_at": account.started_at.isoformat(),
@@ -50,7 +50,7 @@ class CanaryTable:
             TableName=self._table, Item=ROW | to_row(fields | expiry(account.expires_at))
         )
 
-    def note_stripe(self, account: Account) -> None:
+    def note_stripe(self, account: CanaryAccount) -> None:
         with suppress(self._client.exceptions.ConditionalCheckFailedException):
             self._client.update_item(
                 TableName=self._table,

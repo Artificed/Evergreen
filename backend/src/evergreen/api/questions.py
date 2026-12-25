@@ -7,13 +7,11 @@ from evergreen.adapters.model_budget import ModelBudget
 from evergreen.adapters.question_table import QuestionTable
 from evergreen.adapters.sqs import QuestionQueue
 from evergreen.clock import Clock
-from evergreen.domain.changes import OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.questions import Question, QuestionState
 from evergreen.domain.records import Record, read_question
-from evergreen.domain.refunds import Refund, RefundState
+from evergreen.domain.refunds import Refund
 from evergreen.domain.refusals import Refusal, RefusedError
-from evergreen.own_events import SaveOutcome, save_own_event
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,27 +73,3 @@ class Questions:
         self.one(customer, question_id)
         self.store.answer_as_a_person(customer, question_id, text, self.clock())
         return self.one(customer, question_id)
-
-    def decide(
-        self, customer: Customer, invoice_id: str, *, approved: bool, note: str | None = None
-    ) -> Refund:
-        refund = self.store.refund(customer.id, invoice_id)
-        if refund is None:
-            raise RefusedError(Refusal.REFUND_NOT_FOUND)
-        if refund.state is not RefundState.WAITING:
-            raise RefusedError(Refusal.REFUND_DECIDED)
-        now = self.clock()
-        if approved and self.store.about(customer, now).money_left < 0:
-            raise RefusedError(Refusal.REFUND_TOO_MUCH)
-        time = customer.state.time(now)
-        state = RefundState.APPROVED if approved else RefundState.REJECTED
-        decided = replace(refund, state=state, decided_at=time, note=note)
-        event = OwnEvent(f"refund.{state}", invoice_id, time)
-        try:
-            together = self.store.with_decision(customer, decided)
-            saved = save_own_event(customer.id, lambda *_: event, together, self.clock)
-        except OldVersionError as error:
-            raise RefusedError(Refusal.REFUND_DECIDED) from error
-        if saved.outcome is not SaveOutcome.SAVED:
-            raise RefusedError(Refusal.REFUND_DECIDED)
-        return decided

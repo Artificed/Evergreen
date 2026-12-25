@@ -1,7 +1,8 @@
 data "aws_iam_policy_document" "notifier" {
   source_policy_documents = [
-    data.aws_iam_policy_document.save_steps.json,
+    data.aws_iam_policy_document.decrypt_table.json,
     data.aws_iam_policy_document.keep_failures.json,
+    data.aws_iam_policy_document.use_rows["notifier"].json,
   ]
 }
 

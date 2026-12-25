@@ -11,36 +11,10 @@ locals {
 }
 
 data "aws_iam_policy_document" "api" {
-  source_policy_documents = [data.aws_iam_policy_document.read_secrets["api"].json]
-
-  dynamic "statement" {
-    for_each = {
-      ReadCustomers           = { actions = ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:Query"], rows = ["CUSTOMER#*"] }
-      FindCustomersByStripeId = { actions = ["dynamodb:GetItem"], rows = ["STRIPE#*"] }
-      CountDemoAccounts       = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#DEMO#*"] }
-      ReserveAssistantBudget  = { actions = ["dynamodb:UpdateItem"], rows = ["LIMIT#ASSISTANT#*"] }
-      ReadHealth              = { actions = ["dynamodb:GetItem", "dynamodb:Query"], rows = ["HEALTH", "RECONCILIATION"] }
-      SavePlanChanges         = { actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], rows = ["CHANGE#*"] }
-    }
-
-    content {
-      sid       = statement.key
-      actions   = statement.value.actions
-      resources = [module.table.arn]
-
-      condition {
-        test     = "ForAllValues:StringLike"
-        variable = "dynamodb:LeadingKeys"
-        values   = statement.value.rows
-      }
-
-      condition {
-        test     = "Null"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["false"]
-      }
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.read_secrets["api"].json,
+    data.aws_iam_policy_document.use_rows["api"].json,
+  ]
 
   statement {
     sid       = "ReadLists"
@@ -82,37 +56,6 @@ data "aws_iam_policy_document" "api" {
     sid       = "DescribeWorkflows"
     actions   = ["states:DescribeExecution"]
     resources = ["${replace(local.late_payments_arn, ":stateMachine:", ":execution:")}:*"]
-  }
-
-  dynamic "statement" {
-    for_each = {
-      SaveCustomers   = { action = "dynamodb:PutItem", rows = ["CUSTOMER#*", "OUTBOX#*", "STRIPE#*"] }
-      UpdateQuestions = { action = "dynamodb:UpdateItem", rows = ["CUSTOMER#*"] }
-    }
-
-    content {
-      sid       = statement.key
-      actions   = [statement.value.action]
-      resources = [module.table.arn]
-
-      condition {
-        test     = "ForAnyValue:StringEquals"
-        variable = "dynamodb:EnclosingOperation"
-        values   = ["TransactWriteItems"]
-      }
-
-      condition {
-        test     = "ForAllValues:StringLike"
-        variable = "dynamodb:LeadingKeys"
-        values   = statement.value.rows
-      }
-
-      condition {
-        test     = "Null"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["false"]
-      }
-    }
   }
 
   statement {
@@ -223,4 +166,34 @@ module "api" {
     USER_POOL_ID             = module.login.pool_id
     VISITOR_SECRET_PARAMETER = local.visitor_secret
   }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "demo_accounts" {
+  count = var.environment_type == "production" ? 1 : 0
+
+  name           = "DemosRefused"
+  log_group_name = "/aws/lambda/${module.api.name}"
+  pattern        = "{ $.problem = \"demo-limit\" }"
+
+  metric_transformation {
+    namespace = local.metrics_namespace
+    name      = "DemosRefused"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "demo_accounts" {
+  count = var.environment_type == "production" ? 1 : 0
+
+  alarm_name          = "${local.name}-demo-accounts"
+  alarm_description   = "A visitor couldn't start a demo, because the accounts of the day are used up. Runbook: ${local.runbook}#demo-accounts"
+  namespace           = local.metrics_namespace
+  metric_name         = "DemosRefused"
+  statistic           = "Sum"
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 0
+  period              = 3600
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_topic_arns
 }

@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 from evergreen.adapters.table_rows import Row, expiry, from_row, key, to_row
 from evergreen.domain.demo import day_of
-from evergreen.domain.questions import DAILY_BUDGET, MAX_ANSWER_COST
+from evergreen.domain.questions import DAILY_BUDGET_MICRO_DOLLARS, MAX_ANSWER_MICRO_DOLLARS
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb import DynamoDBClient
@@ -29,8 +29,8 @@ class ModelBudget:
                 ConditionExpression="attribute_not_exists(used) OR used <= :left",
                 ExpressionAttributeValues=to_row(
                     {
-                        ":cost": MAX_ANSWER_COST,
-                        ":left": DAILY_BUDGET - MAX_ANSWER_COST,
+                        ":cost": MAX_ANSWER_MICRO_DOLLARS,
+                        ":left": DAILY_BUDGET_MICRO_DOLLARS - MAX_ANSWER_MICRO_DOLLARS,
                         ":expires_at": expiry(asked_at + KEEP_COUNTS)["expires_at"],
                     }
                 ),
@@ -44,7 +44,7 @@ class ModelBudget:
             TableName=self._table,
             Key=budget_key(asked_at),
             UpdateExpression="ADD used :difference",
-            ExpressionAttributeValues=to_row({":difference": spent - MAX_ANSWER_COST}),
+            ExpressionAttributeValues=to_row({":difference": spent - MAX_ANSWER_MICRO_DOLLARS}),
             ReturnValues="UPDATED_NEW",
         )
-        return float(from_row(answer["Attributes"])["used"] / DAILY_BUDGET)
+        return float(from_row(answer["Attributes"])["used"] / DAILY_BUDGET_MICRO_DOLLARS)

@@ -5,7 +5,8 @@ from typing import Any
 import pytest
 from boto3.dynamodb.types import Binary
 
-from evergreen.adapters.event_store import read_stored_event, subject
+from evergreen.adapters.event_store import read_stored_event
+from evergreen.adapters.stripe_events import subject
 from evergreen.adapters.table_rows import pack
 from evergreen.domain.changes import StoredEvent
 
@@ -28,7 +29,7 @@ def read(resource: dict[str, Any], before: dict[str, Any] | None, **more: str) -
         "received_at": "2026-12-22T05:06:41.123456+00:00",
         **more,
     }
-    event = read_stored_event("evt_1", row | subject(body))
+    event = read_stored_event("evt_1", row | subject(data))
     for saved_before in (body, Binary(pack(body))):
         assert read_stored_event("evt_1", row | {"body": saved_before}) == event
     return event

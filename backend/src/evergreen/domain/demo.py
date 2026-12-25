@@ -5,12 +5,16 @@ from ipaddress import IPv4Address, ip_address, ip_network
 
 DEMO_LASTS = timedelta(hours=24)
 DEMOS_A_DAY = 50
-DEMOS_A_DAY_FOR_ONE_VISITOR = 3
+DEMOS_A_DAY_FOR_ONE_VISITOR = 10
 DEMO_PREFIX = "demo-"
-IPV6_NETWORK = 56
+IPV6_NETWORK = 48
 
 
 class DemoLimitError(Exception):
+    pass
+
+
+class VisitorLimitError(Exception):
     pass
 
 

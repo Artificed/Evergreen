@@ -7,14 +7,24 @@ from stripe import StripeClient
 
 from evergreen.adapters.stripe_client import unless_missing, without_details
 from evergreen.domain.customers import Customer, Latest
-from evergreen.domain.invoices import Invoice, InvoiceStatus, Line, first_unpaid
+from evergreen.domain.invoices import (
+    DueInvoice,
+    Invoice,
+    InvoiceStatus,
+    Line,
+    charged,
+    first_unpaid,
+    newest_first,
+)
 from evergreen.domain.plans import PAID_PLANS, Feature, Plan
 from evergreen.domain.subscriptions import Status, Subscription
 
 if TYPE_CHECKING:
     from stripe.billing_portal import Configuration
+    from stripe.params import InvoiceListParams
 
 PLAN_OF_PRODUCT = {f"evergreen_{plan.id}": plan for plan in PAID_PLANS}
+REFUNDED_PRODUCT = "evergreen_refunded"
 PORTAL = {"used_by": "evergreen"}
 STILL_OWED = frozenset({"max_payment_attempts", "payment_not_received"})
 NEWEST_INVOICES = 50
@@ -104,6 +114,26 @@ def read_invoice(invoice: stripe.Invoice, finalized_at: int) -> Invoice:
     )
 
 
+def read_invoices(listed: Iterable[stripe.Invoice]) -> tuple[Invoice, ...]:
+    return newest_first(
+        read_invoice(invoice, invoice.status_transitions.finalized_at)
+        for invoice in listed
+        if invoice.status_transitions.finalized_at
+    )
+
+
+def newest_invoice(subscription: stripe.Subscription) -> stripe.Invoice | None:
+    invoice = subscription.latest_invoice
+    return invoice if isinstance(invoice, stripe.Invoice) else None
+
+
+def due_invoice(newest: stripe.Invoice | None) -> DueInvoice | None:
+    if newest is None or newest.automatically_finalizes_at is None:
+        return None
+    charged_at = moment(newest.automatically_finalizes_at)
+    return DueInvoice(newest.total, charged(newest.amount_due), charged_at)
+
+
 def plan_item(subscription: stripe.Subscription) -> stripe.SubscriptionItem:
     for item in subscription.items.data:
         if item.price.product in PLAN_OF_PRODUCT:
@@ -131,6 +161,7 @@ def read_subscription(
         cancel_reason=details.reason if details else None,
         ended_at=maybe_moment(subscription.ended_at),
         late_invoice=first_unpaid(own) if status is Status.PAST_DUE else None,
+        due_invoice=due_invoice(newest_invoice(subscription)),
     )
 
 
@@ -147,10 +178,15 @@ def subscriptions_of(client: StripeClient, customer: Customer) -> list[stripe.Su
             "customer": customer.stripe_id,
             "status": "all",
             "limit": 100,
-            "expand": ["data.test_clock"],
+            "expand": ["data.latest_invoice", "data.test_clock"],
         }
     )
     return list(listed.auto_paging_iter())
+
+
+def invoices_of(client: StripeClient, customer: Customer) -> list[stripe.Invoice]:
+    wanted: InvoiceListParams = {"customer": customer.stripe_id, "limit": NEWEST_INVOICES}
+    return client.v1.invoices.list(wanted).data
 
 
 class StripeBilling:
@@ -160,7 +196,7 @@ class StripeBilling:
     @without_details()
     def latest(self, customer: Customer) -> Latest:
         listed = subscriptions_of(self._client(), customer)
-        invoices = self._invoices(customer)
+        invoices = read_invoices(invoices_of(self._client(), customer))
         return Latest(
             tuple(read_subscription(subscription, invoices) for subscription in listed),
             self._entitled(customer),
@@ -181,16 +217,6 @@ class StripeBilling:
         )
         keys = {each.lookup_key for each in listed.auto_paging_iter()} if listed else set()
         return frozenset(feature for feature in Feature if feature in keys)
-
-    def _invoices(self, customer: Customer) -> tuple[Invoice, ...]:
-        listed = self._client().v1.invoices.list(
-            {"customer": customer.stripe_id, "limit": NEWEST_INVOICES}
-        )
-        return tuple(
-            read_invoice(invoice, invoice.status_transitions.finalized_at)
-            for invoice in listed.data
-            if invoice.status_transitions.finalized_at
-        )
 
     def _clock(self, customer: Customer, listed: list[stripe.Subscription]) -> datetime | None:
         if customer.clock_id is None:

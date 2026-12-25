@@ -99,7 +99,7 @@ class Processor:
 
     @property
     def customer(self) -> Customer:
-        found = self.table.customer(CUSTOMER, self.stripe.clock())
+        found = self.table.by_stripe_id(CUSTOMER, self.stripe.clock())
         assert found
         return found
 

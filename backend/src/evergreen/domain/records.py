@@ -8,7 +8,7 @@ from typing import Any
 from evergreen.domain.access import Access, Banner
 from evergreen.domain.customers import ClockMove, FailingCard, State
 from evergreen.domain.experiments import Experiment, ExperimentKind
-from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
+from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plan_changes import Choice, Preview, Price
 from evergreen.domain.plans import PLANS, Feature
 from evergreen.domain.questions import Question, QuestionState
@@ -33,7 +33,7 @@ def to_moment(text: str | None) -> datetime | None:
 
 
 def subscription_record(subscription: Subscription) -> Record:
-    late = subscription.late_invoice
+    late, due = subscription.late_invoice, subscription.due_invoice
     return {
         "id": subscription.id,
         "status": subscription.status.value,
@@ -47,11 +47,17 @@ def subscription_record(subscription: Subscription) -> Record:
         "cancel_reason": subscription.cancel_reason,
         "ended_at": to_text(subscription.ended_at),
         "late_invoice": late and {"id": late.id, "finalized_at": late.finalized_at.isoformat()},
+        "due_invoice": due
+        and {
+            "total": due.total,
+            "amount_due": due.amount_due,
+            "charged_at": due.charged_at.isoformat(),
+        },
     }
 
 
 def read_subscription(record: Record) -> Subscription:
-    late = record["late_invoice"]
+    late, due = record["late_invoice"], record.get("due_invoice")
     return Subscription(
         id=record["id"],
         status=Status(record["status"]),
@@ -65,6 +71,10 @@ def read_subscription(record: Record) -> Subscription:
         cancel_reason=record.get("cancel_reason"),
         ended_at=to_moment(record.get("ended_at")),
         late_invoice=late and LateInvoice(late["id"], datetime.fromisoformat(late["finalized_at"])),
+        due_invoice=due
+        and DueInvoice(
+            int(due["total"]), int(due["amount_due"]), datetime.fromisoformat(due["charged_at"])
+        ),
     )
 
 
@@ -265,6 +275,7 @@ def preview_record(preview: Preview) -> Record:
         "due_today": price.due_today,
         "credit": price.credit,
         "lines": line_records(price.lines),
+        "already_refunded": price.already_refunded,
         "subscription_id": preview.subscription_id,
         "item_id": preview.item_id,
         "fingerprint": preview.fingerprint,
@@ -284,6 +295,7 @@ def read_preview(record: Record) -> Preview:
             due_today=int(record["due_today"]),
             credit=int(record["credit"]),
             lines=read_lines(record["lines"]),
+            already_refunded=int(record.get("already_refunded", 0)),
         ),
         subscription_id=record["subscription_id"],
         item_id=record["item_id"],

@@ -136,7 +136,7 @@ def test_a_payment_right_after_the_reminder_ends_the_next_wait(race: Race) -> No
 def test_a_payment_while_the_timer_starts_is_never_missed(race: Race, moment: str) -> None:
     race.take_step()
     if moment.startswith("before"):
-        race.store = InterruptAfter(race.memory, "account", race.pay_and_look)
+        race.store = InterruptAfter(race.memory, "customer", race.pay_and_look)
     else:
         race.waits = InterruptAfter(race.rows, "save", race.pay_and_look)
 
@@ -144,7 +144,7 @@ def test_a_payment_while_the_timer_starts_is_never_missed(race: Race, moment: st
     assert (race.phase(), race.rows.rows) == ("email", {})
 
 
-@pytest.mark.parametrize("method", ["waiting", "account"])
+@pytest.mark.parametrize("method", ["waiting", "customer"])
 def test_the_watcher_never_ends_a_wait_that_is_newer_than_what_it_read(
     race: Race, method: str
 ) -> None:
@@ -195,7 +195,7 @@ def test_a_wake_up_while_the_timer_is_called_again_is_never_missed() -> None:
         race.skip(3)
         race.check()
 
-    race.store = InterruptAfter(race.memory, "account", wake_up)
+    race.store = InterruptAfter(race.memory, "customer", wake_up)
 
     assert race.wait() is Outcome.OVER
     assert (race.phase(), race.rows.rows) == ("email", {})

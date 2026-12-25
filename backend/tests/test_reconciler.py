@@ -94,7 +94,7 @@ class Reconciler:
 
     @property
     def customer(self) -> Customer:
-        customer = self.table.account(CUSTOMER_1.id, self.clock())
+        customer = self.table.customer(CUSTOMER_1.id, self.clock())
         assert customer
         return customer
 
@@ -430,6 +430,6 @@ def test_a_customer_is_compared_with_the_real_client(
 
     [difference] = report["differences"]
     assert difference["customer_id"] == "demo-1"
-    saved = Table().account("demo-1", now)
+    saved = Table().customer("demo-1", now)
     assert saved
     assert saved.state.access.plan is PRO

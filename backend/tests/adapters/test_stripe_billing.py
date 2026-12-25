@@ -15,7 +15,7 @@ from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_billing import StripeBilling, UnknownProductError
 from evergreen.adapters.stripe_client import StripeBusyError, StripeDownError, StripeFailedError
 from evergreen.domain.customers import Customer, Latest, State
-from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, Line
+from evergreen.domain.invoices import DueInvoice, Invoice, InvoiceStatus, LateInvoice, Line
 from evergreen.domain.plans import PRO, TEAM, Feature
 from evergreen.domain.subscriptions import Status, Subscription
 from evergreen.errors import TemporaryError
@@ -53,6 +53,7 @@ def subscription(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
         "cancellation_details": {"reason": None},
         "ended_at": None,
         "trial_end": None,
+        "latest_invoice": None,
         "test_clock": None,
         "items": {"object": "list", "data": items, "has_more": False},
         **changes,
@@ -74,6 +75,7 @@ def invoice(
             "finalized_at": None if status == "draft" else CREATED + number,
             "paid_at": NOW if status == "paid" else None,
         },
+        "automatically_finalizes_at": None,
         "billing_reason": "subscription_cycle",
         "currency": "usd",
         "total": 1000,
@@ -146,7 +148,8 @@ def test_a_customer_without_anything_in_stripe() -> None:
                 "customer": "cus_1",
                 "status": "all",
                 "limit": "100",
-                "expand[0]": "data.test_clock",
+                "expand[0]": "data.latest_invoice",
+                "expand[1]": "data.test_clock",
             },
         ),
         ("invoices", {"customer": "cus_1", "limit": "50"}),
@@ -222,6 +225,44 @@ def test_a_late_subscription_knows_its_first_unpaid_invoice(
     [late] = latest(server).subscriptions
 
     assert late.late_invoice == (number and LateInvoice(f"in_{number}", at(CREATED + number)))
+
+
+def test_invoices_are_in_the_order_of_their_payment_and_not_of_their_creation() -> None:
+    waited, change = invoice(3, "open"), {**invoice(2, "paid"), "number": "EVER-2"}
+    same_moment = {**invoice(1, "paid"), "id": "in_z"}
+    same_moment["status_transitions"] = change["status_transitions"]
+    server = FakeBilling(
+        subscriptions=[subscription(status="past_due")], invoices=[change, waited, same_moment]
+    )
+
+    found = latest(server)
+
+    assert [each.id for each in found.invoices] == ["in_3", "in_2", "in_z"]
+    assert found.subscriptions[0].late_invoice == LateInvoice("in_3", at(CREATED + 3))
+
+
+@pytest.mark.parametrize(("amount_due", "is_charged"), [(700, 700), (50, 50), (49, 0), (0, 0)])
+def test_the_draft_of_a_renewal_is_the_next_payment(amount_due: int, is_charged: int) -> None:
+    draft = {**invoice(2, "draft"), "amount_due": amount_due, "automatically_finalizes_at": NOW}
+    server = FakeBilling(
+        subscriptions=[subscription(latest_invoice=draft)], invoices=[draft, invoice(1, "paid")]
+    )
+
+    found = latest(server)
+
+    assert found.subscriptions[0].due_invoice == DueInvoice(1000, is_charged, at(NOW))
+    assert [each.id for each in found.invoices] == ["in_1"]
+
+
+@pytest.mark.parametrize(
+    "newest",
+    [None, invoice(2, "draft"), invoice(2, "paid")],
+    ids=["no invoice", "not charged by itself", "paid"],
+)
+def test_other_invoices_are_no_payment_that_is_due(newest: dict[str, Any] | None) -> None:
+    server = FakeBilling(subscriptions=[subscription(latest_invoice=newest)])
+
+    assert latest(server).subscriptions[0].due_invoice is None
 
 
 def test_a_subscription_that_ended_says_when_and_why() -> None:

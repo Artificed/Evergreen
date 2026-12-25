@@ -8,12 +8,15 @@ import boto3
 import pytest
 from api_tools import Answer, Call, claims_of, new_key, saved_answers
 from fake_stripe import DAY, Asked, RefusedError, fail_with, lose_answers
+from saved_questions import ask_for_a_refund
 from shop import CHANGE, GUEST, Shop, refused
 from tables import TABLE
 
 from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.plans import PRO, TEAM
+
+APPROVE = "/v1/demo/refunds/in_1/decision"
 
 
 def test_a_first_checkout_for_pro_has_a_trial(shop: Shop) -> None:
@@ -267,6 +270,113 @@ def test_a_downgrade_costs_nothing_today_and_leaves_a_credit(shop: Shop) -> None
     assert shop.change(answer.body["id"]).body["plan"] == "pro"
 
 
+@pytest.mark.parametrize(
+    ("seats", "due_today", "credit"), [(5, 0, 1000), (10, 2000, 0)], ids=["all of it", "a part"]
+)
+def test_credit_from_before_pays_first(shop: Shop, seats: int, due_today: int, credit: int) -> None:
+    shop.pay_for(TEAM, 5)
+    shop.stripe.invoices["in_1"] |= {"amount_due": 4000, "amount_paid": 4000}
+    assert shop.change(shop.preview("pro")).status == 200
+
+    answer = shop.post("/v1/subscription/preview", {"plan": "team", "seats": seats}).body
+
+    assert (answer["due_today"], answer["credit"]) == (due_today, credit)
+    assert answer["lines"] == [
+        {"description": "Unused time", "amount": -1000},
+        {"description": "Remaining time", "amount": seats * 600},
+        {"description": "Your credit", "amount": -3000},
+    ]
+    assert shop.change(answer["id"]).status == 200
+    assert shop.stripe.invoices["in_3"]["amount_paid"] == due_today
+
+
+def test_a_change_for_a_few_cents_is_paid_with_the_next_invoice(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    shop.stripe.month_left = 0.004
+    small = shop.post("/v1/subscription/preview", {"plan": "team", "seats": 10}).body
+    assert [line["amount"] for line in small["lines"]] == [-12, 24]
+    assert (small["due_today"], small["credit"]) == (0, -12)
+    assert shop.change(small["id"]).status == 200
+
+    shop.stripe.month_left = 1
+    answer = shop.post("/v1/subscription/preview", {"plan": "team", "seats": 15}).body
+    assert answer["lines"][-1] == {
+        "description": "Still open from an earlier invoice",
+        "amount": 12,
+    }
+    assert (answer["due_today"], answer["credit"]) == (3012, 0)
+
+
+def test_the_next_change_gets_the_credit_of_a_declined_one(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    assert shop.change(shop.preview("pro")).status == 200
+    shop.stripe.card_works = False
+    assert shop.change(shop.preview("team", 10)).body["status"] == "payment_needed"
+    declined = shop.stripe.invoices["in_3"]
+    assert (declined["total"], declined["amount_due"]) == (5000, 3000)
+
+    shop.stripe.card_works = True
+    answer = shop.post("/v1/subscription/preview", {"plan": "team", "seats": 10}).body
+
+    assert (answer["due_today"], answer["credit"]) == (3000, 0)
+    assert answer["lines"][-1] == {"description": "Your credit", "amount": -2000}
+    assert shop.change(answer["id"]).body["status"] == "done"
+    assert (declined["status"], shop.stripe.invoices["in_4"]["amount_paid"]) == ("void", 3000)
+
+
+def test_a_plan_that_was_refunded_is_no_credit_for_the_next_one(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)
+    assert shop.post(APPROVE, {"approved": True}).status == 200
+
+    preview = shop.post("/v1/subscription/preview", {"plan": "pro"}).body
+    assert (preview["due_today"], preview["credit"]) == (1000, 0)
+    assert preview["lines"] == [
+        {"description": "Unused time", "amount": -3000},
+        {"description": "Remaining time", "amount": 1000},
+        {"description": "Already refunded", "amount": 3000},
+    ]
+
+    assert shop.change(preview["id"]).body["status"] == "done"
+    [update] = shop.updates
+    line = "add_invoice_items[0][price_data]"
+    assert (update.fields[f"{line}[product]"], update.fields[f"{line}[unit_amount]"]) == (
+        "evergreen_refunded",
+        "3000",
+    )
+    assert shop.stripe.invoices["in_2"]["amount_paid"] == 1000
+
+    back = shop.post("/v1/subscription/preview", {"plan": "team"}).body
+    assert (back["due_today"], len(back["lines"])) == (2000, 2)
+
+
+def test_a_refund_of_the_month_before_changes_nothing_in_this_one(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    times = shop.stripe.invoices["in_1"]["status_transitions"]
+    times |= {name: at - 31 * DAY for name, at in times.items() if at}
+    [subscription] = shop.stripe.subscriptions.values()
+    shop.stripe.bill(subscription, [("Team", 3000)], "subscription_cycle")
+    for invoice, amount in (("in_1", 1500), ("in_2", 3000)):
+        ask_for_a_refund(shop.customer, datetime.now(UTC), invoice, amount)
+        answer = shop.post(f"/v1/demo/refunds/{invoice}/decision", {"approved": True})
+        assert answer.status == 200
+
+    preview = shop.post("/v1/subscription/preview", {"plan": "pro"}).body
+
+    assert (preview["due_today"], preview["credit"]) == (1000, 0)
+
+
+def test_a_refund_after_the_preview_makes_it_outdated(shop: Shop) -> None:
+    shop.pay_for(TEAM, 5)
+    ask_for_a_refund(shop.customer, datetime.now(UTC), amount=3000)
+    preview = shop.preview("pro")
+
+    shop.post(APPROVE, {"approved": True})
+
+    assert refused(shop.change(preview)) == (409, "preview-outdated")
+    assert shop.change(shop.preview("pro")).status == 200
+
+
 def test_an_upgrade_in_the_trial_ends_the_trial(shop: Shop) -> None:
     now = int(time.time())
     shop.stripe.subscribe("cus_1", status="trialing", trial_end=now + 7 * DAY)
@@ -353,31 +463,31 @@ def test_only_one_action_of_a_customer_runs_at_a_time(shop: Shop, path: str) -> 
     }.get(path)
     changes = shop.api.module.app.state.services.subscriptions.changes
 
-    with changes.one_at_a_time("demo-1", datetime.now(UTC)):
+    with changes.one_at_a_time(shop.customer, datetime.now(UTC)):
         assert refused(shop.post(path, body)) == (409, "change-in-progress")
-    with changes.one_at_a_time("demo-2", datetime.now(UTC)):
+    with changes.one_at_a_time(replace(shop.customer, id="demo-2"), datetime.now(UTC)):
         assert "change-in-progress" not in str(shop.post(path, body).body)
 
 
 def test_a_lock_that_was_left_behind_ends_after_a_minute(shop: Shop) -> None:
     changes = shop.api.module.app.state.services.subscriptions.changes
     now = datetime.now(UTC)
-    left_behind = changes.one_at_a_time("demo-1", now)
+    left_behind = changes.one_at_a_time(shop.customer, now)
     left_behind.__enter__()
 
     with (
         pytest.raises(Exception, match="change-in-progress"),
-        changes.one_at_a_time("demo-1", now + timedelta(seconds=59)),
+        changes.one_at_a_time(shop.customer, now + timedelta(seconds=59)),
     ):
         pytest.fail("two changes at once")
-    with changes.one_at_a_time("demo-1", now + timedelta(seconds=60)):
+    with changes.one_at_a_time(shop.customer, now + timedelta(seconds=60)):
         pass
 
 
 def test_a_change_counts_even_when_the_lock_can_not_be_removed(shop: Shop) -> None:
     changes = shop.api.module.app.state.services.subscriptions.changes
 
-    with changes.one_at_a_time("demo-1", datetime.now(UTC)):
+    with changes.one_at_a_time(shop.customer, datetime.now(UTC)):
         boto3.client("dynamodb").delete_table(TableName=TABLE)
 
 
@@ -485,7 +595,7 @@ def test_a_preview_lasts_fifteen_minutes(shop: Shop) -> None:
     shop.stripe.subscribe("cus_1")
     preview_id = shop.preview()
     subscriptions = shop.api.module.app.state.services.subscriptions
-    customer = shop.api.table.account("demo-1", datetime.now(UTC))
+    customer = shop.api.table.customer("demo-1", datetime.now(UTC))
     assert customer
 
     assert subscriptions.change(customer, preview_id) == (Choice(TEAM, 5), None)
@@ -518,6 +628,21 @@ def test_a_plan_can_not_change_in_every_state(
     wanted = {"plan": "pro" if reason == "same-plan" else "team"}
 
     assert refused(shop.post("/v1/subscription/preview", wanted)) == (409, reason)
+
+
+def test_the_plan_can_not_change_until_a_new_month_is_paid(shop: Shop) -> None:
+    subscription = shop.stripe.subscribe("cus_1")
+    before = shop.preview()
+    charged_at = shop.stripe.clocks["clock_1"]["frozen_time"] + 40 * 60
+    shop.stripe.start_a_month(subscription, charged_at)
+
+    asked = shop.post("/v1/subscription/preview", {"plan": "team"})
+    assert refused(asked) == refused(shop.change(before)) == (409, "payment-due")
+    assert shop.updates == []
+
+    [draft] = [each for each in shop.stripe.invoices.values() if each["status"] == "draft"]
+    draft |= {"status": "paid", "automatically_finalizes_at": None}
+    assert shop.change(shop.preview()).body["status"] == "done"
 
 
 def test_a_customer_without_a_subscription_has_nothing_to_change(shop: Shop) -> None:

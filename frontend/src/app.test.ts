@@ -14,6 +14,7 @@ import {
   onPro,
   onTrial,
   RENEWS,
+  TODAY,
 } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
 import {
@@ -627,6 +628,14 @@ describe("another plan", () => {
     expect(await button("Change seats")).toBeVisible();
   });
 
+  it("adds a few cents to the next payment", async () => {
+    const { user, api } = openPage("/account/plan", { me: onPro() });
+    api.give("POST /v1/subscription/preview", { ...PREVIEW, due_today: 0, credit: -12 });
+    await user.click(await button("Change to Team"));
+    expect(await screen.findByRole("heading", { name: "You pay nothing today" })).toBeVisible();
+    expect(screen.getByText(/^\$0\.12 comes on top of your next payment\./)).toBeVisible();
+  });
+
   it("keeps the plan until the declined payment is paid", async () => {
     const { user, api, look } = openPage("/account/plan", { me: onPro() });
     api.give("POST /v1/subscription/preview", PREVIEW);
@@ -667,6 +676,17 @@ describe("another plan", () => {
     expect(dialog.getByText(/until Friday, 29 January/)).toBeVisible();
     await user.click(dialog.getByRole("button", { name: "Cancel Pro" }));
     expect(await screen.findByText("Stripe is cancelling Pro…")).toBeVisible();
+  });
+
+  it.each([
+    ["a month that isn't paid yet", TODAY, true],
+    ["a month that is paid", RENEWS, false],
+  ])("says before a cancellation whether %s is still billed", async (_, next, isBilled) => {
+    const { user } = openPage("/account/plan", { me: onPro({ next_payment_at: next }) });
+    await user.click(await button("Cancel Pro"));
+    const dialog = await screen.findByRole("alertdialog", { name: "Cancel Pro?" });
+    expect(dialog).toHaveTextContent("until Friday, 29 January");
+    expect(dialog.textContent.includes("This month is still billed.")).toBe(isBilled);
   });
 
   describe("when Stripe's message is there before the page has looked", () => {

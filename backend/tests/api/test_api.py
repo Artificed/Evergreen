@@ -121,7 +121,7 @@ def test_an_unexpected_error_is_logged_and_gives_only_the_request_id(
     def fail(*_: object) -> None:
         raise ValueError("a secret detail")
 
-    monkeypatch.setattr(type(api.module.app.state.services.store), "account", fail)
+    monkeypatch.setattr(type(api.module.app.state.services.store), "customer", fail)
 
     answer = api.call("GET", "/v1/me", claims=claims_of("demo-1"))
 

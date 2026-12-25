@@ -56,7 +56,7 @@ class Guest:
         subscription = stripe.subscribe(
             stripe_id, customer_name=NAME, customer_email=EMAIL, customer_phone=PHONE
         )
-        saved = api.table.account(self.id, NOW)
+        saved = api.table.customer(self.id, NOW)
         assert saved
         invoices = [make_invoice(n, NOW + n * DAY) for n in (2, 1)]
         save(api.table, make_subscription(id=subscription["id"]), invoices=invoices, customer=saved)
@@ -161,7 +161,7 @@ def test_no_personal_data_token_or_link_reaches_the_logs(
 def test_what_people_write_to_each_other_never_reaches_the_logs(
     guest: Guest, written: Written
 ) -> None:
-    customer, private = guest.api.table.account(guest.id, NOW), " ".join(PERSONAL)
+    customer, private = guest.api.table.customer(guest.id, NOW), " ".join(PERSONAL)
     assert customer
     ask_for_a_refund(customer, NOW)
     refund = f"/v1/admin/customers/{guest.id}/refunds/in_1/decision"

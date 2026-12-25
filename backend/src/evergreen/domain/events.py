@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 
 HANDLED_EVENTS = frozenset(
@@ -33,7 +33,9 @@ class StripeEvent:
     group: str
     created: int
     api_version: str | None
-    body: str = field(repr=False)
+    resource_id: str | None
+    charge_id: str | None
+    new_card: str | None
 
 
 @dataclass(frozen=True, slots=True)

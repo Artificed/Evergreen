@@ -16,56 +16,10 @@ module "questions" {
 }
 
 data "aws_iam_policy_document" "assistant" {
-  source_policy_documents = [data.aws_iam_policy_document.save_steps.json]
-
-  dynamic "statement" {
-    for_each = {
-      ReadQuestions          = { action = "dynamodb:GetItem", rows = ["CUSTOMER#*"] }
-      ReleaseAssistantBudget = { action = "dynamodb:UpdateItem", rows = ["LIMIT#ASSISTANT#*"] }
-    }
-
-    content {
-      sid       = statement.key
-      actions   = [statement.value.action]
-      resources = [module.table.arn]
-
-      condition {
-        test     = "ForAllValues:StringLike"
-        variable = "dynamodb:LeadingKeys"
-        values   = statement.value.rows
-      }
-
-      condition {
-        test     = "Null"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["false"]
-      }
-    }
-  }
-
-  statement {
-    sid       = "UpdateQuestions"
-    actions   = ["dynamodb:UpdateItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAnyValue:StringEquals"
-      variable = "dynamodb:EnclosingOperation"
-      values   = ["TransactWriteItems"]
-    }
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CUSTOMER#*"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.decrypt_table.json,
+    data.aws_iam_policy_document.use_rows["assistant"].json,
+  ]
 
   statement {
     sid       = "TakeQuestionsFromTheQueue"

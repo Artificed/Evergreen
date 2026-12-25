@@ -28,7 +28,7 @@ def handler(event: dict[str, Any], _context: LambdaContext) -> None:
     message = event["detail"]
     customer_id, invoice_id = message["customer_id"], message["event"]["resource_id"]
     logger.append_keys(event_id=message["id"], customer_id=customer_id, invoice_id=invoice_id)
-    customer = store.account(customer_id, now())
+    customer = store.customer(customer_id, now())
     refund = store.refund(customer_id, invoice_id)
     if customer is None or refund is None or refund.state is not RefundState.APPROVED:
         logger.info("There is nothing to pay back")

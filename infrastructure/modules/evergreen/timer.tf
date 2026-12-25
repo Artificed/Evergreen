@@ -1,23 +1,8 @@
 data "aws_iam_policy_document" "timer" {
-  source_policy_documents = [data.aws_iam_policy_document.read_customers.json]
-
-  statement {
-    sid       = "SaveWaits"
-    actions   = ["dynamodb:PutItem", "dynamodb:UpdateItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["WAIT#*"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.decrypt_table.json,
+    data.aws_iam_policy_document.use_rows["timer"].json,
+  ]
 
   statement {
     sid       = "ContinueWorkflows"

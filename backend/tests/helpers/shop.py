@@ -2,10 +2,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from api_tools import Answer, Api, claims_of
-from fake_stripe import Asked, FakeStripe
+from fake_stripe import Asked, FakeStripe, monthly
 
 from evergreen.api.errors import DOCS
 from evergreen.domain.customers import Customer
+from evergreen.domain.plans import PRO, Plan
 
 GUEST = claims_of("demo-1")
 CHANGE = "/v1/subscription/change"
@@ -31,6 +32,10 @@ class Shop:
         headers = {"idempotency-key": key} if key else {}
         return self.api.call("POST", path, body=body, claims=GUEST, headers=headers)
 
+    def pay_for(self, plan: Plan = PRO, seats: int = 1) -> None:
+        subscription = self.stripe.subscribe("cus_1", plan, seats)
+        self.stripe.bill(subscription, [(plan.name, monthly(plan, seats))])
+
     def preview(self, plan: str = "team", seats: int | None = None) -> str:
         answer = self.post("/v1/subscription/preview", {"plan": plan, "seats": seats})
         assert answer.status == 200, answer.body
@@ -42,7 +47,7 @@ class Shop:
 
     @property
     def customer(self) -> Customer:
-        customer = self.api.table.account("demo-1", datetime.now(UTC))
+        customer = self.api.table.customer("demo-1", datetime.now(UTC))
         assert customer
         return customer
 

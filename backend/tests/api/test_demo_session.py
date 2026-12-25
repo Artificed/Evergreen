@@ -51,10 +51,10 @@ def test_a_demo_account_has_its_own_customer_clock_and_user(api: Api, stripe: Fa
 
     expires = datetime.fromisoformat(answer.body["expires_at"])
     assert abs(expires - datetime.now(UTC) - timedelta(hours=24)) < timedelta(seconds=5)
-    saved = api.table.customer(customer["id"], datetime.now(UTC))
+    saved = api.table.by_stripe_id(customer["id"], datetime.now(UTC))
     assert saved
     assert (saved.id, saved.clock_id) == (demo, clock["id"])
-    assert saved == api.table.customer(clock["id"], datetime.now(UTC))
+    assert saved == api.table.by_stripe_id(clock["id"], datetime.now(UTC))
 
 
 def test_the_token_says_who_the_guest_is(api: Api) -> None:
@@ -132,19 +132,20 @@ def test_the_same_key_from_another_address_is_another_account(api: Api) -> None:
     assert first.body["customer_id"] != second.body["customer_id"]
 
 
-def test_an_address_gets_three_accounts_a_day(api: Api, stripe: FakeStripe) -> None:
-    assert [api.start_demo().status for _ in range(5)] == [201, 201, 201, 429, 429]
+def test_an_address_gets_ten_accounts_a_day(api: Api, stripe: FakeStripe) -> None:
+    assert [api.start_demo().status for _ in range(12)] == [201] * 10 + [429] * 2
     assert api.start_demo(address="198.51.100.7").status == 201
-    assert len(stripe.customers) == 4
+    assert len(stripe.customers) == 11
 
     refused = api.start_demo()
-    assert (refused.status, refused.body["type"]) == (429, problem("demo-limit"))
+    assert (refused.status, refused.body["type"]) == (429, problem("visitor-limit"))
 
 
 def test_everyone_together_gets_fifty_accounts_a_day(api: Api, stripe: FakeStripe) -> None:
-    answers = [api.start_demo(address=f"198.51.100.{number}").status for number in range(52)]
+    answers = [api.start_demo(address=f"198.51.100.{number}") for number in range(52)]
 
-    assert answers == [201] * 50 + [429] * 2
+    assert [answer.status for answer in answers] == [201] * 50 + [429] * 2
+    assert answers[-1].body["type"] == problem("demo-limit")
     assert len(stripe.customers) == 50
 
 
@@ -153,7 +154,7 @@ def test_an_account_that_could_not_be_made_does_not_count(api: Api, stripe: Fake
     assert [api.start_demo().status for _ in range(4)] == [503] * 4
 
     stripe.before = lambda _: None
-    assert [api.start_demo().status for _ in range(4)] == [201, 201, 201, 429]
+    assert [api.start_demo().status for _ in range(11)] == [201] * 10 + [429]
 
 
 def test_the_address_of_a_visitor_is_never_saved(api: Api) -> None:
@@ -187,8 +188,8 @@ def test_a_visitor_has_another_id_every_day_and_with_every_secret() -> None:
 
 
 def test_a_home_network_with_ipv6_is_one_visitor() -> None:
-    assert network("2001:db8:1:2:aaaa::1") == network("2001:db8:1:ff::9") == "2001:db8:1::/56"
-    assert network("2001:db8:1:100::1") != network("2001:db8:1:ff::1")
+    assert network("2001:db8:1:2:aaaa::1") == network("2001:db8:1:ff00::9") == "2001:db8:1::/48"
+    assert network("2001:db8:2::1") != network("2001:db8:1::1")
     assert network("192.0.2.1") == "192.0.2.1"
 
 

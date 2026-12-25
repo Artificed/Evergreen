@@ -50,6 +50,9 @@ onMounted(() => {
       <template v-if="preview.credit > 0">
         {{ money(preview.credit) }} is left over and lowers your next payments.
       </template>
+      <template v-if="preview.credit < 0">
+        {{ money(-preview.credit) }} comes on top of your next payment.
+      </template>
       <template v-if="preview.ends_trial"> Your trial ends today. </template>
       {{ name }} costs {{ money(preview.monthly_price) }} a month after that.
     </p>

@@ -27,9 +27,10 @@ from evergreen.api.app import app
 from evergreen.api.demo import DemoAccounts
 from evergreen.api.demo_controls import DemoControls
 from evergreen.api.experiments import Experiments
-from evergreen.api.idempotency import Answers
+from evergreen.api.idempotency import SavedAnswers
 from evergreen.api.origin_check import OriginCheckMiddleware
 from evergreen.api.questions import Questions
+from evergreen.api.refunds import Refunds
 from evergreen.api.services import Services
 from evergreen.api.subscriptions import Subscriptions
 from evergreen.clock import now
@@ -88,6 +89,7 @@ def connect_services() -> Services:
             pages=StripePages(stripe_client, os.environ["PAGE_URL"]),
             billing=billing,
             changes=changes,
+            store=store,
             clock=now,
         ),
         questions=Questions(
@@ -96,6 +98,7 @@ def connect_services() -> Services:
             queue=QuestionQueue(sqs, os.environ["QUESTIONS_URL"]),
             clock=now,
         ),
+        refunds=Refunds(store=store, billing=billing, changes=changes, clock=now),
         store=store,
         lists=Lists(dynamodb, table),
         waits=WaitTable(dynamodb, table),
@@ -115,7 +118,7 @@ def connect_services() -> Services:
             os.environ["OPERATOR_CLIENT_ID"],
             os.environ["OPERATOR_PAGE_URL"],
         ),
-        answers=Answers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
+        saved_answers=SavedAnswers(dynamodb, os.environ["IDEMPOTENCY_TABLE_NAME"]),
         visitor_secret=lambda: read_secret(parameters, os.environ["VISITOR_SECRET_PARAMETER"]),
         clock=now,
     )

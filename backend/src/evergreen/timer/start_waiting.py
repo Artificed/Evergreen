@@ -15,7 +15,7 @@ class Outcome(StrEnum):
 
 
 class Customers(Protocol):
-    def account(self, customer_id: str, now: datetime) -> Customer | None: ...
+    def customer(self, customer_id: str, now: datetime) -> Customer | None: ...
 
 
 class Waits(Protocol):
@@ -41,11 +41,11 @@ class Timer:
 
     def start(self, wait: Wait) -> Outcome:
         now = self.clock()
-        customer = self.customers.account(wait.customer_id, now)
+        customer = self.customers.customer(wait.customer_id, now)
         if customer and not is_over(wait, customer, now):
             self.waits.save(wait, customer, now)
             now = self.clock()
-            customer = self.customers.account(wait.customer_id, now)
+            customer = self.customers.customer(wait.customer_id, now)
 
         late = still_late(wait.invoice_id, customer, now)
         if customer is None or late is None or is_over(wait, customer, now):

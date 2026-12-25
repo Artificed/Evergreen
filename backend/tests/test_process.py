@@ -100,6 +100,7 @@ def test_an_event_changes_the_access_and_tells_what_changed(shop: Shop) -> None:
                 "cancel_reason": None,
                 "ended_at": None,
                 "late_invoice": None,
+                "due_invoice": None,
             },
             "access": {
                 "plan": "pro",
@@ -185,7 +186,7 @@ def test_the_next_try_finishes_an_event_that_was_interrupted(shop: Shop, step: i
         return stopped
 
     with pytest.MonkeyPatch.context() as patch:
-        for name in ("event", "customer", "save"):
+        for name in ("event", "by_stripe_id", "save"):
             patch.setattr(shop.store, name, stop_after(getattr(shop.store, name)))
         patch.setattr(shop.stripe, "latest", stop_after(shop.stripe.latest))
         with pytest.raises(StoppedError):

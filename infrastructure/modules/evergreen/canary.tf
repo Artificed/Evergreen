@@ -3,43 +3,11 @@ locals {
 }
 
 data "aws_iam_policy_document" "canary" {
-  source_policy_documents = [data.aws_iam_policy_document.read_secrets["canary"].json]
-
-  statement {
-    sid       = "UseCanaryAccount"
-    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CANARY"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
-
-  statement {
-    sid       = "DecryptTable"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["dynamodb.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:aws:dynamodb:tableName"
-      values   = ["${local.name}-app"]
-    }
-  }
+  source_policy_documents = [
+    data.aws_iam_policy_document.decrypt_table.json,
+    data.aws_iam_policy_document.read_secrets["canary"].json,
+    data.aws_iam_policy_document.use_rows["canary"].json,
+  ]
 }
 
 module "canary" {

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { describeAccount, describeCustomer, describePlanPage } from "@/account/describe-account";
-import { isLate, isReadOnly, makeMe, onPro, onTrial, RENEWS, TRIAL_ENDS } from "@/testing/fixtures";
+import {
+  isLate,
+  isReadOnly,
+  makeMe,
+  onPro,
+  onTrial,
+  RENEWS,
+  TODAY,
+  TRIAL_ENDS,
+} from "@/testing/fixtures";
 
 describe("the sentence about the account", () => {
   it.each([
@@ -74,6 +83,14 @@ describe("the sentence about the account", () => {
     expect(describeAccount(isLate()).text).toBe(
       "You keep everything in Pro until Friday, 5 February. If your card isn't fixed by then, you can still see everything but not change it.",
     );
+  });
+
+  it("says that a month that started is billed after a cancellation too", () => {
+    const me = onPro({ ends_at: RENEWS, next_payment_at: TODAY });
+    expect(describeAccount(me).text).toMatch(/ This month is still billed\.$/);
+    expect(describeCustomer(me).text).toMatch(/ This month is still billed\.$/);
+    const paid = onPro({ ends_at: RENEWS, next_payment_at: null });
+    expect(describeAccount(paid).text).not.toContain("still billed");
   });
 
   it("has the price and the days for an operator too", () => {

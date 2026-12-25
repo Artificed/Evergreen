@@ -741,7 +741,7 @@ export interface components {
         ChangePreview: {
             /**
              * Credit
-             * @description What stays as credit for the next invoices, in cents
+             * @description What stays as credit for the next invoices, in cents. It's below zero when today's price is too small to be charged alone and comes on top of the next invoice
              */
             credit: number;
             /** Currency */
@@ -916,6 +916,16 @@ export interface components {
              * @description What was different. It's empty when the account couldn't be compared
              */
             fields: string[];
+        };
+        /** DueInvoiceState */
+        DueInvoiceState: {
+            /** Amount Due */
+            amount_due: number;
+            /**
+             * Charged At
+             * Format: date-time
+             */
+            charged_at: string;
         };
         /**
          * EmailKind
@@ -1143,6 +1153,11 @@ export interface components {
              * @description The time of the customer, which a test clock can move
              */
             now: string;
+            /**
+             * Period Ends At
+             * @description When the running month or trial ends
+             */
+            period_ends_at: string | null;
             plan: components["schemas"]["PlanName"];
             /**
              * Projects
@@ -1283,7 +1298,7 @@ export interface components {
             status: number;
             title: string;
             /** @enum {string} */
-            type: "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#account-gone" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#already-subscribed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#billing-unavailable" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#change-in-progress" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#clock-moving" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#customer-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#demo-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#experiment-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#experiment-running" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#invalid-request" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#key-reused" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#login-failed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#login-needed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#no-events" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#no-subscription" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#not-allowed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#payment-overdue" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#preview-gone" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#preview-outdated" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-answered" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-waiting" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#redrive-running" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-decided" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-too-much" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#request-in-progress" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#same-plan" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#server-error" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#session-over" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#set-to-cancel" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#wrong-address";
+            type: "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#account-gone" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#already-subscribed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#billing-unavailable" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#change-in-progress" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#clock-moving" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#customer-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#demo-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#experiment-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#experiment-running" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#invalid-request" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#key-reused" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#login-failed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#login-needed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#no-events" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#no-subscription" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#not-allowed" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#payment-due" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#payment-overdue" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#preview-gone" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#preview-outdated" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-answered" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#question-waiting" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#redrive-running" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-decided" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-not-found" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#refund-too-much" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#request-in-progress" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#same-plan" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#server-error" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#session-over" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#set-to-cancel" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#visitor-limit" | "https://github.com/Artificed/Evergreen/blob/main/docs/errors.md#wrong-address";
         };
         /** QuestionRequest */
         QuestionRequest: {
@@ -1461,6 +1476,8 @@ export interface components {
              * Format: date-time
              */
             created: string;
+            /** @description A new month's invoice, which Stripe charges an hour later */
+            due_invoice?: components["schemas"]["DueInvoiceState"] | null;
             /** Ended At */
             ended_at?: string | null;
             /** Id */

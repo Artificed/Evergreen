@@ -11,7 +11,7 @@ from evergreen.assistant.prompt import VERSION
 from evergreen.clock import Clock
 from evergreen.domain.changes import AlreadyDoneError, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
-from evergreen.domain.questions import ATTACK_CHECK_COSTS, Question, QuestionState
+from evergreen.domain.questions import ATTACK_CHECK_MICRO_DOLLARS, Question, QuestionState
 from evergreen.domain.records import Record, read_question
 from evergreen.domain.refunds import Refund
 from evergreen.own_events import SaveOutcome, save_own_event
@@ -66,7 +66,7 @@ class Assistant:
 
     def respond(self, customer_id: str, question_id: str) -> Result:
         started = self.clock()
-        customer = self.store.account(customer_id, started)
+        customer = self.store.customer(customer_id, started)
         saved = self.store.question(customer_id, question_id)
         if customer is None or saved is None:
             return Result(Ending.GONE)
@@ -86,7 +86,7 @@ class Assistant:
 
     def _block(self, customer: Customer, question: Question) -> Result:
         blocked = replace(question, state=QuestionState.BLOCKED)
-        return self._end(customer, blocked, {"micro_dollars": ATTACK_CHECK_COSTS})
+        return self._end(customer, blocked, {"micro_dollars": ATTACK_CHECK_MICRO_DOLLARS})
 
     def _answer(self, customer: Customer, question: Question, started: datetime) -> Result:
         account = self.store.about(customer, started)
@@ -96,7 +96,7 @@ class Assistant:
         answered = replace(question, state=state, answer=outcome.text)
         details = {
             **details_of(outcome),
-            "micro_dollars": outcome.usage.micro_dollars + ATTACK_CHECK_COSTS,
+            "micro_dollars": outcome.usage.micro_dollars + ATTACK_CHECK_MICRO_DOLLARS,
             "milliseconds": round((self.clock() - started).total_seconds() * 1000),
             "model": self.model_name,
             "prompt_version": VERSION,

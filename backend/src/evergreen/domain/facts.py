@@ -8,15 +8,14 @@ from operator import itemgetter
 from evergreen.domain.access import Access, Banner, grace_ends
 from evergreen.domain.customers import Customer, access_now
 from evergreen.domain.emails import day, dollars
-from evergreen.domain.invoices import Invoice, InvoiceStatus
-from evergreen.domain.plan_changes import Choice
+from evergreen.domain.invoices import PLAN_CHANGE, DueInvoice, Invoice, InvoiceStatus, charged
+from evergreen.domain.plan_changes import ALREADY_REFUNDED, Choice
 from evergreen.domain.plans import FREE, PLANS, Plan
 from evergreen.domain.records import Record, to_moment
 from evergreen.domain.refunds import (
     Refund,
     RefundState,
     credit_left,
-    money_left,
     refund_ends,
     refundable,
     still_paid,
@@ -32,7 +31,7 @@ NEVER_STARTED = frozenset({Status.INCOMPLETE, Status.INCOMPLETE_EXPIRED})
 REASONS = {
     "subscription_create": "the start of the plan",
     "subscription_cycle": "a new month of the plan",
-    "subscription_update": "a change of the plan",
+    PLAN_CHANGE: "a change of the plan",
 }
 CHANGED_LINE = re.compile(
     r"^(?P<part>Unused|Remaining) time on (?:(?P<seats>\d+) \u00d7 )?(?P<plan>\w+) after "
@@ -49,7 +48,7 @@ OWN_STEPS = {
     "refund.rejected": "A person rejected the refund",
 }
 STATUS_CHANGES = {
-    (Status.TRIALING, Status.ACTIVE): "The trial ended and the first month was paid",
+    (Status.TRIALING, Status.ACTIVE): "The trial ended and the first month started",
     (Status.TRIALING, Status.PAST_DUE): "The trial ended and the first payment failed",
     (Status.ACTIVE, Status.PAST_DUE): "A payment failed",
     (Status.PAST_DUE, Status.ACTIVE): "The open payment arrived",
@@ -74,14 +73,11 @@ class Account:
 
     @property
     def credit(self) -> int:
-        return credit_left(self.invoices)
-
-    @property
-    def money_left(self) -> int:
-        return money_left(self.invoices, self.refunds)
+        due = self.subscription and self.subscription.due_invoice
+        return credit_left(self.invoices) - (due.total - due.amount_due if due else 0)
 
     def refundable(self, invoice: Invoice) -> int:
-        return refundable(invoice, self.money_left)
+        return refundable(invoice.id, self.invoices, self.refunds)
 
     def invoice(self, number: str) -> Invoice | None:
         return next((each for each in self.invoices if each.number == number), None)
@@ -114,10 +110,24 @@ def about_free(subscription: Subscription | None) -> Iterator[str]:
         yield f"{subscription.plan.name} ended on {day(subscription.ended_at)}, because {reason}."
 
 
+def about_due_payment(subscription: Subscription) -> Iterator[str]:
+    if due := subscription.due_invoice:
+        started = day(subscription.period_start)
+        yield f"A new month started on {started} and isn't paid yet."
+        yield f"Its payment of {dollars(due.amount_due)} is charged within an hour."
+
+
+def about_payment_after_due(subscription: Subscription, due: DueInvoice) -> Iterator[str]:
+    ends = day(subscription.period_end)
+    yield f"The payment after that is on {ends}."
+    yield f"If the customer cancels today, that payment of {dollars(due.amount_due)} still happens."
+    yield f"Nothing is charged after that, and everything still works until {ends}."
+
+
 def about_next_payment(account: Account, subscription: Subscription) -> Iterator[str]:
     monthly = Choice(subscription.plan, subscription.seats).monthly_cents
     ends, credit = day(subscription.period_end), account.credit
-    due, left = max(monthly - credit, 0), max(credit - monthly, 0)
+    due, left = charged(monthly - credit), max(credit - monthly, 0)
     trial = subscription.status is Status.TRIALING
     if trial:
         yield f"It's in the free trial until {ends}, so nothing was paid for it yet."
@@ -128,7 +138,9 @@ def about_next_payment(account: Account, subscription: Subscription) -> Iterator
         yield f"After that payment, {dollars(left)} of the credit is left."
         yield from about_the_end_of_the_credit(credit, monthly, subscription)
     else:
-        yield f"It's paid until {ends}. The next payment of {dollars(monthly)} is on {ends}."
+        yield f"It's paid until {ends}. The next payment of {dollars(due)} is on {ends}."
+        if credit < 0:
+            yield f"{dollars(-credit)} of it is still open from an earlier invoice."
     yield from about_a_year(credit, 12 * monthly)
     yield f"If the customer cancels today, nothing {'' if trial else 'more '}is charged."
     yield f"Everything still works until {ends} then, and after that the account is on {FREE.name}."
@@ -138,9 +150,12 @@ def about_the_end_of_the_credit(
     credit: int, monthly: int, subscription: Subscription
 ) -> Iterator[str]:
     payments = ceil(credit / monthly)
+    rest = payments * monthly - credit
+    if rest and not charged(rest):
+        payments, rest = payments + 1, rest + monthly
     if payments > 1:
         last = day(subscription.renewal(payments - 1))
-        price = dollars(payments * monthly - credit)
+        price = dollars(rest)
         yield (
             f"The credit is used up with the payment on {last}. "
             f"That one is {price}, and every payment before it is $0.00."
@@ -151,8 +166,8 @@ def about_a_year(credit: int, year: int) -> Iterator[str]:
     yield f"If nothing changes, 12 months cost {dollars(year)}."
     if credit > 0:
         covered = min(credit, year)
-        charged = dollars(year - covered)
-        yield f"The credit pays {dollars(covered)} of that, so {charged} is charged."
+        rest = dollars(year - covered)
+        yield f"The credit pays {dollars(covered)} of that, so {rest} is charged."
 
 
 def about_the_credit_left(account: Account) -> Iterator[str]:
@@ -194,11 +209,17 @@ def about_plan(account: Account) -> Iterator[str]:
     elif subscription.cancel_at:
         what = "trial" if subscription.status is Status.TRIALING else "plan"
         ends = day(subscription.cancel_at)
-        yield f"The {what} was cancelled, so nothing more is charged."
+        yield from about_due_payment(subscription)
+        after = " after that" if subscription.due_invoice else ""
+        yield f"The {what} was cancelled, so nothing more is charged{after}."
         yield f"Everything still works until {ends}. After that the account moves to {FREE.name}."
     else:
         yield "It isn't cancelled."
-        yield from about_next_payment(account, subscription)
+        if due := subscription.due_invoice:
+            yield from about_due_payment(subscription)
+            yield from about_payment_after_due(subscription, due)
+        else:
+            yield from about_next_payment(account, subscription)
 
 
 def about_decision(refund: Refund) -> str:
@@ -214,10 +235,9 @@ def about_decision(refund: Refund) -> str:
 
 
 def about_the_credit(account: Account, invoice: Invoice) -> str:
-    if account.refundable(invoice) == still_paid(invoice):
-        return ""
-    credit = dollars(account.credit)
-    return f" More isn't possible, because the credit of {credit} stays for the next payments."
+    paid = min(still_paid(invoice), invoice.total - invoice.refunded)
+    credit = paid - account.refundable(invoice)
+    return f" More isn't possible, because {dollars(credit)} of it became credit." if credit else ""
 
 
 def about_refund(account: Account, invoice: Invoice) -> str | None:
@@ -238,11 +258,16 @@ def about_refund(account: Account, invoice: Invoice) -> str | None:
     return f"A refund of up to {dollars(refundable)} is possible until {day(ends)}.{credit}"
 
 
+def about_open_payment(account: Account, invoice: Invoice) -> str:
+    if invoice.is_declined_change:
+        return "not paid, so the plan didn't change"
+    ended = account.access.plan is FREE
+    return "never paid, and it won't be charged anymore" if ended else "not paid yet"
+
+
 def about_payment(account: Account, invoice: Invoice) -> str:
     if invoice.status is InvoiceStatus.OPEN:
-        ended = account.access.plan is FREE
-        rest = "never paid, and it won't be charged anymore" if ended else "not paid yet"
-        return f"{dollars(invoice.amount_due)}, {rest}"
+        return f"{dollars(invoice.amount_due)}, {about_open_payment(account, invoice)}"
     if invoice.status is InvoiceStatus.VOID:
         return f"{dollars(invoice.total)}, cancelled and never charged"
     if invoice.status is InvoiceStatus.UNCOLLECTIBLE:
@@ -257,6 +282,15 @@ def about_payment(account: Account, invoice: Invoice) -> str:
     return f"{dollars(invoice.amount_paid)} paid{when}{rest}"
 
 
+def look_the_same(paid: Iterable[Invoice]) -> bool:
+    kept = [
+        (day(invoice.finalized_at), invoice.amount_paid, invoice.lines)
+        for invoice in paid
+        if still_paid(invoice)
+    ]
+    return len(set(kept)) < len(kept)
+
+
 def about_payments(account: Account) -> Iterator[str]:
     paid = [invoice for invoice in account.invoices if invoice.amount_paid]
     if not paid:
@@ -269,7 +303,9 @@ def about_payments(account: Account) -> Iterator[str]:
     total = dollars(sum(invoice.amount_paid for invoice in paid))
     back = f", and {dollars(returned)} of it was given back" if returned else ""
     yield f"All payments so far are {total} in total{back}."
-    if len(paid) > 1:
+    if look_the_same(paid):
+        yield "Two payments look the same, so a person should check them."
+    elif len(paid) > 1:
         yield "Every payment has its own invoice for its own reason, so nothing was paid twice."
 
 
@@ -285,7 +321,8 @@ def about_buttons(account: Account) -> Iterator[str]:
         yield f'- Stay on {name}: the button "Keep {name}" on the account page.'
         yield f'- Change to another plan: press "Keep {name}" first.'
     else:
-        yield '- Change the plan or the seats: the button "Change plan" on the account page.'
+        when = " after the payment for the new month" if subscription.due_invoice else ""
+        yield f'- Change the plan or the seats{when}: the button "Change plan" on the account page.'
         yield f'- Cancel {name}: the button "Change plan", then "Cancel {name}".'
         yield '- Use another card: the button "Change plan", then "Update your card".'
     if account.invoices:
@@ -305,9 +342,10 @@ def about_reason(invoice: Invoice) -> str:
 
 
 def about_the_sum(invoice: Invoice) -> Iterator[str]:
-    price = sum(max(line.amount, 0) for line in invoice.lines)
-    before = -sum(min(line.amount, 0) for line in invoice.lines)
-    if invoice.reason == "subscription_update" and invoice.total > 0 and before:
+    refunded = sum(line.amount for line in invoice.lines if line.description == ALREADY_REFUNDED)
+    price = sum(max(line.amount, 0) for line in invoice.lines) - refunded
+    before = price - invoice.total
+    if invoice.reason == PLAN_CHANGE and invoice.total > 0 and before:
         yield (
             f"  - So it's {dollars(price)} for the rest of the month at the new price, "
             f"minus {dollars(before)} that was already paid for it."

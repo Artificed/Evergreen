@@ -7,6 +7,7 @@ from uuid import uuid4
 from botocore.exceptions import BotoCoreError, ClientError
 
 from evergreen.adapters.table_rows import expiry, from_row, is_expired, key, to_row
+from evergreen.domain.customers import Customer
 from evergreen.domain.plan_changes import Preview
 from evergreen.domain.records import preview_record, read_preview
 from evergreen.domain.refusals import Refusal, RefusedError
@@ -23,8 +24,10 @@ class ChangeTable:
         self._table = table
 
     @contextmanager
-    def one_at_a_time(self, customer_id: str, now: datetime) -> Iterator[None]:
-        lock = key(f"CHANGE#{customer_id}", "LOCK")
+    def one_at_a_time(self, customer: Customer, now: datetime) -> Iterator[None]:
+        if customer.moving_to(now):
+            raise RefusedError(Refusal.CLOCK_MOVING)
+        lock = key(f"CHANGE#{customer.id}", "LOCK")
         owner = uuid4().hex
         try:
             self._client.put_item(

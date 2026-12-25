@@ -5,25 +5,13 @@ from datetime import date, timedelta
 from difflib import get_close_matches
 
 from evergreen.assistant.claims import SENTENCE_END, wrong_claims
-from evergreen.assistant.numbers import (
-    MONTH_NAME,
-    NUMERIC_DATE,
-    WRITTEN,
-    Count,
-    Numbers,
-    read_amount,
-    read_numbers,
-    without_numbers,
-)
+from evergreen.assistant.numbers import Count, Numbers, read_numbers, without_numbers
 from evergreen.domain.emails import dollars
 from evergreen.domain.facts import ASK_A_PERSON, Account
-from evergreen.domain.plan_changes import Choice
-from evergreen.domain.plans import PLANS, TEAM
 from evergreen.domain.refunds import Refund
 
 MAX_ANSWER_LENGTH = 1_200
 DAYS_IN = {"day": 1, "week": 7}
-MONTHS_IN = {"month": 1, "year": 12}
 ALWAYS_TRUE: Count = (1, "month")
 MAX_DAYS_TO_NEXT_WEEK = 14
 MIN_ANSWER_WORDS = 3
@@ -53,48 +41,9 @@ ONLY_POSSIBLE = re.compile(
 PERIOD = re.compile(
     r"(?<!the )(?<!your )(?<!each )(?<!every )\b(next|last) (week|month|year)\b", re.IGNORECASE
 )
-PRICE = re.compile(
-    r"\b(?P<plan>pro|team)\b(?:(?!\b(?:free|pro|team)\b)[^.$\n]){0,60}?"
-    r"\b(?:costs?|is|for|at|of)\b[^.$\n]{0,15}"
-    r"\$(?P<amount>\d[\d,.]*)(?: usd)? (?:a|per|each|every) (?P<unit>day|week|month|year)\b"
-    r"(?! (?:ago|before|earlier|after|later))",
-    re.IGNORECASE,
-)
-SEATS = re.compile(r"\b(?:with|for) (\d+) (?:seats?|people)\b", re.IGNORECASE)
-ORDINAL = (
-    r"(?:(?:twenty|thirty)[\s-])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|"
-    r"tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|twentieth|thirtieth"
-)
-OTHER_DATE = (
-    rf"{NUMERIC_DATE.pattern}|"
-    r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|"
-    rf"\b(?:{ORDINAL}) of {MONTH_NAME}\b"
-)
-NEVER = tuple(
-    (re.compile(pattern, re.IGNORECASE), message)
-    for pattern, message in (
-        (r"\d\s*%|\bper ?cent\b", "Don't use percentages."),
-        (r"[€£¥₹]|\b(?:euros?|eur|gbp|idr|rupiah)\b", "Every amount is in US dollars."),
-        (OTHER_DATE, "Write dates like 5 January 2027."),
-        (
-            r"https?:|www\.|\S+@\S+\.\w|\b[\w-]+\.(?:com|net|org|io|app|dev|example)\b",
-            "Leave out web and email addresses.",
-        ),
-        (r"\b(?:in|cus|sub|evt|ch|pi|cn|re)_\w{6,}", "Leave out IDs."),
-        (
-            r"<\||\|>|</?\w|\{\s*\"|\bfunctions\.|\b(?:preview_change|request_refund)\b",
-            "Leave out everything that isn't meant for the customer.",
-        ),
-        (
-            rf"\b(?:{WRITTEN})[\s-]+(?:dollars?|bucks?|cents?)\b|\$\s*(?:\d[\d,.]*\s*[km]\b|\d+,\d\d?(?!\d))",
-            "Write amounts with digits, like $10.00.",
-        ),
-        (r"\b(?:hundred|thousand|million)s?\b", "Write numbers with digits, like 500."),
-        (
-            r"(?-i:[a-z\d)\"'][.!?][\"')]?[A-Z])",
-            "Those are two answers in one. Write only one of them.",
-        ),
-    )
+PERCENT = re.compile(r"\d\s*%|\bper ?cent\b", re.IGNORECASE)
+FOR_THE_TOOLS = re.compile(
+    r"<\||\|>|</?\w|\{\s*\"|\bfunctions\.|\b(?:preview_change|request_refund)\b", re.IGNORECASE
 )
 
 
@@ -168,16 +117,6 @@ def unknown_names(answer: str, known: Known) -> Iterator[str]:
     yield from (each for each in names if each.strip(" .,").lower() not in facts)
 
 
-def wrong_prices(answer: str) -> Iterator[str]:
-    for match in PRICE.finditer(answer):
-        plan, cents = PLANS[match["plan"].lower()], read_amount(match["amount"])
-        seats, months = SEATS.search(match[0]), MONTHS_IN.get(match["unit"].lower(), 0)
-        price = months * Choice(plan, int(seats[1]) if seats else 1).monthly_cents
-        any_seats = plan is TEAM and not seats
-        if not (price and cents and cents % price == 0 if any_seats else cents == price):
-            yield match[0]
-
-
 def meant(number: str, invoices: Iterable[str]) -> str:
     _, _, last = number.rpartition("-")
     same_end = [each for each in invoices if each.endswith(f"-{last}")]
@@ -195,8 +134,6 @@ def unknown_parts(answer: str, known: Known) -> Iterator[tuple[str, str]]:
     for cents, amount in used.amounts.items():
         if cents not in facts.amounts:
             yield amount, advice("that amount") if cents in asked.amounts else NEVER_CALCULATE
-    for text in wrong_prices(answer):
-        yield text, NEVER_CALCULATE
     for text in unknown_days(answer, known, used, facts.days | {known.today}):
         yield text, advice("that date")
     for text in unknown_counts(used, facts, asked, known.account):
@@ -231,7 +168,10 @@ def mistakes(answer: str, known: Known) -> list[str]:
         f'"{part}" isn\'t in the facts. {what_to_do}'
         for part, what_to_do in unknown_parts(answer, known)
     ]
-    found += [message for pattern, message in NEVER if pattern.search(answer)]
+    if PERCENT.search(answer):
+        found.append("Don't use percentages.")
+    if FOR_THE_TOOLS.search(answer):
+        found.append("Leave out everything that isn't meant for the customer.")
     found += [
         f'Don\'t write "{claim}", because {why}.'
         for claim, why in wrong_claims(answer, known.account, asked_now=known.requested is not None)

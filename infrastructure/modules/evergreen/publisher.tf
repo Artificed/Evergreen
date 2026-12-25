@@ -39,6 +39,8 @@ resource "aws_cloudwatch_metric_alarm" "unpublished" {
 }
 
 data "aws_iam_policy_document" "publisher" {
+  source_policy_documents = [data.aws_iam_policy_document.decrypt_table.json]
+
   statement {
     sid       = "ReadTheStream"
     actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"]
@@ -49,24 +51,6 @@ data "aws_iam_policy_document" "publisher" {
     sid       = "ListStreams"
     actions   = ["dynamodb:ListStreams"]
     resources = ["*"]
-  }
-
-  statement {
-    sid       = "DecryptTable"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["dynamodb.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:aws:dynamodb:tableName"
-      values   = ["${local.name}-app"]
-    }
   }
 
   statement {

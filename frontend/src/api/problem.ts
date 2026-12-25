@@ -66,6 +66,7 @@ const EXPLANATIONS: Partial<Record<Code, string>> = {
   "no-subscription": "There's no plan to change yet. Pick one first.",
   "not-allowed": "This login doesn't have operator rights.",
   offline: "The page can't reach Evergreen. Check your connection and try again.",
+  "payment-due": "Your new month is charged within an hour. You can change the plan after that.",
   "payment-overdue": "Your last payment is still open. Fix your card first, then change the plan.",
   "preview-gone": "This price is too old. Check it again before you change the plan.",
   "preview-outdated":
@@ -81,6 +82,8 @@ const EXPLANATIONS: Partial<Record<Code, string>> = {
   "same-plan": "You already have this plan with this many seats.",
   "set-to-cancel": "Your plan is set to end. Keep it first, then change it.",
   "too-many-requests": "That was a lot at once. Wait a few seconds and try again.",
+  "visitor-limit":
+    "10 demo accounts were already started from your network today. The next one is possible after midnight, UTC time.",
 };
 
 export function explain(error: unknown): string {

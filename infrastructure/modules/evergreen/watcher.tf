@@ -1,26 +1,9 @@
 data "aws_iam_policy_document" "watcher" {
   source_policy_documents = [
-    data.aws_iam_policy_document.read_customers.json,
+    data.aws_iam_policy_document.decrypt_table.json,
     data.aws_iam_policy_document.keep_failures.json,
+    data.aws_iam_policy_document.use_rows["watcher"].json,
   ]
-
-  statement {
-    sid       = "EndWaits"
-    actions   = ["dynamodb:Query", "dynamodb:UpdateItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["WAIT#*"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
 
   statement {
     sid       = "ContinueWorkflows"

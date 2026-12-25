@@ -6,7 +6,13 @@ import pytest
 from simulated_stripe import make_invoice
 
 from evergreen.domain.access import FREE_ACCESS, GRACE, Access, Banner, current, decide
-from evergreen.domain.invoices import Invoice, InvoiceStatus, LateInvoice, first_unpaid
+from evergreen.domain.invoices import (
+    PLAN_CHANGE,
+    Invoice,
+    InvoiceStatus,
+    LateInvoice,
+    first_unpaid,
+)
 from evergreen.domain.plans import FREE, PRO, TEAM, Plan
 from evergreen.domain.subscriptions import Status, Subscription
 
@@ -124,8 +130,9 @@ def test_the_period_counts_when_a_late_subscription_has_no_unpaid_invoice() -> N
     assert decide(paid_a_moment_ago, ENTITLED, START).valid_until == START + GRACE
 
 
-def invoice(number: int, status: InvoiceStatus) -> Invoice:
-    return make_invoice(number, START + timedelta(days=31 * number), status)
+def invoice(number: int, status: InvoiceStatus, reason: str = "subscription_cycle") -> Invoice:
+    made = make_invoice(number, START + timedelta(days=31 * number), status)
+    return replace(made, reason=reason)
 
 
 OPEN, PAID, VOID = InvoiceStatus.OPEN, InvoiceStatus.PAID, InvoiceStatus.VOID
@@ -141,6 +148,9 @@ OPEN, PAID, VOID = InvoiceStatus.OPEN, InvoiceStatus.PAID, InvoiceStatus.VOID
         ([invoice(3, OPEN), invoice(2, PAID), invoice(1, OPEN)], "in_3"),
         ([invoice(3, OPEN), invoice(2, VOID), invoice(1, OPEN)], "in_1"),
         ([invoice(2, OPEN), invoice(1, OPEN)], "in_1"),
+        ([invoice(3, OPEN, PLAN_CHANGE), invoice(2, OPEN), invoice(1, PAID)], "in_2"),
+        ([invoice(3, OPEN), invoice(2, OPEN, PLAN_CHANGE), invoice(1, PAID)], "in_3"),
+        ([invoice(2, OPEN, PLAN_CHANGE), invoice(1, PAID)], None),
     ],
     ids=[
         "none",
@@ -150,6 +160,9 @@ OPEN, PAID, VOID = InvoiceStatus.OPEN, InvoiceStatus.PAID, InvoiceStatus.VOID
         "an old one was skipped",
         "one was voided",
         "all",
+        "a declined change after it",
+        "a declined change before it",
+        "only a declined change",
     ],
 )
 def test_the_grace_period_starts_at_the_first_unpaid_invoice_in_a_row(

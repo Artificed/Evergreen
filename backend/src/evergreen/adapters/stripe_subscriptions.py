@@ -6,11 +6,15 @@ import stripe
 from stripe import StripeClient
 
 from evergreen.adapters.stripe_billing import (
+    REFUNDED_PRODUCT,
     clock_time,
+    invoices_of,
     moment,
+    newest_invoice,
     plan_item,
     portal_id,
     price_id,
+    read_invoices,
     read_lines,
     read_subscription,
     subscriptions_of,
@@ -18,7 +22,9 @@ from evergreen.adapters.stripe_billing import (
 from evergreen.adapters.stripe_client import without_details
 from evergreen.domain.access import current
 from evergreen.domain.customers import Customer
+from evergreen.domain.invoices import Invoice, charged
 from evergreen.domain.plan_changes import (
+    ALREADY_REFUNDED,
     ENDED,
     CheckoutPage,
     Choice,
@@ -32,6 +38,7 @@ from evergreen.domain.subscriptions import Subscription
 
 if TYPE_CHECKING:
     from stripe.params import (
+        InvoiceCreatePreviewParams,
         InvoiceCreatePreviewParamsSubscriptionDetails,
         SubscriptionUpdateParams,
     )
@@ -47,8 +54,13 @@ BRANDING: SessionCreateParamsBrandingSettings = {
 }
 
 
+def held_credit(subscription: stripe.Subscription) -> int:
+    declined = newest_invoice(subscription) if subscription.pending_update else None
+    return declined.total - declined.amount_due if declined else 0
+
+
 def read_live(subscription: stripe.Subscription, time: datetime) -> Live:
-    item = plan_item(subscription)
+    item, newest = plan_item(subscription), newest_invoice(subscription)
     facts = {
         "id": subscription.id,
         "status": subscription.status,
@@ -56,9 +68,15 @@ def read_live(subscription: stripe.Subscription, time: datetime) -> Live:
         "quantity": item.quantity,
         "period_start": item.current_period_start,
         "cancel_at": subscription.cancel_at,
-        "latest_invoice": str(subscription.latest_invoice),
+        "latest_invoice": str(newest and newest.id),
     }
-    return Live(read_subscription(subscription), item.id, fingerprint(facts), time)
+    return Live(
+        read_subscription(subscription),
+        item.id,
+        fingerprint(facts),
+        time,
+        held_credit(subscription),
+    )
 
 
 class StripeSubscriptions:
@@ -80,7 +98,13 @@ class StripeSubscriptions:
         )
 
     @without_details()
-    def price(self, customer: Customer, live: Live, choice: Choice) -> Price:
+    def invoices(self, customer: Customer) -> tuple[Invoice, ...]:
+        return read_invoices(invoices_of(self._client(), customer))
+
+    @without_details()
+    def price(
+        self, customer: Customer, live: Live, choice: Choice, already_refunded: int = 0
+    ) -> Price:
         client = self._client()
         new_price = price_id(client, choice.plan)
         change: InvoiceCreatePreviewParamsSubscriptionDetails = {
@@ -90,19 +114,25 @@ class StripeSubscriptions:
         }
         if live.on_trial:
             change["trial_end"] = "now"
-        invoice = client.v1.invoices.create_preview(
-            {
-                "customer": customer.stripe_id,
-                "subscription": live.subscription.id,
-                "subscription_details": change,
-            }
-        )
+        preview: InvoiceCreatePreviewParams = {
+            "customer": customer.stripe_id,
+            "subscription": live.subscription.id,
+            "subscription_details": change,
+        }
+        if already_refunded:
+            preview["invoice_items"] = [
+                {"amount": already_refunded, "currency": "usd", "description": ALREADY_REFUNDED}
+            ]
+        invoice = client.v1.invoices.create_preview(preview)
+        owed = invoice.total + invoice.starting_balance - live.held_credit
+        due_today = charged(owed)
         return Price(
             price_id=new_price,
             currency=invoice.currency,
-            due_today=invoice.amount_due,
-            credit=max(-invoice.total, 0),
+            due_today=due_today,
+            credit=due_today - owed,
             lines=read_lines(invoice),
+            already_refunded=already_refunded,
         )
 
     @without_details()
@@ -122,6 +152,16 @@ class StripeSubscriptions:
         }
         if preview.ends_trial:
             change["trial_end"] = "now"
+        if refunded := preview.price.already_refunded:
+            change["add_invoice_items"] = [
+                {
+                    "price_data": {
+                        "currency": "usd",
+                        "product": REFUNDED_PRODUCT,
+                        "unit_amount": refunded,
+                    }
+                }
+            ]
         updated = self._client().v1.subscriptions.update(
             preview.subscription_id, change, {"idempotency_key": f"change-{preview.id}"}
         )

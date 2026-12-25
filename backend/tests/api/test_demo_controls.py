@@ -50,6 +50,15 @@ def test_the_clock_moves_from_where_it_is(shop: Shop, skip: str, days: int) -> N
     assert datetime.fromisoformat(answer.body["moving_to"]) == time + days * DAY
 
 
+def test_a_week_that_ends_with_the_trial_also_brings_the_first_payment(shop: Shop) -> None:
+    ends = clock_of(shop) + 7 * DAY
+    save(shop.api.table, make_subscription(period_end=ends))
+
+    shop.post(TIME, {"skip": "week"})
+
+    assert moves(shop) == [ends + AFTER_THE_INVOICE]
+
+
 @pytest.mark.parametrize("cancels", [False, True])
 def test_the_next_renewal_is_reached_after_its_invoice_was_charged(
     shop: Shop, *, cancels: bool
@@ -62,6 +71,22 @@ def test_the_next_renewal_is_reached_after_its_invoice_was_charged(
 
     assert answer.status == 200
     assert moves(shop) == [ends + AFTER_THE_INVOICE]
+
+
+@pytest.mark.parametrize("cancels", [False, True])
+def test_a_payment_that_is_due_already_comes_before_the_next_month(
+    shop: Shop, *, cancels: bool
+) -> None:
+    subscription = shop.stripe.subscribe("cus_1")
+    charged_at = clock_of(shop) + timedelta(minutes=40)
+    shop.stripe.start_a_month(subscription, int(charged_at.timestamp()))
+    ends = period_end(subscription)
+    subscription["cancel_at"] = int(ends.timestamp()) if cancels else None
+
+    shop.post(TIME, {"skip": "renewal"})
+
+    paid = charged_at + timedelta(minutes=5)
+    assert moves(shop) == [ends + AFTER_THE_INVOICE if cancels else paid]
 
 
 def test_without_a_subscription_there_is_no_renewal(shop: Shop) -> None:
@@ -104,19 +129,33 @@ def test_a_move_that_never_arrives_is_forgotten_after_ten_minutes(
     assert me(shop)["moving_to"] is None
 
 
-@pytest.mark.parametrize(("path", "body"), [(TIME, {"skip": "day"}), (FAIL, None)])
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        (TIME, {"skip": "day"}),
+        (FAIL, None),
+        ("/v1/checkout", {"plan": "pro"}),
+        ("/v1/portal", None),
+        ("/v1/subscription/preview", {"plan": "team"}),
+        ("/v1/subscription/change", {"preview_id": new_key()}),
+        ("/v1/subscription/cancel", None),
+        ("/v1/subscription/resume", None),
+        ("/v1/demo/refunds/in_1/decision", {"approved": True}),
+    ],
+)
 def test_nothing_else_happens_while_the_clock_moves(
-    shop: Shop, path: str, body: dict[str, str] | None
+    shop: Shop, path: str, body: dict[str, Any] | None
 ) -> None:
-    shop.stripe.subscribe("cus_1")
-    shop.post(TIME, {"skip": "day"})
+    subscription = shop.stripe.subscribe("cus_1")
+    target = datetime.fromisoformat(shop.post(TIME, {"skip": "day"}).body["moving_to"])
     before = shop.stripe.asked.copy()
 
     assert refused(shop.post(path, body)) == (409, "clock-moving")
-    assert [each for each in shop.stripe.asked[len(before) :] if each.method == "post"] == []
+    assert shop.stripe.asked == before
 
     shop.stripe.arrive("clock_1")
-    assert shop.post(path, body).status == 200
+    save(shop.api.table, make_subscription(id=subscription["id"]), clock=target)
+    assert "clock-moving" not in str(shop.post(path, body).body)
 
 
 def test_a_clock_that_starts_to_move_in_the_same_moment_is_not_saved(shop: Shop) -> None:
@@ -222,7 +261,7 @@ def test_another_card_ends_the_failing_payment(shop: Shop) -> None:
 
     event = StoredEvent("evt_card", "customer.updated", "cus_1", now, now, new_card="pm_new")
     table.receive([event])
-    customer = table.account("demo-1", now)
+    customer = table.customer("demo-1", now)
     assert customer
     table.save(Change(event, customer, customer.state, now))
 
@@ -255,7 +294,7 @@ def test_a_failing_card_only_counts_for_its_own_subscription(shop: Shop) -> None
     save(shop.api.table, make_subscription(id="sub_new"))
 
     assert not me(shop)["next_payment_fails"]
-    customer = shop.api.table.account("demo-1", NOW)
+    customer = shop.api.table.customer("demo-1", NOW)
     assert customer
     assert customer.failing_card
     assert not replace(customer, state=State()).next_payment_fails

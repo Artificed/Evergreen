@@ -5,6 +5,7 @@ locals {
     aws_cloudwatch_metric_alarm.canary[*].alarm_name,
     aws_cloudwatch_metric_alarm.cleanup[*].alarm_name,
     aws_cloudwatch_metric_alarm.crashes[*].alarm_name,
+    aws_cloudwatch_metric_alarm.demo_accounts[*].alarm_name,
     aws_cloudwatch_metric_alarm.failures[*].alarm_name,
     aws_cloudwatch_metric_alarm.flood[*].alarm_name,
     aws_cloudwatch_metric_alarm.notifier[*].alarm_name,

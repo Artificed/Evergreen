@@ -6,9 +6,9 @@ from stripe import StripeClient
 
 from evergreen.adapters.stripe_client import without_details
 from evergreen.clock import Clock
+from evergreen.domain.invoices import PLAN_CHANGE
 from evergreen.domain.refunds import Refund
 
-PLAN_CHANGE = "subscription_update"
 QUESTION_ID = "question_id"
 
 

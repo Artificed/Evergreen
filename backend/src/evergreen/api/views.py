@@ -29,14 +29,14 @@ class OperatorView:
 
     def customers(self, limit: int, after: str | None) -> Page[Customer]:
         page = self.lists.customer_ids(self.now, limit, after)
-        return Page(self.store.accounts(page.items, self.now), page.next_position)
+        return Page(self.store.customers(page.items, self.now), page.next_position)
 
     def customer(self, customer_id: str) -> Customer | None:
-        return self.store.account(customer_id, self.now)
+        return self.store.customer(customer_id, self.now)
 
     def search(self, text: str) -> Customer | None:
         with suppress(ExpiredCustomerError):
-            return self.customer(text) or self.store.customer(text, self.now)
+            return self.customer(text) or self.store.by_stripe_id(text, self.now)
         return None
 
     def failed_events(self, limit: int, after: str | None) -> Page[Record]:

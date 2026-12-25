@@ -37,8 +37,10 @@ def refund_for(question: Question, invoice_id: str = "in_1", **more: Any) -> Ref
     return replace(Refund(invoice_id, number, 1000, "usd", question.asked_at, question.id), **more)
 
 
-def request_refund(customer: Customer, question: Question, invoice_id: str = "in_1") -> SaveOutcome:
-    refund = refund_for(question, invoice_id)
+def request_refund(
+    customer: Customer, question: Question, invoice_id: str = "in_1", amount: int = 1000
+) -> SaveOutcome:
+    refund = refund_for(question, invoice_id, amount=amount)
     event = OwnEvent("refund.requested", refund.invoice_id, refund.asked_at)
     together = question_table().with_refund(
         customer, answered(question, "It's requested."), {"facts": "Today is a good day."}, refund
@@ -47,10 +49,12 @@ def request_refund(customer: Customer, question: Question, invoice_id: str = "in
     return saved.outcome
 
 
-def ask_for_a_refund(customer: Customer, at: datetime, invoice_id: str = "in_1") -> Question:
+def ask_for_a_refund(
+    customer: Customer, at: datetime, invoice_id: str = "in_1", amount: int = 1000
+) -> Question:
     question = new_question(at, "Please give me my money back.")
     question_table().ask(customer, question)
-    assert request_refund(customer, question, invoice_id) is SaveOutcome.SAVED
+    assert request_refund(customer, question, invoice_id, amount) is SaveOutcome.SAVED
     return question
 
 

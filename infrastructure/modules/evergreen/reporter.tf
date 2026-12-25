@@ -3,6 +3,11 @@ locals {
 }
 
 data "aws_iam_policy_document" "reporter" {
+  source_policy_documents = [
+    data.aws_iam_policy_document.decrypt_table.json,
+    data.aws_iam_policy_document.use_rows["reporter"].json,
+  ]
+
   statement {
     sid       = "ReadMetrics"
     actions   = ["cloudwatch:GetMetricStatistics"]
@@ -16,42 +21,6 @@ data "aws_iam_policy_document" "reporter" {
       sid       = "ReadTheAlarms"
       actions   = ["cloudwatch:DescribeAlarms"]
       resources = [for name in statement.value : "arn:aws:cloudwatch:us-east-1:${var.account_id}:alarm:${name}"]
-    }
-  }
-
-  statement {
-    sid       = "SaveTheHealth"
-    actions   = ["dynamodb:PutItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["HEALTH"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
-
-  statement {
-    sid       = "DecryptTable"
-    actions   = ["kms:Decrypt"]
-    resources = [data.aws_kms_key.data.arn]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["dynamodb.us-east-1.amazonaws.com"]
-    }
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:aws:dynamodb:tableName"
-      values   = ["${local.name}-app"]
     }
   }
 }

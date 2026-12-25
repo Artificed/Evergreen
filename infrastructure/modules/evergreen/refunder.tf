@@ -5,52 +5,11 @@ locals {
 
 data "aws_iam_policy_document" "refunder" {
   source_policy_documents = [
-    data.aws_iam_policy_document.read_customers.json,
+    data.aws_iam_policy_document.decrypt_table.json,
     data.aws_iam_policy_document.keep_failures.json,
     data.aws_iam_policy_document.read_secrets["refunder"].json,
+    data.aws_iam_policy_document.use_rows["refunder"].json,
   ]
-
-  statement {
-    sid       = "ReadRefunds"
-    actions   = ["dynamodb:GetItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CUSTOMER#*"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
-
-  statement {
-    sid       = "FinishRefunds"
-    actions   = ["dynamodb:PutItem"]
-    resources = [module.table.arn]
-
-    condition {
-      test     = "ForAnyValue:StringEquals"
-      variable = "dynamodb:EnclosingOperation"
-      values   = ["TransactWriteItems"]
-    }
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CUSTOMER#*"]
-    }
-
-    condition {
-      test     = "Null"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["false"]
-    }
-  }
 }
 
 module "refunder" {

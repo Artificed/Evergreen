@@ -9,7 +9,7 @@ from evergreen.domain.facts import facts
 from evergreen.domain.plans import PLANS
 
 READ_ABOUT = (
-    *("new", "trial", "pro", "upgraded", "downgraded", "cancelled", "late", "ended"),
+    *("new", "trial", "new_month", "pro", "upgraded", "downgraded", "cancelled", "late", "ended"),
     *("refund_waiting", "refund_approved"),
 )
 
@@ -37,7 +37,7 @@ def everything_the_model_reads() -> list[object]:
 def test_a_changed_prompt_gets_a_new_version() -> None:
     text = json.dumps(everything_the_model_reads())
     digest = sha256(text.encode()).hexdigest()[:16]
-    assert (VERSION, digest) == (4, "f755378d4358ad2a")
+    assert (VERSION, digest) == (5, "e116a26c1715ab18")
 
 
 def test_the_rules_come_from_the_code() -> None:

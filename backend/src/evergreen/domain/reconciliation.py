@@ -27,7 +27,7 @@ class Report:
     failed: tuple[str, ...] = ()
 
 
-def known_facts(customer: Customer) -> Record:
+def saved_state(customer: Customer) -> Record:
     state = customer.state
     if not customer.version and customer.clock_id and customer.created_at:
         state = replace(state, clock=customer.created_at.replace(microsecond=0))
@@ -37,11 +37,11 @@ def known_facts(customer: Customer) -> Record:
 def differences(saved: Saved, latest: Latest, now: datetime) -> tuple[str, ...]:
     customer, missing = saved.customer, saved.missing
     after = facts_record(next_state(latest, now))
-    changed = [] if "subscription" in missing else changed_fields(known_facts(customer), after)
+    changed = [] if "subscription" in missing else changed_fields(saved_state(customer), after)
     invoices = [
         f"invoice {each.id}"
         for each in latest.invoices
-        if customer.invoices.get(each.id) != fingerprint(invoice_record(each))
+        if customer.invoice_fingerprints.get(each.id) != fingerprint(invoice_record(each))
     ]
     return (*sorted(missing), *changed, *invoices)
 

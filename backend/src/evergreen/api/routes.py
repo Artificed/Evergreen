@@ -143,7 +143,7 @@ def decide_own_refund(
 ) -> RefundRequest:
     def decide() -> RefundRequest:
         approved = wanted.approved
-        return RefundRequest.of(services.questions.decide(customer, invoice_id, approved=approved))
+        return RefundRequest.of(services.refunds.decide(customer, invoice_id, approved=approved))
 
     owner = f"{customer.id} {invoice_id}"
     return once.run("decide-own-refund", owner, decide, RefundRequest, wanted)
