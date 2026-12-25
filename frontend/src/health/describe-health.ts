@@ -21,11 +21,7 @@ export const withState = (alarms: readonly Alarm[], state: Alarm["state"]) =>
 export function describeHealth(health: SiteHealth, now: number): Summary {
   const { alarms, checked_at, objectives } = health;
   if (checked_at === null) {
-    return {
-      tone: "quiet",
-      title: "Nothing is measured yet",
-      text: "The live site and the test site check themselves every 15 minutes. A preview of a change is never measured.",
-    };
+    return { tone: "quiet", title: "Nothing is measured yet" };
   }
   if (now - Date.parse(checked_at) > STALE_AFTER_MS) {
     return {
