@@ -11,7 +11,7 @@ from evergreen.domain.invoices import InvoiceStatus, LateInvoice
 from evergreen.domain.records import Record
 from evergreen.domain.subscriptions import Subscription
 
-SPARE_TIME = timedelta(hours=1)
+SPARE_TIME = timedelta(minutes=1)
 
 
 class Step(StrEnum):

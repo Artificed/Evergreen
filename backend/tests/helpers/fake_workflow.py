@@ -14,6 +14,7 @@ class Execution:
     step: Step = Step.FIRST_EMAIL
     phase: str = "email"
     token: str = ""
+    ends_at: datetime | None = None
 
 
 class Workflows:
@@ -50,11 +51,3 @@ class Waits:
     def finish(self, wait: Wait) -> None:
         if self.rows.get(wait.invoice_id) == wait:
             del self.rows[wait.invoice_id]
-
-
-class Schedules:
-    def __init__(self) -> None:
-        self.calls: dict[str, datetime] = {}
-
-    def wake_up(self, wait: Wait, due: datetime, _now: datetime) -> None:
-        self.calls.setdefault(f"{wait.invoice_id}-{wait.step}", due)

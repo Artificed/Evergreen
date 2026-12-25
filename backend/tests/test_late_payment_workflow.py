@@ -9,7 +9,7 @@ from typing import Any
 import boto3
 import pytest
 from lambda_tools import BUS, context, create_bus, heard, listen, load
-from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
+from simulated_stripe import CLOCK, CUSTOMER, DRAFT, MONTH, SimulatedStripe, subscribed
 from tables import TABLE, Table, create_table
 from workflows import (
     REMINDER,
@@ -27,16 +27,13 @@ from evergreen.adapters.wait_table import WaitTable
 from evergreen.domain import late_payments
 from evergreen.domain.customers import Customer
 from evergreen.domain.late_payments import COMES_AFTER, Step
+from evergreen.domain.plans import PRO
 from evergreen.processor.process import process
 
 SETTINGS = {
     "EVENT_BUS_NAME": BUS,
-    "FAILURES_ARN": "arn:aws:sqs:us-east-1:123456789012:evergreen-test-failures",
-    "SCHEDULE_GROUP_NAME": "evergreen-test-wake-ups",
-    "SCHEDULE_ROLE_ARN": "arn:aws:iam::123456789012:role/evergreen-test-wake-ups",
     "STRIPE_KEY_PARAMETER": "/evergreen/test/stripe/api-key",
     "TABLE_NAME": TABLE,
-    "WATCHER_ARN": "arn:aws:lambda:us-east-1:123456789012:function:evergreen-test-watcher",
 }
 FIRST_EMAIL = ["First email", "Still late on day 0?"]
 DAY_3 = ["Wait for day 3", "Reminder", "Still late on day 3?"]
@@ -143,7 +140,6 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
         workflow = create_workflow()
         for name, value in (SETTINGS | {"LATE_PAYMENTS_ARN": workflow}).items():
             monkeypatch.setenv(name, value)
-        boto3.client("scheduler").create_schedule_group(Name=SETTINGS["SCHEDULE_GROUP_NAME"])
         here = World(stripe, workflow)
         for name in ("collector", "notifier", "reminder", "timer", "watcher"):
             monkeypatch.setenv("POWERTOOLS_SERVICE_NAME", name)
@@ -233,7 +229,7 @@ def test_one_search_finds_everything_about_a_customer(world: World) -> None:
     ]
     assert steps == [
         ("first_email", "saved", "late_payment_first_email_in_2"),
-        ("reminder", "waits_for_clock", None),
+        ("reminder", "waiting", None),
         ("reminder", "saved", "late_payment_paid_in_2"),
     ]
     assert {line["event_id"] for line in log if "resumed" in line} <= {
@@ -328,6 +324,32 @@ def test_a_wait_that_nobody_ends_is_over_with_the_demo_account(
     assert world.execution.status == "SUCCEEDED"
     assert world.execution.path == [*FIRST_EMAIL, *DAY_3, "Stopped early"]
     assert "payment_reminder" not in {kind for kind, _ in world.emails}
+
+
+def test_the_reminder_goes_out_without_a_test_clock(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(late_payments, "SPARE_TIME", timedelta(seconds=1))
+    monkeypatch.setitem(COMES_AFTER, Step.REMINDER, DRAFT + timedelta(seconds=3))
+    boto3.client("dynamodb").update_item(
+        TableName=TABLE,
+        Key={"pk": {"S": "CUSTOMER#customer-1"}, "sk": {"S": "NOW#PROFILE"}},
+        UpdateExpression="SET clock_id = :none REMOVE expires_at",
+        ExpressionAttributeValues={":none": {"NULL": True}},
+    )
+    world.stripe = SimulatedStripe(on_a_test_clock=False)
+    world.stripe.time = now() - MONTH - 2 * DRAFT
+    world.stripe.subscribe(PRO)
+    world.stripe.fail_the_next_payment()
+    world.settle()
+    assert world.execution.path == [*FIRST_EMAIL, "Wait for day 3"]
+
+    until = now() + LONG_ENOUGH
+    while "Wait for day 7" not in world.execution.path and now() < until:
+        time.sleep(0.05)
+
+    assert world.execution.path == [*FIRST_EMAIL, *DAY_3, "Wait for day 7"]
+    assert "late_payment.reminder" in world.own_steps
 
 
 def test_each_listener_only_hears_what_it_needs(world: World) -> None:
