@@ -106,14 +106,15 @@ It's tested with 100 questions and 24 attacks, each asked 5 times. 497 of the 50
 
 | Path | What's there |
 | --- | --- |
+| `infrastructure/environments`, `infrastructure/modules` | Preview, staging and production, all built from the same modules |
+| `infrastructure/bootstrap` | What an AWS account needs once: keys, secrets, and the roles of the pipeline with their limits |
+| `.github/workflows` | The checks, previews and releases, and what runs every night |
+| `tools` | Shell scripts of the pipeline |
 | `backend/src/evergreen` | A package for each Lambda function, the billing rules in `domain`, and the code for AWS and Stripe in `adapters` |
 | `backend/scripts` | Python scripts that build, release and set up the project |
 | `backend/evals` | The assistant's test questions and attacks |
 | `frontend` | The page and its browser tests |
-| `infrastructure/bootstrap` | What an AWS account needs once: keys, secrets, and the roles of the pipeline with their limits |
-| `infrastructure/environments`, `infrastructure/modules` | Preview, staging and production, all built from the same modules |
 | `tests` | Smoke tests for a deployed site, and the load test |
-| `tools` | Shell scripts of the pipeline |
 
 [Setup](docs/setup.md) explains how to run it on another AWS account and GitHub repository, the [runbook](docs/runbook.md) has the steps for each alarm, [Database](docs/database.md) lists the rows of the DynamoDB table, and [Errors](docs/errors.md) the errors of the API.
 
