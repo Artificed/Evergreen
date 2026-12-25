@@ -42,30 +42,6 @@ resource "aws_lambda_function_url" "fake_stripe" {
   authorization_type = "NONE"
 }
 
-resource "aws_lambda_permission" "fake_stripe_url" {
-  #checkov:skip=CKV_AWS_301:It only has customers of the load test, and the function checks the API key itself
-  count = local.is_load_test ? 1 : 0
-
-  statement_id           = "FunctionURLAllowPublicAccess"
-  function_name          = module.fake_stripe[0].name
-  qualifier              = module.fake_stripe[0].alias
-  action                 = "lambda:InvokeFunctionUrl"
-  principal              = "*"
-  function_url_auth_type = "NONE"
-}
-
-resource "aws_lambda_permission" "fake_stripe" {
-  #checkov:skip=CKV_AWS_301:It only has customers of the load test, and the function checks the API key itself
-  count = local.is_load_test ? 1 : 0
-
-  statement_id             = "FunctionURLInvokeAllowPublicAccess"
-  function_name            = module.fake_stripe[0].name
-  qualifier                = module.fake_stripe[0].alias
-  action                   = "lambda:InvokeFunction"
-  principal                = "*"
-  invoked_via_function_url = true
-}
-
 data "aws_iam_policy_document" "faults" {
   statement {
     sid       = "FindFaults"
