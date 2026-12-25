@@ -25,7 +25,7 @@ const isLost = computed(() => query.error !== null || query.failureCount > 1);
         class="grid min-h-(--floor) place-items-center bg-ink px-5 py-3 text-center text-small text-paper"
         data-no-updates
       >
-        The page can't get updates right now, so this can be out of date.
+        The page can't get updates right now.
       </p>
     </div>
   </template>

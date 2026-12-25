@@ -258,7 +258,7 @@ describe("the account", () => {
       vi.useRealTimers();
     });
 
-    it("says that it can be out of date until the next answer", async () => {
+    it("says that updates are missing until the next answer", async () => {
       const { api, look } = openPage("/account", { me: onPro() });
       await heading("You're on Pro");
       api.refuse("GET /v1/me", "server-error", 500);
