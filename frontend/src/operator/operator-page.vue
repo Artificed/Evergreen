@@ -14,10 +14,7 @@ const cameBack = computed(() => {
 </script>
 
 <template>
-  <FailedLogin
-    v-if="route.query.error !== undefined"
-    text="The login page sent you back without logging you in."
-  />
+  <FailedLogin v-if="route.query.error !== undefined" />
   <FinishLogin
     v-else-if="cameBack"
     :key="cameBack.state"

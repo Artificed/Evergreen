@@ -2,7 +2,7 @@
 import type { Tone } from "@/account/account-state";
 import PageTitle from "@/ui/page-title.vue";
 
-type Props = { title: string; text: string; tone?: Tone };
+type Props = { title: string; text?: string | undefined; tone?: Tone };
 
 const { text, title, tone = "quiet" } = defineProps<Props>();
 </script>
