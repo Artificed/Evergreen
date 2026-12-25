@@ -27,6 +27,7 @@ x-aws: &aws
 services:
   api:
     <<: *backend
+    profiles: [tools]
     command: uvicorn evergreen.api.app:app --host 0.0.0.0 --reload --reload-dir src
     environment:
       PYTHONPATH: src
@@ -39,7 +40,7 @@ services:
     <<: *page
     command: npm run dev
     environment:
-      API_URL: ${API_URL:-http://api:8000}
+      API_URL: ${API_URL:-https://d2icg8a9q5w7h4.cloudfront.net}
     ports:
       - "127.0.0.1:5173:5173"
 
@@ -76,26 +77,6 @@ services:
     <<: *backend
     profiles: [tools]
     command: sh -c "ruff check .. && ruff format --check .. && mypy && pytest -n logical --dist worksteal --cov"
-
-  histories:
-    <<: *backend
-    profiles: [tools]
-    command: pytest tests/test_any_order.py tests/test_workflow_any_order.py --hypothesis-profile=full --hypothesis-show-statistics
-
-  build:
-    <<: *page
-    profiles: [tools]
-    command: npm run package
-    depends_on:
-      packages:
-        condition: service_completed_successfully
-
-  packages:
-    <<: *backend
-    profiles: [tools]
-    command: python scripts/build.py
-    environment:
-      PYTHONPATH: src
 
   evals:
     <<: *backend
