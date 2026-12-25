@@ -92,7 +92,11 @@ The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 
 
 ![From a pull request to the live site](docs/images/deploys.webp)
 
-Staging and the live site get the same files, and a deploy checks their signature first. A new release takes 10% of the traffic for 5 minutes, and when it logs an error, all traffic goes back to the old one. Every night a plan of both accounts looks for changes that didn't come from Terraform.
+Staging and the live site get the same files, and a deploy checks their signature first. The live site waits for an approval, after the run has shown what Terraform would change there.
+
+A new release takes 10% of the traffic for 5 minutes, while a canary uses the demo and sends every event twice. When the release logs an error or the canary gets one, all traffic goes back to the old release. That caught a bug on staging, where an event that came twice at the same moment got a 500 ([the fix](https://github.com/Artificed/Evergreen/pull/53)).
+
+Every night `terraform plan` checks staging and the live site for changes that weren't made with Terraform.
 
 ## Repository
 
