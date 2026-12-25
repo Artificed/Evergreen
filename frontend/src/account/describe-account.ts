@@ -28,10 +28,7 @@ function describeState(me: Me): Description {
     case "new":
       return {
         tone: "quiet",
-        customer: {
-          title: "You're on the Free plan",
-          text: "Start a paid plan to see what billing does.",
-        },
+        customer: { title: "You're on the Free plan" },
         operator: {
           title: "On the Free plan",
           text: "This customer never had another plan.",
