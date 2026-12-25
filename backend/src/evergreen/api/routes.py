@@ -76,7 +76,9 @@ def start_demo(
 ) -> DemoSession:
     def create() -> DemoAccount:
         customer = services.accounts.create(visitor)
-        return DemoAccount.read({"customer_id": customer.id, "expires_at": customer.expires_at})
+        return DemoAccount.model_validate(
+            {"customer_id": customer.id, "expires_at": customer.expires_at}
+        )
 
     created = once.run("start-demo", visitor, create, DemoAccount)
     tokens = services.users.sign_in(created.customer_id)
@@ -194,7 +196,9 @@ def invoices(
     customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
 ) -> InvoicePage:
     page = services.store.newest(customer.id, "INVOICE", limit, to_position(cursor))
-    return InvoicePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+    return InvoicePage.model_validate(
+        {"items": page.items, "next_cursor": to_cursor(page.next_position)}
+    )
 
 
 @account.get("/timeline", summary="List what happened to the account")
@@ -202,7 +206,9 @@ def timeline(
     customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
 ) -> TimelinePage:
     page = services.store.newest(customer.id, "TIMELINE", limit, to_position(cursor))
-    return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+    return TimelinePage.model_validate(
+        {"items": page.items, "next_cursor": to_cursor(page.next_position)}
+    )
 
 
 @account.get("/inbox", summary="List the emails")
@@ -210,7 +216,9 @@ def inbox(
     customer: Account, services: ServicesDep, limit: Limit = 20, cursor: Cursor = None
 ) -> InboxPage:
     page = services.store.newest(customer.id, "INBOX", limit, to_position(cursor))
-    return InboxPage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+    return InboxPage.model_validate(
+        {"items": page.items, "next_cursor": to_cursor(page.next_position)}
+    )
 
 
 @subscription.post("/checkout", summary="Open Stripe's checkout for a plan")
