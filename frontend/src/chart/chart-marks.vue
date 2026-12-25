@@ -5,7 +5,7 @@ import { formatDay } from "@/lib/format";
 
 const { linked, marks } = defineProps<{ linked: boolean; marks: readonly PlacedMark[] }>();
 
-const placeOf = ({ at, label, line }: PlacedMark) => ({
+const positionOf = ({ at, label, line }: PlacedMark) => ({
   left: `${label?.left ?? at - 12}px`,
   top: `${label?.top ?? line - 12}px`,
 });
@@ -22,7 +22,7 @@ const markLabel = ({ day, label, more }: Mark) =>
       <a
         :class="{ late: placed.mark.tone === 'bad' }"
         :href="addressOf(placed.mark)"
-        :style="placeOf(placed)"
+        :style="positionOf(placed)"
       >
         <span class="sr-only">{{ markLabel(placed.mark) }}</span>
         <span v-if="placed.label" aria-hidden="true" class="name">{{ placed.mark.label }}</span>

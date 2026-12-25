@@ -5,20 +5,22 @@ import { storage } from "@/lib/storage";
 
 const SEEN = "answers-seen";
 
-function newsIn(question: Question) {
+function countUpdates(question: Question) {
   const { person, refund } = question;
-  const news = [
+  const updates = [
     !isWaiting(question),
     person?.answer,
     refund?.decided_at,
     refund?.state === "refunded",
   ];
-  return news.filter(Boolean).length;
+  return updates.filter(Boolean).length;
 }
 
 export function useUnseen(questions: () => readonly Question[] | undefined) {
   const seen = ref(Number(storage("localStorage")?.getItem(SEEN) ?? 0));
-  const all = computed(() => questions()?.reduce((count, question) => count + newsIn(question), 0));
+  const all = computed(() =>
+    questions()?.reduce((count, question) => count + countUpdates(question), 0),
+  );
 
   watchEffect(() => {
     if (all.value !== undefined && (isChatOpen.value || all.value < seen.value)) {

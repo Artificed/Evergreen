@@ -28,7 +28,7 @@ const demoEnds = computed(() => {
   return ends && formatTimeLeft(ends, now.value);
 });
 
-function placeOf(address: string) {
+function ariaCurrent(address: string) {
   if (route.path === address) {
     return "page";
   }
@@ -52,7 +52,7 @@ function placeOf(address: string) {
         <RouterLink
           v-for="{ name, to } in pages"
           :key="to"
-          :aria-current="placeOf(to)"
+          :aria-current="ariaCurrent(to)"
           :to="withChat(to)"
           class="nav-item"
         >
