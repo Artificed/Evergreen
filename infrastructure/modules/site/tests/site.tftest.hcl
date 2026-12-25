@@ -15,7 +15,7 @@ mock_provider "aws" {
 variables {
   account_id = "123456789012"
   name       = "evergreen-pr-12"
-  artifacts  = "./tests/fixtures"
+  artifacts  = "../evergreen/tests/fixtures"
   api_url    = "https://abc123.execute-api.us-east-1.amazonaws.com"
   protected  = false
 }
