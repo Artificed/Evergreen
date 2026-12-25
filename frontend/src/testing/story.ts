@@ -150,6 +150,23 @@ export const upgradeEntry = makeEntry(
   },
 );
 
+const credit = makeInvoice({
+  id: "in_5",
+  number: "EVG-0005",
+  finalized_at: "2027-01-02T09:00:00Z",
+  reason: "subscription_update",
+  total: -4992,
+  amount_due: 0,
+  amount_paid: 0,
+});
+
+export const creditInvoices = [credit, ...paidInvoices];
+
+export const downgradeEntry = makeEntry("customer.subscription.updated", upgradeEntry.after, paid, {
+  at: "2027-01-02T09:00:00Z",
+  invoices: [credit],
+});
+
 export const refundedInvoices = [{ ...first, refunded: 1000 }, free];
 
 export const refundEntry = makeEntry("charge.refunded", paid, paid, {
