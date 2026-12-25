@@ -2,13 +2,13 @@ mock_provider "aws" {}
 
 variables {
   name             = "evergreen-test-webhooks"
-  promise          = "99.9% of the valid webhooks get a 200"
-  goal             = 0.999
+  description      = "99.9% of the valid webhooks get a 200"
+  target           = 0.999
   namespace        = "Evergreen/test"
   metric           = "WebhooksAnswered"
   log_group_name   = "/aws/vendedlogs/apigateway/evergreen-test-http"
-  good             = "{ $.status = \"200\" }"
-  bad              = "{ $.status != \"200\" }"
+  good_pattern     = "{ $.status = \"200\" }"
+  bad_pattern      = "{ $.status != \"200\" }"
   alarms           = true
   alarm_topic_arns = ["arn:aws:sns:us-east-1:123456789012:alerts"]
   runbook_url      = "https://example.com/runbook.md"
@@ -31,7 +31,7 @@ run "burn_rate_alarms_send_alerts" {
       for alarm in aws_cloudwatch_metric_alarm.budget :
       one([for query in alarm.metric_query : query.expression if query.return_data == true]) == "IF((total - good) >= 3, (total - good) / total / 0.00100, 0)"
     ])
-    error_message = "An alarm needs at least 3 errors, and a goal of 99.9% leaves an error budget of 0.1%."
+    error_message = "An alarm needs at least 3 errors, and a target of 99.9% leaves an error budget of 0.1%."
   }
 
   assert {
@@ -44,7 +44,7 @@ run "burn_rate_alarms_send_alerts" {
       for alarm in aws_cloudwatch_metric_alarm.budget :
       startswith(alarm.alarm_description, "99.9% of the valid webhooks get a 200. ") && endswith(alarm.alarm_description, "Runbook: https://example.com/runbook.md")
     ])
-    error_message = "Every alarm has to start with the promise and end with the link to its runbook."
+    error_message = "Every alarm has to start with the objective and end with the link to its runbook."
   }
 }
 
@@ -66,12 +66,12 @@ run "an_objective_works_without_alarms" {
   }
 }
 
-run "a_goal_of_100_percent_is_refused" {
+run "a_target_of_100_percent_is_refused" {
   command = plan
 
   variables {
-    goal = 1
+    target = 1
   }
 
-  expect_failures = [var.goal]
+  expect_failures = [var.target]
 }

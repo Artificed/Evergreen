@@ -316,7 +316,7 @@ run "a_silent_notifier_sets_off_an_alarm" {
   }
 }
 
-run "every_promise_starts_with_its_goal" {
+run "every_objective_starts_with_its_target" {
   command = apply
 
   variables {
@@ -325,8 +325,8 @@ run "every_promise_starts_with_its_goal" {
   }
 
   assert {
-    condition     = alltrue([for objective in local.objectives : startswith(objective.promise, "${objective.goal * 100}% of the ")])
-    error_message = "Every promise has to start with the goal that is measured."
+    condition     = alltrue([for objective in local.objectives : startswith(objective.description, "${objective.target * 100}% of the ")])
+    error_message = "Every objective has to start with the target that is measured."
   }
 }
 
