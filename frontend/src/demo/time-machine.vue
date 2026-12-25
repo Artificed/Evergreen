@@ -4,7 +4,7 @@ import { describeAccount } from "@/account/describe-account";
 import PortalButton from "@/account/portal-button.vue";
 import { type Me, type Skip, useSkip } from "@/api/queries";
 import FailPayment from "@/demo/fail-payment.vue";
-import { formatLongDay } from "@/lib/format";
+import { formatLongDay, formatMoney } from "@/lib/format";
 import { planOf } from "@/plans/plans";
 import ActionButton from "@/ui/action-button.vue";
 import ErrorText from "@/ui/error-text.vue";
@@ -21,6 +21,7 @@ const time = useSkip();
 const isBusy = computed(() => me.moving_to !== null || time.isPending);
 const willFail = computed(() => me.next_payment_fails && me.banner === null);
 const hasPayment = computed(() => me.next_payment_at !== null && me.ends_at === null);
+const isCovered = computed(() => hasPayment.value && me.next_payment_amount === 0);
 
 const jumps = computed(() => {
   if (me.ends_at) {
@@ -67,6 +68,9 @@ const jumps = computed(() => {
       <PortalButton v-if="willFail" look="plain">Use a working card</PortalButton>
       <FailPayment v-else-if="hasPayment" :disabled="isBusy" />
     </div>
+    <p v-if="isCovered" class="mt-3">
+      Making the next payment fail also uses up your credit of {{ formatMoney(me.credit) }}.
+    </p>
     <ErrorText :error="time.error" />
   </section>
 </template>

@@ -432,6 +432,27 @@ describe("the time machine", () => {
     );
   });
 
+  it("uses up a credit that would pay the next payment", async () => {
+    const { user, api, look } = openPage("/account", {
+      me: onPro({ credit: 4992, next_payment_amount: 0 }),
+    });
+    api.give("POST /v1/demo/fail-payment", { next_payment_fails: false });
+    const hint = "Making the next payment fail also uses up your credit of $49.92.";
+    expect(await screen.findByText(hint)).toBeVisible();
+    await user.click(await button("Make the next payment fail"));
+    await waitFor(() => expect(requests(api)).toHaveLength(1));
+    expect(await button("Changing the card…")).toHaveAttribute("aria-disabled", "true");
+    await look({ me: onPro({ next_payment_fails: true, version: 7 }) });
+    expect(await screen.findByText(/^Your card will be declined next time/)).toBeVisible();
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
+  it("only talks about a credit that pays the whole next payment", async () => {
+    openPage("/account", { me: onPro({ credit: 500, next_payment_amount: 500 }) });
+    expect(await button("Make the next payment fail")).toBeVisible();
+    expect(screen.queryByText(/uses up your credit/)).not.toBeInTheDocument();
+  });
+
   it("says when the clock can't be moved", async () => {
     const { user, api } = openPage("/account", { me: onPro() });
     api.refuse("POST /v1/demo/time", "change-in-progress", 409);
