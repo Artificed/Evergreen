@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { formatTime } from "@/lib/format";
+import { describeArrival, emailAnchor } from "@/timeline/entries";
 import EntryDate from "@/timeline/entry-date.vue";
 import EventName from "@/timeline/event-name.vue";
 import type { Change } from "@/timeline/group-by-day";
-import { describeArrival, emailAnchor } from "@/timeline/happenings";
 
 const { day, entry, hasInbox, summary } = defineProps<
   Change & { day: number | null; hasInbox: boolean }

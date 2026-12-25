@@ -17,11 +17,12 @@ import {
   TRIAL_ENDS,
 } from "@/testing/fixtures";
 import { lateEntries, paidEntries, readOnlyEntries, trialEntries } from "@/testing/story";
-import { inOrder } from "@/timeline/happenings";
+import { describeEntries } from "@/timeline/entries";
 
 const short = (day: number) => toDate(day).toISOString().slice(5, 10);
 
-const daysOf = (me: Me, entries: readonly TimelineEntry[]) => layOutDays(me, inOrder(entries));
+const daysOf = (me: Me, entries: readonly TimelineEntry[]) =>
+  layOutDays(me, describeEntries(entries));
 
 const stretchesOf = (me: Me, entries: readonly TimelineEntry[]) =>
   daysOf(me, entries).stretches.map(({ from, late, level, note }) =>

@@ -4,7 +4,7 @@ import type { Me, TimelineEntry } from "@/api/queries";
 import { formatDay, formatLongDay, formatMoney, type Moment } from "@/lib/format";
 import { monthlyPrice, type PlanName, planOf } from "@/plans/plans";
 import { isOwnStep } from "@/timeline/describe-entry";
-import type { Happening } from "@/timeline/happenings";
+import type { DescribedEntry } from "@/timeline/entries";
 
 const DAY_MS = 86_400_000;
 const DEMO_MS = DAY_MS;
@@ -88,10 +88,10 @@ function accessFrom(me: Me, now: number): Access {
 const isSame = (one: Access, other: Access) =>
   one.level === other.level && one.note === other.note && one.late === other.late;
 
-function layStretches(me: Me, happenings: readonly Happening[], first: number, last: number) {
+function layStretches(me: Me, entries: readonly DescribedEntry[], first: number, last: number) {
   const today = toDay(me.now);
   const stretches: Stretch[] = [];
-  const waiting = happenings.filter(({ entry }) => !isOwnStep(entry));
+  const waiting = entries.filter(({ entry }) => !isOwnStep(entry));
   let latest: TimelineEntry | null = null;
   for (let day = first; day <= last; day += 1) {
     for (let next = waiting.at(-1); next && toDay(next.at) <= day; next = waiting.at(-1)) {
@@ -113,11 +113,11 @@ function layStretches(me: Me, happenings: readonly Happening[], first: number, l
 
 function placeMarks(
   me: Me,
-  happenings: readonly Happening[],
+  entries: readonly DescribedEntry[],
   stretches: readonly Stretch[],
 ): Mark[] {
   const marks = new Map<number, Mark>();
-  for (const { at, summary } of happenings) {
+  for (const { at, summary } of entries) {
     if (summary?.label) {
       const { tone, label } = summary;
       const day = toDay(at);
@@ -139,14 +139,14 @@ function placeMarks(
   return [...marks.values()].sort((one, other) => one.day - other.day);
 }
 
-export function layOutDays(me: Me, happenings: readonly Happening[]): Days {
+export function layOutDays(me: Me, entries: readonly DescribedEntry[]): Days {
   const today = toDay(me.now);
   const created = me.expires_at ? +new Date(me.expires_at) - DEMO_MS : +new Date(me.now);
-  const start = Math.min(today, toDay(created), toDay(happenings.at(-1)?.at ?? me.now));
+  const start = Math.min(today, toDay(created), toDay(entries.at(-1)?.at ?? me.now));
   const first = start - DAYS_BEFORE;
   const last = today + DAYS_AFTER;
-  const stretches = layStretches(me, happenings, first, last);
-  return { first, last, today, stretches, marks: placeMarks(me, happenings, stretches) };
+  const stretches = layStretches(me, entries, first, last);
+  return { first, last, today, stretches, marks: placeMarks(me, entries, stretches) };
 }
 
 export const nameOf = (level: Level) => (level === "read_only" ? "Read only" : planOf(level).name);

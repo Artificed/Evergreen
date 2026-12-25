@@ -11,8 +11,8 @@ import BackLink from "@/operator/back-link.vue";
 import { shortId } from "@/operator/describe-customer";
 import { type CustomerDetails, customerTimelineQuery } from "@/operator/queries";
 import WorkflowList from "@/operator/workflow-list.vue";
+import { describeEntries } from "@/timeline/entries";
 import EventLedger from "@/timeline/event-ledger.vue";
-import { inOrder } from "@/timeline/happenings";
 import LoadedSection from "@/ui/loaded-section.vue";
 import PageTitle from "@/ui/page-title.vue";
 
@@ -22,7 +22,7 @@ const account = computed(() => customer.account);
 const timeline = useLastLoaded(
   useQuery(() => ({
     ...customerTimelineQuery(account.value.id, account.value.version),
-    select: inOrder,
+    select: describeEntries,
   })),
 );
 const days = computed(() => layOutDays(account.value, timeline.data ?? []));
@@ -51,8 +51,8 @@ const ids = computed(() =>
     >
       <section class="min-w-0">
         <h2 class="text-section">What happened</h2>
-        <LoadedSection v-slot="{ data: happenings }" :query="timeline" height="mt-4 h-40">
-          <EventLedger v-if="happenings.length > 0" :happenings="happenings" class="mt-6" />
+        <LoadedSection v-slot="{ data: entries }" :query="timeline" height="mt-4 h-40">
+          <EventLedger v-if="entries.length > 0" :entries="entries" class="mt-6" />
           <p v-else class="mt-3">Stripe hasn't sent anything about this customer.</p>
         </LoadedSection>
       </section>

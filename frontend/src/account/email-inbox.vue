@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/vue-query";
 import { inboxQuery } from "@/api/queries";
 import { useLastLoaded } from "@/api/use-last-loaded";
 import { formatDay } from "@/lib/format";
-import { emailAnchor } from "@/timeline/happenings";
+import { emailAnchor } from "@/timeline/entries";
 import LoadedSection from "@/ui/loaded-section.vue";
 
 const { version } = defineProps<{ version: number }>();

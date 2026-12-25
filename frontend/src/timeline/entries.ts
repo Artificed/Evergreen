@@ -1,9 +1,9 @@
 import type { TimelineEntry } from "@/api/queries";
 import { describeEntry, type EntrySummary } from "@/timeline/describe-entry";
 
-export type Happening = { entry: TimelineEntry; summary: EntrySummary | null; at: number };
+export type DescribedEntry = { entry: TimelineEntry; summary: EntrySummary | null; at: number };
 
-export function inOrder(entries: readonly TimelineEntry[]): Happening[] {
+export function describeEntries(entries: readonly TimelineEntry[]): DescribedEntry[] {
   return entries
     .map((entry) => {
       const summary = describeEntry(entry);
