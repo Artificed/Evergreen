@@ -15,10 +15,11 @@ from evergreen.assistant.conversation import (
     customer_says,
     tools_say,
 )
+from evergreen.assistant.facts import facts
 from evergreen.assistant.prompt import POLICY, SYSTEM, as_question, ask, correct
 from evergreen.assistant.tools import TOOLS, Result, Toolbox
+from evergreen.domain.accounts import Account
 from evergreen.domain.emails import dollars
-from evergreen.domain.facts import Account, facts
 from evergreen.domain.plan_changes import Choice
 from evergreen.domain.questions import Question, visible
 from evergreen.domain.refunds import Refund

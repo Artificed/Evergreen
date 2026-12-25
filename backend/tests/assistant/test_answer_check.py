@@ -4,8 +4,9 @@ import pytest
 
 from accounts import ACCOUNTS
 from evergreen.assistant.answer_check import Known, mistakes
+from evergreen.assistant.facts import facts
 from evergreen.assistant.prompt import POLICY
-from evergreen.domain.facts import Account, facts
+from evergreen.domain.accounts import Account
 from evergreen.domain.refunds import Refund
 
 REQUESTED = Refund(

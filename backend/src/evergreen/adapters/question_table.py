@@ -22,9 +22,10 @@ from evergreen.adapters.question_rows import (
     send_to_person,
 )
 from evergreen.adapters.table_rows import IS_NEW, NewRow, Row, RowUpdate, read_batch, retry_on
+from evergreen.assistant.facts import describe_entry
+from evergreen.domain.accounts import Account
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
-from evergreen.domain.facts import Account, about_entry
 from evergreen.domain.invoices import newest_first
 from evergreen.domain.questions import EARLIER_QUESTIONS, MAX_QUESTIONS, Question
 from evergreen.domain.records import Record, read_invoice, read_question, read_refund, refund_record
@@ -93,7 +94,7 @@ class QuestionTable(BillingTable):
         position = None
         while True:
             page = self.newest(customer_id, "TIMELINE", MAX_TIMELINE_ENTRIES, position)
-            yield from filter(about_entry, page.items)
+            yield from filter(describe_entry, page.items)
             position = page.next_position
             if position is None:
                 return

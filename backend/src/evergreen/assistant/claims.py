@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from evergreen.domain.facts import Account
+from evergreen.domain.accounts import Account
 from evergreen.domain.refunds import RefundState
 
 
