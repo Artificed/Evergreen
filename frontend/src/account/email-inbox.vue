@@ -13,9 +13,7 @@ const inbox = useLastLoaded(useQuery(() => inboxQuery(version)));
 
 <template>
   <LoadedSection v-slot="{ data: emails }" :query="inbox" height="mt-4 h-28">
-    <p v-if="emails.length === 0" class="mt-3">
-      No emails yet. Receipts and reminders end up here.
-    </p>
+    <p v-if="emails.length === 0" class="mt-3">No emails yet.</p>
     <ul v-else class="mt-4 border-b border-rule">
       <li v-for="{ at, id, subject, text } in emails" :key="id" class="border-t border-rule">
         <details>

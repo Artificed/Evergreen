@@ -237,9 +237,9 @@ describe("the account", () => {
   });
 
   it.each([
-    ["events", "GET /v1/timeline", /^Nothing yet\./],
-    ["invoices", "GET /v1/invoices", "There are no invoices yet."],
-    ["emails", "GET /v1/inbox", /^No emails yet\./],
+    ["events", "GET /v1/timeline", "Nothing yet."],
+    ["invoices", "GET /v1/invoices", "No invoices yet."],
+    ["emails", "GET /v1/inbox", "No emails yet."],
   ])("says when the %s can't be loaded, and loads them again", async (_, request, empty) => {
     const { user, api } = openPage("/account");
     api.refuse(request, "server-error", 500);
