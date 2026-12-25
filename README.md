@@ -68,14 +68,15 @@ It's tested with 100 questions and 24 attacks, each asked 5 times. 3 of the 500 
 | --- | --- |
 | Webhook response time | 34 ms median, 63 ms p95 |
 | From a webhook to the changed access | 0.2 s median, 0.3 s p95 |
-| 200 webhooks a second for 5 minutes | All 60,000 events applied, 99.98% of them within 60 seconds |
+| 200 webhooks a second for 5 minutes, with a fake Stripe and 60 processors | All 60,000 events applied, 99.98% of them within 60 seconds |
 | The same webhook 100 times at once | Applied once |
-| 10,000 random subscriptions with repeated and shuffled events | 0 wrong, with a simulated Stripe and an in-memory store |
-| Stripe down for 3 minutes | Nothing lost, the last event applied 2:40 after Stripe was back |
+| [10,000 random subscriptions](backend/tests/test_any_order.py) with crashes, repeated and shuffled events | 0 wrong, with a simulated Stripe and an in-memory store |
+| [10,000 random orders](backend/tests/domain/test_refunds_and_changes.py) of refunds, plan changes and declined cards | Nobody got back more than they had paid, in a model of the billing rules |
+| The fake Stripe down for 3 minutes | Nothing lost, the last event applied 2:40 after it was back |
 | Rollback of a broken deploy | 24 seconds |
 | Restore of a deleted database | 5 minutes, and 9 on the first try because the guide missed a step |
 
-The first two are from the live site, where two thirds of the events come from a canary that uses the demo every 15 minutes. The load test ran on a copy of staging with a fake Stripe, a higher rate limit and 60 processors, while the live site has 2. The first run failed, and [this was the reason](docs/load-test.md#the-first-one-failed).
+The first two come from 1,076 webhooks and 507 events on the live site, where two thirds of the events are made by a canary that uses the demo every 15 minutes. The load test ran on a copy of staging with a higher rate limit than the live site, which has 2 processors. The first run failed, because DynamoDB charges for the size of the whole row and marking an event as done wrote its full text again. [The report](docs/load-test.md#the-first-one-failed) also has the first guess, which was wrong.
 
 The goals are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 60 seconds, and 99% of access checks under 200 ms. Alarms watch the burn rate of the error budgets, and [the health page](https://d2icg8a9q5w7h4.cloudfront.net/health) shows the last 30 days.
 
