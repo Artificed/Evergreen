@@ -103,7 +103,7 @@ docker compose up page
 | `docker compose run --rm checks` | Linter, types and tests of the backend |
 | `docker compose run --rm page-checks` | The same for the page, and its build |
 | `docker compose run --rm page-browser` | Playwright in Chromium, WebKit and Firefox |
-| `docker compose run --rm api-types` | Generates the page's API client after a change of the API |
+| `docker compose run --rm api-types` | Updates the page's API types after a change of the API |
 | `docker compose up api` | The API's docs on http://127.0.0.1:8000/docs |
 
 [Setup](docs/setup.md) explains how to run it on another AWS account and GitHub repository, and the [runbook](docs/runbook.md) has the steps for each alarm. [Database](docs/database.md) lists the rows and keys in DynamoDB, [Refunds and plan changes](docs/refunds.md) has an example with amounts, and [Errors](docs/errors.md) explains what the API answers.
