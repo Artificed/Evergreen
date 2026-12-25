@@ -2,11 +2,13 @@ import type { Schema } from "@/api/client";
 import type { Experiment, ExperimentKind, Invoice, Me, TimelineEntry } from "@/api/queries";
 import type { Question, Refund } from "@/assistant/queries";
 import type { CustomerSummary, FailedEvent, WaitingRequest, Workflow } from "@/operator/queries";
-import { FEATURES, planOf } from "@/plans/plans";
+import { FEATURE_NAMES, type Feature, planOf } from "@/plans/plans";
 
 type State = Schema<"CustomerState">;
 type Subscription = Schema<"SubscriptionState">;
 type Access = Schema<"AccessState">;
+
+const FEATURES = Object.keys(FEATURE_NAMES) as Feature[];
 
 export const TOMORROW = new Date(Date.now() + 86_000_000).toISOString();
 export const TODAY = "2026-12-22T13:50:20Z";
