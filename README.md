@@ -98,8 +98,7 @@ It's tested with 100 questions and 24 attacks, each asked 5 times. 497 of the 50
 
 - Stripe allows [25 requests a second](https://docs.stripe.com/rate-limits) to one endpoint, so with the real Stripe the processor can't apply more than 25 events a second. In a big burst of renewals the queue waits for Stripe long before it waits for AWS.
 - The nightly comparison takes the customers one after the other and has 10 minutes. 38 accounts on staging took 11 seconds, so a thousand customers fit into one run, but many more would need several side by side.
-- An operator can't start a refund, only approve or reject one that a customer asked the assistant for.
-- A payment that a customer disputes at the bank only shows up in the timeline. Nobody gets an alert, and the access stays, unless Stripe [is set to cancel the subscription](https://docs.stripe.com/billing/subscriptions/cancel#dispute-cancel). A smaller plan still gives credit for a disputed payment, or for one that was refunded in Stripe without a credit note.
+- A refund starts with a question to the assistant, and an operator approves or rejects it.
 - There are no yearly plans, discounts, taxes or other currencies.
 
 ## Repository
