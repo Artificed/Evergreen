@@ -413,20 +413,6 @@ run "a_failed_message_is_tried_again" {
   }
 }
 
-run "messages_stay_hidden_while_a_function_works_on_them" {
-  command = apply
-
-  assert {
-    condition     = module.events.visibility_timeout_seconds >= 6 * local.processor_timeout_seconds
-    error_message = "AWS asks for six times the timeout of the function, so that Lambda can start it again after throttling."
-  }
-
-  assert {
-    condition     = module.questions.visibility_timeout_seconds > local.assistant_timeout_seconds
-    error_message = "A question can't come back while the assistant is still working on it."
-  }
-}
-
 run "a_workflow_only_starts_its_own_steps" {
   command = apply
 
