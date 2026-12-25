@@ -1,4 +1,3 @@
-import time
 from collections.abc import Iterable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -22,7 +21,7 @@ from evergreen.adapters.question_rows import (
     save_person_answer,
     send_to_person,
 )
-from evergreen.adapters.table_rows import IS_NEW, NewRow, Row, RowUpdate, read_batch
+from evergreen.adapters.table_rows import IS_NEW, NewRow, Row, RowUpdate, read_batch, retry_on
 from evergreen.domain.changes import AlreadyDoneError, Change, OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer
 from evergreen.domain.facts import Account, about_entry
@@ -35,7 +34,6 @@ from evergreen.domain.refusals import Refusal, RefusedError
 MAX_INVOICES = 100
 MAX_TIMELINE_ENTRIES = 50
 MAX_REFUNDS = 100
-RETRY_DELAYS = (0.05, 0.1, 0.2)
 
 
 def is_listed(row: Record) -> bool:
@@ -112,12 +110,7 @@ class QuestionTable(BillingTable):
 
     def save_answer(self, customer: Customer, question: Question, details: Record) -> None:
         answered = question_row(customer, question, STILL_WAITS, details)
-        for wait in RETRY_DELAYS:
-            with suppress(OldVersionError):
-                self._write(answered, allow_next_question(customer))
-                return
-            time.sleep(wait)
-        self._write(answered, allow_next_question(customer))
+        retry_on(OldVersionError, lambda: self._write(answered, allow_next_question(customer)))
 
     def close(self, customer: Customer, question: Question) -> bool:
         try:

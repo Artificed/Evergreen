@@ -1,5 +1,4 @@
 import json
-import time
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
@@ -7,10 +6,10 @@ from typing import TYPE_CHECKING
 from evergreen.adapters.lists import List, index_keys
 from evergreen.adapters.stripe_events import subject
 from evergreen.adapters.table_rows import (
-    WAITS,
     RowUpdate,
     from_row,
     key,
+    retry_on,
     sortable,
     to_row,
     unpack,
@@ -32,11 +31,10 @@ class DynamoEventStore:
         self._table = table
 
     def save(self, event: StripeEvent, received_at: datetime) -> int:
-        for wait in WAITS:
-            with suppress(self._client.exceptions.TransactionConflictException):
-                return self._save_once(event, received_at)
-            time.sleep(wait)
-        return self._save_once(event, received_at)
+        return retry_on(
+            self._client.exceptions.TransactionConflictException,
+            lambda: self._save_once(event, received_at),
+        )
 
     def _save_once(self, event: StripeEvent, received_at: datetime) -> int:
         fields = {
