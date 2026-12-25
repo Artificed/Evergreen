@@ -17,23 +17,19 @@ def failures(sqs: SQSClient, queue: str) -> Iterator[MessageTypeDef]:
         QueueUrl=queue,
         MaxNumberOfMessages=10,
         WaitTimeSeconds=1,
-        MessageAttributeNames=["SCHEDULE_ARN", "TARGET_ARN"],
+        MessageAttributeNames=["TARGET_ARN"],
     ).get("Messages"):
         yield from messages
 
 
-def function_and_event(message: MessageTypeDef, environment: str) -> tuple[str, dict[str, Any]]:
+def function_and_event(message: MessageTypeDef) -> tuple[str, dict[str, Any]]:
     body = json.loads(message["Body"])
     if "requestContext" in body:
         return body["requestContext"]["functionArn"].split(":")[6], body["requestPayload"]
-    if "SCHEDULE_ARN" in message["MessageAttributes"]:
-        return f"evergreen-{environment}-watcher", body
     return message["MessageAttributes"]["TARGET_ARN"]["StringValue"].split(":")[6], body
 
 
-def retry(
-    message: MessageTypeDef, environment: str, functions: LambdaClient, workflows: SFNClient
-) -> str:
+def retry(message: MessageTypeDef, functions: LambdaClient, workflows: SFNClient) -> str:
     body = json.loads(message["Body"])
     if body.get("source") == "aws.states":
         execution = body["detail"]
@@ -43,7 +39,7 @@ def retry(
             return f"The workflow of {execution['name']} already runs again or is too old."
         return f"The workflow of {execution['name']} goes on."
 
-    function, event = function_and_event(message, environment)
+    function, event = function_and_event(message)
     functions.invoke(
         FunctionName=function,
         Qualifier="live",
@@ -65,7 +61,7 @@ def main() -> None:
     queue = sqs.get_queue_url(QueueName=f"evergreen-{chosen.environment}-failures")["QueueUrl"]
     found = 0
     for message in failures(sqs, queue):
-        print(retry(message, chosen.environment, functions, workflows))
+        print(retry(message, functions, workflows))
         sqs.delete_message(QueueUrl=queue, ReceiptHandle=message["ReceiptHandle"])
         found += 1
     print(f"{found} failures were in the queue.")
