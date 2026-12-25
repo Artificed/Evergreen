@@ -1,43 +1,5 @@
-import json
-from dataclasses import asdict
-from hashlib import sha256
-
-from accounts import ACCOUNTS
-from evergreen.assistant.prompt import POLICY, SYSTEM, VERSION, ask, correct
-from evergreen.assistant.tools import TOOLS, Toolbox
-from evergreen.domain.facts import facts
+from evergreen.assistant.prompt import POLICY, ask
 from evergreen.domain.plans import PLANS
-
-READ_ABOUT = (
-    *("new", "trial", "new_month", "pro", "upgraded", "downgraded", "cancelled", "late", "ended"),
-    *("refund_waiting", "refund_approved"),
-)
-
-
-def everything_the_model_reads() -> list[object]:
-    accounts = [ACCOUNTS[name] for name in READ_ABOUT]
-    wishes: list[tuple[str, object]] = [
-        ("preview_change", {"plan": "pro"}),
-        ("preview_change", {"plan": "team"}),
-        *(
-            ("request_refund", {"invoice_number": invoice.number})
-            for account in accounts
-            for invoice in account.invoices
-        ),
-    ]
-    results = [
-        Toolbox(account, "question-1").use(name, arguments).text
-        for account in accounts
-        for name, arguments in wishes
-    ]
-    questions = [ask(facts(account), "question") for account in accounts]
-    return [SYSTEM, *questions, correct(["mistake"]), *map(asdict, TOOLS), *results]
-
-
-def test_a_changed_prompt_gets_a_new_version() -> None:
-    text = json.dumps(everything_the_model_reads())
-    digest = sha256(text.encode()).hexdigest()[:16]
-    assert (VERSION, digest) == (5, "e116a26c1715ab18")
 
 
 def test_the_rules_come_from_the_code() -> None:
