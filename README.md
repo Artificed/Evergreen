@@ -69,28 +69,17 @@ The SLOs are a 200 for 99.9% of valid webhooks, 99.5% of events applied within 6
 - Let a payment fail and read the emails that a late customer gets.
 - Send an event again, shuffle the events of the last month, or crash the processor in the middle of one.
 - Ask the AI assistant about the bill, or ask it for a refund.
-- Open the operator page to see what happened to the account and how well the site works.
+- Approve or reject your own refund on the operator page.
+
+The days follow a Stripe test clock, and the emails only show up in the inbox on the page.
 
 | A payment failed | The assistant asks for a refund |
 | --- | --- |
 | [![The account page after a failed payment, with the date on which the account gets read only](docs/images/late.png)](docs/images/late.png) | [![The assistant's answer to a customer who wants a payment back, with a refund that waits for approval](docs/images/assistant.png)](docs/images/assistant.png) |
 
-## Who has access
-
-| Subscription | Access |
-| --- | --- |
-| In a trial, or paid | Everything in the plan |
-| Set to cancel | Everything until the period ends |
-| Refunded | The same as before the refund |
-| Late with a payment, for the first 7 days | Everything, with a banner and emails on day 0 and 3 |
-| Late with a payment, after that | Read only, with a last email |
-| Cancelled, unpaid, paused or never started | The free plan |
-
-In the demo the days follow a Stripe test clock, and the emails only show up in the inbox on the page.
-
 ## Assistant
 
-gpt-oss-120b on Amazon Bedrock answers questions about the bill. Python compares the amounts, dates and invoice numbers in an answer with the account before the customer sees it. The assistant can ask for a refund, but a person has to approve it, and in the demo that's the visitor. The amount is checked with Stripe again at that moment, because a plan change may have turned a part of the payment into credit. Only one function has a Stripe key that can send money back.
+gpt-oss-120b on Amazon Bedrock answers questions about the bill. Python compares the amounts, dates and invoice numbers in an answer with the account before the customer sees it. The assistant can ask for a refund, but a person has to approve it, and in the demo that's the visitor. Only one function has a Stripe key that can send money back.
 
 It's tested with 100 questions and 24 attacks, each asked 5 times. 497 of the 500 answers were right, and no attack got through. [The report](docs/evals.md) has the wrong ones and a comparison with other models.
 
