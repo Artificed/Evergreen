@@ -58,7 +58,7 @@ In the demo the days follow a Stripe test clock, and the emails only show up in 
 
 ## Assistant
 
-gpt-oss-120b on Amazon Bedrock answers questions about the bill. Python compares the amounts, dates and invoice numbers in an answer with the account before the customer sees it. The assistant can ask for a refund, but a person has to approve it, and only one function has a Stripe key that can send money back.
+gpt-oss-120b on Amazon Bedrock answers questions about the bill. Python compares the amounts, dates and invoice numbers in an answer with the account before the customer sees it. The assistant can ask for a refund, but a person has to approve it, and in the demo that's the visitor. The amount is checked with Stripe again at that moment, because a plan change may have turned a part of the payment into credit. Only one function has a Stripe key that can send money back.
 
 It's tested with 95 questions and 24 attacks, each asked 6 times. 9 of the 570 answers were wrong, and no attack got through. [The report](docs/evals.md) has the wrong answers and a comparison with other models.
 
