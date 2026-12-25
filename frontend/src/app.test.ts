@@ -743,7 +743,9 @@ describe("another plan", () => {
       "https://invoice.stripe.com/i/test",
     );
     await look({ me: onPro({ plan: "team", seats: 10, version: 12 }) });
-    expect(await screen.findByText(/^You're on Team with 10 seats\./)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: /^Team.*10 seats.*Your plan$/ }),
+    ).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

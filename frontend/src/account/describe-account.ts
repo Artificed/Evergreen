@@ -141,14 +141,14 @@ export function describeCustomer(me: Me): Summary {
   return { tone, ...operator };
 }
 
-function whatComesFirst(me: Me, text: string): string {
+function describeBlocker(me: Me): string | undefined {
+  const { title } = describeAccount(me);
   if (me.banner) {
-    return "Fix your card before you change your plan.";
+    return `${title}. Fix your card before you change your plan.`;
   }
-  return me.ends_at ? "Undo the cancellation first, then you can change it." : text;
+  return me.ends_at ? `${title}. Undo the cancellation first, then you can change it.` : undefined;
 }
 
 export function describePlanPage(me: Me): Summary {
-  const { text, title } = describeAccount(me);
-  return { tone: "good", title: "Change plan", text: `${title}. ${whatComesFirst(me, text)}` };
+  return { tone: "good", title: "Change plan", text: describeBlocker(me) };
 }
