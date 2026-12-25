@@ -12,7 +12,7 @@ import PageTitle from "@/ui/page-title.vue";
 
 const NAMES = {
   loading: "Loading the health of the site",
-  trouble: "The health of the site couldn't be loaded",
+  error: "The health of the site couldn't be loaded",
 };
 
 const { state: operator } = useQuery(operatorQuery);

@@ -10,7 +10,7 @@ import LoadedPage from "@/ui/loaded-page.vue";
 
 const { code, state } = defineProps<{ code: string; state: string }>();
 
-const NAMES = { loading: "Logging you in", trouble: "The login didn't work" };
+const NAMES = { loading: "Logging you in", error: "The login didn't work" };
 
 const router = useRouter();
 const { state: login } = useQuery(finishedLoginQuery({ code, state }));

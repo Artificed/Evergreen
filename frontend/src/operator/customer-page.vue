@@ -6,23 +6,23 @@ import CustomerDetails from "@/operator/customer-details.vue";
 import { customerQuery } from "@/operator/queries";
 import LoadedPage from "@/ui/loaded-page.vue";
 import MessagePage from "@/ui/message-page.vue";
-import { useTrouble } from "@/ui/use-trouble";
+import { useLastError } from "@/ui/use-last-error";
 
 const { id } = defineProps<{ id: string }>();
 
 const NAMES = {
   loading: "Loading the customer",
-  trouble: "The customer couldn't be loaded",
+  error: "The customer couldn't be loaded",
   hasChart: true,
 };
 
 const { state: customer } = useQuery(customerQuery(id));
-const trouble = useTrouble(() => customer);
+const lastError = useLastError(() => customer);
 </script>
 
 <template>
   <MessagePage
-    v-if="isMissing(trouble)"
+    v-if="isMissing(lastError)"
     text="The account may already be deleted."
     title="There's no customer with this ID"
   >

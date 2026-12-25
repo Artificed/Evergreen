@@ -4,15 +4,15 @@ import { explain } from "@/api/problem";
 import type { PolledQuery } from "@/api/queries";
 import ActionButton from "@/ui/action-button.vue";
 import MessagePage from "@/ui/message-page.vue";
-import { useTrouble } from "@/ui/use-trouble";
+import { useLastError } from "@/ui/use-last-error";
 
 const { names, query } = defineProps<{
-  names: { loading: string; trouble: string; hasChart?: boolean };
+  names: { loading: string; error: string; hasChart?: boolean };
   query: PolledQuery<Data>;
 }>();
 defineSlots<{ default: (loaded: { data: Data }) => unknown }>();
 
-const trouble = useTrouble(() => query);
+const lastError = useLastError(() => query);
 const isLost = computed(() => query.error !== null || query.failureCount > 1);
 </script>
 
@@ -29,7 +29,7 @@ const isLost = computed(() => query.error !== null || query.failureCount > 1);
       </p>
     </div>
   </template>
-  <MessagePage v-else-if="trouble" :text="explain(trouble)" :title="names.trouble" tone="bad">
+  <MessagePage v-else-if="lastError" :text="explain(lastError)" :title="names.error" tone="bad">
     <ActionButton :busy="query.isFetching" waiting="Trying again…" @click="query.refetch()">
       Try again
     </ActionButton>
