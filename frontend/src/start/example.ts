@@ -1,5 +1,5 @@
 import type { Tone } from "@/account/account-state";
-import { type Days, type Level, type Mark, type Stretch, toDay } from "@/chart/days";
+import { type Days, type Level, type Mark, type Period, toDay } from "@/chart/days";
 import { formatMoney } from "@/lib/format";
 import { monthlyPrice, planOf } from "@/plans/plans";
 
@@ -25,7 +25,7 @@ const MARKS: readonly [date: string, label: string, tone: Tone][] = [
   ["04-18", "Card fixed", "good"],
 ];
 
-const stretches = STEPS.map(([date, level, note, late], index): Stretch => {
+const periods = STEPS.map(([date, level, note, late], index): Period => {
   const from = day(date);
   const next = STEPS[index + 1];
   return { from, days: (next ? day(next[0]) : LAST + 1) - from, level, note, late };
@@ -41,6 +41,6 @@ export const EXAMPLE: Days = {
   first: day("02-22"),
   last: LAST,
   today: day("04-29"),
-  stretches,
+  periods,
   marks,
 };

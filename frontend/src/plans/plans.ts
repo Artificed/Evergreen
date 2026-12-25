@@ -25,7 +25,6 @@ export const FEATURE_NAMES: Record<Feature, string> = {
   export: "Export",
   api_access: "API access",
 };
-export const FEATURES = Object.keys(FEATURE_NAMES) as Feature[];
 
 export const inSentence = (feature: Feature) =>
   feature === "api_access" ? "API access" : FEATURE_NAMES[feature].toLowerCase();

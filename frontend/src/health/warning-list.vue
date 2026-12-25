@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { describeAlarm, describeQuiet, withState } from "@/health/describe-health";
+import { describeAlarm, withState } from "@/health/describe-health";
 import type { Alarm } from "@/health/queries";
 
 const { alarms } = defineProps<{ alarms: readonly Alarm[] }>();
 
-const loud = computed(() => [...withState(alarms, "alarm"), ...withState(alarms, "no_data")]);
+const shown = computed(() => [...withState(alarms, "alarm"), ...withState(alarms, "no_data")]);
 </script>
 
 <template>
-  <section>
+  <section v-if="shown.length > 0">
     <h2 class="text-section">Warnings</h2>
-    <ul v-if="loud.length > 0" class="mt-6">
-      <li v-for="alarm in loud" :key="alarm.name" class="border-t border-ink pt-4 pb-5">
+    <ul class="mt-6">
+      <li v-for="alarm in shown" :key="alarm.name" class="border-t border-ink pt-4 pb-5">
         <h3 class="text-lead" :class="{ 'text-alarm': alarm.state === 'alarm' }">
           {{ alarm.name }}
         </h3>
@@ -21,6 +21,5 @@ const loud = computed(() => [...withState(alarms, "alarm"), ...withState(alarms,
         <p class="mt-1 text-small"><a :href="alarm.runbook">Runbook for {{ alarm.name }}</a></p>
       </li>
     </ul>
-    <p class="mt-3">{{ describeQuiet(alarms) }}</p>
   </section>
 </template>

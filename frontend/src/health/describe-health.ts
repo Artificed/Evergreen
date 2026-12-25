@@ -21,11 +21,7 @@ export const withState = (alarms: readonly Alarm[], state: Alarm["state"]) =>
 export function describeHealth(health: SiteHealth, now: number): Summary {
   const { alarms, checked_at, objectives } = health;
   if (checked_at === null) {
-    return {
-      tone: "quiet",
-      title: "Nothing is measured yet",
-      text: "The live site and the test site check themselves every 15 minutes. A preview of a change is never measured.",
-    };
+    return { tone: "quiet", title: "Nothing is measured yet" };
   }
   if (now - Date.parse(checked_at) > STALE_AFTER_MS) {
     return {
@@ -112,14 +108,6 @@ export function describeBars(bars: readonly Bar[]): string {
 
 export function describeAlarm({ since, state }: Alarm): string {
   return `${state === "alarm" ? "On" : "Without data"} since ${dayAndTime(since)}`;
-}
-
-export function describeQuiet(alarms: readonly Alarm[]): string {
-  const quiet = withState(alarms, "ok").length;
-  if (quiet === alarms.length) {
-    return `None of the ${quiet} warnings is on.`;
-  }
-  return quiet === 1 ? "The other one is quiet." : `The other ${quiet} are quiet.`;
 }
 
 const CORRECTED = ["nothing was different", "1 was different and has been corrected"];

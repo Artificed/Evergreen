@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { toDay } from "@/chart/days";
 import { FREE_STATE, makeEntry, makeState, makeSubscription } from "@/testing/fixtures";
-import { readOnlyEntries, trialEntries } from "@/testing/story";
+import { readOnlyEntries, trialEntries } from "@/testing/scenarios";
+import { describeEntries } from "@/timeline/entries";
 import { groupByDay } from "@/timeline/group-by-day";
-import { inOrder } from "@/timeline/happenings";
 
-const summarize = (entries: Parameters<typeof inOrder>[0]) =>
-  groupByDay(inOrder(entries)).map(({ day, changes, quiet }) => ({
+const summarize = (entries: Parameters<typeof describeEntries>[0]) =>
+  groupByDay(describeEntries(entries)).map(({ day, changes, quiet }) => ({
     day,
     titles: changes.map(({ summary }) => summary.title),
     quiet: quiet.length,

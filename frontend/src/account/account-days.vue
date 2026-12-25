@@ -13,13 +13,15 @@ import StepChart from "@/chart/step-chart.vue";
 import TimeMachine from "@/demo/time-machine.vue";
 import { formatLongDay } from "@/lib/format";
 import TestCard from "@/plans/test-card.vue";
-import { inOrder } from "@/timeline/happenings";
+import { describeEntries } from "@/timeline/entries";
 
 const { me } = defineProps<{ me: Me }>();
 
 const route = useRoute();
 const { news, waitFor } = useNews(() => me);
-const timeline = useLastLoaded(useQuery(() => ({ ...timelineQuery(me.version), select: inOrder })));
+const timeline = useLastLoaded(
+  useQuery(() => ({ ...timelineQuery(me.version), select: describeEntries })),
+);
 
 const days = computed(() => layOutDays(me, timeline.data ?? []));
 const isOverview = computed(() => route.name === "account");

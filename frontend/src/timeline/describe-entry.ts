@@ -11,7 +11,7 @@ type Subscription = Schema<"SubscriptionState">;
 type Access = Schema<"AccessState">;
 type Invoice = Schema<"ChangedInvoice">;
 
-export type Story = {
+export type Description = {
   tone: Tone;
   title: string;
   label: string | null;
@@ -19,11 +19,11 @@ export type Story = {
   at?: string | null | undefined;
   hasEmail?: boolean;
 };
-export type EntrySummary = Omit<Story, "at"> & { at: string; changes: string[] };
+export type EntrySummary = Omit<Description, "at"> & { at: string; changes: string[] };
 
 const LIVE = new Set(["active", "past_due", "trialing"]);
 
-const CORRECTED: Story = {
+const CORRECTED: Description = {
   tone: "quiet",
   title: "A comparison with Stripe fixed the account",
   label: "Fixed",
@@ -38,7 +38,7 @@ const isUsedUpCredit = (invoice: Invoice) => isPaidByCredit(invoice) && invoice.
 
 const amount = ({ currency }: Invoice, cents: number) => formatMoney(cents, currency);
 
-function started(after: Subscription, paid: Invoice | undefined): Story {
+function started(after: Subscription, paid: Invoice | undefined): Description {
   const { name } = planOf(after.plan);
   if (after.status === "trialing") {
     return { tone: "good", title: `The ${name} trial started`, label: "Trial started" };
@@ -52,7 +52,7 @@ function started(after: Subscription, paid: Invoice | undefined): Story {
   };
 }
 
-function ended(before: Subscription, after: Subscription | null): Story {
+function ended(before: Subscription, after: Subscription | null): Description {
   const { name } = planOf(before.plan);
   const unpaid = after?.cancel_reason === "payment_failed";
   return {
@@ -63,7 +63,7 @@ function ended(before: Subscription, after: Subscription | null): Story {
   };
 }
 
-function late(after: Subscription, open: Invoice | undefined): Story {
+function late(after: Subscription, open: Invoice | undefined): Description {
   return {
     tone: "bad",
     title: open
@@ -74,7 +74,7 @@ function late(after: Subscription, open: Invoice | undefined): Story {
   };
 }
 
-function paidLate(paid: Invoice | undefined): Story {
+function paidLate(paid: Invoice | undefined): Description {
   return {
     tone: "good",
     title: paid
@@ -90,7 +90,7 @@ function creditAfter(invoices: Invoice[]): string {
   return credit ? ` and left a credit of ${amount(credit, -credit.total)}` : "";
 }
 
-function switched(before: Subscription, after: Subscription, invoices: Invoice[]): Story {
+function switched(before: Subscription, after: Subscription, invoices: Invoice[]): Description {
   const [from, to] = [planOf(before.plan), planOf(after.plan)];
   const paid = invoices.find(isPaid);
   const price = paid ? ` for ${amount(paid, paid.amount_paid)}` : "";
@@ -101,7 +101,7 @@ function switched(before: Subscription, after: Subscription, invoices: Invoice[]
   };
 }
 
-function cancelled({ plan, cancel_at }: Subscription): Story {
+function cancelled({ plan, cancel_at }: Subscription): Description {
   if (cancel_at) {
     return {
       tone: "quiet",
@@ -112,12 +112,12 @@ function cancelled({ plan, cancel_at }: Subscription): Story {
   return { tone: "good", title: "The cancellation was undone", label: "Cancellation undone" };
 }
 
-function trialEnded({ due_invoice }: Subscription): Story {
+function trialEnded({ due_invoice }: Subscription): Description {
   const due = due_invoice ? ` and ${formatMoney(due_invoice.amount_due)} is due` : "";
   return { tone: "quiet", title: `The trial ended${due}`, label: "Trial ended" };
 }
 
-function charged(before: Subscription | null, after: Subscription, paid: Invoice): Story {
+function charged(before: Subscription | null, after: Subscription, paid: Invoice): Description {
   const price = amount(paid, paid.amount_paid);
   return {
     tone: "good",
@@ -130,7 +130,7 @@ function charged(before: Subscription | null, after: Subscription, paid: Invoice
   };
 }
 
-function covered(after: Subscription, invoice: Invoice): Story {
+function covered(after: Subscription, invoice: Invoice): Description {
   const price = amount(invoice, invoice.total);
   if (isUsedUpCredit(invoice)) {
     return {
@@ -148,7 +148,7 @@ function covered(after: Subscription, invoice: Invoice): Story {
   };
 }
 
-function returned(invoice: Invoice): Story {
+function returned(invoice: Invoice): Description {
   const price = amount(invoice, invoice.refunded);
   return { tone: "quiet", title: `${price} went back to the card`, label: `Refunded ${price}` };
 }
@@ -163,7 +163,7 @@ function compareFeatures(before: Access, after: Access) {
   };
 }
 
-function switchedFeatures(before: Access, after: Access): Story | null {
+function switchedFeatures(before: Access, after: Access): Description | null {
   const { added, removed } = compareFeatures(before, after);
   const [features, on] = added.length > 0 ? [added, true] : [removed, false];
   if (features.length === 0) {
@@ -176,7 +176,7 @@ function switchedFeatures(before: Access, after: Access): Story | null {
   };
 }
 
-function describeChange({ event, before, after, invoices }: TimelineEntry): Story | null {
+function describeChange({ event, before, after, invoices }: TimelineEntry): Description | null {
   const [old, now] = [before.subscription, after.subscription];
   const paid = invoices.find(isPaid);
   const credited = invoices.find(isPaidByCredit);
@@ -289,27 +289,27 @@ const listChanges = (entry: TimelineEntry): string[] =>
 
 export const isOwnStep = ({ event }: TimelineEntry) => event.source === "evergreen";
 
-function storyOf(entry: TimelineEntry): Story | null | undefined {
+function descriptionOf(entry: TimelineEntry): Description | null | undefined {
   if (isOwnStep(entry)) {
     return OWN_STEPS[entry.event.type];
   }
-  const story = describeChange(entry);
+  const description = describeChange(entry);
   if (entry.event.source !== "reconciliation") {
-    return story;
+    return description;
   }
-  return story ? { ...story, text: "A comparison with Stripe found this." } : CORRECTED;
+  return description ? { ...description, text: "A comparison with Stripe found this." } : CORRECTED;
 }
 
-const isOldNews = ({ again, changed, invoices }: TimelineEntry) =>
+const isRepeatWithoutChange = ({ again, changed, invoices }: TimelineEntry) =>
   again && changed.length === 0 && invoices.length === 0;
 
 export function describeEntry(entry: TimelineEntry): EntrySummary | null {
-  if (isOldNews(entry)) {
+  if (isRepeatWithoutChange(entry)) {
     return null;
   }
-  const story = storyOf(entry);
-  if (!story) {
+  const description = descriptionOf(entry);
+  if (!description) {
     return null;
   }
-  return { ...story, at: story.at ?? entry.at, changes: listChanges(entry) };
+  return { ...description, at: description.at ?? entry.at, changes: listChanges(entry) };
 }

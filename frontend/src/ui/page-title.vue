@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
 import type { Summary } from "@/account/account-state";
-import { useArrival } from "@/lib/use-arrival";
+import { useFocusOnNavigation } from "@/lib/use-focus-on-navigation";
 import { useTabTitle } from "@/lib/use-tab-title";
 
 const { tab, text, title, tone } = defineProps<Summary & { tab: string }>();
 
-useArrival(useTemplateRef<HTMLHeadingElement>("heading"));
+useFocusOnNavigation(useTemplateRef<HTMLHeadingElement>("heading"));
 useTabTitle(() => `${tab} - Evergreen`);
 </script>
 
@@ -21,7 +21,7 @@ useTabTitle(() => `${tab} - Evergreen`);
       >
         {{ title }}
       </h1>
-      <p class="mt-3.5 max-w-[38em] text-lead text-pretty">{{ text }}</p>
+      <p v-if="text" class="mt-3.5 max-w-[38em] text-lead text-pretty">{{ text }}</p>
     </div>
     <div class="mt-5.5 flex flex-wrap items-start gap-3 empty:hidden"><slot /></div>
   </div>

@@ -20,7 +20,6 @@ import {
   TOMORROW,
 } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
-import { device } from "@/testing/setup";
 import {
   lateEntries,
   lateInvoices,
@@ -29,7 +28,8 @@ import {
   readOnlyEmails,
   readOnlyEntries,
   trialEntries,
-} from "@/testing/story";
+} from "@/testing/scenarios";
+import { device } from "@/testing/setup";
 
 vi.mock(import("@/lib/leave"), async (load) => ({
   ...(await load()),
@@ -237,9 +237,9 @@ describe("the account", () => {
   });
 
   it.each([
-    ["events", "GET /v1/timeline", /^Nothing yet\./],
-    ["invoices", "GET /v1/invoices", "There are no invoices yet."],
-    ["emails", "GET /v1/inbox", /^No emails yet\./],
+    ["events", "GET /v1/timeline", "Nothing yet."],
+    ["invoices", "GET /v1/invoices", "No invoices yet."],
+    ["emails", "GET /v1/inbox", "No emails yet."],
   ])("says when the %s can't be loaded, and loads them again", async (_, request, empty) => {
     const { user, api } = openPage("/account");
     api.refuse(request, "server-error", 500);
@@ -258,7 +258,7 @@ describe("the account", () => {
       vi.useRealTimers();
     });
 
-    it("says that it can be out of date until the next answer", async () => {
+    it("says that updates are missing until the next answer", async () => {
       const { api, look } = openPage("/account", { me: onPro() });
       await heading("You're on Pro");
       api.refuse("GET /v1/me", "server-error", 500);
@@ -420,11 +420,7 @@ describe("the time machine", () => {
     const fail = await button("Make the next payment fail");
     api.me = onPro({ next_payment_fails: true });
     await user.click(fail);
-    expect(
-      await screen.findByText(
-        "Your card will be declined next time. Skip to the next payment to see what happens.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("Your card will be declined next time.")).toBeVisible();
     expect(screen.getByText("4242 4242 4242 4242")).toBeVisible();
     await user.click(await button("Use a working card"));
     await waitFor(() =>
@@ -645,7 +641,8 @@ describe("a new plan", () => {
 
   it("doesn't wait when the visitor turned back", async () => {
     openPage("/account?checkout=stopped");
-    expect(await screen.findByText("Start a paid plan to see what billing does.")).toBeVisible();
+    expect(await heading("You're on the Free plan")).toBeVisible();
+    expect(screen.queryByText("Stripe is confirming your payment…")).not.toBeInTheDocument();
   });
 
   describe("when Stripe is slow", () => {
@@ -743,7 +740,9 @@ describe("another plan", () => {
       "https://invoice.stripe.com/i/test",
     );
     await look({ me: onPro({ plan: "team", seats: 10, version: 12 }) });
-    expect(await screen.findByText(/^You're on Team with 10 seats\./)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: /^Team.*10 seats.*Your plan$/ }),
+    ).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

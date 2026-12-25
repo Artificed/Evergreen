@@ -128,11 +128,6 @@ describe("the sentence about the account", () => {
 describe("the sentence above the plans", () => {
   it.each([
     [
-      "the plan and its price",
-      onPro(),
-      "You're on Pro. It costs $10.00 a month. The next payment is on Friday, 29 January.",
-    ],
-    [
       "that a late payment comes first",
       isLate(),
       "Your payment failed. Fix your card before you change your plan.",
@@ -144,5 +139,9 @@ describe("the sentence above the plans", () => {
     ],
   ])("says %s", (_, me, text) => {
     expect(describePlanPage(me)).toEqual({ tone: "good", title: "Change plan", text });
+  });
+
+  it("is left out when the plan can be changed", () => {
+    expect(describePlanPage(onPro()).text).toBeUndefined();
   });
 });

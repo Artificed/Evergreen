@@ -26,10 +26,13 @@ describe("the sentence about stuck events", () => {
     });
   });
 
-  it("tells a visitor what the page is for", () => {
+  it("tells a visitor which account the page shows", () => {
     const nothing = describeStuck({ events: [], more: false, queue: null });
-    expect(nothing).toMatchObject({ tone: "good", title: "The operator page" });
-    expect(nothing.text).toMatch(/You only see your own demo account\.$/);
+    expect(nothing).toEqual({
+      tone: "good",
+      title: "The operator page",
+      text: "You only see your own demo account.",
+    });
     const one = describeStuck({ events: [event], more: false, queue: null });
     expect(one).toMatchObject({ tone: "bad", title: "1 event is stuck", text: nothing.text });
   });

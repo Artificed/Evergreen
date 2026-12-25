@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef } from "vue";
 import { type ChangePreview, useChangePlan } from "@/api/queries";
+import { focusInView } from "@/lib/focus-in-view";
 import { formatMoney } from "@/lib/format";
-import { moveTo } from "@/lib/move-to";
 import { nameWithSeats } from "@/plans/plans";
 import ActionButton from "@/ui/action-button.vue";
 import { buttonStyle } from "@/ui/button-style";
@@ -36,7 +36,7 @@ const pay = () =>
 
 onMounted(() => {
   if (takesFocus) {
-    moveTo(heading.value);
+    focusInView(heading.value);
   }
 });
 </script>

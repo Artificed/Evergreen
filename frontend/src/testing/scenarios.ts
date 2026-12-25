@@ -32,7 +32,7 @@ const unpaid = makeSubscription({
 const late = makeState(unpaid, { banner: "payment_failed", valid_until: GRACE_ENDS });
 const readOnly = makeState(unpaid, { banner: "read_only", read_only: true });
 
-const quietly = (at: string, state: typeof trial, types: string[]) =>
+const makeUnchangedEntries = (at: string, state: typeof trial, types: string[]) =>
   types.map((type) => makeEntry(type, state, state, { at }));
 
 const free = makeInvoice({
@@ -62,7 +62,7 @@ export const lateInvoices = [open, first, free];
 
 export const trialEntries: TimelineEntry[] = [
   makeEntry("customer.subscription.created", FREE_STATE, trial, { at: TODAY, invoices: [free] }),
-  ...quietly(TODAY, trial, [
+  ...makeUnchangedEntries(TODAY, trial, [
     "customer.updated",
     "entitlements.active_entitlement_summary.updated",
     "checkout.session.completed",
@@ -73,7 +73,7 @@ export const trialEntries: TimelineEntry[] = [
 
 export const paidEntries: TimelineEntry[] = [
   makeEntry("invoice.paid", trial, paid, { at: "2026-12-29T14:55:20Z", invoices: [first] }),
-  ...quietly("2026-12-29T14:55:20Z", paid, ["customer.subscription.updated", READY]),
+  ...makeUnchangedEntries("2026-12-29T14:55:20Z", paid, ["customer.subscription.updated", READY]),
   makeOwnStep("email.trial_ending", trial, TRIAL_ENDS_SOON),
   makeOwnStep("email.payment_received", paid, PAID),
 ]
@@ -82,7 +82,7 @@ export const paidEntries: TimelineEntry[] = [
 
 export const lateEntries: TimelineEntry[] = [
   makeEntry("invoice.payment_failed", paid, late, { at: "2027-01-29T14:55:20Z", invoices: [open] }),
-  ...quietly("2027-01-29T14:55:20Z", late, ["customer.subscription.updated", READY]),
+  ...makeUnchangedEntries("2027-01-29T14:55:20Z", late, ["customer.subscription.updated", READY]),
   makeOwnStep("late_payment.first_email", late, FAILED),
 ]
   .reverse()

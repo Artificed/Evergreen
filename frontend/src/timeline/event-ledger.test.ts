@@ -11,8 +11,8 @@ import {
   REMINDED,
 } from "@/testing/fixtures";
 import { mount } from "@/testing/mount";
+import { describeEntries } from "@/timeline/entries";
 import EventLedger from "@/timeline/event-ledger.vue";
-import { inOrder } from "@/timeline/happenings";
 
 const pro = makeState(makeSubscription());
 const late = makeState(makeSubscription({ status: "past_due" }), { banner: "payment_failed" });
@@ -39,7 +39,7 @@ describe("the columns of the ledger", () => {
     ["a correction", makeCorrection(pro, late), ["Changes"], ["Warning on"]],
     ["a correction behind the scenes", makeCorrection(pro), [], []],
   ])("are right for %s", (_, entry, terms, definitions) => {
-    mount(createApp(EventLedger, { happenings: inOrder([entry]) }));
+    mount(createApp(EventLedger, { entries: describeEntries([entry]) }));
     expect(screen.getByRole("article")).toBeVisible();
     expect(textsOf("term")).toEqual(terms);
     expect(textsOf("definition")).toEqual(definitions);

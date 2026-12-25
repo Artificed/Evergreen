@@ -8,7 +8,7 @@ import MessagePage from "@/ui/message-page.vue";
 
 const NAMES = {
   loading: "Loading your account",
-  trouble: "Your account couldn't be loaded",
+  error: "Your account couldn't be loaded",
   hasChart: true,
 };
 

@@ -77,11 +77,7 @@
     scroll-padding-block: 1.5rem 9rem;
 
     &:has([data-no-updates]) {
-      --floor: 6rem;
-
-      @variant sm {
-        --floor: 3rem;
-      }
+      --floor: 3rem;
     }
   }
 

@@ -1,4 +1,4 @@
-import { type Days, type Level, type Mark, type Stretch, stretchOn, toDate } from "@/chart/days";
+import { type Days, type Level, type Mark, type Period, periodOn, toDate } from "@/chart/days";
 import { formatShortDay } from "@/lib/format";
 
 export const LEVELS: readonly Level[] = ["team", "pro", "free", "read_only"];
@@ -65,11 +65,11 @@ const isFree = (box: Box, taken: readonly Box[]) => !taken.some((other) => meets
 
 type XOf = (day: number) => number;
 
-function drawLines(stretches: readonly Stretch[], xOf: XOf): Line[] {
-  return stretches.map(({ from, days, level, late }, index) => {
+function drawLines(periods: readonly Period[], xOf: XOf): Line[] {
+  return periods.map(({ from, days, level, late }, index) => {
     const [start, end] = [xOf(from), xOf(from + days)];
     const top = topOf(level);
-    const before = stretches[index - 1];
+    const before = periods[index - 1];
     return {
       from,
       late,
@@ -79,10 +79,10 @@ function drawLines(stretches: readonly Stretch[], xOf: XOf): Line[] {
   });
 }
 
-function boxesAround(stretches: readonly Stretch[], xOf: XOf): Box[] {
-  return stretches.flatMap(({ from, days, level }, index) => {
+function boxesAround(periods: readonly Period[], xOf: XOf): Box[] {
+  return periods.flatMap(({ from, days, level }, index) => {
     const [left, top] = [xOf(from), topOf(level)];
-    const before = topOf(stretches[index - 1]?.level ?? level);
+    const before = topOf(periods[index - 1]?.level ?? level);
     return [
       { left, right: xOf(from + days), top, bottom: top + 1 },
       { left, right: left, top: Math.min(before, top), bottom: Math.max(before, top) },
@@ -90,8 +90,8 @@ function boxesAround(stretches: readonly Stretch[], xOf: XOf): Box[] {
   });
 }
 
-function placeNotes(stretches: readonly Stretch[], xOf: XOf, today: number, widthOf: WidthOf) {
-  return stretches.flatMap(({ from, days, level, note }): Note[] => {
+function placeNotes(periods: readonly Period[], xOf: XOf, today: number, widthOf: WidthOf) {
+  return periods.flatMap(({ from, days, level, note }): Note[] => {
     const start = xOf(from);
     const isReadOnly = level === "read_only";
     if (!note || (isReadOnly && start <= today)) {
@@ -172,7 +172,7 @@ function placeLabels(spots: Spot[], turned: Spot[], sight: Sight, drawn: Box[]):
 }
 
 export function layOutChart(days: Days, view: View): Chart {
-  const { first, last, marks, stretches } = days;
+  const { first, last, marks, periods } = days;
   const { day, dayWidth, room, share, widthOf } = view;
   const xOf = (each: number) => (each - first) * dayWidth;
   const width = xOf(last + 1);
@@ -185,14 +185,14 @@ export function layOutChart(days: Days, view: View): Chart {
     today: xOf(days.today + NOW),
   };
   const flag = clamp(today, FLAG.width / 2, width - FLAG.width / 2);
-  const notes = placeNotes(stretches, xOf, today, widthOf);
-  const drawn = [...boxesAround(stretches, xOf), ...notes];
+  const notes = placeNotes(periods, xOf, today, widthOf);
+  const drawn = [...boxesAround(periods, xOf), ...notes];
   const spots = marks
     .filter((mark) => mark.planned || mark.day <= day + NOW)
     .map((mark) => ({
       mark,
       at: xOf(mark.day),
-      line: topOf(stretchOn(mark.day, stretches)?.level ?? "free"),
+      line: topOf(periodOn(mark.day, periods)?.level ?? "free"),
       width: widthOf(mark.label, mark.tone === "bad"),
     }));
   const labels = placeLabels(spots, findTurned(spots, sight), sight, drawn);
@@ -202,7 +202,7 @@ export function layOutChart(days: Days, view: View): Chart {
     left,
     today,
     flag: { at: flag, text: formatShortDay(toDate(Math.floor(day))) },
-    lines: drawLines(stretches, xOf),
+    lines: drawLines(periods, xOf),
     notes,
     ticks: placeTicks(days, dayWidth, xOf, flag, sight),
     marks: spots.map((spot) => ({ ...spot, label: labels.get(spot) ?? null })),

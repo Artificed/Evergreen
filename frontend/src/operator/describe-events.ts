@@ -19,8 +19,7 @@ export const reasonOf = ({ failed_with }: FailedEvent) =>
 export const countStuck = ({ events, queue }: Stuck) =>
   Math.max(events.length, queue?.waiting ?? 0);
 
-const VISITOR =
-  "Operators decide about refunds, answer questions, look up customers and retry failed events here. You only see your own demo account.";
+const VISITOR = "You only see your own demo account.";
 
 export function describeStuck(stuck: Stuck): Summary {
   const count = countStuck(stuck);

@@ -4,15 +4,15 @@ import { explain } from "@/api/problem";
 import type { PolledQuery } from "@/api/queries";
 import ActionButton from "@/ui/action-button.vue";
 import MessagePage from "@/ui/message-page.vue";
-import { useTrouble } from "@/ui/use-trouble";
+import { useLastError } from "@/ui/use-last-error";
 
 const { names, query } = defineProps<{
-  names: { loading: string; trouble: string; hasChart?: boolean };
+  names: { loading: string; error: string; hasChart?: boolean };
   query: PolledQuery<Data>;
 }>();
 defineSlots<{ default: (loaded: { data: Data }) => unknown }>();
 
-const trouble = useTrouble(() => query);
+const lastError = useLastError(() => query);
 const isLost = computed(() => query.error !== null || query.failureCount > 1);
 </script>
 
@@ -25,11 +25,11 @@ const isLost = computed(() => query.error !== null || query.failureCount > 1);
         class="grid min-h-(--floor) place-items-center bg-ink px-5 py-3 text-center text-small text-paper"
         data-no-updates
       >
-        The page can't get updates right now, so this can be out of date.
+        The page can't get updates right now.
       </p>
     </div>
   </template>
-  <MessagePage v-else-if="trouble" :text="explain(trouble)" :title="names.trouble" tone="bad">
+  <MessagePage v-else-if="lastError" :text="explain(lastError)" :title="names.error" tone="bad">
     <ActionButton :busy="query.isFetching" waiting="Trying again…" @click="query.refetch()">
       Try again
     </ActionButton>

@@ -1,10 +1,10 @@
 import { type InjectionKey, inject } from "vue";
 import type { Me, Query } from "@/api/queries";
-import type { Happening } from "@/timeline/happenings";
+import type { DescribedEntry } from "@/timeline/entries";
 
 export type AccountContext = {
   readonly me: Me;
-  readonly timeline: Query<Happening[]>;
+  readonly timeline: Query<DescribedEntry[]>;
   readonly waitFor: (news: string) => void;
 };
 

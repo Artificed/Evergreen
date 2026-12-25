@@ -4,7 +4,7 @@ import LoginButton from "@/operator/login-button.vue";
 import { buttonStyle } from "@/ui/button-style";
 import MessagePage from "@/ui/message-page.vue";
 
-const { text } = defineProps<{ text: string }>();
+const { text } = defineProps<{ text?: string }>();
 </script>
 
 <template>

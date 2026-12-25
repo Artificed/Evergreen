@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import type { DescribedEntry } from "@/timeline/entries";
 import { groupByDay } from "@/timeline/group-by-day";
-import type { Happening } from "@/timeline/happenings";
 import LedgerEntry from "@/timeline/ledger-entry.vue";
 import QuietEvents from "@/timeline/quiet-events.vue";
 
-const { happenings } = defineProps<{ happenings: readonly Happening[]; hasInbox?: boolean }>();
+const { entries } = defineProps<{ entries: readonly DescribedEntry[]; hasInbox?: boolean }>();
 
-const days = computed(() => groupByDay(happenings));
+const days = computed(() => groupByDay(entries));
 </script>
 
 <template>

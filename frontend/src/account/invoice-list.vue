@@ -24,7 +24,7 @@ const hasLeftovers = computed(
 
 <template>
   <LoadedSection v-slot="{ data }" :query="invoices" height="mt-4 h-28">
-    <p v-if="data.length === 0" class="mt-3">There are no invoices yet.</p>
+    <p v-if="data.length === 0" class="mt-3">No invoices yet.</p>
     <table v-else class="numbers mt-4 w-full border-b border-rule">
       <caption class="sr-only">
         Your invoices, newest first

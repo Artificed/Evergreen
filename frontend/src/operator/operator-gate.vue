@@ -10,7 +10,7 @@ import MessagePage from "@/ui/message-page.vue";
 
 const NAMES = {
   loading: "Loading the operator page",
-  trouble: "The operator page couldn't be loaded",
+  error: "The operator page couldn't be loaded",
 };
 
 const route = useRoute();

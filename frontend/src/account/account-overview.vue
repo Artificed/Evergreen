@@ -22,16 +22,16 @@ const account = useAccount();
       </section>
       <section>
         <h2 class="text-section">What happened</h2>
-        <LoadedSection v-slot="{ data: happenings }" :query="account.timeline" height="mt-4 h-40">
-          <template v-if="happenings.length > 0">
+        <LoadedSection v-slot="{ data: entries }" :query="account.timeline" height="mt-4 h-40">
+          <template v-if="entries.length > 0">
             <p class="mt-3 max-w-[38em]">
               Stripe sends an event for every payment and change, often several about the same
               thing. The first one to arrive makes the change.
             </p>
             <BreakIt :me="account.me" class="mt-7" />
-            <EventLedger :happenings="happenings" class="mt-9" has-inbox />
+            <EventLedger :entries="entries" class="mt-9" has-inbox />
           </template>
-          <p v-else class="mt-3">Nothing yet. Everything Stripe sends shows up here.</p>
+          <p v-else class="mt-3">Nothing yet.</p>
         </LoadedSection>
       </section>
     </div>

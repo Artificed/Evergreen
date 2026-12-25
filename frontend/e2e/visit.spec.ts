@@ -25,7 +25,7 @@ import {
   trialEntries,
   trialInvoices,
   upgradeEntry,
-} from "../src/testing/story";
+} from "../src/testing/scenarios";
 import { chatOn, expect, mainHeading, openChat, test } from "./test";
 
 const CHECKOUT = "https://checkout.stripe.com/c/pay/test";

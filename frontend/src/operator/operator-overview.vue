@@ -15,7 +15,7 @@ import ShowMore from "@/ui/show-more.vue";
 
 const NAMES = {
   loading: "Loading the operator page",
-  trouble: "The operator page couldn't be loaded",
+  error: "The operator page couldn't be loaded",
 };
 
 const { state: failedEvents } = useInfiniteQuery(failedEventsQuery);

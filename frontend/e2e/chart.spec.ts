@@ -1,5 +1,5 @@
 import { isLate, onPro, onTrial } from "../src/testing/fixtures";
-import { lateEntries, paidEntries, trialEntries } from "../src/testing/story";
+import { lateEntries, paidEntries, trialEntries } from "../src/testing/scenarios";
 import { expect, mainHeading, test } from "./test";
 
 test.beforeEach(({ api }) => {

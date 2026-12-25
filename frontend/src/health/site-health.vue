@@ -12,7 +12,7 @@ import PageTitle from "@/ui/page-title.vue";
 
 const NAMES = {
   loading: "Loading the health of the site",
-  trouble: "The health of the site couldn't be loaded",
+  error: "The health of the site couldn't be loaded",
 };
 
 const { state: operator } = useQuery(operatorQuery);
@@ -35,7 +35,7 @@ const now = useNow();
         tab="Health of the site"
       />
       <div class="grid max-w-4xl gap-14 pt-4">
-        <WarningList v-if="alarms.length > 0" :alarms="alarms" />
+        <WarningList :alarms="alarms" />
         <LastComparison :comparison="comparison" />
         <section v-if="checked_at && objectives.length > 0">
           <h2 class="text-section">Service levels</h2>

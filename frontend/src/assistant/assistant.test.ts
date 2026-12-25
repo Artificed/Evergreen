@@ -5,8 +5,8 @@ import type { FakeApi } from "@/testing/fake-api";
 import { button, heading, link } from "@/testing/find";
 import { isLate, makeQuestion, onPro, TRIAL_ENDS, wantsRefund } from "@/testing/fixtures";
 import { openPage } from "@/testing/open-page";
+import { PREVIEW, paidInvoices, refundEntry, refundedInvoices } from "@/testing/scenarios";
 import { device } from "@/testing/setup";
-import { PREVIEW, paidInvoices, refundEntry, refundedInvoices } from "@/testing/story";
 
 const ASK = "POST /v1/assistant/questions";
 const PRICE = "POST /v1/subscription/preview";
@@ -344,9 +344,7 @@ describe("an answer about another plan", () => {
 describe("an answer about a refund", () => {
   it("leads to the operator page, where a person decides", async () => {
     const { user } = await openChat({ me: onPro(), questions: [wantsRefund()] });
-    expect(
-      await screen.findByRole("heading", { name: "Refund of $10.00 for invoice EVG-0002" }),
-    ).toBeVisible();
+    expect(await screen.findByText("Waiting for approval.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Ask a person" })).not.toBeInTheDocument();
     await user.click(await link("Decide on the operator page"));
     expect(await heading("The operator page")).toHaveFocus();
@@ -388,7 +386,7 @@ describe("asking a person", () => {
     api.give(request, sent, { questions: [sent] });
     const ask = await button("Ask a person");
     await user.click(ask);
-    expect(await screen.findByText(/^It's on the operator page now/)).toBeVisible();
+    expect(await link("Answer it on the operator page")).toHaveAttribute("href", "/operator");
     expect(await button("Sent to a person")).toHaveAttribute("aria-disabled", "true");
     expect(ask).toHaveFocus();
 

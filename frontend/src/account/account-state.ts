@@ -1,7 +1,7 @@
 import type { Me } from "@/api/queries";
 
 export type Tone = "good" | "bad" | "quiet";
-export type Summary = { tone: Tone; title: string; text: string };
+export type Summary = { tone: Tone; title: string; text?: string | undefined };
 
 export type AccountState =
   | { kind: "new" }
