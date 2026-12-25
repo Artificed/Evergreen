@@ -38,7 +38,7 @@ const isPast = (moment: string | null, now: number) => moment !== null && now >=
 
 type Terms = { seats: number | null; trial: boolean; late: boolean };
 
-function accessTo(level: PlanName, { late, seats, trial }: Terms): Access {
+function accessForPlan(level: PlanName, { late, seats, trial }: Terms): Access {
   if (late) {
     return { level, note: "Payment late", late };
   }
@@ -46,7 +46,7 @@ function accessTo(level: PlanName, { late, seats, trial }: Terms): Access {
   return { level, note: trial ? "Free trial" : `${price} a month`, late };
 }
 
-function accessAfter({ subscription, access }: Schema<"CustomerState">, now: number): Access {
+function accessFromEvent({ subscription, access }: Schema<"CustomerState">, now: number): Access {
   const over = isPast(access.valid_until, now);
   const late = access.banner === "payment_failed";
   if (access.plan === "free" || (over && isPast(subscription?.cancel_at ?? null, now))) {
@@ -55,7 +55,7 @@ function accessAfter({ subscription, access }: Schema<"CustomerState">, now: num
   if (access.read_only || (over && late)) {
     return READ_ONLY;
   }
-  return accessTo(access.plan, {
+  return accessForPlan(access.plan, {
     late,
     seats: subscription?.seats ?? null,
     trial: subscription?.status === "trialing",
@@ -70,7 +70,7 @@ function daysOfAFailedPayment({ next_payment_at, next_payment_fails, read_only_a
   return { late, readOnly: late + GRACE_MS };
 }
 
-function accessFrom(me: Me, now: number): Access {
+function accessFromAccount(me: Me, now: number): Access {
   const { late, readOnly } = daysOfAFailedPayment(me);
   if (me.plan === "free" || isPast(me.ends_at, now)) {
     return FREE;
@@ -78,7 +78,7 @@ function accessFrom(me: Me, now: number): Access {
   if (me.read_only || now >= readOnly) {
     return READ_ONLY;
   }
-  return accessTo(me.plan, {
+  return accessForPlan(me.plan, {
     late: now >= late,
     seats: me.seats,
     trial: me.trial_ends_at !== null && !isPast(me.trial_ends_at, now),
@@ -98,9 +98,9 @@ function layOutPeriods(me: Me, entries: readonly DescribedEntry[], first: number
       latest = latest && latest.version > next.entry.version ? latest : next.entry;
       waiting.pop();
     }
-    const past = latest ? accessAfter(latest.after, endOf(day)) : FREE;
+    const past = latest ? accessFromEvent(latest.after, endOf(day)) : FREE;
     const access =
-      day < today ? past : accessFrom(me, day === today ? +new Date(me.now) : endOf(day));
+      day < today ? past : accessFromAccount(me, day === today ? +new Date(me.now) : endOf(day));
     const current = periods.at(-1);
     if (current && isSame(current, access)) {
       current.days += 1;
@@ -122,10 +122,11 @@ function placeMarks(
       const { tone, label } = summary;
       const day = toDay(at);
       const known = marks.get(day);
-      const solved = known?.tone === "good" && !periodOn(day, periods)?.late;
-      const louder = !known || (!solved && TONES.indexOf(tone) < TONES.indexOf(known.tone));
+      const isResolved = known?.tone === "good" && !periodOn(day, periods)?.late;
+      const isMoreImportant =
+        !known || (!isResolved && TONES.indexOf(tone) < TONES.indexOf(known.tone));
       const more = known ? known.more + 1 : 0;
-      marks.set(day, { ...(louder ? { day, tone, label, planned: false } : known), more });
+      marks.set(day, { ...(isMoreImportant ? { day, tone, label, planned: false } : known), more });
     }
   }
   if (me.next_payment_at) {
@@ -156,12 +157,12 @@ function describeLevel({ level, note }: Access, ...more: string[]): string {
   return [nameOf(level), ...extra, ...more].join(", ");
 }
 
-const unless = (day: number, today: number) => (day > today ? ["if nothing changes"] : []);
+const conditionFor = (day: number, today: number) => (day > today ? ["if nothing changes"] : []);
 
 export function describePeriod(period: Period, { first, last, today }: Days): string {
   const { from, days } = period;
   if (from > first) {
-    return describeLevel(period, `from ${formatDay(toDate(from))}`, ...unless(from, today));
+    return describeLevel(period, `from ${formatDay(toDate(from))}`, ...conditionFor(from, today));
   }
   const end = from + days;
   return end > last
@@ -175,5 +176,5 @@ export const periodOn = (day: number, periods: readonly Period[]) =>
 export function describeDay(day: number, { periods, today }: Days): string {
   const period = periodOn(day, periods);
   const date = formatLongDay(toDate(day));
-  return period ? `${date}: ${describeLevel(period, ...unless(day, today))}` : date;
+  return period ? `${date}: ${describeLevel(period, ...conditionFor(day, today))}` : date;
 }
