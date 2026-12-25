@@ -60,11 +60,6 @@ module "table" {
   stream        = true
 }
 
-moved {
-  from = module.answers
-  to   = module.idempotency
-}
-
 module "idempotency" {
   source = "../table"
 

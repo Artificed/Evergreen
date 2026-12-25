@@ -7,7 +7,7 @@ from itertools import pairwise
 from random import Random
 from typing import Any
 
-from fake_workflow import OWNER, Schedules, Waits, Workflows
+from fake_workflow import OWNER, Waits, Workflows
 from hypothesis import event, example, given
 from hypothesis import strategies as st
 from memory_store import MemoryStore
@@ -19,17 +19,26 @@ from workflows import patterns
 from evergreen.domain.changes import OldVersionError, OwnEvent
 from evergreen.domain.customers import Customer, FailingCard, access_now, next_state
 from evergreen.domain.invoices import Invoice, InvoiceStatus
-from evergreen.domain.late_payments import COMES_AFTER, NEXT, Step, Wait, is_over, late_payment
+from evergreen.domain.late_payments import (
+    COMES_AFTER,
+    NEXT,
+    SPARE_TIME,
+    Step,
+    Wait,
+    is_over,
+    late_payment,
+)
 from evergreen.domain.notifications import emails_in
 from evergreen.own_events import Decide, save_own_event
 from evergreen.processor.process import process
-from evergreen.reminder.remind import Reminder, is_late, remind
+from evergreen.reminder.remind import Reminder, is_late, remind, seconds_to_wait
 from evergreen.timer.start_waiting import Timer
 from evergreen.watcher.watch import Watcher
 
 TOO_MANY = 5_000
 BUTTON = "press the button that makes the next payment fail"
 LISTENERS = {name: EventPattern.load(json.dumps(each)) for name, each in patterns().items()}
+STEPS = {"email", "timer", "timeout"}
 
 type Task = tuple[str, str]
 
@@ -45,7 +54,7 @@ class World:
         self.stripe.interrupt = self.interrupt
         self.memory = MemoryStore()
         self.memory.register(Customer(OWNER, CUSTOMER, clock_id), START)
-        self.workflows, self.waits, self.schedules = Workflows(), Waits(), Schedules()
+        self.workflows, self.waits = Workflows(), Waits()
         self.actions = [
             self.press_the_button if name == BUTTON else ACTIONS[name] for name in reversed(history)
         ]
@@ -63,16 +72,15 @@ class World:
         waits: Any = Interrupted(self.waits, self.interrupt)
         clock = self.stripe.clock
         self.watcher = Watcher(self.store, waits, workflows, workflows, clock)
-        schedules: Any = Interrupted(self.schedules, self.interrupt)
-        self.timer = Timer(self.store, waits, workflows, schedules, clock)
+        self.timer = Timer(self.store, waits, workflows, clock)
         self.work: dict[str, Callable[[str], None]] = {
             "stripe": self.apply,
             "notifier": self.notify,
             "collector": self.collect,
             "watcher": lambda _: self.check(),
-            "schedule": lambda _: self.check(),
             "email": self.send,
             "timer": self.start_waiting,
+            "timeout": self.stop_waiting,
         }
         self.pause = random.choice((2, 20, 200))
         self.focus = random.choice(tuple(self.work))
@@ -106,15 +114,18 @@ class World:
     @property
     def tasks(self) -> list[Task]:
         self.publish()
+        executions = self.workflows.executions.values()
         steps = [
-            (each.phase, each.invoice_id)
-            for each in self.workflows.executions.values()
-            if each.phase in {"email", "timer"}
+            (each.phase, each.invoice_id) for each in executions if each.phase in {"email", "timer"}
         ]
         now = self.stripe.clock()
-        calls = [("schedule", name) for name, due in self.schedules.calls.items() if due <= now]
+        timeouts = [
+            ("timeout", each.invoice_id)
+            for each in executions
+            if each.phase in {"timer", "waiting"} and each.ends_at and each.ends_at <= now
+        ]
         events = [("stripe", sent.id) for sent in self.stripe.events]
-        return events + self.messages + steps + calls
+        return events + self.messages + steps + timeouts
 
     def finish(self) -> None:
         while self.actions or self.waiting():
@@ -130,7 +141,7 @@ class World:
         tasks = self.waiting()
         if self.repeats and self.random.randrange(4) == 3:
             self.repeats -= 1
-            tasks = [task for task in self.tasks if task[0] not in {"email", "timer"}]
+            tasks = [task for task in self.tasks if task[0] not in STEPS]
         if not tasks:
             return
         task = self.random.choice(tasks)
@@ -140,7 +151,7 @@ class World:
         with suppress(CrashError, OldVersionError):
             kind, name = task
             self.work[kind](name)
-            if kind not in {"email", "timer"}:
+            if kind not in STEPS:
                 self.done.add(task)
         self.running.remove(task)
 
@@ -188,8 +199,10 @@ class World:
         reminder = Reminder(OWNER, invoice_id, execution.step)
         result = remind(reminder, self.store, self.stripe.clock)
         next_step = NEXT.get(execution.step)
-        if next_step and is_late(reminder, result):
+        if next_step and result.change and is_late(reminder, result):
             execution.step, execution.phase = next_step, "timer"
+            longest = timedelta(seconds=seconds_to_wait(reminder, result))
+            execution.ends_at = result.change.saved_at + longest
         else:
             execution.phase = "over"
 
@@ -202,6 +215,13 @@ class World:
             if (execution.phase, execution.token) == ("waiting", wait.token):
                 execution.phase = "timer"
             raise
+
+    def stop_waiting(self, invoice_id: str) -> None:
+        self.workflows.executions[invoice_id].phase = "email"
+
+    def let_a_minute_pass(self) -> None:
+        self.actions = [lambda stripe: stripe.skip(SPARE_TIME)]
+        self.finish()
 
 
 def steps_of(world: World, invoice: Invoice) -> list[str]:
@@ -294,6 +314,7 @@ def test_any_order_with_repeats_and_crashes_sends_every_email_once(
     world = World(history, clock_id, random)
 
     world.finish()
+    world.let_a_minute_pass()
 
     world.crashes = 0
     stripe, customer = world.stripe, world.memory.customers[OWNER]

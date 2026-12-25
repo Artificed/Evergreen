@@ -133,8 +133,6 @@ run "names_match_the_deploy_role" {
         aws_cloudwatch_event_bus.billing.name,
         aws_cloudwatch_event_rule.failed_workflows.name,
         aws_iam_role.late_payments.name,
-        aws_iam_role.wake_ups.name,
-        aws_scheduler_schedule_group.wake_ups.name,
         aws_sfn_state_machine.late_payments.name,
         aws_sqs_queue.failures.name,
         aws_sqs_queue.unpublished.name,
@@ -399,11 +397,6 @@ run "every_trigger_uses_the_alias" {
     condition     = alltrue([for function in values(local.functions) : endswith(function.arn, ":live")])
     error_message = "The ARN of every function has to end with its alias."
   }
-
-  assert {
-    condition     = local.watcher_arn == module.watcher.arn
-    error_message = "The wake-up schedules need the ARN of the watcher."
-  }
 }
 
 run "a_failed_message_is_tried_again" {
@@ -445,30 +438,18 @@ run "messages_stay_hidden_while_a_function_works_on_them" {
   }
 }
 
-run "what_started_without_the_alias_can_still_finish" {
+run "a_workflow_only_starts_its_own_steps" {
   command = apply
 
   assert {
-    condition = {
-      for statement in concat(data.aws_iam_policy_document.late_payments.statement, data.aws_iam_policy_document.wake_ups.statement) : one(statement.sid[*]) => sort(statement.resources)
-      if contains(statement.actions, "lambda:InvokeFunction") && statement.sid != "FinishWhatStartedWithoutTheAlias"
-      } == {
-      StartTheSteps   = tolist(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live", "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer:live"])
-      StartTheWatcher = tolist(["arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher:live"])
-    }
-    error_message = "New workflows and schedules only use the alias."
-  }
-
-  assert {
     condition = sort(flatten([
-      for statement in concat(data.aws_iam_policy_document.late_payments.statement, data.aws_iam_policy_document.wake_ups.statement) :
-      tolist(statement.resources) if statement.sid == "FinishWhatStartedWithoutTheAlias"
+      for statement in data.aws_iam_policy_document.late_payments.statement :
+      tolist(statement.resources) if contains(statement.actions, "lambda:InvokeFunction")
       ])) == tolist([
-      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder",
-      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer",
-      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-watcher",
+      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-reminder:live",
+      "arn:aws:lambda:us-east-1:123456789012:function:evergreen-pr-12-timer:live",
     ])
-    error_message = "A workflow that is still running keeps the ARNs that it started with."
+    error_message = "The role of the workflow can only start the alias of its two functions."
   }
 }
 

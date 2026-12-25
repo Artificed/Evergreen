@@ -14,8 +14,6 @@ import retry_failures
 
 ACCOUNT = "us-east-1:123456789012"
 MESSAGE = {"source": "evergreen.billing", "detail": {"id": "evt_1", "customer_id": "customer-1"}}
-WAKE_UP = {"detail": {"id": "in_1-reminder", "customer_id": "customer-1"}}
-SCHEDULE = f"arn:aws:scheduler:{ACCOUNT}:schedule/evergreen-test-wake-ups/in_1-reminder"
 EXECUTION = f"arn:aws:states:{ACCOUNT}:execution:evergreen-test-late-payments:in_1"
 ENDED = {
     "source": "aws.states",
@@ -89,11 +87,9 @@ def test_everything_that_failed_is_tried_again(
         }
     )
     aws.fail(MESSAGE, TARGET_ARN=function("collector"))
-    aws.fail(WAKE_UP, SCHEDULE_ARN=SCHEDULE, TARGET_ARN="arn:aws:scheduler:::aws-sdk:lambda:invoke")
     aws.fail(ENDED)
     aws.expect("notifier", MESSAGE)
     aws.expect("collector", MESSAGE)
-    aws.expect("watcher", WAKE_UP)
     aws.workflows.add_response(
         "redrive_execution", {"redriveDate": 1_798_000_000}, {"executionArn": EXECUTION}
     )
@@ -103,9 +99,8 @@ def test_everything_that_failed_is_tried_again(
     assert capsys.readouterr().out.splitlines() == [
         "evergreen-test-notifier gets evt_1 again.",
         "evergreen-test-collector gets evt_1 again.",
-        "evergreen-test-watcher gets in_1-reminder again.",
         "The workflow of in_1 goes on.",
-        "4 failures were in the queue.",
+        "3 failures were in the queue.",
     ]
     assert aws.left() == 0
 

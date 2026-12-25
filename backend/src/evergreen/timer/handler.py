@@ -5,7 +5,6 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from evergreen.adapters.aws import FAIL_FAST
 from evergreen.adapters.billing_table import BillingTable
-from evergreen.adapters.scheduler import WakeUpSchedules
 from evergreen.adapters.step_functions import WaitingSteps
 from evergreen.adapters.wait_table import WaitTable
 from evergreen.clock import now
@@ -19,13 +18,6 @@ timer = Timer(
     customers=BillingTable(dynamodb, os.environ["TABLE_NAME"]),
     waits=WaitTable(dynamodb, os.environ["TABLE_NAME"]),
     steps=WaitingSteps(boto3.client("stepfunctions", config=FAIL_FAST)),
-    schedules=WakeUpSchedules(
-        boto3.client("scheduler", config=FAIL_FAST),
-        group=os.environ["SCHEDULE_GROUP_NAME"],
-        watcher_arn=os.environ["WATCHER_ARN"],
-        role_arn=os.environ["SCHEDULE_ROLE_ARN"],
-        failures_arn=os.environ["FAILURES_ARN"],
-    ),
     clock=now,
 )
 

@@ -57,7 +57,6 @@ run "every_role_can_only_do_its_own_work" {
         reminder      = data.aws_iam_policy_document.reminder.json
         reporter      = data.aws_iam_policy_document.reporter.json
         timer         = data.aws_iam_policy_document.timer.json
-        wake_ups      = data.aws_iam_policy_document.wake_ups.json
         watcher       = data.aws_iam_policy_document.watcher.json
         webhook       = data.aws_iam_policy_document.webhook.json
       } : role => sort(distinct(flatten([for statement in jsondecode(policy).Statement : statement.Action])))
@@ -158,12 +157,9 @@ run "every_role_can_only_do_its_own_work" {
         "dynamodb:PutItem",
         "dynamodb:Query",
         "dynamodb:UpdateItem",
-        "iam:PassRole",
         "kms:Decrypt",
-        "scheduler:CreateSchedule",
         "states:SendTaskSuccess",
       ])
-      wake_ups = tolist(["kms:Decrypt", "kms:GenerateDataKey", "lambda:InvokeFunction", "sqs:SendMessage"])
       watcher = tolist([
         "dynamodb:Query",
         "dynamodb:UpdateItem",
@@ -195,7 +191,6 @@ run "every_role_can_only_do_its_own_work" {
         data.aws_iam_policy_document.reminder.json,
         data.aws_iam_policy_document.reporter.json,
         data.aws_iam_policy_document.timer.json,
-        data.aws_iam_policy_document.wake_ups.json,
         data.aws_iam_policy_document.watcher.json,
         data.aws_iam_policy_document.webhook.json,
         ] : [
@@ -213,7 +208,6 @@ run "every_role_can_only_do_its_own_work" {
       "ManageUsers arn:aws:cognito-idp:us-east-1:123456789012:userpool/*",
       "ReadMetrics *",
       "ReadTheStream arn:aws:dynamodb:us-east-1:123456789012:table/evergreen-pr-12-app/stream/*",
-      "ScheduleWakeUps arn:aws:scheduler:us-east-1:123456789012:schedule/evergreen-pr-12-wake-ups/*",
       "SendTraces *",
     ])
     error_message = "Every other statement has to name its exact resources."
@@ -239,7 +233,6 @@ run "roles_only_use_the_key_through_a_service" {
         data.aws_iam_policy_document.reminder.json,
         data.aws_iam_policy_document.reporter.json,
         data.aws_iam_policy_document.timer.json,
-        data.aws_iam_policy_document.wake_ups.json,
         data.aws_iam_policy_document.watcher.json,
         data.aws_iam_policy_document.webhook.json,
         ] : [
@@ -614,33 +607,23 @@ run "only_rules_of_the_environment_can_use_the_failure_queue" {
   }
 }
 
-run "only_the_service_can_use_each_role" {
+run "only_the_workflow_can_use_its_role" {
   command = plan
 
   assert {
-    condition = {
-      for role, policy in {
-        late_payments = data.aws_iam_policy_document.late_payments_trust.json
-        wake_ups      = data.aws_iam_policy_document.wake_ups_trust.json
-      } : role => [jsondecode(policy).Statement[0].Principal.Service, jsondecode(policy).Statement[0].Condition]
-      } == {
-      late_payments = ["states.amazonaws.com", {
+    condition = [
+      for statement in jsondecode(data.aws_iam_policy_document.late_payments_trust.json).Statement : [statement.Principal.Service, statement.Condition]
+      ] == [
+      ["states.amazonaws.com", {
         StringEquals = { "aws:SourceAccount" = "123456789012" }
         ArnEquals    = { "aws:SourceArn" = "arn:aws:states:us-east-1:123456789012:stateMachine:evergreen-pr-12-late-payments" }
       }]
-      wake_ups = ["scheduler.amazonaws.com", {
-        StringEquals = { "aws:SourceAccount" = "123456789012" }
-        ArnEquals    = { "aws:SourceArn" = "arn:aws:scheduler:us-east-1:123456789012:schedule-group/evergreen-pr-12-wake-ups" }
-      }]
-    }
-    error_message = "Only the workflow and the schedules of this environment can use the roles."
+    ]
+    error_message = "Only the workflow of this environment can use the role."
   }
 
   assert {
-    condition = alltrue([
-      for role in [aws_iam_role.late_payments, aws_iam_role.wake_ups] :
-      role.permissions_boundary == "arn:aws:iam::123456789012:policy/evergreen-boundary-preview"
-    ])
-    error_message = "Every role needs the permissions boundary."
+    condition     = aws_iam_role.late_payments.permissions_boundary == "arn:aws:iam::123456789012:policy/evergreen-boundary-preview"
+    error_message = "The role needs the permissions boundary."
   }
 }

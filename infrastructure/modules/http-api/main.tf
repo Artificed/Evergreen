@@ -58,16 +58,6 @@ resource "aws_apigatewayv2_route" "function" {
   authorization_scopes = length(each.value.roles) == 0 ? null : [for role in each.value.roles : var.login.scopes[role]]
 }
 
-resource "aws_lambda_permission" "api" {
-  for_each = var.functions
-
-  statement_id  = "http-api"
-  action        = "lambda:InvokeFunction"
-  function_name = each.value.name
-  principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
-}
-
 resource "aws_lambda_permission" "live" {
   for_each = var.functions
 

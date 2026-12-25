@@ -5,13 +5,12 @@ from typing import Protocol
 
 from evergreen.clock import Clock
 from evergreen.domain.customers import Customer
-from evergreen.domain.late_payments import Wait, is_over, still_late
+from evergreen.domain.late_payments import Wait, is_over
 
 
 class Outcome(StrEnum):
     OVER = "over"
-    SCHEDULED = "scheduled"
-    WAITS_FOR_CLOCK = "waits_for_clock"
+    WAITING = "waiting"
 
 
 class Customers(Protocol):
@@ -27,16 +26,11 @@ class Steps(Protocol):
     def resume(self, token: str) -> bool: ...
 
 
-class Schedules(Protocol):
-    def wake_up(self, wait: Wait, due: datetime, now: datetime) -> None: ...
-
-
 @dataclass(frozen=True, slots=True)
 class Timer:
     customers: Customers
     waits: Waits
     steps: Steps
-    schedules: Schedules
     clock: Clock
 
     def start(self, wait: Wait) -> Outcome:
@@ -47,12 +41,8 @@ class Timer:
             now = self.clock()
             customer = self.customers.customer(wait.customer_id, now)
 
-        late = still_late(wait.invoice_id, customer, now)
-        if customer is None or late is None or is_over(wait, customer, now):
+        if is_over(wait, customer, now):
             self.steps.resume(wait.token)
             self.waits.finish(wait)
             return Outcome.OVER
-        if customer.clock_id:
-            return Outcome.WAITS_FOR_CLOCK
-        self.schedules.wake_up(wait, late.due_at(wait.step), now)
-        return Outcome.SCHEDULED
+        return Outcome.WAITING

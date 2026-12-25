@@ -4,7 +4,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from fake_workflow import OWNER, Schedules, Waits, Workflows
+from fake_workflow import OWNER, Waits, Workflows
 from memory_store import MemoryStore
 from simulated_stripe import CLOCK, CUSTOMER, START, subscribed
 
@@ -41,7 +41,7 @@ class Race:
         self.stripe = subscribed(on_a_test_clock=clock_id is not None)
         self.memory = MemoryStore()
         self.memory.register(Customer(OWNER, CUSTOMER, clock_id), START)
-        self.workflows, self.rows, self.schedules = Workflows(), Waits(), Schedules()
+        self.workflows, self.rows = Workflows(), Waits()
         self.store: Any = self.memory
         self.waits: Any = self.rows
         self.processed = 0
@@ -76,8 +76,7 @@ class Race:
 
     def wait(self, invoice_id: str = "in_2") -> Outcome:
         wait = self.workflows.wait(self.workflows.executions[invoice_id])
-        steps, clock = self.workflows, self.stripe.clock
-        return Timer(self.store, self.waits, steps, self.schedules, clock).start(wait)
+        return Timer(self.store, self.waits, self.workflows, self.stripe.clock).start(wait)
 
     def take_step(self, invoice_id: str = "in_2") -> str:
         execution = self.workflows.executions[invoice_id]
@@ -149,7 +148,7 @@ def test_the_watcher_never_ends_a_wait_that_is_newer_than_what_it_read(
     race: Race, method: str
 ) -> None:
     race.take_step()
-    assert race.wait() is Outcome.WAITS_FOR_CLOCK
+    assert race.wait() is Outcome.WAITING
 
     def go_on_with_the_next_invoice() -> None:
         race.pay_and_look()
@@ -158,7 +157,7 @@ def test_the_watcher_never_ends_a_wait_that_is_newer_than_what_it_read(
         race.store, race.waits = race.memory, race.rows
         race.check()
         race.take_step("in_3")
-        assert race.wait("in_3") is Outcome.WAITS_FOR_CLOCK
+        assert race.wait("in_3") is Outcome.WAITING
 
     if method == "waiting":
         race.waits = InterruptAfter(race.rows, method, go_on_with_the_next_invoice)
@@ -185,17 +184,17 @@ def test_a_token_that_was_used_before_changes_nothing(race: Race) -> None:
     assert race.rows.rows == {}
 
 
-def test_a_wake_up_while_the_timer_is_called_again_is_never_missed() -> None:
+def test_a_check_while_the_timer_is_called_again_is_never_missed() -> None:
     race = Race(clock_id=None)
     race.check()
     race.take_step()
-    assert race.wait() is Outcome.SCHEDULED
+    assert race.wait() is Outcome.WAITING
 
-    def wake_up() -> None:
+    def check_on_day_3() -> None:
         race.skip(3)
         race.check()
 
-    race.store = InterruptAfter(race.memory, "customer", wake_up)
+    race.store = InterruptAfter(race.memory, "customer", check_on_day_3)
 
     assert race.wait() is Outcome.OVER
     assert (race.phase(), race.rows.rows) == ("email", {})
@@ -215,12 +214,11 @@ def test_a_timer_that_is_called_again_waits_with_the_new_token(race: Race) -> No
     assert race.phase() == "email"
 
 
-def test_a_schedule_after_the_early_stop_does_nothing() -> None:
+def test_a_check_after_the_early_stop_does_nothing() -> None:
     race = Race(clock_id=None)
     race.check()
     race.take_step()
-    assert race.wait() is Outcome.SCHEDULED
-    assert race.schedules.calls.keys() == {"in_2-reminder"}
+    assert race.wait() is Outcome.WAITING
     race.pay_and_look()
     assert race.take_step() == "late_payment.paid"
     before = len(race.memory.timeline)
@@ -245,5 +243,5 @@ def test_two_late_invoices_have_two_workflows(race: Race) -> None:
 
     assert race.take_step("in_2") == "late_payment.ended"
     assert race.take_step("in_4") == "late_payment.first_email"
-    assert race.wait("in_4") is Outcome.WAITS_FOR_CLOCK
+    assert race.wait("in_4") is Outcome.WAITING
     assert race.emails == [EmailKind.PAYMENT_FAILED, EmailKind.PAYMENT_FAILED]

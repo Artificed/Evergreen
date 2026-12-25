@@ -36,12 +36,6 @@ data "aws_iam_policy_document" "late_payments" {
   }
 
   statement {
-    sid       = "FinishWhatStartedWithoutTheAlias"
-    actions   = ["lambda:InvokeFunction"]
-    resources = [for arn in [module.reminder.arn, module.timer.arn] : trimsuffix(arn, ":live")]
-  }
-
-  statement {
     sid       = "EncryptExecutions"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [data.aws_kms_key.data.arn]

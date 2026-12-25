@@ -5,14 +5,6 @@ resource "aws_cloudwatch_event_rule" "this" {
   event_pattern  = var.pattern
 }
 
-resource "aws_lambda_permission" "this" {
-  statement_id  = "event-rule"
-  action        = "lambda:InvokeFunction"
-  function_name = var.function.name
-  principal     = "events.amazonaws.com"
-  source_arn    = aws_cloudwatch_event_rule.this.arn
-}
-
 resource "aws_lambda_permission" "live" {
   statement_id  = "event-rule"
   action        = "lambda:InvokeFunction"
@@ -20,16 +12,6 @@ resource "aws_lambda_permission" "live" {
   qualifier     = var.function.alias
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.this.arn
-}
-
-resource "aws_lambda_function_event_invoke_config" "this" {
-  function_name = var.function.name
-
-  destination_config {
-    on_failure {
-      destination = var.failures_arn
-    }
-  }
 }
 
 resource "aws_lambda_function_event_invoke_config" "live" {
