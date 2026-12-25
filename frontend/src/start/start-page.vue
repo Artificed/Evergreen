@@ -75,10 +75,6 @@ useTabTitle(() => "Evergreen, a subscription you can fast forward");
           <p class="mt-1.5">{{ text }}</p>
         </li>
       </ul>
-      <p class="mt-14 max-w-[41em]">
-        Your account lists the events from Stripe and what each one changed.
-        <a href="https://github.com/Artificed/Evergreen">See how it's built</a>
-      </p>
     </section>
   </main>
 </template>
