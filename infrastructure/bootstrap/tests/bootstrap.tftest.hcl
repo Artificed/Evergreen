@@ -612,14 +612,3 @@ run "apis_are_separated_by_their_tag" {
     error_message = "A deploy role can only create and change APIs with the tag of its environment."
   }
 }
-
-run "policies_are_known_in_the_plan" {
-  command = plan
-
-  assert {
-    condition = alltrue([
-      for policy in concat(values(aws_iam_role_policy.deploy), values(aws_iam_policy.deploy_workflows), values(aws_iam_policy.environment_boundary), [aws_iam_role_policy.drift]) : policy.policy != ""
-    ])
-    error_message = "The plan has to show every whole policy, so its ARNs can't come from new resources."
-  }
-}

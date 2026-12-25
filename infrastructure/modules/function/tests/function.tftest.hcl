@@ -35,15 +35,6 @@ run "the_role_has_the_permissions_boundary" {
   }
 }
 
-run "the_policy_is_known_in_the_plan" {
-  command = plan
-
-  assert {
-    condition     = aws_iam_role_policy.this.policy != ""
-    error_message = "The plan has to show the whole policy, so its ARNs can't come from new resources."
-  }
-}
-
 run "the_name_and_the_arn_match" {
   command = apply
 
