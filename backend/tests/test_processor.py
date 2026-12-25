@@ -14,7 +14,7 @@ import stripe
 from aws_lambda_powertools.utilities.parameters import SSMProvider
 from aws_lambda_powertools.utilities.parameters.exceptions import GetParameterError
 from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
-from lambda_tools import context, from_queue, load, remove, take
+from lambda_tools import capture_log, context, from_queue, load, log_lines, remove, take
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from stripe_payloads import PERSONAL
@@ -105,7 +105,7 @@ class Processor:
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
     def start(self, kind: ExperimentKind, sent: int) -> None:
         experiment = Experiment("experiment-1", kind, self.stripe.clock(), sent)
@@ -139,10 +139,7 @@ def dead(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
 @pytest.fixture
 def processor(dead: str, monkeypatch: pytest.MonkeyPatch) -> Processor:
     module = load("processor")
-    output = StringIO()
-    for handler in module.logger.handlers:
-        monkeypatch.setattr(handler, "stream", output)
-    processor = Processor(module, output, dead)
+    processor = Processor(module, capture_log(monkeypatch, module), dead)
     monkeypatch.setattr(module, "billing", processor.stripe)
     monkeypatch.setattr(module, "now", processor.stripe.clock)
     return processor

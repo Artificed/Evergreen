@@ -2,7 +2,6 @@ import json
 from collections.abc import Callable, Container, Iterator
 from dataclasses import replace
 from datetime import datetime, timedelta
-from io import StringIO
 from itertools import count
 from types import ModuleType
 from typing import Any
@@ -11,7 +10,16 @@ import boto3
 import pytest
 from api_tools import KEY, save_parameter
 from fake_stripe import FakeStripe
-from lambda_tools import context, create_bus, from_stream, heard, listen, load
+from lambda_tools import (
+    capture_log,
+    context,
+    create_bus,
+    from_stream,
+    heard,
+    listen,
+    load,
+    log_lines,
+)
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, SimulatedStripe, subscribed
 from tables import MODULE, TABLE, Table, create_table, read_rows
@@ -40,9 +48,7 @@ class Reconciler:
         self.ticks = count()
         self.pauses: list[float] = []
         self.on_pause: Callable[[], None] = lambda: None
-        self.output = StringIO()
-        for handler in module.logger.handlers:
-            patch.setattr(handler, "stream", self.output)
+        self.output = capture_log(patch, module)
         patch.setattr(module, "sleep", self.pause)
         ours = replace(module.comparison, billing=self, subscribers=self, clock=self.clock)
         patch.setattr(module, "comparison", ours)
@@ -100,7 +106,7 @@ class Reconciler:
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
 
 @pytest.fixture

@@ -7,7 +7,17 @@ from typing import Any
 import boto3
 import pytest
 from botocore.exceptions import EndpointConnectionError
-from lambda_tools import BUS, context, create_bus, from_stream, heard, listen, load
+from lambda_tools import (
+    BUS,
+    capture_log,
+    context,
+    create_bus,
+    from_stream,
+    heard,
+    listen,
+    load,
+    log_lines,
+)
 from moto import mock_aws
 from simulated_stripe import CLOCK, CUSTOMER, subscribed
 from tables import TABLE, Table, create_table, read_rows
@@ -43,10 +53,7 @@ def publisher(monkeypatch: pytest.MonkeyPatch) -> Iterator[Publisher]:
         create_bus()
         monkeypatch.setenv("EVENT_BUS_NAME", BUS)
         module = load("publisher")
-        output = StringIO()
-        for handler in module.logger.handlers:
-            monkeypatch.setattr(handler, "stream", output)
-        publisher = Publisher(module, output)
+        publisher = Publisher(module, capture_log(monkeypatch, module))
         publisher.save_changes()
         yield publisher
 
@@ -108,7 +115,7 @@ def test_only_a_message_that_was_refused_is_tried_again(
 
     assert publisher.publish() == {"batchItemFailures": [{"itemIdentifier": "200"}]}
 
-    lines = [json.loads(line) for line in publisher.output.getvalue().splitlines()]
+    lines = log_lines(publisher.output)
     assert [line["level"] for line in lines].count("ERROR") == 1
     assert lines[1]["error"] == "ThrottlingException"
     assert lines[0]["event_id"].startswith("evt_")

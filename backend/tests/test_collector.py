@@ -1,4 +1,3 @@
-import json
 from collections.abc import Iterator
 from io import StringIO
 from types import ModuleType
@@ -7,7 +6,7 @@ from typing import Any
 import boto3
 import pytest
 from fake_stripe import Asked, FakeStripe, RefusedError
-from lambda_tools import context, load
+from lambda_tools import capture_log, context, load, log_lines
 from moto import mock_aws
 
 from evergreen.adapters import stripe_client
@@ -45,13 +44,13 @@ class Collector:
 
     def run(self) -> list[tuple[str, str]]:
         self.output.truncate(0)
+        self.output.seek(0)
         self.module.handler(MESSAGE, context())
         return [(line["invoice_id"], line["outcome"]) for line in self.log]
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        lines = self.output.getvalue().replace("\0", "").splitlines()
-        return [json.loads(line) for line in lines]
+        return log_lines(self.output)
 
     @property
     def tried(self) -> list[str]:
@@ -66,10 +65,8 @@ def collector(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[C
     stripe_client.client_for.cache_clear()
     with mock_aws():
         boto3.client("ssm").put_parameter(Name=KEY_NAME, Value=KEY, Type="SecureString")
-        module, output = load("collector"), StringIO()
-        for handler in module.logger.handlers:
-            monkeypatch.setattr(handler, "stream", output)
-        yield Collector(module, stripe, output)
+        module = load("collector")
+        yield Collector(module, stripe, capture_log(monkeypatch, module))
     stripe_client.client_for.cache_clear()
 
 

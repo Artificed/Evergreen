@@ -5,7 +5,6 @@ from base64 import b64encode, urlsafe_b64decode
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from hashlib import sha256
-from io import StringIO
 from types import ModuleType
 from typing import Any
 from uuid import uuid4
@@ -14,9 +13,11 @@ import boto3
 import pytest
 from boto3.dynamodb.types import TypeDeserializer
 from fake_stripe import FakeStripe
-from lambda_tools import context, load
+from lambda_tools import capture_log, context, load, log_lines
 from move_tasks import MoveTasks
 from tables import TABLE, Table, create_table
+
+from evergreen import log
 
 ANSWERS = "evergreen-test-idempotency"
 KEY = "rk_test_only_for_tests_7xQz"
@@ -205,13 +206,13 @@ class Api:
         self.stripe = stripe
         self.dead, self.queue = os.environ["DEAD_LETTERS_URL"], os.environ["QUEUE_URL"]
         self.moves = MoveTasks(patch, self.dead, self.queue)
-        self.output = StringIO()
         self.module: ModuleType = load("api")
+        self.output = capture_log(patch, log)
         self.table = Table()
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
     def send(self, call: Call, run: Any = None) -> Answer:  # noqa: ANN401
         answer = self.module.handler(call.event, run or context())

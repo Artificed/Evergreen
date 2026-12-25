@@ -8,7 +8,7 @@ from typing import Any
 
 import boto3
 import pytest
-from lambda_tools import BUS, context, create_bus, heard, listen, load
+from lambda_tools import BUS, capture_log, context, create_bus, heard, listen, load, log_lines
 from simulated_stripe import CLOCK, CUSTOMER, DRAFT, MONTH, SimulatedStripe, subscribed
 from tables import TABLE, Table, create_table
 from workflows import (
@@ -47,15 +47,21 @@ def now() -> datetime:
 
 
 class World:
-    def __init__(self, stripe: SimulatedStripe, workflow: str) -> None:
+    def __init__(
+        self,
+        stripe: SimulatedStripe,
+        workflow: str,
+        modules: dict[str, ModuleType],
+        output: StringIO,
+    ) -> None:
         self.stripe = stripe
         self.workflow = workflow
+        self.modules = modules
+        self.output = output
         self.table = Table()
         self.waits = WaitTable(boto3.client("dynamodb"), TABLE)
         self.bus = EventBus(boto3.client("events"), BUS)
         self.queues = {name: listen(pattern, name) for name, pattern in patterns().items()}
-        self.modules: dict[str, ModuleType] = {}
-        self.output = StringIO()
         self.processed = self.published = 0
 
     def call(self, function: str, event: dict[str, Any]) -> object:
@@ -63,7 +69,7 @@ class World:
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
     @property
     def customer(self) -> Customer:
@@ -140,13 +146,12 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
         workflow = create_workflow()
         for name, value in (SETTINGS | {"LATE_PAYMENTS_ARN": workflow}).items():
             monkeypatch.setenv(name, value)
-        here = World(stripe, workflow)
+        modules = {}
         for name in ("collector", "notifier", "reminder", "timer", "watcher"):
             monkeypatch.setenv("POWERTOOLS_SERVICE_NAME", name)
-            here.modules[name] = load(name)
-            for handler in here.modules[name].logger.handlers:
-                monkeypatch.setattr(handler, "stream", here.output)
-        monkeypatch.setattr(here.modules["collector"], "payments", Payments(stripe))
+            modules[name] = load(name)
+        monkeypatch.setattr(modules["collector"], "payments", Payments(stripe))
+        here = World(stripe, workflow, modules, capture_log(monkeypatch, *modules.values()))
         demo = Customer("customer-1", CUSTOMER, CLOCK, expires_at=now() + timedelta(hours=24))
         here.table.register(demo, now())
         yield here

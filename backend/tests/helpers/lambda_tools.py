@@ -1,9 +1,9 @@
 import importlib
 import json
-import logging
 import sys
 from base64 import b64encode
 from collections.abc import Iterable
+from io import StringIO
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
@@ -29,9 +29,16 @@ def load(function: str) -> ModuleType:
         return importlib.import_module(name)
 
 
-def log_handlers() -> list[logging.Handler]:
-    handlers: list[logging.Handler] = importlib.import_module("evergreen.log").logger.handlers
-    return handlers
+def capture_log(patch: pytest.MonkeyPatch, *modules: ModuleType) -> StringIO:
+    output = StringIO()
+    for module in modules:
+        for handler in module.logger.handlers:
+            patch.setattr(handler, "stream", output)
+    return output
+
+
+def log_lines(output: StringIO) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in output.getvalue().splitlines()]
 
 
 def context(seconds_left: float = 30, name: str = "evergreen-test") -> Any:  # noqa: ANN401
