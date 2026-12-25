@@ -1,16 +1,14 @@
-import json
 import re
 import time
 from collections.abc import Iterator
-from io import StringIO
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import boto3
 import pytest
 from lambda_tools import (
     BUS,
+    capture_log,
     context,
     create_bus,
     from_queue,
@@ -18,6 +16,7 @@ from lambda_tools import (
     heard,
     listen,
     load,
+    log_lines,
     take,
 )
 from moto import mock_aws
@@ -39,18 +38,12 @@ class Pipeline:
         self.monkeypatch = monkeypatch
         self.queue = queue
         self.listener = listen({"source": ["evergreen.billing"]})
-        self.output = StringIO()
         self.stripe = subscribed()
-        self.modules = {name: self.load(name) for name in FUNCTIONS}
+        self.modules = {name: load(name) for name in FUNCTIONS}
+        self.output = capture_log(monkeypatch, *self.modules.values())
         monkeypatch.setattr(self.modules["processor"], "billing", self.stripe)
         monkeypatch.setattr(self.modules["processor"], "now", self.stripe.clock)
         Table().register(Customer("customer-1", CUSTOMER, CLOCK), self.stripe.clock())
-
-    def load(self, name: str) -> ModuleType:
-        module = load(name)
-        for handler in module.logger.handlers:
-            self.monkeypatch.setattr(handler, "stream", self.output)
-        return module
 
     def run(self, name: str, event: dict[str, Any]) -> Any:  # noqa: ANN401
         self.monkeypatch.setenv("_X_AMZN_TRACE_ID", f"Root=1-{name};Parent=1;Sampled=1")
@@ -74,7 +67,7 @@ class Pipeline:
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
 
 @pytest.fixture

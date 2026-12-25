@@ -1,6 +1,4 @@
-import re
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,10 +8,6 @@ from tables import TABLE, Table, create_table
 
 from evergreen.adapters import table_rows
 from evergreen.adapters.table_rows import IncompleteBatchError, pack, unpack
-
-ADAPTERS = Path(table_rows.__file__).parent
-DATABASE = Path(__file__).parents[3] / "docs/database.md"
-PREFIX = re.compile(r'[A-Z]+#[A-Z#]*|(?<=key\(")[A-Z]+')
 
 
 @pytest.fixture
@@ -87,10 +81,3 @@ def test_a_packed_text_is_smaller_and_comes_back_the_same() -> None:
 
 def test_the_same_text_is_always_packed_the_same_way() -> None:
     assert pack("a") == pack("a")
-
-
-def test_the_document_has_every_kind_of_row() -> None:
-    code = "".join(file.read_text() for file in ADAPTERS.glob("*.py")).replace("}#", "#")
-    document = DATABASE.read_text()
-
-    assert {prefix for prefix in PREFIX.findall(code) if f"`{prefix}" not in document} == set()

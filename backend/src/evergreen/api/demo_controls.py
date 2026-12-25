@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from evergreen.adapters.change_table import ChangeTable
 from evergreen.adapters.demo_table import DemoTable
+from evergreen.adapters.plan_change_table import PlanChangeTable
 from evergreen.adapters.stripe_demo import StripeCards, StripeClocks
 from evergreen.adapters.stripe_subscriptions import StripeSubscriptions
 from evergreen.clock import Clock
@@ -17,7 +17,7 @@ class DemoControls:
     clocks: StripeClocks
     cards: StripeCards
     billing: StripeSubscriptions
-    changes: ChangeTable
+    changes: PlanChangeTable
     store: DemoTable
     clock: Clock
 

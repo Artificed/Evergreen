@@ -39,7 +39,7 @@ def find_login(cognito: CognitoIdentityProviderClient, environment: str) -> Logi
     pages = cognito.get_paginator("list_user_pools").paginate(PaginationConfig={"PageSize": 60})
     pools = [pool["Id"] for page in pages for pool in page["UserPools"] if pool["Name"] == name]
     if len(pools) > 1:
-        raise SystemExit(f"{len(pools)} user pools are called {name}. Only the real one can stay.")
+        raise SystemExit(f"{len(pools)} user pools are called {name}. Delete the extra one first.")
     for pool_id in pools:
         answer = cognito.list_user_pool_clients(UserPoolId=pool_id, MaxResults=60)
         clients = {each["ClientName"]: each["ClientId"] for each in answer["UserPoolClients"]}

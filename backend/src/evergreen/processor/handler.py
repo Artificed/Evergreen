@@ -114,7 +114,7 @@ def handle(record: SQSRecord) -> None:
             raise
         except Exception as error:
             given_up = delivery.tries >= max_tries(error)
-            log_failure("Could not apply an event", error, for_good=given_up, given_up=given_up)
+            log_failure("Could not apply an event", error, given_up=given_up)
             if given_up:
                 give_up(record, delivery.tries, error)
                 return

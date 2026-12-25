@@ -2,7 +2,6 @@ import json
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from io import StringIO
 from threading import Thread
 from types import ModuleType
 from typing import Any
@@ -10,7 +9,7 @@ from typing import Any
 import pytest
 from api_tools import Api
 from fake_stripe import FakeStripe
-from lambda_tools import context, load
+from lambda_tools import capture_log, context, load, log_lines
 from tables import read_rows
 from whole_site import HOOK, SECRET, WholeSite, serve
 
@@ -27,9 +26,7 @@ class Canary:
         self.module = module
         self.site = site
         self.patch = patch
-        self.output = StringIO()
-        for handler in module.logger.handlers:
-            patch.setattr(handler, "stream", self.output)
+        self.output = capture_log(patch, module)
         self.at(NOON)
 
     def run(self) -> dict[str, Any]:
@@ -52,7 +49,7 @@ class Canary:
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
 
 @pytest.fixture

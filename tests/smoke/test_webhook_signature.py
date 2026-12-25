@@ -1,13 +1,12 @@
 import time
 
 import pytest
-from http_client import API, Response, request, wait_until
+from http_client import API, request, wait_until
+from requests import Response
 
 
 def deliver(headers: dict[str, str]) -> Response:
-    body = b'{"id": "evt_smoke_test"}'
-    sent = {"Content-Type": "application/json", **headers}
-    return request(f"{API}/webhooks/stripe", "POST", sent, body)
+    return request("POST", f"{API}/webhooks/stripe", json={"id": "evt_smoke_test"}, headers=headers)
 
 
 @pytest.mark.parametrize(
@@ -16,8 +15,8 @@ def deliver(headers: dict[str, str]) -> Response:
     ids=["missing", "wrong"],
 )
 def test_a_webhook_without_the_right_signature_is_refused(headers: dict[str, str]) -> None:
-    wait_until(lambda: deliver(headers).status == 400)
+    wait_until(lambda: deliver(headers).status_code == 400)
 
     response = deliver(headers)
 
-    assert (response.status, response.body) == (400, b"The signature is missing or wrong.")
+    assert (response.status_code, response.text) == (400, "The signature is missing or wrong.")

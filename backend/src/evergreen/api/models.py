@@ -1,6 +1,6 @@
 from dataclasses import asdict
 from datetime import datetime
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -33,10 +33,6 @@ type PaidPlanName = Literal["pro", "team"]
 
 class Answer(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
-
-    @classmethod
-    def read(cls, record: dict[str, Any]) -> Self:
-        return cls.model_validate(record)
 
 
 class Request(BaseModel):
@@ -97,7 +93,7 @@ class ExperimentState(Answer):
 
     @classmethod
     def of(cls, experiment: Experiment) -> Self:
-        return cls.read(asdict(experiment))
+        return cls.model_validate(asdict(experiment))
 
 
 class Me(Answer):
@@ -445,7 +441,7 @@ class RefundRequest(Answer):
 
     @classmethod
     def of(cls, refund: Refund) -> Self:
-        return cls.read(asdict(refund))
+        return cls.model_validate(asdict(refund))
 
 
 class SentToPerson(Answer):
@@ -455,7 +451,7 @@ class SentToPerson(Answer):
 
     @classmethod
     def of(cls, row: Record) -> Self:
-        return cls.read(
+        return cls.model_validate(
             {
                 "sent_at": row["sent_at"],
                 "answer": row.get("person_answer"),
@@ -561,7 +557,7 @@ class WorkflowState(Answer):
     @classmethod
     def of(cls, workflow: Workflow) -> Self:
         steps = {"next_step": workflow.next_step, "due_at": workflow.due_at}
-        return cls.read(asdict(workflow.run) | steps)
+        return cls.model_validate(asdict(workflow.run) | steps)
 
 
 class CustomerDetails(Answer):
@@ -614,7 +610,7 @@ class FailedEventPage(Answer):
 
     @classmethod
     def of(cls, rows: list[Record], next_cursor: str | None, queue: QueueState | None) -> Self:
-        return cls.read(
+        return cls.model_validate(
             {"items": rows, "next_cursor": next_cursor, "queue": queue and asdict(queue)}
         )
 

@@ -11,29 +11,29 @@ from http_client import PAGE, request, wait_until
 def test_api_gateway_refuses_a_request_without_a_good_token(
     method: str, path: str, headers: dict[str, str]
 ) -> None:
-    wait_until(lambda: request(f"{PAGE}{path}", method, headers).status == 401)
+    wait_until(lambda: request(method, f"{PAGE}{path}", headers=headers).status_code == 401)
 
-    response = request(f"{PAGE}{path}", method, headers)
+    response = request(method, f"{PAGE}{path}", headers=headers)
 
-    assert (response.status, response.json) == (401, {"message": "Unauthorized"})
+    assert (response.status_code, response.json()) == (401, {"message": "Unauthorized"})
 
 
 def test_operators_reach_the_login_page() -> None:
     start = f"{PAGE}/v1/session/operator/start"
-    wait_until(lambda: request(start, "POST").status == 200)
+    wait_until(lambda: request("POST", start).status_code == 200)
 
-    address = request(start, "POST").json["url"]
-    response = request(address)
+    address = request("POST", start).json()["url"]
+    response = request("GET", address)
     login_page = urljoin(address, response.headers["location"])
 
-    assert (response.status, urlsplit(login_page).path) == (302, "/login")
-    assert request(login_page).status == 200
+    assert (response.status_code, urlsplit(login_page).path) == (302, "/login")
+    assert request("GET", login_page).status_code == 200
 
 
 def test_operators_come_back_from_the_logout_page() -> None:
     end = f"{PAGE}/v1/session/operator"
-    wait_until(lambda: request(end, "DELETE").status == 200)
+    wait_until(lambda: request("DELETE", end).status_code == 200)
 
-    response = request(request(end, "DELETE").json["url"])
+    response = request("GET", request("DELETE", end).json()["url"])
 
-    assert (response.status, response.headers["location"]) == (302, f"{PAGE}/operator")
+    assert (response.status_code, response.headers["location"]) == (302, f"{PAGE}/operator")

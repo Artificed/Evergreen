@@ -1,8 +1,6 @@
-import json
 import time
 from collections.abc import Iterator
 from datetime import timedelta
-from io import StringIO
 from types import ModuleType
 from typing import Any
 
@@ -10,11 +8,10 @@ import boto3
 import pytest
 from api_tools import KEY, STRIPE_KEY, create_users, save_parameter
 from fake_stripe import Asked, FakeStripe, RefusedError
-from lambda_tools import context, load
+from lambda_tools import capture_log, context, load, log_lines
 from moto import mock_aws
 from moto.cognitoidp.models import cognitoidp_backends
 
-from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_client import NotASandboxKeyError
 
 HOUR = 3600
@@ -22,11 +19,11 @@ OLD, NEW = 25.1 * HOUR, 24.9 * HOUR
 
 
 class Cleanup:
-    def __init__(self, stripe: FakeStripe, pool: str) -> None:
+    def __init__(self, stripe: FakeStripe, pool: str, patch: pytest.MonkeyPatch) -> None:
         self.stripe = stripe
         self.pool = pool
-        self.output = StringIO()
         self.module: ModuleType = load("cleanup")
+        self.output = capture_log(patch, self.module)
 
     def run(self) -> None:
         self.module.handler({}, context())
@@ -53,23 +50,17 @@ class Cleanup:
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
 
 @pytest.fixture
-def cleanup(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cleanup]:
-    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
-    stripe_client.client_for.cache_clear()
+def cleanup(patched_stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cleanup]:
     with mock_aws():
         save_parameter(STRIPE_KEY, KEY)
         pool = create_users()["USER_POOL_ID"]
         monkeypatch.setenv("USER_POOL_ID", pool)
         monkeypatch.setenv("STRIPE_KEY_PARAMETER", STRIPE_KEY)
-        cleanup = Cleanup(stripe, pool)
-        for handler in cleanup.module.logger.handlers:
-            monkeypatch.setattr(handler, "stream", cleanup.output)
-        yield cleanup
-    stripe_client.client_for.cache_clear()
+        yield Cleanup(patched_stripe, pool, monkeypatch)
 
 
 def test_expired_demo_accounts_leave_nothing_behind(cleanup: Cleanup) -> None:

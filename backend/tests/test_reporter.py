@@ -1,13 +1,12 @@
 import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
-from io import StringIO
 from types import ModuleType
-from typing import Any, Literal
+from typing import Literal
 
 import boto3
 import pytest
-from lambda_tools import context, load
+from lambda_tools import capture_log, context, load, log_lines
 from moto import mock_aws
 from tables import TABLE, create_table
 
@@ -126,15 +125,13 @@ def test_a_preview_has_nothing_to_report(
 def test_the_log_names_the_alarms_that_are_on(
     reporter: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    output = StringIO()
-    for handler in reporter.logger.handlers:
-        monkeypatch.setattr(handler, "stream", output)
+    output = capture_log(monkeypatch, reporter)
     make_alarm("evergreen-staging-canary", "ALARM")
     make_alarm("evergreen-staging-failures", "OK")
 
     run(reporter)
 
-    line: dict[str, Any] = json.loads(output.getvalue())
+    [line] = log_lines(output)
     assert (line["message"], line["alarms"]) == ("Health saved", ["canary"])
 
 

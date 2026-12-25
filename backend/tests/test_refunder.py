@@ -1,4 +1,3 @@
-import json
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -9,13 +8,12 @@ from typing import Any
 import boto3
 import pytest
 from fake_stripe import Asked, FakeStripe, RefusedError
-from lambda_tools import context, load
+from lambda_tools import capture_log, context, load, log_lines
 from moto import mock_aws
 from saved_customers import make_customer
 from saved_questions import approve, ask_for_a_refund, question_table
 from tables import TABLE, create_table
 
-from evergreen.adapters import stripe_client
 from evergreen.adapters.stripe_client import StripeFailedError
 from evergreen.adapters.stripe_payments import StripeRefunds
 from evergreen.domain.questions import Question
@@ -61,24 +59,19 @@ class Refunder:
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
 
 @pytest.fixture
-def refunder(stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Refunder]:
-    monkeypatch.setattr(stripe_client, "RequestsClient", lambda **_: stripe)
+def refunder(patched_stripe: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> Iterator[Refunder]:
     monkeypatch.setenv("STRIPE_KEY_PARAMETER", KEY_NAME)
     monkeypatch.setenv("TABLE_NAME", TABLE)
-    stripe_client.client_for.cache_clear()
     with mock_aws():
         create_table()
         question_table().register(CUSTOMER, NOW)
         boto3.client("ssm").put_parameter(Name=KEY_NAME, Value=KEY, Type="SecureString")
-        module, output = load("refunder"), StringIO()
-        for handler in module.logger.handlers:
-            monkeypatch.setattr(handler, "stream", output)
-        yield Refunder(module, stripe, output)
-    stripe_client.client_for.cache_clear()
+        module = load("refunder")
+        yield Refunder(module, patched_stripe, capture_log(monkeypatch, module))
 
 
 def test_an_approved_refund_is_paid_back(refunder: Refunder) -> None:

@@ -1,13 +1,11 @@
-import json
 import sys
 import time
 from collections.abc import Callable
 from importlib import import_module
-from io import StringIO
 from typing import Any
 
 import pytest
-from lambda_tools import LOG, context, log_handlers
+from lambda_tools import LOG, capture_log, context, log_lines
 
 from evergreen.errors import TemporaryError
 
@@ -17,16 +15,14 @@ class Function:
         for name in LOG:
             monkeypatch.delitem(sys.modules, name, raising=False)
         self.module = import_module("evergreen.entry")
-        self.output = StringIO()
-        for handler in log_handlers():
-            monkeypatch.setattr(handler, "stream", self.output)
+        self.output = capture_log(monkeypatch, self.module)
 
     def run(self, handle: Callable[[Any, Any], Any], event: object, seconds: float = 30) -> Any:  # noqa: ANN401
         return self.module.entry()(handle)(event, context(seconds))
 
     @property
     def log(self) -> list[dict[str, Any]]:
-        return [json.loads(line) for line in self.output.getvalue().splitlines()]
+        return log_lines(self.output)
 
 
 @pytest.fixture

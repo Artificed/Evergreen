@@ -2,14 +2,13 @@ import json
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from io import StringIO
 from types import ModuleType
 from typing import Any
 
 import pytest
 from botocore.exceptions import ConnectTimeoutError
 from fake_model import FakeModel, says, uses
-from lambda_tools import context, load
+from lambda_tools import capture_log, context, load, log_lines
 from moto import mock_aws
 from saved_customers import make_customer, make_subscription, save
 from saved_questions import answered, new_question, question_table, request_refund
@@ -54,9 +53,7 @@ class Assistant:
     def __init__(self, patch: pytest.MonkeyPatch) -> None:
         self.module: ModuleType = load("assistant")
         self.patch = patch
-        self.output = StringIO()
-        for handler in self.module.logger.handlers:
-            patch.setattr(handler, "stream", self.output)
+        self.output = capture_log(patch, self.module)
         self.table = question_table()
         now = datetime.now(UTC)
         customer = make_customer(expires_at=now + DAY)
@@ -97,8 +94,8 @@ class Assistant:
 
     @property
     def log(self) -> dict[str, Any]:
-        [line] = [json.loads(line) for line in self.output.getvalue().splitlines()]
-        return dict(line)
+        [line] = log_lines(self.output)
+        return line
 
     @property
     def spent(self) -> int:

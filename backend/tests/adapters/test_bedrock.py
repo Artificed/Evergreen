@@ -1,4 +1,3 @@
-import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -19,6 +18,7 @@ from evergreen.assistant.answering import MAX_MODEL_CALLS
 from evergreen.assistant.conversation import ModelError, ToolCall, Usage, customer_says
 from evergreen.assistant.tools import TOOLS
 from evergreen.domain.questions import ATTACK_CHECK_MICRO_DOLLARS, MAX_ANSWER_MICRO_DOLLARS
+from run import chosen_model
 
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime import BedrockRuntimeClient
@@ -134,12 +134,10 @@ def test_a_try_without_an_answer_counts_as_the_most_it_can_cost() -> None:
 
 
 def test_lambda_and_the_evals_may_use_the_chosen_model() -> None:
-    settings = (INFRASTRUCTURE / "modules" / "evergreen" / "assistant.tf").read_text()
-    [chosen] = re.findall(r'assistant_model\s+= "(.+)"', settings)
-    arn = f'"arn:aws:bedrock:us-east-1::foundation-model/{MODELS[chosen].id}"'
+    arn = f'"arn:aws:bedrock:us-east-1::foundation-model/{MODELS[chosen_model()].id}"'
 
-    assert arn in settings
-    assert arn in (INFRASTRUCTURE / "bootstrap" / "evals.tf").read_text()
+    for file in ("modules/evergreen/assistant.tf", "bootstrap/evals.tf"):
+        assert arn in (INFRASTRUCTURE / file).read_text()
 
 
 def test_the_reserved_budget_covers_the_most_expensive_answer() -> None:

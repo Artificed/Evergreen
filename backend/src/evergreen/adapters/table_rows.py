@@ -1,6 +1,7 @@
 import gzip
 import time
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from itertools import batched
@@ -88,6 +89,14 @@ def put_request(table: str, row: NewRow) -> PutTypeDef:
     if row.values:
         put["ExpressionAttributeValues"] = to_row(row.values)
     return put
+
+
+def retry_on[T](error: type[Exception], write: Callable[[], T]) -> T:
+    for wait in WAITS:
+        with suppress(error):
+            return write()
+        time.sleep(wait)
+    return write()
 
 
 def read_page(

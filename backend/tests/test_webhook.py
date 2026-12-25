@@ -11,7 +11,7 @@ import pytest
 from botocore.awsrequest import AWSPreparedRequest, AWSResponse
 from botocore.compat import HTTPHeaders
 from botocore.exceptions import EndpointConnectionError
-from lambda_tools import context, load
+from lambda_tools import capture_log, context, load, log_lines
 from moto import mock_aws
 from moto.core.botocore_stubber import MockRawResponse
 from stripe import WebhookSignature
@@ -86,10 +86,8 @@ def webhook(monkeypatch: pytest.MonkeyPatch) -> Iterator[Webhook]:
         monkeypatch.setenv("TABLE_NAME", TABLE)
         monkeypatch.setenv("QUEUE_URL", queue_url)
         monkeypatch.setenv("STRIPE_WEBHOOK_SECRET_PARAMETER", SECRET_NAME)
-        module, output = load("webhook"), StringIO()
-        for handler in module.logger.handlers:
-            monkeypatch.setattr(handler, "stream", output)
-        yield Webhook(module, queue_url, output)
+        module = load("webhook")
+        yield Webhook(module, queue_url, capture_log(monkeypatch, module))
 
 
 @pytest.mark.parametrize("encoded", [False, True])
@@ -292,11 +290,10 @@ def test_the_log_has_the_event_but_no_secret_or_personal_data(
     monkeypatch.setattr(webhook.module, "queue", Broken())
     webhook.deliver(stripe_event())
 
-    written = webhook.output.getvalue()
-    lines = [json.loads(line) for line in written.splitlines()]
+    lines = log_lines(webhook.output)
     assert [line["level"] for line in lines] == ["INFO", "WARNING", "WARNING", "ERROR"]
     assert (lines[0]["event_id"], lines[0]["stripe_customer"]) == ("evt_1", CUSTOMER)
     assert lines[0]["correlation_id"] == "request-1"
     assert "event_id" not in lines[1]
     for private in (*PERSONAL, SECRET, SECRET[-4:]):
-        assert private not in written
+        assert private not in webhook.output.getvalue()

@@ -108,7 +108,9 @@ def admin_timeline(
 ) -> TimelinePage:
     customer = find_customer(customer_id, view)
     page = services.store.newest(customer.id, "TIMELINE", limit, to_position(cursor))
-    return TimelinePage.read({"items": page.items, "next_cursor": to_cursor(page.next_position)})
+    return TimelinePage.model_validate(
+        {"items": page.items, "next_cursor": to_cursor(page.next_position)}
+    )
 
 
 @admin.get("/dead-letters", summary="List the events that failed")
