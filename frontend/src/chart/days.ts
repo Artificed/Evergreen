@@ -14,13 +14,13 @@ const GRACE_MS = 7 * DAY_MS;
 
 export type Level = PlanName | "read_only";
 export type Access = { level: Level; note: string | null; late: boolean };
-export type Stretch = Access & { from: number; days: number };
+export type Period = Access & { from: number; days: number };
 export type Mark = { day: number; tone: Tone; label: string; more: number; planned: boolean };
 export type Days = {
   first: number;
   last: number;
   today: number;
-  stretches: Stretch[];
+  periods: Period[];
   marks: Mark[];
 };
 
@@ -88,9 +88,9 @@ function accessFrom(me: Me, now: number): Access {
 const isSame = (one: Access, other: Access) =>
   one.level === other.level && one.note === other.note && one.late === other.late;
 
-function layStretches(me: Me, entries: readonly DescribedEntry[], first: number, last: number) {
+function layOutPeriods(me: Me, entries: readonly DescribedEntry[], first: number, last: number) {
   const today = toDay(me.now);
-  const stretches: Stretch[] = [];
+  const periods: Period[] = [];
   const waiting = entries.filter(({ entry }) => !isOwnStep(entry));
   let latest: TimelineEntry | null = null;
   for (let day = first; day <= last; day += 1) {
@@ -101,20 +101,20 @@ function layStretches(me: Me, entries: readonly DescribedEntry[], first: number,
     const past = latest ? accessAfter(latest.after, endOf(day)) : FREE;
     const access =
       day < today ? past : accessFrom(me, day === today ? +new Date(me.now) : endOf(day));
-    const current = stretches.at(-1);
+    const current = periods.at(-1);
     if (current && isSame(current, access)) {
       current.days += 1;
     } else {
-      stretches.push({ from: day, days: 1, ...access });
+      periods.push({ from: day, days: 1, ...access });
     }
   }
-  return stretches;
+  return periods;
 }
 
 function placeMarks(
   me: Me,
   entries: readonly DescribedEntry[],
-  stretches: readonly Stretch[],
+  periods: readonly Period[],
 ): Mark[] {
   const marks = new Map<number, Mark>();
   for (const { at, summary } of entries) {
@@ -122,7 +122,7 @@ function placeMarks(
       const { tone, label } = summary;
       const day = toDay(at);
       const known = marks.get(day);
-      const solved = known?.tone === "good" && !stretchOn(day, stretches)?.late;
+      const solved = known?.tone === "good" && !periodOn(day, periods)?.late;
       const louder = !known || (!solved && TONES.indexOf(tone) < TONES.indexOf(known.tone));
       const more = known ? known.more + 1 : 0;
       marks.set(day, { ...(louder ? { day, tone, label, planned: false } : known), more });
@@ -145,8 +145,8 @@ export function layOutDays(me: Me, entries: readonly DescribedEntry[]): Days {
   const start = Math.min(today, toDay(created), toDay(entries.at(-1)?.at ?? me.now));
   const first = start - DAYS_BEFORE;
   const last = today + DAYS_AFTER;
-  const stretches = layStretches(me, entries, first, last);
-  return { first, last, today, stretches, marks: placeMarks(me, entries, stretches) };
+  const periods = layOutPeriods(me, entries, first, last);
+  return { first, last, today, periods, marks: placeMarks(me, entries, periods) };
 }
 
 export const nameOf = (level: Level) => (level === "read_only" ? "Read only" : planOf(level).name);
@@ -158,22 +158,22 @@ function describeLevel({ level, note }: Access, ...more: string[]): string {
 
 const unless = (day: number, today: number) => (day > today ? ["if nothing changes"] : []);
 
-export function describeStretch(stretch: Stretch, { first, last, today }: Days): string {
-  const { from, days } = stretch;
+export function describePeriod(period: Period, { first, last, today }: Days): string {
+  const { from, days } = period;
   if (from > first) {
-    return describeLevel(stretch, `from ${formatDay(toDate(from))}`, ...unless(from, today));
+    return describeLevel(period, `from ${formatDay(toDate(from))}`, ...unless(from, today));
   }
   const end = from + days;
   return end > last
-    ? describeLevel(stretch)
-    : describeLevel(stretch, `until ${formatDay(toDate(end))}`);
+    ? describeLevel(period)
+    : describeLevel(period, `until ${formatDay(toDate(end))}`);
 }
 
-export const stretchOn = (day: number, stretches: readonly Stretch[]) =>
-  stretches.findLast(({ from }) => from <= day) ?? stretches[0];
+export const periodOn = (day: number, periods: readonly Period[]) =>
+  periods.findLast(({ from }) => from <= day) ?? periods[0];
 
-export function describeDay(day: number, { stretches, today }: Days): string {
-  const stretch = stretchOn(day, stretches);
+export function describeDay(day: number, { periods, today }: Days): string {
+  const period = periodOn(day, periods);
   const date = formatLongDay(toDate(day));
-  return stretch ? `${date}: ${describeLevel(stretch, ...unless(day, today))}` : date;
+  return period ? `${date}: ${describeLevel(period, ...unless(day, today))}` : date;
 }

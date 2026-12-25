@@ -14,7 +14,7 @@ const daysAt = (today: number): Days => ({
   first: START - 10,
   last: START + 60,
   today,
-  stretches: [
+  periods: [
     { from: START - 10, days: 11, level: "pro", note: "Free trial", late: false },
     { from: START + 1, days: 60, level: "pro", note: "$10.00 a month", late: false },
   ],

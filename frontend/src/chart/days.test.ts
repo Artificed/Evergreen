@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Me, TimelineEntry } from "@/api/queries";
-import { describeDay, describeStretch, layOutDays, toDate, toDay } from "@/chart/days";
+import { describeDay, describePeriod, layOutDays, toDate, toDay } from "@/chart/days";
 import {
   isLate,
   isReadOnly,
@@ -24,8 +24,8 @@ const short = (day: number) => toDate(day).toISOString().slice(5, 10);
 const daysOf = (me: Me, entries: readonly TimelineEntry[]) =>
   layOutDays(me, describeEntries(entries));
 
-const stretchesOf = (me: Me, entries: readonly TimelineEntry[]) =>
-  daysOf(me, entries).stretches.map(({ from, late, level, note }) =>
+const periodsOf = (me: Me, entries: readonly TimelineEntry[]) =>
+  daysOf(me, entries).periods.map(({ from, late, level, note }) =>
     [short(from), level, note, late && "late"].filter(Boolean).join(" "),
   );
 
@@ -34,11 +34,11 @@ const marksOf = (me: Me, entries: readonly TimelineEntry[]) =>
 
 describe("the access on each day", () => {
   it("is Free for a new account", () => {
-    expect(stretchesOf(makeMe(), [])).toEqual(["11-07 free"]);
+    expect(periodsOf(makeMe(), [])).toEqual(["11-07 free"]);
   });
 
   it("goes from the trial to the paid plan", () => {
-    expect(stretchesOf(onTrial(), trialEntries)).toEqual([
+    expect(periodsOf(onTrial(), trialEntries)).toEqual([
       "11-07 free",
       "12-22 pro Free trial",
       "12-29 pro $10.00 a month",
@@ -46,7 +46,7 @@ describe("the access on each day", () => {
   });
 
   it("shows the days until a late payment makes it read only", () => {
-    expect(stretchesOf(isLate(), lateEntries)).toEqual([
+    expect(periodsOf(isLate(), lateEntries)).toEqual([
       "11-07 free",
       "12-22 pro Free trial",
       "12-29 pro $10.00 a month",
@@ -57,13 +57,13 @@ describe("the access on each day", () => {
 
   it("plans the seven days after a payment that will fail", () => {
     const failing = { next_payment_fails: true };
-    expect(stretchesOf(onTrial(failing), trialEntries)).toEqual([
+    expect(periodsOf(onTrial(failing), trialEntries)).toEqual([
       "11-07 free",
       "12-22 pro Free trial",
       "12-29 pro Payment late late",
       "01-05 read_only Read only late",
     ]);
-    expect(stretchesOf(onPro({ ...failing, now: TRIAL_ENDS }), paidEntries).slice(2)).toEqual([
+    expect(periodsOf(onPro({ ...failing, now: TRIAL_ENDS }), paidEntries).slice(2)).toEqual([
       "12-29 pro $10.00 a month",
       "01-29 pro Payment late late",
       "02-05 read_only Read only late",
@@ -72,14 +72,14 @@ describe("the access on each day", () => {
 
   it("becomes read only after seven days without an event", () => {
     const me = isReadOnly({ now: "2027-02-10T10:00:00Z" });
-    expect(stretchesOf(me, lateEntries).slice(3)).toEqual([
+    expect(periodsOf(me, lateEntries).slice(3)).toEqual([
       "01-29 pro Payment late late",
       "02-05 read_only Read only late",
     ]);
   });
 
   it("uses the day it happened when everything arrives at once", () => {
-    expect(stretchesOf(isReadOnly(), readOnlyEntries)).toEqual([
+    expect(periodsOf(isReadOnly(), readOnlyEntries)).toEqual([
       "11-07 free",
       "12-22 pro Free trial",
       "12-29 pro $10.00 a month",
@@ -100,23 +100,23 @@ describe("the access on each day", () => {
       invoices: [makeInvoice({ paid_at: TRIAL_ENDS })],
     });
     const me = onPro({ now: "2027-01-05T10:00:00Z", expires_at: "2026-12-23T13:50:20Z" });
-    expect(stretchesOf(me, [paid, early])).toEqual(["11-07 free", "12-29 pro $10.00 a month"]);
+    expect(periodsOf(me, [paid, early])).toEqual(["11-07 free", "12-29 pro $10.00 a month"]);
   });
 
   it("ends with Free after a cancellation", () => {
     const ending = makeState(makeSubscription({ cancel_at: RENEWS }));
     const entries = [makeEntry("customer.subscription.updated", ending)];
-    const stretches = ["11-07 free", "12-22 pro $10.00 a month", "01-29 free"];
+    const periods = ["11-07 free", "12-22 pro $10.00 a month", "01-29 free"];
     const me = onPro({ ends_at: RENEWS, next_payment_at: null });
-    expect(stretchesOf(me, entries)).toEqual(stretches);
+    expect(periodsOf(me, entries)).toEqual(periods);
     const later = makeMe({ now: "2027-02-01T10:00:00Z", status: "canceled" });
-    expect(stretchesOf(later, entries)).toEqual(stretches);
+    expect(periodsOf(later, entries)).toEqual(periods);
   });
 
   it("uses what a comparison with Stripe found", () => {
     const [free, pro] = [makeState(null), makeState(makeSubscription())];
     const me = onPro({ now: RENEWS });
-    expect(stretchesOf(me, [makeCorrection(free, pro)])).toEqual([
+    expect(periodsOf(me, [makeCorrection(free, pro)])).toEqual([
       "11-07 free",
       "12-22 pro $10.00 a month",
     ]);
@@ -130,7 +130,7 @@ describe("the access on each day", () => {
       makeEntry("customer.subscription.created", teamOf(5)),
     ];
     const me = onPro({ plan: "team", seats: 10, now: RENEWS });
-    expect(stretchesOf(me, entries)).toEqual([
+    expect(periodsOf(me, entries)).toEqual([
       "11-07 free",
       "12-22 team $30.00 a month",
       "01-29 team $60.00 a month",
@@ -139,8 +139,8 @@ describe("the access on each day", () => {
 
   it("begins before the oldest event of an account without an end", () => {
     const me = onPro({ expires_at: null, now: TRIAL_ENDS });
-    expect(stretchesOf(me, paidEntries)[0]).toBe("11-07 free");
-    expect(stretchesOf(makeMe({ expires_at: null }), [])[0]).toBe("11-07 free");
+    expect(periodsOf(me, paidEntries)[0]).toBe("11-07 free");
+    expect(periodsOf(makeMe({ expires_at: null }), [])[0]).toBe("11-07 free");
   });
 });
 
@@ -227,7 +227,7 @@ describe("the marks", () => {
 describe("the days in words", () => {
   it("say from when to when", () => {
     const days = daysOf(isLate(), lateEntries);
-    expect(days.stretches.map((stretch) => describeStretch(stretch, days))).toEqual([
+    expect(days.periods.map((period) => describePeriod(period, days))).toEqual([
       "Free, until 22 December",
       "Pro, free trial, from 22 December",
       "Pro, $10.00 a month, from 29 December",
@@ -235,7 +235,7 @@ describe("the days in words", () => {
       "Read only, from 5 February, if nothing changes",
     ]);
     const free = daysOf(makeMe(), []);
-    expect(free.stretches.map((stretch) => describeStretch(stretch, free))).toEqual(["Free"]);
+    expect(free.periods.map((period) => describePeriod(period, free))).toEqual(["Free"]);
   });
 
   it("say what is planned", () => {

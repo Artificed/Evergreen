@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Days, type Level, type Mark, type Stretch, toDay } from "@/chart/days";
+import { type Days, type Level, type Mark, type Period, toDay } from "@/chart/days";
 import { FLAG, layOutChart, scaleFor, scaleToFit, topOf, type View } from "@/chart/lay-out";
 
 const MONDAY = toDay("2027-01-04");
@@ -10,7 +10,7 @@ const ROOM = 1_400;
 const LATE_DAYS = 7;
 const FADE = 28;
 
-const stretch = (from: number, days: number, level: Level, note: string | null): Stretch => ({
+const period = (from: number, days: number, level: Level, note: string | null): Period => ({
   from: MONDAY + from,
   days,
   level,
@@ -27,8 +27,8 @@ const mark = (day: number, label: string, changes: Partial<Mark> = {}): Mark => 
   ...changes,
 });
 
-function layOut(stretches: Stretch[], marks: Mark[], view: Partial<View> = {}) {
-  const days: Days = { first: FIRST, last: MONDAY + 79, today: TODAY, stretches, marks };
+function layOut(periods: Period[], marks: Mark[], view: Partial<View> = {}) {
+  const days: Days = { first: FIRST, last: MONDAY + 79, today: TODAY, periods, marks };
   return layOutChart(days, {
     ...WIDE,
     day: TODAY,
@@ -38,8 +38,8 @@ function layOut(stretches: Stretch[], marks: Mark[], view: Partial<View> = {}) {
   });
 }
 
-const FREE = stretch(-40, 40, "free", null);
-const PRO = stretch(0, 80, "pro", "$10.00 a month");
+const FREE = period(-40, 40, "free", null);
+const PRO = period(0, 80, "pro", "$10.00 a month");
 
 const rowsOf = ({ marks }: ReturnType<typeof layOut>) =>
   marks.map(({ label, line }) => label && (line - 8 - label.bottom) / 24);
@@ -73,7 +73,7 @@ describe("the labels", () => {
 
   it("don't cross the line of another plan", () => {
     const chart = layOut(
-      [FREE, stretch(0, 3, "pro", null), stretch(3, 77, "team", null)],
+      [FREE, period(0, 3, "pro", null), period(3, 77, "team", null)],
       [mark(0, "Trial started"), mark(3, "Changed to Team")],
     );
     const [trial, team] = chart.marks;
@@ -83,7 +83,7 @@ describe("the labels", () => {
   });
 
   it("stand beside the line where the access ends", () => {
-    const chart = layOut([PRO, stretch(7, 73, "read_only", null)], [mark(7, "Read only")]);
+    const chart = layOut([PRO, period(7, 73, "read_only", null)], [mark(7, "Read only")]);
     expect(rowsOf(chart)).toEqual([0]);
     expect(chart.marks[0]?.label?.left).toBeGreaterThan(chart.marks[0]?.at ?? 0);
   });
@@ -113,7 +113,7 @@ describe("the labels", () => {
 
   it("stay on the right when there's no room to move up", () => {
     const marks = [mark(17, "Changed to Team"), mark(19, "Paid $25.00"), mark(20, "Reminder")];
-    const chart = layOut([stretch(-40, 120, "team", null)], marks);
+    const chart = layOut([period(-40, 120, "team", null)], marks);
     expect(rowsOf(chart)).toEqual([null, 1, 0]);
     expect(chart.marks[2]?.label?.left).toBe((chart.marks[2]?.at ?? 0) - 4);
   });
@@ -134,7 +134,7 @@ describe("the labels", () => {
 
   it("are hidden when there's no room, the oldest first, but their dots stay", () => {
     const crowd = Array.from({ length: 8 }, (_, day) => mark(day, "Changed to Team"));
-    const { marks } = layOut([stretch(-40, 120, "team", null)], crowd);
+    const { marks } = layOut([period(-40, 120, "team", null)], crowd);
     expect(marks.map(({ label }) => label !== null)).toEqual([
       false,
       false,
@@ -164,12 +164,12 @@ describe("the notes", () => {
     expect(layOut([FREE, PRO], []).notes).toMatchObject([{ left: 40 * 17 + 9 }]);
   });
 
-  it("are left out when the stretch is too short", () => {
-    expect(layOut([stretch(0, 4, "pro", "Free trial")], []).notes).toEqual([]);
+  it("are left out when the period is too short", () => {
+    expect(layOut([period(0, 4, "pro", "Free trial")], []).notes).toEqual([]);
   });
 
   it("only name the read only days before they come", () => {
-    const readOnly = stretch(30, 50, "read_only", "Read only");
+    const readOnly = period(30, 50, "read_only", "Read only");
     expect(layOut([PRO, readOnly], []).notes).toHaveLength(2);
     expect(layOut([PRO, readOnly], [], { day: MONDAY + 30 }).notes).toHaveLength(1);
   });
@@ -221,7 +221,7 @@ describe("the size", () => {
   });
 
   it("can fit all days", () => {
-    const days: Days = { first: FIRST, last: MONDAY + 59, today: MONDAY, stretches: [], marks: [] };
+    const days: Days = { first: FIRST, last: MONDAY + 59, today: MONDAY, periods: [], marks: [] };
     const chart = layOut([PRO], [], { ...scaleToFit(1_000, days), room: 1_000 });
     expect(chart.left).toBe(0);
     expect(scaleToFit(1_000, days).dayWidth).toBe(10);

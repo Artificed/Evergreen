@@ -2,7 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from "vue";
 import ChartDrawing from "@/chart/chart-drawing.vue";
 import ChartMarks from "@/chart/chart-marks.vue";
-import { type Days, describeDay, describeStretch, nameOf } from "@/chart/days";
+import { type Days, describeDay, describePeriod, nameOf } from "@/chart/days";
 import { HEIGHT, LEVELS, layOutChart, scaleFor, scaleToFit, topOf } from "@/chart/lay-out";
 import { widthOf } from "@/chart/text-width";
 import { useDrag } from "@/chart/use-drag";
@@ -104,8 +104,8 @@ watch(
             <ChartDrawing :chart="chart" :pointer="pointer" />
             <ChartMarks :linked="linked" :marks="chart.marks" />
             <ol class="sr-only">
-              <li v-for="stretch in days.stretches" :key="stretch.from">
-                {{ describeStretch(stretch, days) }}
+              <li v-for="period in days.periods" :key="period.from">
+                {{ describePeriod(period, days) }}
               </li>
             </ol>
           </div>
