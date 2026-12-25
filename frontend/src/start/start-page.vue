@@ -5,7 +5,7 @@ import { RouterLink, useRouter } from "vue-router";
 import { demoQuery } from "@/api/queries";
 import { withChat } from "@/assistant/chat";
 import StepChart from "@/chart/step-chart.vue";
-import { useArrival } from "@/lib/use-arrival";
+import { useFocusOnNavigation } from "@/lib/use-focus-on-navigation";
 import { useMedia } from "@/lib/use-media";
 import { useTabTitle } from "@/lib/use-tab-title";
 import { EXAMPLE, EXAMPLE_BEGINS } from "@/start/example";
@@ -40,7 +40,7 @@ const caption = computed(() =>
     : "An example of a subscription. Point at a day to see its plan.",
 );
 
-useArrival(useTemplateRef<HTMLHeadingElement>("heading"));
+useFocusOnNavigation(useTemplateRef<HTMLHeadingElement>("heading"));
 useTabTitle(() => "Evergreen, a subscription you can fast forward");
 </script>
 

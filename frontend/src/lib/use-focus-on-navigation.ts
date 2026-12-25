@@ -3,24 +3,24 @@ import { type Router, START_LOCATION, useRouter } from "vue-router";
 
 export type Heading = Pick<HTMLElement, "focus">;
 
-const moved = new WeakSet<Router>();
+const navigated = new WeakSet<Router>();
 
-export function rememberMove(router: Router) {
-  moved.add(router);
+export function rememberNavigation(router: Router) {
+  navigated.add(router);
 }
 
-export function watchMoves(router: Router) {
+export function watchNavigation(router: Router) {
   router.afterEach((_, from) => {
     if (from !== START_LOCATION) {
-      rememberMove(router);
+      rememberNavigation(router);
     }
   });
 }
 
-export function useArrival(heading: Readonly<{ value: Heading | null }>) {
+export function useFocusOnNavigation(heading: Readonly<{ value: Heading | null }>) {
   const router = useRouter();
   onMounted(() => {
-    if (moved.has(router)) {
+    if (navigated.has(router)) {
       heading.value?.focus({ preventScroll: true });
     }
   });

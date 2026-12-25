@@ -2,7 +2,7 @@
 import { onErrorCaptured, ref } from "vue";
 import { useRouter } from "vue-router";
 import { reload } from "@/lib/leave";
-import { rememberMove } from "@/lib/use-arrival";
+import { rememberNavigation } from "@/lib/use-focus-on-navigation";
 import ActionButton from "@/ui/action-button.vue";
 import MessagePage from "@/ui/message-page.vue";
 
@@ -10,7 +10,7 @@ const router = useRouter();
 const hasError = ref(false);
 
 onErrorCaptured((error) => {
-  rememberMove(router);
+  rememberNavigation(router);
   hasError.value = true;
   reportError(error);
   return false;

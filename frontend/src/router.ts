@@ -4,7 +4,7 @@ import AccountPage from "@/account/account-page.vue";
 import PlanPage from "@/account/plan-page.vue";
 import { CHAT, watchChat } from "@/assistant/chat";
 import SiteHealth from "@/health/site-health.vue";
-import { watchMoves } from "@/lib/use-arrival";
+import { watchNavigation } from "@/lib/use-focus-on-navigation";
 import CustomerPage from "@/operator/customer-page.vue";
 import OperatorOverview from "@/operator/operator-overview.vue";
 import OperatorPage from "@/operator/operator-page.vue";
@@ -42,7 +42,7 @@ export function makeRouter(history: RouterHistory) {
       return from.hash === CHAT ? false : (saved ?? false);
     },
   });
-  watchMoves(router);
+  watchNavigation(router);
   watchChat(router);
   return router;
 }

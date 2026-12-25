@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
 import type { Summary } from "@/account/account-state";
-import { useArrival } from "@/lib/use-arrival";
+import { useFocusOnNavigation } from "@/lib/use-focus-on-navigation";
 import { useTabTitle } from "@/lib/use-tab-title";
 
 const { tab, text, title, tone } = defineProps<Summary & { tab: string }>();
 
-useArrival(useTemplateRef<HTMLHeadingElement>("heading"));
+useFocusOnNavigation(useTemplateRef<HTMLHeadingElement>("heading"));
 useTabTitle(() => `${tab} - Evergreen`);
 </script>
 
