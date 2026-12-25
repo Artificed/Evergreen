@@ -273,6 +273,7 @@ function compareSubscriptions({ before, after, invoices }: TimelineEntry) {
       (isPaidByCredit(invoice) && invoice !== usedUp),
   );
   return [
+    old?.status === "trialing" && now.status === "active" && !paid && "Trial over",
     old?.plan === now.plan && old.seats !== now.seats && `Seats from ${old.seats} to ${now.seats}`,
     now.cancel_at && now.cancel_at !== old?.cancel_at && `Ends on ${formatDay(now.cancel_at)}`,
     old?.cancel_at && !now.cancel_at && `Goes on after ${formatDay(old.cancel_at)}`,

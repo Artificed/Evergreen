@@ -226,6 +226,11 @@ describe("what changed", () => {
     }
   });
 
+  it("names the end of a trial that isn't paid yet", () => {
+    expect(changesOf("customer.subscription.updated", trial, pro)).toEqual(["Trial over"]);
+    expect(changesOf("invoice.paid", trial, pro, paid(1000))).toEqual(["Paid until 29 January"]);
+  });
+
   it("knows how much credit was used up", () => {
     expect(changesOf("invoice.paid", pro, pro, credited(1992, "manual"))).toEqual([
       "Credit from $19.92 to $0.00",
