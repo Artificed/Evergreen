@@ -1,4 +1,5 @@
 import type { Tone } from "@/account/account-state";
+import { isPaidByCredit } from "@/account/describe-invoice";
 import type { Schema } from "@/api/client";
 import type { TimelineEntry } from "@/api/queries";
 import { formatDay, formatList, formatMoney } from "@/lib/format";
@@ -32,6 +33,8 @@ const isLive = (subscription: Subscription | null): subscription is Subscription
   subscription !== null && LIVE.has(subscription.status);
 
 const isPaid = ({ status, amount_paid }: Invoice) => status === "paid" && amount_paid > 0;
+
+const isUsedUpCredit = (invoice: Invoice) => isPaidByCredit(invoice) && invoice.reason === "manual";
 
 const amount = ({ currency }: Invoice, cents: number) => formatMoney(cents, currency);
 
@@ -82,12 +85,18 @@ function paidLate(paid: Invoice | undefined): Story {
   };
 }
 
-function switched(before: Subscription, after: Subscription, paid: Invoice | undefined): Story {
+function creditAfter(invoices: Invoice[]): string {
+  const credit = invoices.find(({ total }) => total < 0);
+  return credit ? ` and left a credit of ${amount(credit, -credit.total)}` : "";
+}
+
+function switched(before: Subscription, after: Subscription, invoices: Invoice[]): Story {
   const [from, to] = [planOf(before.plan), planOf(after.plan)];
-  const price = paid?.amount_paid ? ` for ${amount(paid, paid.amount_paid)}` : "";
+  const paid = invoices.find(isPaid);
+  const price = paid ? ` for ${amount(paid, paid.amount_paid)}` : "";
   return {
     tone: "good",
-    title: `${from.name} changed to ${to.name}${price}`,
+    title: `${from.name} changed to ${to.name}${price}${creditAfter(invoices)}`,
     label: `Changed to ${to.name}`,
   };
 }
@@ -118,6 +127,24 @@ function charged(before: Subscription | null, after: Subscription, paid: Invoice
         : `${price} was paid for ${planOf(after.plan).name}`,
     label: `Paid ${price}`,
     at: paid.paid_at,
+  };
+}
+
+function covered(after: Subscription, invoice: Invoice): Story {
+  const price = amount(invoice, invoice.total);
+  if (isUsedUpCredit(invoice)) {
+    return {
+      tone: "quiet",
+      title: `The credit of ${price} was used up`,
+      label: "Credit used up",
+      at: invoice.paid_at,
+    };
+  }
+  return {
+    tone: "good",
+    title: `The credit paid ${price} for ${planOf(after.plan).name}`,
+    label: "Paid by credit",
+    at: invoice.paid_at,
   };
 }
 
@@ -152,6 +179,7 @@ function switchedFeatures(before: Access, after: Access): Story | null {
 function describeChange({ event, before, after, invoices }: TimelineEntry): Story | null {
   const [old, now] = [before.subscription, after.subscription];
   const paid = invoices.find(isPaid);
+  const credited = invoices.find(isPaidByCredit);
   const open = invoices.find(({ status }) => status === "open");
   const refunded = invoices.find((invoice) => invoice.refunded > 0);
   if (isLive(old) && !isLive(now)) {
@@ -179,12 +207,12 @@ function describeChange({ event, before, after, invoices }: TimelineEntry): Stor
     };
   }
   if (now.plan !== old.plan) {
-    return switched(old, now, paid);
+    return switched(old, now, invoices);
   }
   if (now.seats !== old.seats) {
     return {
       tone: "good",
-      title: `${planOf(now.plan).name} went from ${old.seats} to ${now.seats} seats`,
+      title: `${planOf(now.plan).name} went from ${old.seats} to ${now.seats} seats${creditAfter(invoices)}`,
       label: `${now.seats} seats`,
     };
   }
@@ -196,6 +224,9 @@ function describeChange({ event, before, after, invoices }: TimelineEntry): Stor
   }
   if (paid) {
     return charged(old, now, paid);
+  }
+  if (credited) {
+    return covered(now, credited);
   }
   if (old.status === "trialing" && now.status === "active") {
     return trialEnded(now);
@@ -235,12 +266,18 @@ function compareSubscriptions({ before, after, invoices }: TimelineEntry) {
   if (!isLive(now)) {
     return [];
   }
-  const paid = invoices.some((invoice) => isPaid(invoice) && invoice.refunded === 0);
+  const usedUp = invoices.find(isUsedUpCredit);
+  const paid = invoices.some(
+    (invoice) =>
+      (isPaid(invoice) && invoice.refunded === 0) ||
+      (isPaidByCredit(invoice) && invoice !== usedUp),
+  );
   return [
     old?.plan === now.plan && old.seats !== now.seats && `Seats from ${old.seats} to ${now.seats}`,
     now.cancel_at && now.cancel_at !== old?.cancel_at && `Ends on ${formatDay(now.cancel_at)}`,
     old?.cancel_at && !now.cancel_at && `Goes on after ${formatDay(old.cancel_at)}`,
     paid && now.status === "active" && `Paid until ${formatDay(now.period_end)}`,
+    usedUp && `Credit from ${amount(usedUp, usedUp.total)} to ${amount(usedUp, 0)}`,
   ];
 }
 
