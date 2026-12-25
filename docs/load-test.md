@@ -22,13 +22,13 @@ In the first test, 2.6% of the webhooks got a 500 instead of a 200. The events t
 
 The log of the webhook only had one kind of error, `ThrottlingException`, so DynamoDB refused the writes. A new table takes 4,000 write units a second, and this one was at its limit the whole time.
 
-Each event used 27 write units, and half of that was its own text. DynamoDB charges for the size of the whole row, also when a change is small. The row with the text was written once when the event arrived and twice more when it was marked as done. Refused writes use units too, so the queue couldn't catch up.
+Each event used 27 write units, and half of that was its own text. DynamoDB charges for the size of the whole row, also when a change is small. The row with the text was written when the event arrived and again when it was marked as done, and the second write counted double because it was part of a transaction. Refused writes use units too, so the queue couldn't catch up.
 
-The first idea was wrong. All messages of a day shared one key, and a key takes about 1,000 write units a second. The metrics showed that this key only used about 370, so it wasn't the cause, but it would have been the next limit.
+The first idea was that one key got too many writes, because all messages of a day shared it and a key takes about 1,000 write units a second. The metrics showed that it only used about 370, so it wasn't the cause, but it would have been the next limit.
 
 [Pull request 38](https://github.com/Artificed/Evergreen/pull/38) and [37](https://github.com/Artificed/Evergreen/pull/37) changed four things:
 
-- The text of an event and of an outgoing message is compressed, so an event uses 16 write units.
+- The text of an event and of an outgoing message got compressed, so an event used 16 write units. Today the text of an event isn't saved at all.
 - The messages of a day are spread over ten keys.
 - The webhook asks a busy table up to four times before it answers with a 500. Before, it asked twice.
 - An event gets up to 100 tries when the error passes by itself, like a busy table. Before, it got 3.
