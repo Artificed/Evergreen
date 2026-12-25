@@ -383,7 +383,7 @@ describe("the time machine", () => {
     const answer = api.hold("POST /v1/demo/time");
     api.me = onTrial({ moving_to: RENEWS });
     await user.click(jump);
-    expect(await screen.findByText("Moving the clock…")).toBeVisible();
+    expect(await screen.findByText("Skipping ahead…")).toBeVisible();
     answer();
     expect(await screen.findByText("Moving to Friday, 29 January")).toBeVisible();
     expect(requests(api)).toEqual([{ request: "POST /v1/demo/time", body: { skip } }]);

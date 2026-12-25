@@ -42,7 +42,7 @@ const jumps = computed(() => {
         </p>
         <p>Stripe works through every day until then. This can take a minute or two.</p>
       </template>
-      <p v-else-if="time.isPending" class="text-lead font-semibold">Moving the clock…</p>
+      <p v-else-if="time.isPending" class="text-lead font-semibold">Skipping ahead…</p>
       <template v-else>
         <p class="text-lead font-semibold">Today is {{ formatLongDay(me.now) }}</p>
         <p v-if="willFail">
